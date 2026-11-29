@@ -123,13 +123,13 @@ export default function ClassUnifiedWorkspace(){
     } finally { setBusy(false); }
   }
 
-  async function archiveBusiness() {
-    if (!business || !school || busy || !window.confirm("「"+school.name+"」を事業一覧から削除しますか？ 事業のデータは保管されます。")) return;
+  async function archiveBusiness(id:string,name:string) {
+    if (busy || !window.confirm("「"+name+"」を事業一覧から削除しますか？ 事業のデータは保管されます。")) return;
     setBusy(true);setError("");
     try {
-      await classRequest("",{action:"archiveBusiness",id:business});
-      setBusinesses(items=>items.filter(item=>item.id!==business));
-      selectBusiness("");
+      await classRequest("",{action:"archiveBusiness",id});
+      setBusinesses(items=>items.filter(item=>item.id!==id));
+      if(business===id)selectBusiness("");
       setNotice("事業を一覧から削除しました。");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "事業を削除できませんでした。");
@@ -446,9 +446,15 @@ export default function ClassUnifiedWorkspace(){
       {!business?<section className={panel+" space-y-4"}>
         <h1 className="text-2xl font-bold">運営する事業</h1>
         <p className="text-base text-neutral-600">既存の事業を選ぶか、新しい事業を作って始めます。</p>
-        {businesses.map(item=><button type="button" key={item.id} disabled={busy} onClick={()=>selectBusiness(item.id)} className="flex min-h-14 w-full items-center gap-3 rounded-xl border border-neutral-200 bg-white px-4 text-left text-lg font-semibold hover:border-sky-700">
-          <span className="flex-1">{item.name}</span><span aria-hidden="true" className="text-2xl text-neutral-500">›</span>
-        </button>)}
+        {businesses.map(item=><div key={item.id} className="flex items-stretch rounded-xl border border-neutral-200 bg-white">
+          <button type="button" disabled={busy} onClick={()=>selectBusiness(item.id)}
+            className="flex min-h-14 min-w-0 flex-1 items-center gap-3 rounded-l-xl px-4 text-left text-lg font-semibold hover:bg-sky-50">
+            <span className="flex-1 break-words">{item.name}</span><span aria-hidden="true">›</span>
+          </button>
+          <button type="button" disabled={busy} aria-label={item.name+"を事業一覧から削除"}
+            onClick={()=>void archiveBusiness(item.id,item.name)}
+            className="min-h-14 shrink-0 rounded-r-xl border-l border-neutral-200 px-3 text-sm font-semibold text-red-800 hover:bg-red-50 disabled:opacity-50">削除</button>
+        </div>)}
         {!businesses.length&&!loading&&!error&&<p className="text-base text-neutral-600">まだ事業がありません。最初の事業を作りましょう。</p>}
         {loading&&<p role="status">事業一覧を読み込んでいます…</p>}
         <button className={primary+" w-full"} type="button" disabled={busy||loading} onClick={()=>setShowCreateBusiness(v=>!v)}>{showCreateBusiness?"閉じる":"＋ 新しい事業を作る"}</button>
@@ -728,7 +734,7 @@ export default function ClassUnifiedWorkspace(){
         <div className="flex flex-wrap items-center gap-3"><button type="button" className={button} onClick={()=>go("classes")}>‹ 設計に戻る</button><h2 className="flex-1 text-xl font-bold">{showModel?"事業構成の変更":settingEntries.find(([id])=>id===settingsFocus)?.[1]??"事業設定"}</h2></div>
         {showModel?<ClassBusinessModelSettings key={business} model={model} labels={serviceLabels} onApply={next=>{void applyModel(next).then(saved=>{if(saved)go("classes");});}} preview={preview} busy={busy}/>:settingsFocus==="business"?<section className={panel}>
           <form onSubmit={e=>void renameBusiness(e)} className="grid max-w-lg gap-3"><label className="grid gap-1 text-base font-medium">事業名<input className={field} required maxLength={120} value={editingBusinessName} onChange={e=>setEditingBusinessName(e.target.value)}/></label><button className={primary+" w-fit"} disabled={busy||!editingBusinessName.trim()||editingBusinessName.trim()===school.name}>保存</button></form>
-          <button type="button" disabled={busy} onClick={()=>void archiveBusiness()}
+          <button type="button" disabled={busy} onClick={()=>void archiveBusiness(school.id,school.name)}
             className={button+" mt-5 border-red-200 text-red-800"}>事業を削除</button>
         </section>:settingsFocus==="names"?(labelsLoaded?<ClassServiceLabelSettings key={business} schoolId={business} labels={serviceLabels} roles={roleLabels} preview={preview} onSaved={(labels,roles)=>{setServiceLabels(labels);setRoleLabels(roles);}}/>:<p>呼び方を読み込めません。再読み込みしてください。</p>):settingsFocus==="contract"?<ClassBCheckoutPanel key={business} initialSchoolId={business} fixedSchool/>:settingsFocus==="payment"?<section className={panel+" grid gap-3"}><p>受講料・参加費の受け取りを設定します。</p><Link href="/my/sales" className={button+" inline-flex items-center"}>販売・決済の設定を開く</Link></section>:<section className={panel+" grid grid-cols-2 gap-2"}>{settingEntries.map(([id,title])=><button key={id} type="button" className={button} onClick={()=>setSettingsFocus(id)}>{title}</button>)}</section>}
       </>}
