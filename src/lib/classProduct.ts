@@ -22,7 +22,7 @@ export type ClassProduct = {
   booking: "fixed" | "multiple" | "flexible";
   extraFee: number | null;
   makeup: "none" | "approval" | "notice";
-  makeupExpiry: "same_month" | "next_month";
+  makeupExpiry: "same_month" | "next_month" | "second_month";
 };
 
 export type NamedClassProduct = { id: string; name: string; design: ClassProduct };
@@ -38,7 +38,7 @@ export function parseClassProduct(value: unknown, allowed: Set<string>, allowEmp
       !["fixed", "multiple", "flexible"].includes(p.booking) ||
       (p.extraFee !== null && !integer(p.extraFee, 1, 1000000)) ||
       !["none", "approval", "notice"].includes(p.makeup) ||
-      !["same_month", "next_month"].includes(p.makeupExpiry)) return null;
+      !["same_month", "next_month", "second_month"].includes(p.makeupExpiry)) return null;
   const slotDefaults = p.slotDefaults;
   if (slotDefaults !== undefined && (!slotDefaults || typeof slotDefaults !== "object" ||
     !integer(slotDefaults.duration, 5, 480) || !["onsite", "online", "hybrid"].includes(slotDefaults.delivery) ||
@@ -55,7 +55,7 @@ export function describeClassProduct(p: ClassProduct, names: string[]) {
   const yen = (n: number) => n.toLocaleString("ja-JP") + "円";
   if (p.walkInFee != null) return `予約不要・当日参加。基本参加費は1回${yen(p.walkInFee)}です。開催日ごとの会場と料金は日程表をご確認ください。`;
   const fee = p.monthlyFee ? "月謝" + yen(p.monthlyFee) + "で、" : "無料で、";
-  const expiry = p.makeupExpiry === "same_month" ? "欠席した月の末日" : "欠席した月の翌月末";
+  const expiry = p.makeupExpiry === "same_month" ? "欠席した月の末日" : p.makeupExpiry === "second_month" ? "欠席した月の翌々月末" : "欠席した月の翌月末";
   return [
     fee + names.join("・") + "に合計月" + p.monthlyVisits + "回通えます。定員は各回" + p.capacity + "人です。",
     p.booking === "fixed" ? "毎週、決まったクラスに通います。" : p.booking === "multiple" ? "指定された複数クラスに所属します。" : "空席のある回をその都度予約します。",
