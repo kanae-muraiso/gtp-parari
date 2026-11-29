@@ -733,19 +733,32 @@ export default function ClassUnifiedWorkspace(){
   </main>;
 }
 
-type LessonMenu = { id: string; name: string; duration: number; fee: number };
+type LessonPrice = [minutes: number, yen: number];
+type LessonMenu = { id: string; name: string; prices: LessonPrice[] };
 type LessonTime = { id: string; weekday: number; start: string; end: string };
-type LessonDesign = { menus: LessonMenu[]; times: LessonTime[] };
+type LessonStaff = { id: string; name: string; menuIds: string[]; times: LessonTime[]; daysOff: string[] };
+type LessonDesign = { menus: LessonMenu[]; staff: LessonStaff[] };
+const lessonOwnerId = "owner";
+const lessonDurations = Array.from({ length: 16 }, (_, index) => (index + 1) * 30);
 const lessonDays = ["日", "月", "火", "水", "木", "金", "土"];
 
 function readLessonDesign(raw: unknown): LessonDesign {
   if (typeof raw === "string") {
     try {
       const saved = JSON.parse(raw);
-      if (Array.isArray(saved?.menus) && Array.isArray(saved?.times)) return saved;
+      if (Array.isArray(saved?.menus)) {
+        const menus = saved.menus.map((menu: LessonMenu & { duration?: number; fee?: number }): LessonMenu => ({
+          id: menu.id, name: menu.name, prices: menu.prices ?? [[menu.duration ?? 60, menu.fee ?? 0]],
+        }));
+        if (Array.isArray(saved.staff) && saved.staff.length) return { menus, staff: saved.staff };
+        return { menus, staff: [{
+          id: lessonOwnerId, name: "オーナー", menuIds: menus.map((menu: LessonMenu) => menu.id),
+          times: Array.isArray(saved.times) ? saved.times : [], daysOff: [],
+        }] };
+      }
     } catch {}
   }
-  return { menus: [], times: [] };
+  return { menus: [], staff: [{ id: lessonOwnerId, name: "オーナー", menuIds: [], times: [], daysOff: [] }] };
 }
 
 function PersonalLessonDesign({ initial, save }: {
@@ -753,6 +766,16 @@ function PersonalLessonDesign({ initial, save }: {
   save: (design: LessonDesign) => Promise<void>;
 }) {
   const [draft, setDraft] = useState(() => readLessonDesign(initial));
+  const [staffId, setStaffId] = useState(lessonOwnerId);
+  const [dayOff, setDayOff] = useState("");
+  const staff = draft.staff.find(person => person.id === staffId) ?? draft.staff[0];
+  const timeCount = draft.staff.reduce((count, person) => count + person.times.length, 0);
+  const solo = draft.staff.length === 1 && staff.id === lessonOwnerId;
+
+  function updateStaff(patch: Partial<LessonStaff>) {
+    change({ ...draft, staff: draft.staff.map(person => person.id === staff.id ? { ...person, ...patch } : person) });
+  }
+
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
@@ -766,14 +789,20 @@ function PersonalLessonDesign({ initial, save }: {
   return <form className={panel} onSubmit={async event => {
     event.preventDefault();
     if (busy) return;
-    if (draft.menus.some(menu => !menu.name.trim()) || draft.times.some(time => time.start >= time.end)) {
-      setError("メニュー名と、受付開始・終了時刻を確認してください。");
+    if (draft.menus.some(menu => !menu.name.trim() || new Set(menu.prices.map(([minutes]) => minutes)).size !== menu.prices.length) ||
+        draft.staff.some(person => !person.name.trim() || person.times.some(time => !time.start || !time.end || time.start >= time.end))) {
+      setError("メニュー名、スタッフ名、受付時間を確認してください。同じメニューには同じ所要時間を複数登録できません。");
       return;
     }
     setBusy(true);
     setError("");
     try {
-      await save({ ...draft, menus: draft.menus.map(menu => ({ ...menu, name: menu.name.trim() })) });
+      await save({
+        menus: draft.menus.map(menu => ({ ...menu, name: menu.name.trim() })),
+        staff: draft.staff.map(person => ({
+          ...person, name: person.name.trim(), menuIds: solo ? draft.menus.map(menu => menu.id) : person.menuIds,
+        })),
+      });
       setSaved(true);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "設計を保存できませんでした。");
@@ -786,38 +815,96 @@ function PersonalLessonDesign({ initial, save }: {
       {draft.menus.map(menu => {
         const update = (patch: Partial<LessonMenu>) =>
           change({ ...draft, menus: draft.menus.map(item => item.id === menu.id ? { ...item, ...patch } : item) });
-        return <div key={menu.id} className="grid gap-2 rounded-lg border p-3 sm:grid-cols-4">
+        const nextDuration = lessonDurations.find(minutes => !menu.prices.some(([duration]) => duration === minutes));
+        return <div key={menu.id} className="grid gap-3 rounded-lg border p-3">
           <label>メニュー名<input className={field} required maxLength={120} value={menu.name}
-            onChange={e=>update({name:e.target.value})}/></label>
-          <label>所要時間（分）<select className={field} value={menu.duration} onChange={e=>update({duration:Number(e.target.value)})}>
-            {Array.from({length:16},(_, index)=>(index+1)*30).map(minutes=><option key={minutes} value={minutes}>{minutes}</option>)}
-          </select></label>
-          <label>1回の料金（円）<input className={field} required type="number" min={0} max={1000000} value={Number.isNaN(menu.fee)?"":menu.fee}
-            onChange={e=>update({fee:e.target.valueAsNumber})}/></label>
-          <button className={button+" self-end"} type="button"
-            onClick={()=>change({...draft,menus:draft.menus.filter(item=>item.id!==menu.id)})}>削除</button>
+            onChange={e => update({ name: e.target.value })}/></label>
+          {menu.prices.map(([duration, fee], index) => {
+            const updatePrice = (price: LessonPrice) =>
+              update({ prices: menu.prices.map((item, i) => i === index ? price : item) });
+            return <div key={index} className="grid items-end gap-2 sm:grid-cols-3">
+              <label>所要時間（分）<select className={field} value={duration}
+                onChange={e => updatePrice([Number(e.target.value), fee])}>
+                {lessonDurations.map(minutes => <option key={minutes} value={minutes}
+                  disabled={minutes !== duration && menu.prices.some(([used]) => used === minutes)}>{minutes}</option>)}
+              </select></label>
+              <label>1回の料金（円）<input className={field} required type="number" min={0} max={1000000}
+                value={Number.isNaN(fee) ? "" : fee} onChange={e => updatePrice([duration, e.target.valueAsNumber])}/></label>
+              {menu.prices.length > 1 && <button className={button} type="button"
+                onClick={() => update({ prices: menu.prices.filter((_, i) => i !== index) })}>この時間と料金を削除</button>}
+            </div>;
+          })}
+          <div className="flex flex-wrap gap-2">
+            <button className={button} type="button" disabled={nextDuration === undefined}
+              onClick={() => { if (nextDuration !== undefined) update({ prices: [...menu.prices, [nextDuration, 0]] }); }}>＋ 時間と料金を追加</button>
+            <button className={button} type="button" onClick={() => change({
+              ...draft, menus: draft.menus.filter(item => item.id !== menu.id),
+              staff: draft.staff.map(person => ({ ...person, menuIds: person.menuIds.filter(id => id !== menu.id) })),
+            })}>メニューを削除</button>
+          </div>
         </div>;
       })}
-      <button className={button+" w-fit"} type="button" disabled={draft.menus.length>=30}
-        onClick={()=>change({...draft,menus:[...draft.menus,{id:crypto.randomUUID(),name:"",duration:60,fee:0}]})}>＋ メニュー追加（最大30件）</button>
+      <button className={button+" w-fit"} type="button" disabled={draft.menus.length >= 30}
+        onClick={() => change({ ...draft, menus: [...draft.menus, { id: crypto.randomUUID(), name: "", prices: [[60, 0]] }] })}>＋ メニュー追加（最大30件）</button>
     </fieldset>
     <fieldset className="mt-5 grid min-w-0 gap-3" disabled={busy}>
-      <legend className="text-lg font-bold">毎週の受付時間</legend>
-      {draft.times.map(time => {
+      <legend className="text-lg font-bold">スタッフと受付時間</legend>
+      <div className="flex flex-wrap gap-2">
+        {draft.staff.map((person, index) => <button key={person.id} className={button} type="button"
+          aria-pressed={person.id === staff.id} onClick={() => { setStaffId(person.id); setDayOff(""); }}>
+          {person.name.trim() || "スタッフ " + (index + 1)}
+        </button>)}
+        <button className={button} type="button" disabled={draft.staff.length >= 5} onClick={() => {
+          const id = crypto.randomUUID();
+          const existing = solo ? [{ ...staff, menuIds: draft.menus.map(menu => menu.id) }] : draft.staff;
+          change({ ...draft, staff: [...existing, { id, name: "スタッフ " + (existing.length + 1), menuIds: [], times: [], daysOff: [] }] });
+          setStaffId(id);
+          setDayOff("");
+        }}>＋ スタッフ追加（最大5名）</button>
+      </div>
+      <label>表示名<input className={field} required maxLength={60} value={staff.name}
+        onChange={e => updateStaff({ name: e.target.value })}/></label>
+      {staff.id !== lessonOwnerId && <button className={button+" w-fit"} type="button" onClick={() => {
+        change({ ...draft, staff: draft.staff.filter(person => person.id !== staff.id) });
+        setStaffId(lessonOwnerId);
+        setDayOff("");
+      }}>このスタッフを削除</button>}
+      <fieldset className="grid gap-2">
+        <legend className="font-semibold">担当メニュー</legend>
+        {solo ? <p>オーナーが全メニューを担当します。</p> : draft.menus.map(menu => <label key={menu.id}>
+          <input type="checkbox" checked={staff.menuIds.includes(menu.id)} onChange={e => updateStaff({
+            menuIds: e.target.checked ? [...staff.menuIds, menu.id] : staff.menuIds.filter(id => id !== menu.id),
+          })}/> {menu.name.trim() || "未入力のメニュー"}
+        </label>)}
+      </fieldset>
+      <h3 className="font-semibold">毎週の受付時間</h3>
+      {staff.times.map(time => {
         const update = (patch: Partial<LessonTime>) =>
-          change({ ...draft, times: draft.times.map(item => item.id === time.id ? { ...item, ...patch } : item) });
-        return <div key={time.id} className="grid gap-2 rounded-lg border p-3 sm:grid-cols-4">
-          <label>曜日<select className={field} value={time.weekday} onChange={e=>update({weekday:Number(e.target.value)})}>
-            {lessonDays.map((day,index)=><option key={day} value={index}>{day}曜日</option>)}
+          updateStaff({ times: staff.times.map(item => item.id === time.id ? { ...item, ...patch } : item) });
+        return <div key={time.id} className="grid items-end gap-2 rounded-lg border p-3 sm:grid-cols-4">
+          <label>曜日<select className={field} value={time.weekday} onChange={e => update({ weekday: Number(e.target.value) })}>
+            {lessonDays.map((day, index) => <option key={day} value={index}>{day}曜日</option>)}
           </select></label>
-          <label>開始<input className={field} type="time" required value={time.start} onChange={e=>update({start:e.target.value})}/></label>
-          <label>終了<input className={field} type="time" required value={time.end} onChange={e=>update({end:e.target.value})}/></label>
-          <button className={button+" self-end"} type="button"
-            onClick={()=>change({...draft,times:draft.times.filter(item=>item.id!==time.id)})}>削除</button>
+          <label>開始<input className={field} type="time" required value={time.start} onChange={e => update({ start: e.target.value })}/></label>
+          <label>終了<input className={field} type="time" required value={time.end} onChange={e => update({ end: e.target.value })}/></label>
+          <button className={button} type="button" onClick={() => updateStaff({ times: staff.times.filter(item => item.id !== time.id) })}>削除</button>
         </div>;
       })}
-      <button className={button+" w-fit"} type="button" disabled={draft.times.length>=40}
-        onClick={()=>change({...draft,times:[...draft.times,{id:crypto.randomUUID(),weekday:1,start:"09:00",end:"10:00"}]})}>＋ 受付時間を追加（最大40件）</button>
+      <button className={button+" w-fit"} type="button" disabled={timeCount >= 40} onClick={() => updateStaff({
+        times: [...staff.times, { id: crypto.randomUUID(), weekday: 1, start: "09:00", end: "10:00" }],
+      })}>＋ 受付時間を追加（事業全体で最大40件）</button>
+      <h3 className="font-semibold">臨時休み</h3>
+      {staff.daysOff.map(day => <div key={day} className="flex items-center gap-3">
+        <span>{day}</span>
+        <button className={button} type="button" onClick={() => updateStaff({ daysOff: staff.daysOff.filter(date => date !== day) })}>削除</button>
+      </div>)}
+      <div className="flex flex-wrap items-end gap-2">
+        <label>休みの日<input className={field} type="date" value={dayOff} onChange={e => setDayOff(e.target.value)}/></label>
+        <button className={button} type="button" disabled={!dayOff || staff.daysOff.includes(dayOff)} onClick={() => {
+          updateStaff({ daysOff: [...staff.daysOff, dayOff].sort() });
+          setDayOff("");
+        }}>＋ 休みを追加</button>
+      </div>
     </fieldset>
     <p className="my-4 text-sm text-neutral-600">設計の下書きを保存できます。生徒向けの予約受付は準備中です。</p>
     <button className={primary} disabled={busy}>{busy?"保存中…":"設計を保存"}</button>
