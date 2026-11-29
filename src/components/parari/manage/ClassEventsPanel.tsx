@@ -250,7 +250,7 @@ export default function ClassEventsPanel({ classes, roster, kind, labels=default
   </section>;
 }
 
-type EventDatePicker = (date: string, select: (date: string) => void) => ReactNode;
+type EventDatePicker = (date: string, select: (date: string) => void, selectTime: (date: string, start: string, end: string) => void) => ReactNode;
 
 function EventForm({ kind, event, classes, busy, onSave,labels,initialDate,renderDatePicker }: { initialDate?:string; renderDatePicker?: EventDatePicker;
   kind: ClassEventKind; event?: ClassEvent; classes: SchoolClass[]; busy: boolean; onSave: (values: object) => void;labels:ServiceLabels;
@@ -274,6 +274,8 @@ function EventForm({ kind, event, classes, busy, onSave,labels,initialDate,rende
   const [startsAt, setStartsAt] = useState(() =>
     defaults ? localDate(defaults.startsAt) : initialDate ? initialDate+"T10:00" : "");
 
+  const [endsAt, setEndsAt] = useState(() => defaults?.endsAt ? localDate(defaults.endsAt) : "");
+
   return <form className="grid gap-4 text-base" onSubmit={submit}>
     <div id="event-content" className="grid gap-3 scroll-mt-24">
     <label className="grid gap-1">{labels[kind]}名<input className={input} name="title" required maxLength={120} defaultValue={event?.title} /></label>
@@ -296,8 +298,11 @@ function EventForm({ kind, event, classes, busy, onSave,labels,initialDate,rende
         onClick={() => setRows(current => [...current, { key: crypto.randomUUID(), startsAt: "", location: "" }])}>開催回を追加</button>}
     </fieldset> : <div className="grid gap-3 sm:grid-cols-2">
       {renderDatePicker && <div className="sm:col-span-2">{renderDatePicker(startsAt.slice(0,10),date=>
-        setStartsAt(date+"T"+(startsAt.slice(11)||"10:00")))}</div>}
+        {setStartsAt(date+"T"+(startsAt.slice(11)||"10:00"));if(endsAt)setEndsAt(date+"T"+endsAt.slice(11));},(date,start,end)=>{
+          setStartsAt(date+"T"+start);setEndsAt(date+"T"+end);
+        })}</div>}
       <label className="grid gap-1">開催日時（日本時間）<input className={input} type="datetime-local" name="startsAt" required value={startsAt} onChange={e=>setStartsAt(e.target.value)} /></label>
+      <label className="grid gap-1">終了日時（日本時間）<input className={input} type="datetime-local" name="endsAt" value={endsAt} onChange={e=>setEndsAt(e.target.value)} /></label>
       <label className="grid gap-1">場所<input className={input} name="location" required maxLength={200} defaultValue={defaults?.location} /></label>
     </div>}
     </div>
