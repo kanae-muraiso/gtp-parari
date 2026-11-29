@@ -986,76 +986,84 @@ function LessonWeekCalendar({ title, times, limit, onChange, expanded = false }:
   onChange: (times: LessonTime[]) => void;
 }) {
   const [weekday, setWeekday] = useState(1);
-  const [drag, setDrag] = useState<{ start: number; end: number } | null>(null);
-  const [anchor, setAnchor] = useState<number | null>(null);
+  const [drag, setDrag] = useState<{ day: number; start: number; end: number } | null>(null);
+  const [anchor, setAnchor] = useState<{ day: number; point: number } | null>(null);
   const week = [1, 2, 3, 4, 5, 6, 0];
   const clock = (point: number) => String(Math.floor(point / 2)).padStart(2, "0") + (point % 2 ? ":30" : ":00");
   function pointAt(event: PointerEvent<HTMLDivElement>) {
     const bounds = event.currentTarget.getBoundingClientRect();
-    return Math.min(48, Math.max(0, Math.round((event.clientX - bounds.left) / bounds.width * 48)));
+    return Math.min(48, Math.max(0, Math.round((event.clientY - bounds.top) / bounds.height * 48)));
   }
-  function addRange(first: number, last: number) {
+  function addRange(day: number, first: number, last: number) {
     if (first === last || times.length >= limit) return;
     const start = clock(Math.min(first, last));
     const end = clock(Math.max(first, last));
-    if (times.some(time => time.weekday === weekday && time.start === start && time.end === end)) return;
-    onChange([...times, { id: crypto.randomUUID(), weekday, start, end }]);
+    if (times.some(time => time.weekday === day && time.start === start && time.end === end)) return;
+    onChange([...times, { id: crypto.randomUUID(), weekday: day, start, end }]);
   }
-  const range = drag ?? (anchor !== null ? { start: anchor, end: anchor } : null);
+  const range = drag ?? (anchor !== null ? { day: anchor.day, start: anchor.point, end: anchor.point } : null);
   const percent = (time: string) => {
     const [hours, minutes] = time.split(":").map(Number);
     return (hours * 60 + minutes) / 1440 * 100;
   };
   const current = times.filter(time => time.weekday === weekday);
   const calendar = <div className="mt-3 grid gap-3">
-      <div className="grid grid-cols-7 gap-1" aria-label={title+"の曜日"}>
-        {week.map(day => <button key={day} type="button" aria-pressed={weekday===day}
-          className={weekday===day?primary+" px-0":button+" px-0"} onClick={() => { setWeekday(day); setAnchor(null); setDrag(null); }}>
-          {lessonDays[day]}<span className="block text-xs">{times.filter(time => time.weekday===day).length}件</span>
-        </button>)}
-      </div>
-      <p className="text-sm font-medium">{lessonDays[weekday]}曜日 · 日本時間</p>
-      <p className="text-sm text-neutral-600">開始から終了までドラッグするか、開始・終了を順に押してください。</p>
-      <div className="rounded-lg border border-sky-200 bg-white p-3">
-        <div className="flex justify-between text-xs tabular-nums" aria-hidden="true">
-          {["0時", "4時", "8時", "12時", "16時", "20時", "24時"].map(label => <span key={label}>{label}</span>)}
-        </div>
-        <div className="relative my-2 h-12 touch-none select-none rounded bg-sky-50"
-          aria-hidden="true"
-          style={{ backgroundImage: "linear-gradient(to right, #bae6fd 1px, transparent 1px)", backgroundSize: "calc(100% / 48) 100%" }}
-          onPointerDown={event => {
-            if (!event.isPrimary || event.button !== 0 || times.length >= limit) return;
-            const point = pointAt(event);
-            event.currentTarget.setPointerCapture(event.pointerId);
-            setDrag({ start: point, end: point });
-          }}
-          onPointerMove={event => {
-            if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
-            const end = pointAt(event);
-            setDrag(currentDrag => currentDrag ? { ...currentDrag, end } : null);
-          }}
-          onPointerUp={event => {
-            if (!event.currentTarget.hasPointerCapture(event.pointerId) || !drag) return;
-            const end = pointAt(event);
-            if (end !== drag.start || anchor !== null) {
-              addRange(end !== drag.start ? drag.start : anchor ?? drag.start, end);
-              setAnchor(null);
-            } else setAnchor(end);
-            setDrag(null);
-          }}
-          onLostPointerCapture={() => setDrag(null)}>
-          {current.filter(time => time.start && time.end && time.start < time.end).map(time =>
-            <span key={time.id} className="pointer-events-none absolute inset-y-2 rounded bg-sky-300"
-              style={{ left: percent(time.start)+"%", width: (percent(time.end)-percent(time.start))+"%" }}/>)}
-          {range && <span className="pointer-events-none absolute inset-y-1 min-w-[2px] rounded bg-sky-700"
-            style={{ left: (Math.min(range.start, range.end)/48*100)+"%", width: (Math.abs(range.end-range.start)/48*100)+"%" }}/>}
+      <p className="text-sm text-neutral-600">各曜日の列を縦にドラッグするか、開始・終了を順に押してください。時刻は日本時間です。</p>
+      <div className="rounded-lg border border-sky-200 bg-white p-2 sm:p-3">
+        <div className="grid grid-cols-[2.5rem_repeat(7,minmax(0,1fr))]">
+          <div />
+          {week.map(day => <button key={day} type="button" aria-pressed={weekday===day}
+            className={weekday===day?primary+" px-0":button+" px-0"}
+            onClick={() => { setWeekday(day); setAnchor(null); }}>
+            {lessonDays[day]}
+          </button>)}
+          <div className="relative text-[11px] tabular-nums" aria-label="時刻">
+            {[0, 4, 8, 12, 16, 20, 24].map(hour => <span key={hour} className="absolute left-0"
+              style={{ top: hour/24*100+"%", transform: hour===24?"translateY(-100%)":undefined }}>{hour}:00</span>)}
+          </div>
+          {week.map(day => <div key={day}
+            className="relative h-[576px] touch-none select-none border-r border-sky-200 bg-sky-50"
+            aria-hidden="true"
+            style={{ backgroundImage: "linear-gradient(to bottom, #bae6fd 1px, transparent 1px)", backgroundSize: "100% 12px" }}
+            onPointerDown={event => {
+              if (!event.isPrimary || event.button !== 0 || times.length >= limit) return;
+              const point = pointAt(event);
+              event.currentTarget.setPointerCapture(event.pointerId);
+              setWeekday(day);
+              setDrag({ day, start: point, end: point });
+            }}
+            onPointerMove={event => {
+              if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+              const end = pointAt(event);
+              setDrag(currentDrag => currentDrag ? { ...currentDrag, end } : null);
+            }}
+            onPointerUp={event => {
+              if (!event.currentTarget.hasPointerCapture(event.pointerId) || drag?.day !== day) return;
+              const end = pointAt(event);
+              if (end !== drag.start) {
+                addRange(day, drag.start, end);
+                setAnchor(null);
+              } else if (anchor?.day === day) {
+                addRange(day, anchor.point, end);
+                setAnchor(null);
+              } else setAnchor({ day, point: end });
+              setDrag(null);
+            }}
+            onLostPointerCapture={() => setDrag(null)}>
+            {times.filter(time => time.weekday===day && time.start && time.end && time.start<time.end).map(time =>
+              <span key={time.id} className="pointer-events-none absolute inset-x-0.5 rounded bg-sky-300"
+                style={{ top: percent(time.start)+"%", height: (percent(time.end)-percent(time.start))+"%" }}/>)}
+            {range?.day===day && <span className="pointer-events-none absolute inset-x-0.5 min-h-[2px] rounded bg-sky-700"
+              style={{ top: (Math.min(range.start, range.end)/48*100)+"%", height: (Math.abs(range.end-range.start)/48*100)+"%" }}/>}
+          </div>)}
         </div>
         <p className="min-h-5 text-sm font-medium tabular-nums text-sky-900" aria-live="polite">
-          {range ? (range.start===range.end ? clock(range.start)+" 開始点" :
+          {range ? (range.start===range.end ? lessonDays[range.day]+"曜 "+clock(range.start)+" 開始点" :
             clock(Math.min(range.start, range.end))+"〜"+clock(Math.max(range.start, range.end))) :
             times.length>=limit ? "登録できる時間帯の上限に達しました。" : "30分刻み"}
         </p>
       </div>
+      <p className="text-sm font-medium">{lessonDays[weekday]}曜日の登録時間</p>
       {current.map(time => {
         const update = (patch: Partial<LessonTime>) =>
           onChange(times.map(item => item.id===time.id ? { ...item, ...patch } : item));
