@@ -1,0 +1,13 @@
+# Isolated migration control plane; keep application code under the repository's existing Supabase directory separate.
+project_id = "parari-migration-workspace"
+
+[db]
+major_version = 17
+
+[db.migrations]
+enabled = true
+schema_paths = []
+
+[db.seed]
+enabled = false
+sql_paths = []
