@@ -363,7 +363,7 @@ export async function POST(request: NextRequest) {
       if (!rules || !item) return fail("開催ルールを確認してください。");
       if (hasDuplicateClassDateRules(rules.rules)) return fail("同じ頻度が複数あります。");
       const { error } = await db.rpc("save_class_schedule_rules", {
-        p_owner: user.id, p_school: school.id, p_class: body.classId, p_rules: { ...rules, parentSlotId: item.schedule_rules?.parentSlotId },
+        p_owner: user.id, p_school: school.id, p_class: body.classId, p_rules: { ...rules, parentSlotId: item.schedule_rules?.parentSlotId, staffId: item.schedule_rules?.staffId },
       });
       if (error?.code === "P0001") return fail("予約が入っている開催日はルールから外せません。", 409);
       if (error) throw error;
