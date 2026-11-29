@@ -5,6 +5,7 @@ export type ClassDateRule =
 
 export type ClassScheduleRules = {
   parentSlotId?: string;
+  staffId?: string;
   rules: (ClassDateRule & { name?: string })[];
   overrides: { rule: ClassDateRule; location: string; fee: number }[];
 };
@@ -76,5 +77,7 @@ export function parseClassScheduleRules(value: unknown): ClassScheduleRules | nu
       !integer(value.fee, 0, 1000000)) return null;
     overrides.push({ rule, location: value.location.trim(), fee: value.fee });
   }
-  return { rules, overrides };
+  const staffId = (value as ClassScheduleRules).staffId;
+  if (staffId !== undefined && (typeof staffId !== "string" || !/^(owner|[a-f0-9-]{36})$/i.test(staffId))) return null;
+  return { rules, overrides, ...(staffId ? { staffId } : {}) };
 }
