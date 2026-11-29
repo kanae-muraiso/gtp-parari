@@ -412,15 +412,10 @@ export async function POST(request: NextRequest) {
     }
     if (body?.action === "saveContentProduct") {
       const id = clean(body.productId);
-      if(!user.isMonitor) {
-        const access=await classFeatureAccess(school.id,user.id);
-        if(access.plan!=="b") {
-          const existing=await db.from("school_class_products").select("id").eq("school_id",school.id);
-          if(existing.error)throw existing.error;
-          if(existing.data.length && !existing.data.some(item=>item.id===id))
-            return fail("CLASS Aではコースは1件までです。",403);
-        }
-      }
+      const existing=await db.from("school_class_products").select("id").eq("school_id",school.id);
+      if(existing.error)throw existing.error;
+      if(existing.data.length >= 30 && !existing.data.some(item=>item.id===id))
+        return fail("予約メニューは30件まで登録できます。既存メニューを整理してから追加してください。",409);
       const design = parseClassProduct(body.design, new Set(school.classes.filter(item => !item.product_id || item.product_id === id).map(item => item.id)), true);
       if (!classIdPattern.test(id) || !name || name.length > 120 || !design) return fail("商品名・開催枠・受講条件を確認してください。");
       const { error } = await db.rpc("save_school_content_product", { p_owner: user.id, p_school: school.id,
