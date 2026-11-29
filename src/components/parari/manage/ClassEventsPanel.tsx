@@ -22,7 +22,7 @@ const paymentLabels = { none: "無料", on_site: "当日払い", payment_link: "
 
 type Detail = { event: ClassEvent; entries: ClassEventEntry[]; eventPageId?: string | null };
 
-export default function ClassEventsPanel({ classes, roster, kind, labels=defaultServiceLabels, mode="all", initialCreate=false, initialEventId, initialSessionAt, onChanged, onBack, readOnly=false }: { classes: SchoolClass[]; roster: ClassRosterMember[]; kind: ClassEventKind; labels?:ServiceLabels; mode?:"all"|"design"|"recruit"|"operation"; initialCreate?:boolean; initialEventId?:string; initialSessionAt?:string; onChanged?:()=>void; onBack?:()=>void; readOnly?:boolean }) {
+export default function ClassEventsPanel({ classes, roster, kind, labels=defaultServiceLabels, mode="all", initialCreate=false, initialEventId, initialSessionAt, initialDate, onChanged, onBack, readOnly=false }: { classes: SchoolClass[]; roster: ClassRosterMember[]; kind: ClassEventKind; labels?:ServiceLabels; mode?:"all"|"design"|"recruit"|"operation"; initialCreate?:boolean; initialEventId?:string; initialSessionAt?:string; initialDate?:string; onChanged?:()=>void; onBack?:()=>void; readOnly?:boolean }) {
   const label = labels[kind];
   const [sessionAt, setSessionAt] = useState("");
   const [events, setEvents] = useState<ClassEvent[]>([]);
@@ -154,7 +154,7 @@ export default function ClassEventsPanel({ classes, roster, kind, labels=default
     </p>}
     {error && <p className="text-sm text-red-700" role="alert">{error}</p>}
     {notice && <p className="text-sm text-green-800" role="status">{notice}</p>}
-    {editing && canCreateEvents && (mode==="all"||mode==="design") ? <EventForm labels={labels} key={event?.id ?? "new"} kind={kind} event={event} classes={classes} busy={busy} onSave={values =>
+    {editing && canCreateEvents && (mode==="all"||mode==="design") ? <EventForm initialDate={initialDate} labels={labels} key={event?.id ?? "new"} kind={kind} event={event} classes={classes} busy={busy} onSave={values =>
       void change({ ...values, id: event?.id, kind, action: "save" }, "下書きを保存しました。")} /> : event && detail ? <>
       <article className="grid gap-2 rounded-xl border p-4" aria-label="参加者向けプレビュー">
         <p className="text-sm text-neutral-600">{statuses[event.status]} · {audiences[event.class_event.audience]}</p>
@@ -250,12 +250,12 @@ export default function ClassEventsPanel({ classes, roster, kind, labels=default
   </section>;
 }
 
-function EventForm({ kind, event, classes, busy, onSave,labels }: {
+function EventForm({ kind, event, classes, busy, onSave,labels,initialDate }: { initialDate?:string;
   kind: ClassEventKind; event?: ClassEvent; classes: SchoolClass[]; busy: boolean; onSave: (values: object) => void;labels:ServiceLabels;
 }) {
   const defaults = event?.class_event;
   const workshop = kind === "workshop";
-  const [rows, setRows] = useState(() => (defaults?.sessions ?? [{ startsAt: "", location: "" }])
+  const [rows, setRows] = useState(() => (defaults?.sessions ?? [{ startsAt: initialDate ? initialDate+"T10:00:00+09:00" : "", location: "" }])
     .map((row, index) => ({ ...row, key: String(index) })));
   const [audience, setAudience] = useState(defaults?.audience ?? "members");
   const [registration, setRegistration] = useState(defaults?.registration ?? true);
@@ -303,7 +303,7 @@ function EventForm({ kind, event, classes, busy, onSave,labels }: {
       {rows.length < maxWorkshopSessions && <button type="button" className={button}
         onClick={() => setRows(current => [...current, { key: crypto.randomUUID(), startsAt: "", location: "" }])}>開催回を追加</button>}
     </fieldset> : <div className="grid gap-3 sm:grid-cols-2">
-      <label className="grid gap-1">開催日時（日本時間）<input className={input} type="datetime-local" name="startsAt" required defaultValue={defaults && localDate(defaults.startsAt)} /></label>
+      <label className="grid gap-1">開催日時（日本時間）<input className={input} type="datetime-local" name="startsAt" required defaultValue={defaults ? localDate(defaults.startsAt) : initialDate ? initialDate+"T10:00" : undefined} /></label>
       <label className="grid gap-1">場所<input className={input} name="location" required maxLength={200} defaultValue={defaults?.location} /></label>
     </div>}
     </div>
