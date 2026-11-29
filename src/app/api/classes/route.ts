@@ -1,7 +1,6 @@
 import { classDateRuleKey, classDateRulesOverlap, hasDuplicateClassDateRules, matchesClassDateRule, parseClassScheduleRules, type ClassDateRule } from "@/lib/classRecurrence";
 import { classGuardianEnrollmentIds, classParticipantMembers } from "@/lib/classCalendarAccess";
 import { classBusinessId, canManageClassStudio } from "@/lib/classBusinessScope";
-import { classFeatureAccess } from "@/lib/classFeatureAccess";
 import { parseClassProduct, type NamedClassProduct } from "@/lib/classProduct";
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin as db } from "@/lib/billing/supabaseAdmin";
