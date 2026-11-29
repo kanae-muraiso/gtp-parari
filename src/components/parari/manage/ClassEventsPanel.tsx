@@ -250,7 +250,7 @@ export default function ClassEventsPanel({ classes, roster, kind, labels=default
   </section>;
 }
 
-type EventDatePicker = (date: string, select: (date: string) => void, selectTime: (date: string, start: string, end: string) => void) => ReactNode;
+type EventDatePicker = (date: string, select: (date: string) => void, selectTime?: (date: string, start: string, end: string) => void) => ReactNode;
 
 function EventForm({ kind, event, classes, busy, onSave,labels,initialDate,renderDatePicker }: { initialDate?:string; renderDatePicker?: EventDatePicker;
   kind: ClassEventKind; event?: ClassEvent; classes: SchoolClass[]; busy: boolean; onSave: (values: object) => void;labels:ServiceLabels;
@@ -258,7 +258,7 @@ function EventForm({ kind, event, classes, busy, onSave,labels,initialDate,rende
   const defaults = event?.class_event;
   const workshop = kind === "workshop";
   const [rows, setRows] = useState(() => (defaults?.sessions ?? [{ startsAt: initialDate ? initialDate+"T10:00:00+09:00" : "", location: "" }])
-    .map((row, index) => ({ ...row, key: String(index) })));
+    .map((row, index) => ({ ...row, startsAt: row.startsAt ? localDate(row.startsAt) : "", key: String(index) })));
   const [audience, setAudience] = useState(defaults?.audience ?? "members");
   const [registration, setRegistration] = useState(defaults?.registration ?? true);
   const [payment, setPayment] = useState(event?.payment_method ?? "none");
@@ -288,9 +288,15 @@ function EventForm({ kind, event, classes, busy, onSave,labels,initialDate,rende
           {rows.length > 1 && <button type="button" className={button} aria-label={`第${index + 1}回を削除`}
             onClick={() => setRows(current => current.filter(item => item.key !== row.key))}>削除</button>}
         </div>
+        {renderDatePicker && <details className="rounded-lg border border-neutral-200 p-3">
+          <summary className="cursor-pointer font-semibold">第{index + 1}回のカレンダーを開く</summary>
+          {renderDatePicker(row.startsAt.slice(0,10),date=>setRows(current=>current.map(item=>
+            item.key===row.key ? {...item,startsAt:date+"T"+(item.startsAt.slice(11)||"10:00")} : item)))}
+        </details>}
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="grid gap-1">日時<input className={input} type="datetime-local" name={"start-" + row.key}
-            required defaultValue={row.startsAt ? localDate(row.startsAt) : ""} /></label>
+            required value={row.startsAt} onChange={e=>setRows(current=>current.map(item=>
+              item.key===row.key ? {...item,startsAt:e.target.value} : item))} /></label>
           <label className="grid gap-1">場所<input className={input} name={"location-" + row.key} required maxLength={200} defaultValue={row.location} /></label>
         </div>
       </div>)}
