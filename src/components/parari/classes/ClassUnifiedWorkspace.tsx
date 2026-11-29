@@ -8,7 +8,7 @@ import { supabase } from "@/lib/supabaseClient";
 import { starterClassHomeSsot } from "@/lib/classHomePage";
 import { classCalendarToday, classCalendarDays, generateClassDays, shiftCalendarMonth } from "@/lib/classCalendar";
 import { classEventDate, type ClassEvent, type ClassEventKind } from "@/lib/classEvents";
-import type { ClassProduct, NamedClassProduct } from "@/lib/classProduct";
+import { defaultClassSlotSettings, type ClassProduct, type NamedClassProduct } from "@/lib/classProduct";
 import ClassProductPanel from "@/components/parari/manage/ClassProductPanel";
 import ClassSlotSettingsPanel from "@/components/parari/manage/ClassSlotSettingsPanel";
 import ClassCalendarPanel from "@/components/parari/manage/ClassCalendarPanel";
@@ -233,6 +233,11 @@ export default function ClassUnifiedWorkspace(){
   const activeProduct=selected?.kind==="course"?products.find(p=>p.id===selected.id):
     selected?.kind==="class"?products.find(p=>p.id===slots.find(s=>s.id===selected.id)?.product_id):null;
   const activeSlot=selected?.kind==="class"?slots.find(s=>s.id===selected.id):undefined;
+  const existingCourseDurations = new Set(slots.filter(slot=>slot.product_id===activeProduct?.id)
+    .map(slot=>slot.duration_minutes).filter((duration): duration is number=>typeof duration==="number"&&duration>=5&&duration<=480));
+  const [existingCourseDuration] = existingCourseDurations;
+  const newClassDefaults = activeProduct?.design.slotDefaults ?? (existingCourseDurations.size===1 ?
+    {...defaultClassSlotSettings,duration:existingCourseDuration} : defaultClassSlotSettings);
   const childSlots=activeSlot?slots.filter(s=>s.schedule_rules?.parentSlotId===activeSlot.id):[];
   const audienceProducts=management?.products??[];
   const chosenLabel=firstActive?"新しい"+serviceLabels.class:newSlot?serviceLabels.class+"の追加":
@@ -619,7 +624,7 @@ export default function ClassUnifiedWorkspace(){
         </>:newSlot&&activeProduct&&newSlot.productId===activeProduct.id?<>
           <p className="text-sm text-neutral-600">曜日・時刻・場所を設定して保存します。費用・定員はこのコースの設定を引き継ぎます。</p>
           <ClassSlotSettingsPanel renderTimetable={(select,duration,rowId)=>renderClassTimetable(select,duration,classWeeklyBlocks(slots.filter(slot=>slot.id!==rowId)))} key={newSlot.id} startId={newSlot.id} productId={newSlot.productId}
-            additionalSlots={[]} slotDefaults={activeProduct.design.slotDefaults}
+            additionalSlots={[]} slotDefaults={newClassDefaults}
             basicFee={activeProduct.design.walkInFee??activeProduct.design.monthlyFee}
             walkIn={activeProduct.design.walkInFee!=null} busy={busy}
             save={async rows=>{
