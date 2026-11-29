@@ -298,8 +298,8 @@ function EventForm({ kind, event, classes, busy, onSave,labels,initialDate,rende
         onClick={() => setRows(current => [...current, { key: crypto.randomUUID(), startsAt: "", location: "" }])}>開催回を追加</button>}
     </fieldset> : <div className="grid gap-3 sm:grid-cols-2">
       {renderDatePicker && <div className="sm:col-span-2">{renderDatePicker(startsAt.slice(0,10),date=>
-        {setStartsAt(date+"T"+(startsAt.slice(11)||"10:00"));if(endsAt)setEndsAt(date+"T"+endsAt.slice(11));},(date,start,end)=>{
-          setStartsAt(date+"T"+start);setEndsAt(date+"T"+end);
+        {setStartsAt(date+"T"+(startsAt.slice(11)||"10:00"));if(endsAt)setEndsAt(eventEndDate(date,endsAt.slice(11),endsAt.slice(0,10)>startsAt.slice(0,10)));},(date,start,end)=>{
+          setStartsAt(date+"T"+start);setEndsAt(eventEndDate(date,end));
         })}</div>}
       <label className="grid gap-1">開催日時（日本時間）<input className={input} type="datetime-local" name="startsAt" required value={startsAt} onChange={e=>setStartsAt(e.target.value)} /></label>
       <label className="grid gap-1">終了日時（日本時間）<input className={input} type="datetime-local" name="endsAt" value={endsAt} onChange={e=>setEndsAt(e.target.value)} /></label>
@@ -338,4 +338,11 @@ function EventForm({ kind, event, classes, busy, onSave,labels,initialDate,rende
     </p>
     <button className={primary} disabled={busy}>保存してプレビュー</button>
   </form>;
+}
+
+function eventEndDate(date: string, end: string, nextDay = false) {
+  if (end !== "24:00" && !nextDay) return date+"T"+end;
+  const day = new Date(date+"T00:00:00Z");
+  day.setUTCDate(day.getUTCDate()+1);
+  return day.toISOString().slice(0,10)+"T"+(end==="24:00" ? "00:00" : end);
 }
