@@ -161,7 +161,7 @@ export default function ClassProductPanel({ classes, initialProduct, initialClas
       </select></label>
       {product.makeup !== "none" && <label>振替期限<select className={field} value={product.makeupExpiry}
         onChange={event => patch("makeupExpiry", event.target.value as ClassProduct["makeupExpiry"])}>
-        <option value="same_month">欠席した月の末日</option><option value="next_month">欠席した月の翌月末</option>
+        <option value="same_month">欠席した月の末日</option><option value="next_month">欠席した月の翌月末</option><option value="second_month">欠席した月の翌々月末</option>
       </select></label>}
       </fieldset>}
       {selected.length > 0 && <details className="rounded-lg bg-neutral-50 p-4">
