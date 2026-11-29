@@ -488,7 +488,7 @@ export default function ClassUnifiedWorkspace(){
             <h3 className="text-lg font-bold text-sky-950">個人レッスン</h3>
             <button type="button" className={addButton} disabled={!details} onClick={()=>{resetDesign();setEditLessons(true);}}>＋作る</button>
           </div>}
-          {!hiddenCategories.includes("course")&&<div className="space-y-3 border-t border-sky-200 pt-3">
+          {(!hiddenCategories.includes("course")||products.length>0||slots.length>0)&&<div className="space-y-3 border-t border-sky-200 pt-3">
             <div className="flex items-center justify-between gap-2"><h3 className="text-lg font-bold text-sky-950">{serviceLabels.course==="コース"?"定期クラス":serviceLabels.course}</h3><button type="button" className={addButton} aria-label={serviceLabels.course+"を作る"} onClick={()=>{resetDesign();setNewCourse(true);}}>＋作る</button></div>
             {!products.length&&<p className="text-base text-neutral-600">{serviceLabels.course}はまだありません。</p>}
             {products.map(product=>{
@@ -524,7 +524,7 @@ export default function ClassUnifiedWorkspace(){
             setDetails(current=>current?{...current,draft:{...current.draft,wizard,revision:saved.revision}}:current);
           }}/>}
         {chooseCourse&&<section className={panel+" grid gap-2"}><h3 className="text-lg font-bold">どの{serviceLabels.course}に{serviceLabels.class}を追加しますか？</h3>{products.map(product=><button type="button" key={product.id} className={button+" text-left"} onClick={()=>addClassToCourse(product.id)}>{product.name} ›</button>)}</section>}
-        {newCourse&&<section><ClassProductPanel labels={serviceLabels} key={business+":new-course"} classes={slots} allowProductSelection={false} onSaved={id=>{setNewCourse(false);setSelected({kind:"course",id});setNotice("コースを保存しました。次に開催クラスを追加できます。");refresh();}}/></section>}
+        {newCourse&&<section><ClassProductPanel labels={serviceLabels} key={business+":new-course"} classes={slots} allowProductSelection={false} onSaved={id=>{backDesign();setNotice("コースを保存しました。構成図のコース名の横からクラスを追加できます。");refresh();}}/></section>}
         {preview&&eventDesign?.id&&flowTargets.find(t=>t.kind===eventDesign.kind&&t.id===eventDesign.id)&&<ClassServiceQualification key={eventDesign.id} schoolId={business} target={flowTargets.find(t=>t.kind===eventDesign.kind&&t.id===eventDesign.id)!} membership={model.membership}/>}
         {eventDesign&&<ClassEventsPanel key={business+":"+eventDesign.kind+":"+(eventDesign.id??"new")} labels={serviceLabels} kind={eventDesign.kind} classes={slots} roster={roster} mode="design" initialCreate={!eventDesign.id} initialEventId={eventDesign.id} onChanged={refresh} onBack={backDesign}/>}
       </>}
@@ -618,11 +618,12 @@ export default function ClassUnifiedWorkspace(){
             walkIn={activeProduct.design.walkInFee!=null} busy={busy}
             save={async rows=>{
               const saved=await saveSlotRows(rows);
-              if(saved){setSelected({kind:"class",id:newSlot.id});setNewSlot(null);}
+              if(saved){backDesign();setNotice("クラスを保存しました。");}
               return saved;
             }}/>
 
         </>:activeProduct&&selected?.kind==="course"?<>
+          <div className="flex justify-end"><button type="button" className={addButton} onClick={()=>addClassToCourse(activeProduct.id)}>＋ {serviceLabels.class}追加</button></div>
           {preview&&flowTargets.find(t=>t.kind==="course"&&t.id===activeProduct.id)&&<ClassServiceQualification key={activeProduct.id} schoolId={business} target={flowTargets.find(t=>t.kind==="course"&&t.id===activeProduct.id)!} membership={model.membership}/>}
           <ClassProductPanel labels={serviceLabels} key={selected.id+":"+editorKey} classes={slots} initialProduct={activeProduct.id}
             allowProductSelection={false} onSaved={()=>{setNotice("コースを保存しました。");refresh();}}/>
