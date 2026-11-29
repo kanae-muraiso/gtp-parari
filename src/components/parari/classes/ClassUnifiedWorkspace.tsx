@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type PointerEvent, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type PointerEvent, type FormEvent } from "react";
 import Link from "next/link";
 import { classRequest } from "@/lib/classRequests";
 import { classSchedule, type ClassManagement, type SchoolClass } from "@/lib/classes";
@@ -767,7 +767,9 @@ type LessonPrice = [minutes: number, yen: number];
 type LessonMenu = { id: string; name: string; description: string; prices: LessonPrice[]; times: LessonTime[] };
 type LessonTime = { id: string; weekday: number; start: string; end: string };
 type LessonStaff = { id: string; name: string; email: string; role?: string; menuIds: string[]; times: LessonTime[]; daysOff: string[] };
-type LessonDesign = { menus: LessonMenu[]; staff: LessonStaff[] };
+type LessonHours = { start: number; end: number };
+const defaultLessonHours: LessonHours = { start: 20, end: 44 };
+type LessonDesign = { menus: LessonMenu[]; staff: LessonStaff[]; hours?: LessonHours };
 const lessonOwnerId = "owner";
 const lessonDurations = Array.from({ length: 16 }, (_, index) => (index + 1) * 30);
 const lessonDays = ["日", "月", "火", "水", "木", "金", "土"];
@@ -780,7 +782,7 @@ function readLessonDesign(raw: unknown): LessonDesign {
         const menus = saved.menus.map((menu: LessonMenu & { duration?: number; fee?: number }): LessonMenu => ({
           id: menu.id, name: menu.name, description: menu.description ?? "", times: menu.times ?? [], prices: menu.prices ?? [[menu.duration ?? 60, menu.fee ?? 0]],
         }));
-        if (Array.isArray(saved.staff) && saved.staff.length) return { menus, staff: saved.staff.map((person: LessonStaff) => ({ ...person, email: person.email ?? "" })) };
+        if (Array.isArray(saved.staff) && saved.staff.length) return { menus, hours: saved.hours, staff: saved.staff.map((person: LessonStaff) => ({ ...person, email: person.email ?? "" })) };
         return { menus, staff: [{
           id: lessonOwnerId, name: "オーナー", email: "", menuIds: menus.map((menu: LessonMenu) => menu.id),
           times: Array.isArray(saved.times) ? saved.times : [], daysOff: [],
@@ -847,6 +849,7 @@ function PersonalLessonDesign({ initial, save }: {
     setError("");
     try {
       await save({
+        hours: draft.hours,
         menus: draft.menus.map(menu => ({ ...menu, name: menu.name.trim() })),
         staff: draft.staff.map(person => ({
           ...person, name: person.name.trim(), email: person.email.trim().toLowerCase(), menuIds: solo ? draft.menus.map(menu => menu.id) : person.menuIds,
@@ -859,6 +862,11 @@ function PersonalLessonDesign({ initial, save }: {
       setBusy(false);
     }
   }}>
+    <fieldset className="mb-4 flex flex-wrap gap-3" disabled={busy}>
+      <legend className="mb-2 text-sm font-semibold">カレンダーの初期表示時間</legend>
+      <LessonDisplayHours hours={draft.hours ?? defaultLessonHours}
+        onChange={hours => change({ ...draft, hours })}/>
+    </fieldset>
     <nav className="mb-4 flex flex-wrap gap-2" aria-label="個人レッスンの設計手順">
       <button className={step==="staff"?primary:button} type="button" disabled={busy} onClick={()=>setStep("staff")}>スタッフ登録</button>
       <button className={step==="menus"?primary:button} type="button" disabled={busy||draft.staff.some(person=>!person.name.trim())} onClick={()=>setStep("menus")}>メニュー設計</button>
@@ -874,7 +882,7 @@ function PersonalLessonDesign({ initial, save }: {
             onChange={e => update({ name: e.target.value })}/></label>
           <label>内容<textarea className={field} rows={3} maxLength={1000} value={menu.description}
             onChange={e => update({ description: e.target.value })}/></label>
-          <LessonWeekCalendar title="サービス可能時間" times={menu.times} limit={40}
+          <LessonWeekCalendar hours={draft.hours ?? defaultLessonHours} title="サービス可能時間" times={menu.times} limit={40}
             onChange={times => update({ times })}/>
           <p className="text-sm text-neutral-600">時間帯を設定すると、担当スタッフの空き時間と重なる時間が提供候補になります。空欄ならスタッフの空き時間を使います。</p>
           {menu.prices.map(([duration, fee], index) => {
@@ -948,7 +956,7 @@ function PersonalLessonDesign({ initial, save }: {
           {person.name.trim() || "スタッフ " + (index + 1)}
         </button>)}
       </div>
-      <LessonWeekCalendar key={staff.id} expanded title="毎週のシフト" times={staff.times}
+      <LessonWeekCalendar hours={draft.hours ?? defaultLessonHours} key={staff.id} expanded title="毎週のシフト" times={staff.times}
         limit={40-timeCount+staff.times.length} onChange={times => updateStaff({ times })}/>
       <fieldset className="grid gap-2">
         <legend className="font-semibold">担当メニュー</legend>
@@ -978,9 +986,26 @@ function PersonalLessonDesign({ initial, save }: {
   </form>;
 }
 
-function LessonWeekCalendar({ title, times, limit, onChange, expanded = false }: {
+function lessonClock(point: number) {
+  return String(Math.floor(point / 2)).padStart(2, "0") + (point % 2 ? ":30" : ":00");
+}
+
+function LessonDisplayHours({ hours, onChange }: { hours: LessonHours; onChange: (hours: LessonHours) => void }) {
+  return <>
+    <label>開始<select className={field} value={hours.start} onChange={e => onChange({ ...hours, start: Number(e.target.value) })}>
+      {Array.from({ length: hours.end }, (_, point) => <option key={point} value={point}>{lessonClock(point)}</option>)}
+    </select></label>
+    <label>終了<select className={field} value={hours.end} onChange={e => onChange({ ...hours, end: Number(e.target.value) })}>
+      {Array.from({ length: 48 - hours.start }, (_, index) => hours.start + index + 1)
+        .map(point => <option key={point} value={point}>{lessonClock(point)}</option>)}
+    </select></label>
+  </>;
+}
+
+function LessonWeekCalendar({ title, times, limit, onChange, hours, expanded = false }: {
   title: string;
   expanded?: boolean;
+  hours: LessonHours;
   times: LessonTime[];
   limit: number;
   onChange: (times: LessonTime[]) => void;
@@ -989,7 +1014,11 @@ function LessonWeekCalendar({ title, times, limit, onChange, expanded = false }:
   const [drag, setDrag] = useState<{ day: number; start: number; end: number } | null>(null);
   const [anchor, setAnchor] = useState<{ day: number; point: number } | null>(null);
   const week = [1, 2, 3, 4, 5, 6, 0];
-  const clock = (point: number) => String(Math.floor(point / 2)).padStart(2, "0") + (point % 2 ? ":30" : ":00");
+  const clock = lessonClock;
+  const viewport = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (viewport.current) viewport.current.scrollTop = hours.start * 12;
+  }, [hours.start, hours.end]);
   function pointAt(event: PointerEvent<HTMLDivElement>) {
     const bounds = event.currentTarget.getBoundingClientRect();
     return Math.min(48, Math.max(0, Math.round((event.clientY - bounds.top) / bounds.height * 48)));
@@ -1008,7 +1037,7 @@ function LessonWeekCalendar({ title, times, limit, onChange, expanded = false }:
   };
   const current = times.filter(time => time.weekday === weekday);
   const calendar = <div className="mt-3 grid gap-3">
-      <p className="text-sm text-neutral-600">各曜日の列を縦にドラッグするか、開始・終了を順に押してください。時刻は日本時間です。</p>
+      <p className="text-sm text-neutral-600">各曜日の列で縦にドラッグして時間帯を追加できます。スマホでは左側の時刻欄をスワイプすると、前後の時間を表示できます。</p>
       <div className="rounded-lg border border-sky-200 bg-white p-2 sm:p-3">
         <div className="grid grid-cols-[2.5rem_repeat(7,minmax(0,1fr))]">
           <div />
@@ -1017,8 +1046,13 @@ function LessonWeekCalendar({ title, times, limit, onChange, expanded = false }:
             onClick={() => { setWeekday(day); setAnchor(null); }}>
             {lessonDays[day]}
           </button>)}
-          <div className="relative text-[11px] tabular-nums" aria-label="時刻">
-            {[0, 4, 8, 12, 16, 20, 24].map(hour => <span key={hour} className="absolute left-0"
+        </div>
+        <div ref={viewport} tabIndex={0} aria-label={title+"の時間表示"}
+          className="overflow-y-auto"
+          style={{ height: (hours.end - hours.start) * 12 }}>
+        <div className="grid grid-cols-[2.5rem_repeat(7,minmax(0,1fr))]">
+          <div className="relative touch-pan-y text-[11px] tabular-nums" aria-label="時刻">
+            {Array.from({length:25},(_,hour)=>hour).map(hour => <span key={hour} className="absolute left-0"
               style={{ top: hour/24*100+"%", transform: hour===24?"translateY(-100%)":undefined }}>{hour}:00</span>)}
           </div>
           {week.map(day => <div key={day}
@@ -1057,6 +1091,7 @@ function LessonWeekCalendar({ title, times, limit, onChange, expanded = false }:
               style={{ top: (Math.min(range.start, range.end)/48*100)+"%", height: (Math.abs(range.end-range.start)/48*100)+"%" }}/>}
           </div>)}
         </div>
+        </div>
         <p className="min-h-5 text-sm font-medium tabular-nums text-sky-900" aria-live="polite">
           {range ? (range.start===range.end ? lessonDays[range.day]+"曜 "+clock(range.start)+" 開始点" :
             clock(Math.min(range.start, range.end))+"〜"+clock(Math.max(range.start, range.end))) :
@@ -1084,7 +1119,9 @@ function LessonWeekCalendar({ title, times, limit, onChange, expanded = false }:
       </button>
     </div>;
   if (expanded) return <section aria-label={title}>{calendar}</section>;
-  return <details className="rounded-lg border border-sky-200 p-3">
+  return <details className="rounded-lg border border-sky-200 p-3" onToggle={event => {
+    if (event.currentTarget.open && viewport.current) viewport.current.scrollTop = hours.start * 12;
+  }}>
     <summary className="cursor-pointer font-semibold">{title}（{times.length}件）</summary>
     {calendar}
   </details>;
