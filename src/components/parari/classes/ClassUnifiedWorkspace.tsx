@@ -1313,6 +1313,7 @@ function ClassDesignMonth({ classes, events, canCreate, onCreate, onOpenEvent, o
       availableStaffTimes(person,date,dayOfWeek).map(time=>({...time,name:person.name})));
   };
   const availability = availabilityOn(day);
+  const originalShift = exceptionStaff?.times.filter(time=>time.weekday===weekday) ?? [];
   const occupied = selected.map(entry=>({id:entry.key,weekday,start:entry.time,end:entry.end??entry.time,kind:entry.kind}));
   return <details open={onSelectDate ? true : undefined} className="rounded-lg border border-sky-200 bg-white p-3">
     <summary className="cursor-pointer font-semibold">{exceptionStaff?"勤務できない日を選ぶ":onSelectDate?"カレンダーで開催日を選ぶ":"月間カレンダー"}</summary>
@@ -1330,7 +1331,7 @@ function ClassDesignMonth({ classes, events, canCreate, onCreate, onOpenEvent, o
         className={"min-h-11 min-w-0 rounded border p-1 text-left "+(date===day?"border-sky-700 bg-sky-50":"border-neutral-200")}
         onClick={()=>{setDay(date);onSelectDate?.(date);}}>
         <span>{Number(date.slice(-2))}</span>
-        {exceptionStaff&&(exceptionStaff.daysOff.includes(date)||exceptionStaff.unavailable?.some(item=>item.date===date))&&<span className="block text-xs text-neutral-700">{exceptionStaff.daysOff.includes(date)?"終日休み":"勤務不可"}</span>}
+        {exceptionStaff&&(exceptionStaff.daysOff.includes(date)||exceptionStaff.unavailable?.some(item=>item.date===date))&&<span className="block rounded bg-neutral-100 px-1 text-xs text-neutral-700">{exceptionStaff.daysOff.includes(date)?"終日休み":"勤務不可"}</span>}
         {scheduleKinds.filter(kind=>kind==="lesson" ? availabilityOn(date).length>0 : entries.get(date)?.some(item=>item.kind===kind)).map(kind=>
           <span key={kind} aria-hidden="true" className={"mt-0.5 block h-1.5 rounded "+scheduleColors[kind].block}/>)}
       </button>)}
@@ -1340,9 +1341,13 @@ function ClassDesignMonth({ classes, events, canCreate, onCreate, onOpenEvent, o
       {selected.length===0&&<p className="text-sm text-neutral-600">予定はありません。</p>}
       {selected.map(entry=>entry.open?<button key={entry.key} type="button" className={button+" text-left "+scheduleColors[entry.kind].card}
         onClick={entry.open}>{entry.time}{entry.end?"〜"+entry.end:" 開始"} {entry.title}</button>:<p key={entry.key} className={"rounded p-2 "+scheduleColors[entry.kind].card}>{entry.time}{entry.end?"〜"+entry.end:" 開始"} {entry.title}</p>)}
+      {exceptionStaff&&originalShift.length>0&&<section className="rounded bg-neutral-100 p-2">
+        <strong>元のシフト</strong>
+        {originalShift.map(time=><p key={time.id}>{time.start}〜{time.end}</p>)}
+      </section>}
       {availability.length>0&&<section className={"rounded p-2 "+scheduleColors.lesson.card}><strong>個人レッスンの受付可能時間</strong>
         {availability.map(time=><p key={time.id}>{time.start}〜{time.end} {time.name}</p>)}</section>}
-      {(selectedDate||!onSelectDate)&&<ClassDayTimeline key={day} occupied={occupied} availability={availability}
+      {(selectedDate||!onSelectDate)&&<ClassDayTimeline key={day} occupied={occupied} availability={availability} originalShift={originalShift}
         startOnly={selectStartOnly} selectionKind={selectionKind} exceptionMode={Boolean(exceptionStaff)} exceptions={(exceptionStaff?.unavailable??[]).filter(item=>item.date===day).map((item,index)=>({...item,id:String(index),weekday}))} selectedRange={selectedDate===day&&startTime&&duration ? {start:startTime,end:calendarEnd(startTime,duration)} : undefined} onSelect={onSelectTime ? (start,end)=>onSelectTime(day,start,end) : undefined}/>}
       {onCreate&&<div className="flex flex-wrap gap-2">
         <button type="button" className={addButton} disabled={!canCreate} onClick={()=>onCreate("workshop",day)}>＋短期講習会を作る</button>
@@ -1358,13 +1363,14 @@ function calendarEnd(start: string, duration: number) {
   return String(Math.floor(end/60)).padStart(2,"0")+":"+String(end%60).padStart(2,"0");
 }
 
-function ClassDayTimeline({ occupied, availability, startOnly, onSelect, selectedRange, exceptionMode = false, exceptions = [], selectionKind = "event" }: {
+function ClassDayTimeline({ occupied, availability, startOnly, onSelect, selectedRange, exceptionMode = false, exceptions = [], originalShift = [], selectionKind = "event" }: {
   occupied: (LessonTime & {kind: ClassEventKind | "class"})[];
   selectionKind?: ClassEventKind;
   availability: LessonTime[];
   selectedRange?: {start:string;end:string};
   exceptionMode?: boolean;
   exceptions?: LessonTime[];
+  originalShift?: LessonTime[];
   startOnly: boolean;
   onSelect?: (start: string, end: string) => void;
 }) {
@@ -1394,14 +1400,19 @@ function ClassDayTimeline({ occupied, availability, startOnly, onSelect, selecte
         <div className="relative h-6 text-xs tabular-nums">
           {Array.from({length:24},(_,hour)=><span key={hour} className="absolute" style={{left:hour*48}}>{hour}:00</span>)}
         </div>
+        {exceptionMode&&originalShift.length>0&&<div className="relative mt-1 h-8 bg-neutral-50" style={grid} aria-label="元のシフトと受付可能時間">
+          {blocks(originalShift,"bg-neutral-200")}
+          {blocks(availability,scheduleColors.lesson.block)}
+        </div>}
         {scheduleKinds.map(kind=>{
+          if(kind==="lesson"&&exceptionMode)return null;
           const times = kind==="lesson" ? availability : occupied.filter(time=>time.kind===kind);
           return times.length>0&&<div key={kind} className={"relative mt-1 h-8 "+scheduleColors[kind].card}
             style={grid} aria-label={kind==="lesson" ? "個人レッスンの受付可能時間" : scheduleColors[kind].label}>
             {blocks(times,scheduleColors[kind].block)}
           </div>;
         })}
-        {exceptions.length>0&&<div className="relative mt-1 h-8 bg-neutral-100" style={grid} aria-label="勤務不可時間">{blocks(exceptions,"bg-neutral-500")}</div>}
+        {exceptions.length>0&&<div className="relative mt-1 h-8 bg-neutral-100" style={grid} aria-label="勤務不可時間">{blocks(exceptions,"bg-neutral-200")}</div>}
         {onSelect&&<div className={"relative mt-1 h-11 bg-sky-50 "+(startOnly?"touch-pan-x":"touch-none select-none")} style={grid}
           aria-hidden="true" onPointerDown={event=>{
             if(!event.isPrimary||event.button!==0)return;
@@ -1428,7 +1439,7 @@ function ClassDayTimeline({ occupied, availability, startOnly, onSelect, selecte
         </div>}
       </div>
     </div>
-    <div className="mt-2"><ScheduleLegend/></div>
+    {exceptionMode ? <p className="mt-2 text-xs text-neutral-600">薄いグレー：勤務不可になった時間 ／ 緑：受付可能時間</p> : <div className="mt-2"><ScheduleLegend/></div>}
   </section>;
 }
 
