@@ -621,7 +621,7 @@ export default function ClassUnifiedWorkspace(){
           </div>
         </>:newSlot&&activeProduct&&newSlot.productId===activeProduct.id?<>
           <p className="text-sm text-neutral-600">曜日・時刻・場所を設定して保存します。費用・定員はこのコースの設定を引き継ぎます。</p>
-          <ClassSlotSettingsPanel key={newSlot.id} startId={newSlot.id} productId={newSlot.productId}
+          <ClassSlotSettingsPanel renderTimetable={renderClassTimetable} key={newSlot.id} startId={newSlot.id} productId={newSlot.productId}
             additionalSlots={[]} slotDefaults={activeProduct.design.slotDefaults}
             basicFee={activeProduct.design.walkInFee??activeProduct.design.monthlyFee}
             walkIn={activeProduct.design.walkInFee!=null} busy={busy}
@@ -639,7 +639,7 @@ export default function ClassUnifiedWorkspace(){
 
         </>:selected?.kind==="class"&&activeSlot&&activeProduct?<>
           <p className="text-sm text-neutral-600">{classSchedule(activeSlot)} · {activeSlot.location||"オンライン"}</p>
-          <ClassSlotSettingsPanel key={activeSlot.id+":"+editorKey} item={activeSlot} additionalSlots={childSlots} startId={activeSlot.id}
+          <ClassSlotSettingsPanel renderTimetable={renderClassTimetable} key={activeSlot.id+":"+editorKey} item={activeSlot} additionalSlots={childSlots} startId={activeSlot.id}
             productId={activeProduct.id} slotDefaults={activeProduct.design.slotDefaults}
             basicFee={activeProduct.design.monthlyFee} walkIn={activeProduct.design.walkInFee!=null} busy={busy}
             save={async rows=>saveSlotRows(rows)}/>
@@ -1012,9 +1012,19 @@ function LessonDisplayHours({ hours, onChange }: { hours: LessonHours; onChange:
   </>;
 }
 
-function LessonWeekCalendar({ title, times, limit, onChange, hours, expanded = false }: {
+function renderClassTimetable(select: (weekday: number, start: string, duration: number) => void) {
+  return <LessonWeekCalendar title="タイムテーブルで開催日時を選ぶ" times={[]} limit={1} hours={defaultLessonHours}
+    onChange={([time]) => {
+      const [startHour, startMinute] = time.start.split(":").map(Number);
+      const [endHour, endMinute] = time.end.split(":").map(Number);
+      select(time.weekday, time.start, (endHour-startHour)*60+endMinute-startMinute);
+    }} selectionOnly/>;
+}
+
+function LessonWeekCalendar({ title, times, limit, onChange, hours, expanded = false, selectionOnly = false }: {
   title: string;
   expanded?: boolean;
+  selectionOnly?: boolean;
   hours: LessonHours;
   times: LessonTime[];
   limit: number;
@@ -1108,6 +1118,7 @@ function LessonWeekCalendar({ title, times, limit, onChange, hours, expanded = f
             times.length>=limit ? "登録できる時間帯の上限に達しました。" : "30分刻み"}
         </p>
       </div>
+      {!selectionOnly && <>
       <p className="text-sm font-medium">{lessonDays[weekday]}曜日の登録時間</p>
       {current.map(time => {
         const update = (patch: Partial<LessonTime>) =>
@@ -1127,6 +1138,7 @@ function LessonWeekCalendar({ title, times, limit, onChange, hours, expanded = f
         onClick={() => onChange([...times, { id: crypto.randomUUID(), weekday, start: "09:00", end: "10:00" }])}>
         ＋ 時間帯を追加
       </button>
+      </>}
     </div>;
   if (expanded) return <section aria-label={title}>{calendar}</section>;
   return <details className="rounded-lg border border-sky-200 p-3" onToggle={event => {
