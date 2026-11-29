@@ -7,7 +7,7 @@ import Link from "next/link";
 import { starterClassEventPageSsot } from "@/lib/classEventPage";
 import ClassEventSchedule from "./ClassEventSchedule";
 import ClassEventEntrance from "./ClassEventEntrance";
-import { classEventDate, classEventLabels, classEventEntryAttendance, classEventEntryReady, classEventEntryMatches, type ClassEventEntryFilter, maxWorkshopSessions, type ClassEventKind, type ClassEvent, type ClassEventEntry } from "@/lib/classEvents";
+import { type ClassEventSession, classEventDate, classEventLabels, classEventEntryAttendance, classEventEntryReady, classEventEntryMatches, type ClassEventEntryFilter, maxWorkshopSessions, type ClassEventKind, type ClassEvent, type ClassEventEntry } from "@/lib/classEvents";
 import type { ClassRosterMember, SchoolClass } from "@/lib/classes";
 import {defaultServiceLabels,type ServiceLabels} from "@/lib/classServiceLabels";
 
@@ -257,7 +257,7 @@ function EventForm({ kind, event, classes, busy, onSave,labels,initialDate,staff
 }) {
   const defaults = event?.class_event;
   const workshop = kind === "workshop";
-  const [rows, setRows] = useState(() => (defaults?.sessions ?? [{ startsAt: initialDate ? initialDate+"T10:00:00+09:00" : "", location: "" }])
+  const [rows, setRows] = useState<Array<ClassEventSession & {key:string}>>(() => (defaults?.sessions ?? [{ startsAt: initialDate ? initialDate+"T10:00:00+09:00" : "", location: "" }])
     .map((row, index) => ({ ...row, startsAt: row.startsAt ? localDate(row.startsAt) : "", key: String(index) })));
   const [audience, setAudience] = useState(defaults?.audience ?? "members");
   const [registration, setRegistration] = useState(defaults?.registration ?? true);
@@ -297,15 +297,24 @@ function EventForm({ kind, event, classes, busy, onSave,labels,initialDate,staff
           <summary className="cursor-pointer font-semibold">第{index + 1}回のカレンダーを開く</summary>
           {renderDatePicker(row.startsAt.slice(0,10),date=>setRows(current=>current.map(item=>
             item.key===row.key ? {...item,startsAt:date+"T"+(item.startsAt.slice(11)||"10:00")} : item)),
-            (date,start)=>setRows(current=>current.map(item=>
-              item.key===row.key ? {...item,startsAt:date+"T"+start} : item)))}
+            (date,start,end)=>{
+              const minutes=(time:string)=>Number(time.slice(0,2))*60+Number(time.slice(3));
+              setRows(current=>current.map(item=>item.key===row.key ? {
+                ...item, startsAt:date+"T"+start, durationMinutes:minutes(end)-minutes(start),
+              } : item));
+            })}
         </details>}
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="grid gap-1">日時<input className={input} type="datetime-local" name={"start-" + row.key}
             required value={row.startsAt} onChange={e=>setRows(current=>current.map(item=>
               item.key===row.key ? {...item,startsAt:e.target.value} : item))} /></label>
           <label className="grid gap-1">所要時間（分）<input className={input} type="number" min={5} max={1440}
-            name={"duration-"+row.key} defaultValue={"durationMinutes" in row && typeof row.durationMinutes==="number" ? row.durationMinutes : undefined}/></label>
+            name={"duration-"+row.key} value={row.durationMinutes ?? ""} onChange={e=>{
+              const value=e.target.valueAsNumber;
+              setRows(current=>current.map(item=>item.key===row.key ? {
+                ...item,durationMinutes:Number.isNaN(value)?undefined:value,
+              } : item));
+            }}/></label>
           <label className="grid gap-1">場所<input className={input} name={"location-" + row.key} required maxLength={200} defaultValue={row.location} /></label>
         </div>
       </div>)}
