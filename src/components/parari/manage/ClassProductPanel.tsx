@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { classRequest } from "@/lib/classRequests";
 import { defaultClassSlotSettings, describeClassProduct, type ClassSlotDefaults, type ClassProduct, type NamedClassProduct } from "@/lib/classProduct";
 import { classParticipationFormat } from "@/lib/classBusinessFront";
-import type { SchoolClass } from "@/lib/classes";
+import { compareClassWeeklySchedule, type SchoolClass } from "@/lib/classes";
 import {defaultServiceLabels,type ServiceLabels} from "@/lib/classServiceLabels";
 
 const field = "block min-h-11 w-full rounded-lg border border-neutral-300 px-3 py-2 text-base";
@@ -54,7 +54,7 @@ export default function ClassProductPanel({ classes, initialProduct, initialClas
   function patchSlotDefaults(values: Partial<ClassSlotDefaults>) {
     patch("slotDefaults", { ...slotDefaults, ...values });
   }
-  const available = classes.filter(item => !item.product_id || item.product_id === productId);
+  const available = classes.filter(item => !item.product_id || item.product_id === productId).sort(compareClassWeeklySchedule);
   const selected = available.filter(item => product.classIds.includes(item.id));
   return <form className={panel} onSubmit={async event => {
     event.preventDefault();
@@ -122,7 +122,7 @@ export default function ClassProductPanel({ classes, initialProduct, initialClas
             onChange={event => {
               if (event.target.value !== "custom") patchSlotDefaults({ duration: Number(event.target.value) });
             }}>
-            {standardDurations.map(minutes => <option key={minutes} value={minutes}>{minutes < 60 ? minutes + "分" : (minutes / 60) + "時間" + (minutes % 60 ? "30分" : "")}</option>)}
+            {standardDurations.map(minutes => <option key={minutes} value={minutes}>{minutes < 60 ? minutes + "分" : Math.floor(minutes / 60) + "時間" + (minutes % 60 ? "30分" : "")}</option>)}
             <option value="custom">3時間より長い時間を設定</option>
           </select>
           {slotDefaults.duration > 180 || !standardDurations.includes(slotDefaults.duration) ? <input aria-label="3時間を超える所要時間（30分単位）"
