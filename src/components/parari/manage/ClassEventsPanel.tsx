@@ -291,7 +291,9 @@ function EventForm({ kind, event, classes, busy, onSave,labels,initialDate,rende
         {renderDatePicker && <details className="rounded-lg border border-neutral-200 p-3">
           <summary className="cursor-pointer font-semibold">第{index + 1}回のカレンダーを開く</summary>
           {renderDatePicker(row.startsAt.slice(0,10),date=>setRows(current=>current.map(item=>
-            item.key===row.key ? {...item,startsAt:date+"T"+(item.startsAt.slice(11)||"10:00")} : item)))}
+            item.key===row.key ? {...item,startsAt:date+"T"+(item.startsAt.slice(11)||"10:00")} : item)),
+            (date,start)=>setRows(current=>current.map(item=>
+              item.key===row.key ? {...item,startsAt:date+"T"+start} : item)))}
         </details>}
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="grid gap-1">日時<input className={input} type="datetime-local" name={"start-" + row.key}
