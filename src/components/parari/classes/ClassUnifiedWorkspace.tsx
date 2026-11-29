@@ -20,7 +20,6 @@ import ClassEventsPanel from "@/components/parari/manage/ClassEventsPanel";
 import ClassSalesPanel from "./ClassSalesPanel";
 import ClassOperationWorkspace from "./ClassOperationWorkspace";
 import ClassServiceLabelSettings from "./ClassServiceLabelSettings";
-import ClassBusinessModelSettings from "./ClassBusinessModelSettings";
 import ClassCourseRecruitmentPanel from "./ClassCourseRecruitmentPanel";
 import ClassRecruitmentFlowWorkspace,{ClassServiceQualification} from "./ClassRecruitmentFlowWorkspace";
 import type {FlowTarget,FlowStep,FlowDraft} from "@/lib/classRecruitmentFlowDesign";
@@ -65,7 +64,6 @@ export default function ClassUnifiedWorkspace(){
   const [businesses,setBusinesses]=useState<Business[]>([]);
   const [business,setBusiness]=useState("");
   const [model,setModel]=useState<ClassBusinessModel>(legacyBusinessModel);
-  const [showModel,setShowModel]=useState(false);
   const [settingsFocus,setSettingsFocus]=useState<"business"|"names"|"contract"|"payment"|null>(null);
   const [recruitService,setRecruitService]=useState<{kind:ServiceKind;id:string}|null>(null);
   const [legacyRecruit,setLegacyRecruit]=useState(false);
@@ -138,7 +136,7 @@ export default function ClassUnifiedWorkspace(){
   const refresh=useCallback(()=>setRefreshKey(k=>k+1),[]);
   function selectBusiness(id:string){
     window.history.replaceState(null,"",id?"/my/class-onboarding?business="+encodeURIComponent(id):"/my/class-onboarding");
-    setBusiness(id);setModel(legacyBusinessModel);setShowModel(false);setSettingsFocus(null);setRecruitService(null);setLegacyRecruit(false);setServiceLabels(defaultServiceLabels);setRoleLabels(defaultRoleLabels);setLabelsLoaded(false);setManagement(null);setDetails(null);setRecruitment(null);setProducts([]);setDesignEvents([]);setDesignWorkshops([]);setCanDesignEvents(false);setDesignError("");setLoading(Boolean(id));
+    setBusiness(id);setModel(legacyBusinessModel);setSettingsFocus(null);setRecruitService(null);setLegacyRecruit(false);setServiceLabels(defaultServiceLabels);setRoleLabels(defaultRoleLabels);setLabelsLoaded(false);setManagement(null);setDetails(null);setRecruitment(null);setProducts([]);setDesignEvents([]);setDesignWorkshops([]);setCanDesignEvents(false);setDesignError("");setLoading(Boolean(id));
     setEditLessons(false);setNewCourse(false);setChooseCourse(false);setEventDesign(null);setShowCreateBusiness(false);
     setSelected(id?{kind:"business",id}:null);
     setFirstActive(false);setNewSlot(null);setTab("home");setError("");setNotice("");
@@ -225,7 +223,7 @@ export default function ClassUnifiedWorkspace(){
       const id=crypto.randomUUID();
       await classRequest("",{action:"createBusiness",id,name:schoolName.trim(),businessType:businessKind});
       setBusinesses(old=>[...old,{id,name:schoolName.trim(),business_type:businessKind}]);
-      setShowCreateBusiness(false);selectBusiness(id);setTab("settings");setShowModel(true);
+      setShowCreateBusiness(false);selectBusiness(id);setTab("classes");
     }catch(cause){setError(cause instanceof Error?cause.message:"事業を作成できませんでした。");}
     finally{setBusy(false);}
   }
@@ -370,7 +368,7 @@ export default function ClassUnifiedWorkspace(){
     })
   ];
   function openFlowDesign(target:FlowTarget){
-    if(target.kind==="membership"){go("settings");setShowModel(true);return;}
+    if(target.kind==="membership"){go("services");return;}
     go("classes");
     if(target.kind==="course")pickDesign("course",target.id);
     else setEventDesign({kind:target.kind,id:target.id});
@@ -379,15 +377,6 @@ export default function ClassUnifiedWorkspace(){
     if(target.kind==="membership"){go("admission");setFlowFocus(step==="terms"?"agreement":step==="briefing"?"blueprint":"recruitment");return;}
     setRecruitService({kind:target.kind,id:target.id});setLegacyRecruit(true);
   }
-  async function applyModel(next:ClassBusinessModel){
-    if(!business||busy)return;
-    if(preview){try{sessionStorage.setItem("class-model:"+business,JSON.stringify(next));}catch{}setModel(next);setShowModel(false);setNotice("このブラウザに事業の設計案を反映しました。本番データは変更していません。");return true;}
-    if(!details)return;
-    setBusy(true);setError("");
-    try{await classRequest("/onboarding?school="+business,{action:"saveWizard",revision:details.draft.revision,wizard:{...details.draft.wizard,businessModel:JSON.stringify(next)}});setModel(next);setShowModel(false);setNotice("事業の設計案を保存しました。");refresh();return true;}
-    catch(e){setError(e instanceof Error?e.message:"設計案を保存できませんでした。");}finally{setBusy(false);}
-  }
-
   async function saveMembershipChoice(enabled:boolean){
     const next={...model,membership:enabled};
     if(preview){
@@ -419,7 +408,6 @@ export default function ClassUnifiedWorkspace(){
     if(next==="improve")next="homepage";
     resetDesign();setShowCreateBusiness(false);setRecruitService(null);setLegacyRecruit(false);setSettingsFocus(null);
     if(next==="classes")setSelected({kind:"business",id:business});
-    if(next==="settings")setShowModel(false);
     setTab(next);
     window.scrollTo(0,0);
   }
@@ -489,10 +477,9 @@ export default function ClassUnifiedWorkspace(){
           <h2 className="text-lg font-bold">事業設定</h2>
           <div className="grid grid-cols-2 gap-2">{settingEntries.map(([id,title])=><button key={id} type="button" className="flex min-h-12 items-center justify-between gap-1 rounded-lg border border-neutral-200 px-3 py-2 text-left text-base font-medium" onClick={()=>{go("settings");setSettingsFocus(id);}}><span>{title}</span><span aria-hidden="true">›</span></button>)}</div>
         </section><section className="space-y-4 rounded-2xl border border-sky-100 bg-sky-50/70 p-4 sm:p-5" aria-label="事業の構成図">
-          <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-xl font-bold text-sky-950">事業構成図</h2><button type="button" className={addButton} onClick={()=>{go("settings");setShowModel(true);}}>構成を変更</button></div>
-          <p className="text-sm text-neutral-600">中心：{serviceLabels[model.primary]}</p>
+          <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-xl font-bold text-sky-950">事業構成図</h2></div>
           <fieldset className="flex flex-wrap gap-x-5 gap-y-2" disabled={busy||!details}>
-            <legend className="mb-2 text-sm font-semibold">設計に表示するカテゴリー</legend>
+            <legend className="mb-2 text-sm font-semibold">提供するサービス</legend>
             {categoryLabels.map(([kind,label])=><label key={kind} className="inline-flex items-center gap-2">
               <input type="checkbox" checked={!hiddenCategories.includes(kind)} onChange={()=>void toggleCategory(kind)}/> {label}
             </label>)}
@@ -731,8 +718,8 @@ export default function ClassUnifiedWorkspace(){
       </section>}
 
       {school&&tab==="settings"&&<>
-        <div className="flex flex-wrap items-center gap-3"><button type="button" className={button} onClick={()=>go("classes")}>‹ 設計に戻る</button><h2 className="flex-1 text-xl font-bold">{showModel?"事業構成の変更":settingEntries.find(([id])=>id===settingsFocus)?.[1]??"事業設定"}</h2></div>
-        {showModel?<ClassBusinessModelSettings key={business} model={model} labels={serviceLabels} onApply={next=>{void applyModel(next).then(saved=>{if(saved)go("classes");});}} preview={preview} busy={busy}/>:settingsFocus==="business"?<section className={panel}>
+        <div className="flex flex-wrap items-center gap-3"><button type="button" className={button} onClick={()=>go("classes")}>‹ 設計に戻る</button><h2 className="flex-1 text-xl font-bold">{settingEntries.find(([id])=>id===settingsFocus)?.[1]??"事業設定"}</h2></div>
+        {settingsFocus==="business"?<section className={panel}>
           <form onSubmit={e=>void renameBusiness(e)} className="grid max-w-lg gap-3"><label className="grid gap-1 text-base font-medium">事業名<input className={field} required maxLength={120} value={editingBusinessName} onChange={e=>setEditingBusinessName(e.target.value)}/></label><button className={primary+" w-fit"} disabled={busy||!editingBusinessName.trim()||editingBusinessName.trim()===school.name}>保存</button></form>
           <button type="button" disabled={busy} onClick={()=>void archiveBusiness(school.id,school.name)}
             className={button+" mt-5 border-red-200 text-red-800"}>事業を削除</button>
