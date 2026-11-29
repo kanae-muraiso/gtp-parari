@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { classCalendarToday } from "@/lib/classCalendar";
 import { hasDuplicateClassDateRules, matchesClassDateRule, type ClassDateRule, type ClassScheduleRules } from "@/lib/classRecurrence";
 import { defaultClassSlotSettings, type ClassSlotDefaults } from "@/lib/classProduct";
@@ -55,7 +55,8 @@ function newRow(id: string, productId: string | undefined, defaults: ClassSlotDe
     rules: { rules: [originalRule("weekly", today)], overrides: [] } };
 }
 
-export default function ClassSlotSettingsPanel({ item, additionalSlots, startId, productId, slotDefaults, basicFee, walkIn, busy, save, onDraftChange, onSaveError }: {
+export default function ClassSlotSettingsPanel({ item, additionalSlots, startId, productId, slotDefaults, basicFee, walkIn, busy, save, onDraftChange, onSaveError, renderTimetable }: {
+  renderTimetable?: (select: (weekday: number, start: string, duration: number) => void) => ReactNode;
   onDraftChange?: () => void;
   onSaveError?: () => void;
   item?: SchoolClass;
@@ -133,6 +134,21 @@ export default function ClassSlotSettingsPanel({ item, additionalSlots, startId,
           (row.delivery !== "online" && row.location !== standard.location) ||
           row.feeOverride !== "" || row.rules.overrides.length > 0;
         return <div key={row.id} className="grid min-w-0 gap-3 border-t border-neutral-200 pt-3">
+          {renderTimetable && row.rules.rules.length === 1 && row.rules.rules[0].kind === "weekly" &&
+            renderTimetable((weekday, start, duration) => {
+              if (duration < 5 || duration > 480) {
+                setSaveError("授業時間は8時間以内で選んでください。");
+                return;
+              }
+              const rules = [{ ...row.rules.rules[0], kind: "weekly", weekday } as ClassDateRule];
+              onDraftChange?.();
+              patch(row.id, {
+                time: start, duration: String(duration), useLegacy: false,
+                rules: { ...row.rules, rules },
+                ...(row.new ? { date: firstMatchingDate(rules, row.customDate ? row.date : classCalendarToday()) } : {}),
+              });
+            })}
+          {row.time && <p className="text-sm text-neutral-600">{row.time}開始 · {row.duration}分</p>}
           {row.rules.rules.map((rule, ruleIndex) => <div key={ruleIndex} className="flex flex-wrap items-end gap-2">
             <ClassDateRuleFields rule={rule} change={next => setFrequencies(row.rules.rules.map((value, i) =>
               i === ruleIndex ? { ...next, name: value.name } : value))} />
