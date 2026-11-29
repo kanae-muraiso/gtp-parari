@@ -252,7 +252,7 @@ export default function ClassEventsPanel({ classes, roster, kind, labels=default
 
 type EventDatePicker = (date: string, select: (date: string) => void, selectTime?: (date: string, start: string, end: string) => void) => ReactNode;
 
-function EventForm({ kind, event, classes, busy, onSave,labels,initialDate,staff,renderDatePicker }: { initialDate?:string; renderDatePicker?: EventDatePicker;
+function EventForm({ kind, event, classes, busy, onSave,labels,initialDate,staff,renderDatePicker }: { initialDate?:string; staff?: {id:string;name:string}[]; renderDatePicker?: EventDatePicker;
   kind: ClassEventKind; event?: ClassEvent; classes: SchoolClass[]; busy: boolean; onSave: (values: object) => void;labels:ServiceLabels;
 }) {
   const defaults = event?.class_event;
@@ -266,7 +266,7 @@ function EventForm({ kind, event, classes, busy, onSave,labels,initialDate,staff
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
-    onSave({ ...Object.fromEntries(data), ...(workshop ? { sessions: rows.map(row => ({
+    onSave({ ...(staff ? {} : {staffId:defaults?.staffId}), ...Object.fromEntries(data), ...(workshop ? { sessions: rows.map(row => ({
       startsAt: data.get("start-" + row.key), location: data.get("location-" + row.key), durationMinutes: data.get("duration-" + row.key),
     })) } : {}), classIds: data.getAll("classId"), registration, audience, payment });
   }
