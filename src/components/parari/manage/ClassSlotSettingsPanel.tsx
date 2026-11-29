@@ -56,7 +56,7 @@ function newRow(id: string, productId: string | undefined, defaults: ClassSlotDe
 }
 
 export default function ClassSlotSettingsPanel({ item, additionalSlots, startId, productId, slotDefaults, basicFee, walkIn, busy, save, onDraftChange, onSaveError, renderTimetable }: {
-  renderTimetable?: (select: (weekday: number, start: string, duration: number) => void) => ReactNode;
+  renderTimetable?: (select: (weekday: number, start: string, duration: number) => void, duration: number, rowId: string) => ReactNode;
   onDraftChange?: () => void;
   onSaveError?: () => void;
   item?: SchoolClass;
@@ -147,7 +147,7 @@ export default function ClassSlotSettingsPanel({ item, additionalSlots, startId,
                 rules: { ...row.rules, rules },
                 ...(row.new ? { date: firstMatchingDate(rules, row.customDate ? row.date : classCalendarToday()) } : {}),
               });
-            })}
+            }, Number(row.duration), row.id)}
           {row.time && <p className="text-sm text-neutral-600">{row.time}開始 · {row.duration}分</p>}
           {row.rules.rules.map((rule, ruleIndex) => <div key={ruleIndex} className="flex flex-wrap items-end gap-2">
             <ClassDateRuleFields rule={rule} change={next => setFrequencies(row.rules.rules.map((value, i) =>
