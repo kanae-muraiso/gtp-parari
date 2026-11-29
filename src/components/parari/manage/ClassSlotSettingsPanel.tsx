@@ -212,7 +212,7 @@ export default function ClassSlotSettingsPanel({ item, additionalSlots, startId,
           </details>
         </div>;
       })}
-      {productId && rows.length < 12 && <button type="button" className={secondary} onClick={addFrequency}>＋ 頻度を追加</button>}
+      {productId && rows.length < 40 && <button type="button" className={secondary} onClick={addFrequency}>＋ 時間枠を追加（最大40枠）</button>}
       {!productId && <p className="text-xs text-neutral-600">頻度ごとに日時や料金を設定するには、コースに登録したクラスを開いてください。</p>}
       {saveError && <p role="alert" className="text-red-700">{saveError}</p>}
       <button className="w-fit rounded-lg bg-neutral-900 px-4 py-2 font-semibold text-white">クラスを保存</button>
