@@ -22,7 +22,7 @@ const paymentLabels = { none: "無料", on_site: "当日払い", payment_link: "
 
 type Detail = { event: ClassEvent; entries: ClassEventEntry[]; eventPageId?: string | null };
 
-export default function ClassEventsPanel({ classes, roster, kind, labels=defaultServiceLabels, mode="all", initialCreate=false, initialEventId, initialSessionAt, initialDate, renderDatePicker, onChanged, onBack, readOnly=false }: { classes: SchoolClass[]; roster: ClassRosterMember[]; kind: ClassEventKind; labels?:ServiceLabels; mode?:"all"|"design"|"recruit"|"operation"; initialCreate?:boolean; initialEventId?:string; initialSessionAt?:string; initialDate?:string; renderDatePicker?: EventDatePicker; onChanged?:()=>void; onBack?:()=>void; readOnly?:boolean }) {
+export default function ClassEventsPanel({ classes, roster, kind, labels=defaultServiceLabels, mode="all", initialCreate=false, initialEventId, initialSessionAt, initialDate, staff, renderDatePicker, onChanged, onBack, readOnly=false }: { classes: SchoolClass[]; roster: ClassRosterMember[]; kind: ClassEventKind; labels?:ServiceLabels; mode?:"all"|"design"|"recruit"|"operation"; initialCreate?:boolean; initialEventId?:string; initialSessionAt?:string; initialDate?:string; staff?: {id:string;name:string}[]; renderDatePicker?: EventDatePicker; onChanged?:()=>void; onBack?:()=>void; readOnly?:boolean }) {
   const label = labels[kind];
   const [sessionAt, setSessionAt] = useState("");
   const [events, setEvents] = useState<ClassEvent[]>([]);
@@ -154,7 +154,7 @@ export default function ClassEventsPanel({ classes, roster, kind, labels=default
     </p>}
     {error && <p className="text-sm text-red-700" role="alert">{error}</p>}
     {notice && <p className="text-sm text-green-800" role="status">{notice}</p>}
-    {editing && canCreateEvents && (mode==="all"||mode==="design") ? <EventForm renderDatePicker={renderDatePicker} initialDate={initialDate} labels={labels} key={event?.id ?? "new"} kind={kind} event={event} classes={classes} busy={busy} onSave={values =>
+    {editing && canCreateEvents && (mode==="all"||mode==="design") ? <EventForm staff={staff} renderDatePicker={renderDatePicker} initialDate={initialDate} labels={labels} key={event?.id ?? "new"} kind={kind} event={event} classes={classes} busy={busy} onSave={values =>
       void change({ ...values, id: event?.id, kind, action: "save" }, "下書きを保存しました。")} /> : event && detail ? <>
       <article className="grid gap-2 rounded-xl border p-4" aria-label="参加者向けプレビュー">
         <p className="text-sm text-neutral-600">{statuses[event.status]} · {audiences[event.class_event.audience]}</p>
@@ -252,7 +252,7 @@ export default function ClassEventsPanel({ classes, roster, kind, labels=default
 
 type EventDatePicker = (date: string, select: (date: string) => void, selectTime?: (date: string, start: string, end: string) => void) => ReactNode;
 
-function EventForm({ kind, event, classes, busy, onSave,labels,initialDate,renderDatePicker }: { initialDate?:string; renderDatePicker?: EventDatePicker;
+function EventForm({ kind, event, classes, busy, onSave,labels,initialDate,staff,renderDatePicker }: { initialDate?:string; renderDatePicker?: EventDatePicker;
   kind: ClassEventKind; event?: ClassEvent; classes: SchoolClass[]; busy: boolean; onSave: (values: object) => void;labels:ServiceLabels;
 }) {
   const defaults = event?.class_event;
@@ -267,7 +267,7 @@ function EventForm({ kind, event, classes, busy, onSave,labels,initialDate,rende
     e.preventDefault();
     const data = new FormData(e.currentTarget);
     onSave({ ...Object.fromEntries(data), ...(workshop ? { sessions: rows.map(row => ({
-      startsAt: data.get("start-" + row.key), location: data.get("location-" + row.key),
+      startsAt: data.get("start-" + row.key), location: data.get("location-" + row.key), durationMinutes: data.get("duration-" + row.key),
     })) } : {}), classIds: data.getAll("classId"), registration, audience, payment });
   }
 
@@ -280,6 +280,11 @@ function EventForm({ kind, event, classes, busy, onSave,labels,initialDate,rende
     <div id="event-content" className="grid gap-3 scroll-mt-24">
     <label className="grid gap-1">{labels[kind]}名<input className={input} name="title" required maxLength={120} defaultValue={event?.title} /></label>
     <label className="grid gap-1">案内文<textarea className={input} rows={3} name="description" maxLength={4000} defaultValue={event?.description ?? ""} /></label>
+    {staff && <label className="grid gap-1">担当者<select className={input} name="staffId" defaultValue={defaults?.staffId ?? ""}>
+      <option value="">未指定</option>
+      {defaults?.staffId&&!staff.some(person=>person.id===defaults.staffId)&&<option value={defaults.staffId}>登録から外れた担当者</option>}
+      {staff.map(person=><option key={person.id} value={person.id}>{person.name}</option>)}
+    </select></label>}
     {workshop ? <fieldset className="grid gap-3">
       <legend className="font-semibold">開催日程（日本時間）</legend>
       {rows.map((row, index) => <div key={row.key} className="grid gap-2 rounded-lg border p-3">
@@ -299,6 +304,8 @@ function EventForm({ kind, event, classes, busy, onSave,labels,initialDate,rende
           <label className="grid gap-1">日時<input className={input} type="datetime-local" name={"start-" + row.key}
             required value={row.startsAt} onChange={e=>setRows(current=>current.map(item=>
               item.key===row.key ? {...item,startsAt:e.target.value} : item))} /></label>
+          <label className="grid gap-1">所要時間（分）<input className={input} type="number" min={5} max={1440}
+            name={"duration-"+row.key} defaultValue={"durationMinutes" in row && typeof row.durationMinutes==="number" ? row.durationMinutes : undefined}/></label>
           <label className="grid gap-1">場所<input className={input} name={"location-" + row.key} required maxLength={200} defaultValue={row.location} /></label>
         </div>
       </div>)}
