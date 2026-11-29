@@ -250,7 +250,7 @@ export default function ClassEventsPanel({ classes, roster, kind, labels=default
   </section>;
 }
 
-type EventDatePicker = (date: string, select: (date: string) => void, selectTime?: (date: string, start: string, end: string) => void) => ReactNode;
+type EventDatePicker = (date: string, select: (date: string) => void, selectTime?: (date: string, start: string, end: string) => void, duration?: number, startTime?: string) => ReactNode;
 
 function EventForm({ kind, event, classes, busy, onSave,labels,initialDate,staff,renderDatePicker }: { initialDate?:string; staff?: {id:string;name:string}[]; renderDatePicker?: EventDatePicker;
   kind: ClassEventKind; event?: ClassEvent; classes: SchoolClass[]; busy: boolean; onSave: (values: object) => void;labels:ServiceLabels;
@@ -302,7 +302,7 @@ function EventForm({ kind, event, classes, busy, onSave,labels,initialDate,staff
               setRows(current=>current.map(item=>item.key===row.key ? {
                 ...item, startsAt:date+"T"+start, durationMinutes:minutes(end)-minutes(start),
               } : item));
-            })}
+            },row.durationMinutes,row.startsAt.slice(11,16))}
         </details>}
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="grid gap-1">日時<input className={input} type="datetime-local" name={"start-" + row.key}
