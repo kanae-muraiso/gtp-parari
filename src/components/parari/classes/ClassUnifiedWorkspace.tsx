@@ -229,6 +229,7 @@ export default function ClassUnifiedWorkspace(){
   }
 
   const school=management?.school;
+  const designStaff=readLessonDesign(details?.draft.wizard.personalLessonDesign).staff;
   const slots=school?.classes??[];
   const activeProduct=selected?.kind==="course"?products.find(p=>p.id===selected.id):
     selected?.kind==="class"?products.find(p=>p.id===slots.find(s=>s.id===selected.id)?.product_id):null;
@@ -535,7 +536,7 @@ export default function ClassUnifiedWorkspace(){
         {chooseCourse&&<section className={panel+" grid gap-2"}><h3 className="text-lg font-bold">どの{serviceLabels.course}に{serviceLabels.class}を追加しますか？</h3>{products.map(product=><button type="button" key={product.id} className={button+" text-left"} onClick={()=>addClassToCourse(product.id)}>{product.name} ›</button>)}</section>}
         {newCourse&&<section><ClassProductPanel labels={serviceLabels} key={business+":new-course"} classes={slots} allowProductSelection={false} onSaved={id=>{backDesign();setNotice("コースを保存しました。構成図のコース名の横からクラスを追加できます。");refresh();}}/></section>}
         {preview&&eventDesign?.kind==="workshop"&&eventDesign.id&&flowTargets.find(t=>t.kind===eventDesign.kind&&t.id===eventDesign.id)&&<ClassServiceQualification key={eventDesign.id} schoolId={business} target={flowTargets.find(t=>t.kind===eventDesign.kind&&t.id===eventDesign.id)!} membership={model.membership}/>}
-        {eventDesign&&<ClassEventsPanel key={business+":"+eventDesign.kind+":"+(eventDesign.id??"new")} labels={serviceLabels} kind={eventDesign.kind} classes={slots} roster={roster} mode="design" initialCreate={!eventDesign.id} initialDate={eventDesign.date} renderDatePicker={(date,select,selectTime)=><ClassDesignMonth lessonDesign={details?.draft.wizard.personalLessonDesign} onSelectTime={selectTime} selectStartOnly={eventDesign.kind==="workshop"}
+        {eventDesign&&<ClassEventsPanel key={business+":"+eventDesign.kind+":"+(eventDesign.id??"new")} labels={serviceLabels} kind={eventDesign.kind} classes={slots} roster={roster} mode="design" staff={designStaff} initialCreate={!eventDesign.id} initialDate={eventDesign.date} renderDatePicker={(date,select,selectTime)=><ClassDesignMonth lessonDesign={details?.draft.wizard.personalLessonDesign} onSelectTime={selectTime} selectStartOnly={eventDesign.kind==="workshop"}
           classes={slots} events={[...designWorkshops,...designEvents].filter(event=>event.id!==eventDesign.id&&event.status!=="closed")}
           selectedDate={date} onSelectDate={select}/>} initialEventId={eventDesign.id} onChanged={refresh} onBack={backDesign}/>}
       </>}
@@ -623,7 +624,7 @@ export default function ClassUnifiedWorkspace(){
           </div>
         </>:newSlot&&activeProduct&&newSlot.productId===activeProduct.id?<>
           <p className="text-sm text-neutral-600">曜日・時刻・場所を設定して保存します。費用・定員はこのコースの設定を引き継ぎます。</p>
-          <ClassSlotSettingsPanel renderTimetable={(select,duration,rowId)=>renderClassTimetable(select,duration,classWeeklyBlocks(slots.filter(slot=>slot.id!==rowId)))} key={newSlot.id} startId={newSlot.id} productId={newSlot.productId}
+          <ClassSlotSettingsPanel staff={designStaff} renderTimetable={(select,duration,rowId)=>renderClassTimetable(select,duration,classWeeklyBlocks(slots.filter(slot=>slot.id!==rowId)))} key={newSlot.id} startId={newSlot.id} productId={newSlot.productId}
             additionalSlots={[]} slotDefaults={newClassDefaults}
             basicFee={activeProduct.design.walkInFee??activeProduct.design.monthlyFee}
             walkIn={activeProduct.design.walkInFee!=null} busy={busy}
@@ -641,7 +642,7 @@ export default function ClassUnifiedWorkspace(){
 
         </>:selected?.kind==="class"&&activeSlot&&activeProduct?<>
           <p className="text-sm text-neutral-600">{classSchedule(activeSlot)} · {activeSlot.location||"オンライン"}</p>
-          <ClassSlotSettingsPanel renderTimetable={(select,duration,rowId)=>renderClassTimetable(select,duration,classWeeklyBlocks(slots.filter(slot=>slot.id!==rowId)))} key={activeSlot.id+":"+editorKey} item={activeSlot} additionalSlots={childSlots} startId={activeSlot.id}
+          <ClassSlotSettingsPanel staff={designStaff} renderTimetable={(select,duration,rowId)=>renderClassTimetable(select,duration,classWeeklyBlocks(slots.filter(slot=>slot.id!==rowId)))} key={activeSlot.id+":"+editorKey} item={activeSlot} additionalSlots={childSlots} startId={activeSlot.id}
             productId={activeProduct.id} slotDefaults={activeProduct.design.slotDefaults}
             basicFee={activeProduct.design.monthlyFee} walkIn={activeProduct.design.walkInFee!=null} busy={busy}
             save={async rows=>saveSlotRows(rows)}/>
@@ -1255,7 +1256,7 @@ function ClassDesignMonth({ classes, events, canCreate, onCreate, onOpenEvent, o
       if (date.slice(0,7)!==month) continue;
       const endAt = !event.class_event.sessions && event.class_event.endsAt;
       const end = endAt ? formatter.format(new Date(endAt)).split(" ") : null;
-      add(date,{key:event.id+session.startsAt,title:event.title,time,end:end ? (end[0]===date?end[1]:"24:00") : undefined,kind:event.class_event.sessions?"workshop":"event",open:onOpenEvent ? ()=>onOpenEvent(event) : undefined});
+      add(date,{key:event.id+session.startsAt,title:event.title,time,end:end ? (end[0]===date?end[1]:"24:00") : session.durationMinutes ? calendarEnd(time,session.durationMinutes) : undefined,kind:event.class_event.sessions?"workshop":"event",open:onOpenEvent ? ()=>onOpenEvent(event) : undefined});
     }
   }
   const style = {class:"bg-violet-100 text-violet-950",workshop:"bg-amber-100 text-amber-950",event:"bg-sky-100 text-sky-950"};
