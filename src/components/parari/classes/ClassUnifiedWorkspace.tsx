@@ -985,6 +985,13 @@ function PersonalLessonDesign({ initial, occupied, save, step }: {
             if(!existing.some(item=>item.date===date&&item.start===start&&item.end===end))
               updateStaff({unavailable:[...existing,{date,start,end}]});
           }}/>
+        {dayOff && <div className="flex flex-wrap items-center gap-2">
+          <span className="font-medium">{dayOff}{staff.daysOff.includes(dayOff) ? " は終日休み" : ""}</span>
+          <button className={button} type="button" onClick={()=>updateStaff({
+            daysOff:staff.daysOff.includes(dayOff) ? staff.daysOff.filter(date=>date!==dayOff) :
+              [...staff.daysOff,dayOff].sort(),
+          })}>{staff.daysOff.includes(dayOff) ? "終日休みを解除" : "この日を終日休みにする"}</button>
+        </div>}
         {(staff.unavailable??[]).filter(item=>item.date===dayOff).map(item=>
           <div className="flex items-center gap-3" key={item.date+item.start+item.end}>
             <span>{item.start}〜{item.end} 勤務不可</span>
@@ -1323,7 +1330,7 @@ function ClassDesignMonth({ classes, events, canCreate, onCreate, onOpenEvent, o
         className={"min-h-11 min-w-0 rounded border p-1 text-left "+(date===day?"border-sky-700 bg-sky-50":"border-neutral-200")}
         onClick={()=>{setDay(date);onSelectDate?.(date);}}>
         <span>{Number(date.slice(-2))}</span>
-        {exceptionStaff&&(exceptionStaff.daysOff.includes(date)||exceptionStaff.unavailable?.some(item=>item.date===date))&&<span className="block text-xs text-neutral-700">勤務不可</span>}
+        {exceptionStaff&&(exceptionStaff.daysOff.includes(date)||exceptionStaff.unavailable?.some(item=>item.date===date))&&<span className="block text-xs text-neutral-700">{exceptionStaff.daysOff.includes(date)?"終日休み":"勤務不可"}</span>}
         {scheduleKinds.filter(kind=>kind==="lesson" ? availabilityOn(date).length>0 : entries.get(date)?.some(item=>item.kind===kind)).map(kind=>
           <span key={kind} aria-hidden="true" className={"mt-0.5 block h-1.5 rounded "+scheduleColors[kind].block}/>)}
       </button>)}
