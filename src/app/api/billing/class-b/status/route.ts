@@ -1,6 +1,7 @@
 import { NextRequest,NextResponse } from "next/server";
 import { supabaseAdmin as db } from "@/lib/billing/supabaseAdmin";
 import { classBBillingTargetReady,classBPurchaseAllowed } from "@/lib/billing/classBReleasePolicy";
+import { hasPreviewClassBMonitorAccess } from "@/lib/classFeatureAccess";
 const reply=(body:object,status=200)=>NextResponse.json(body,{status,headers:{"Cache-Control":"private, no-store"}});
 export const runtime="nodejs";
 export async function GET(request:NextRequest){
@@ -12,6 +13,7 @@ export async function GET(request:NextRequest){
   const ready=classBPurchaseAllowed(user.id);
   const schools=await db.from("class_schools").select("id,name").eq("owner_user_id",user.id).is("archived_at",null).order("name");
   if(schools.error)throw schools.error;
+  if(await hasPreviewClassBMonitorAccess(user.id))return reply({ok:true,ready:false,schools:schools.data.map(s=>({...s,plan:"b",blocks:1,status:"monitor",canManageBilling:false}))});
   if(!classBBillingTargetReady())return reply({ok:true,ready:false,schools:schools.data.map(s=>({...s,plan:"a",blocks:0,status:"unavailable",canManageBilling:false}))});
   const ids=schools.data.map(s=>s.id);
   if(!ids.length)return reply({ok:true,ready,schools:[]});
