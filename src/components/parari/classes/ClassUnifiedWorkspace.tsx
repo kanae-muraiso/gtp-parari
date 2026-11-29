@@ -536,7 +536,7 @@ export default function ClassUnifiedWorkspace(){
         {chooseCourse&&<section className={panel+" grid gap-2"}><h3 className="text-lg font-bold">どの{serviceLabels.course}に{serviceLabels.class}を追加しますか？</h3>{products.map(product=><button type="button" key={product.id} className={button+" text-left"} onClick={()=>addClassToCourse(product.id)}>{product.name} ›</button>)}</section>}
         {newCourse&&<section><ClassProductPanel labels={serviceLabels} key={business+":new-course"} classes={slots} allowProductSelection={false} onSaved={id=>{backDesign();setNotice("コースを保存しました。構成図のコース名の横からクラスを追加できます。");refresh();}}/></section>}
         {preview&&eventDesign?.kind==="workshop"&&eventDesign.id&&flowTargets.find(t=>t.kind===eventDesign.kind&&t.id===eventDesign.id)&&<ClassServiceQualification key={eventDesign.id} schoolId={business} target={flowTargets.find(t=>t.kind===eventDesign.kind&&t.id===eventDesign.id)!} membership={model.membership}/>}
-        {eventDesign&&<ClassEventsPanel key={business+":"+eventDesign.kind+":"+(eventDesign.id??"new")} labels={serviceLabels} kind={eventDesign.kind} classes={slots} roster={roster} mode="design" staff={designStaff} initialCreate={!eventDesign.id} initialDate={eventDesign.date} renderDatePicker={(date,select,selectTime)=><ClassDesignMonth lessonDesign={details?.draft.wizard.personalLessonDesign} onSelectTime={selectTime} selectionKind={eventDesign.kind}
+        {eventDesign&&<ClassEventsPanel key={business+":"+eventDesign.kind+":"+(eventDesign.id??"new")} labels={serviceLabels} kind={eventDesign.kind} classes={slots} roster={roster} mode="design" staff={designStaff} initialCreate={!eventDesign.id} initialDate={eventDesign.date} renderDatePicker={(date,select,selectTime,duration,startTime)=><ClassDesignMonth lessonDesign={details?.draft.wizard.personalLessonDesign} onSelectTime={selectTime} selectionKind={eventDesign.kind} duration={duration} startTime={startTime}
           classes={slots} events={[...designWorkshops,...designEvents].filter(event=>event.id!==eventDesign.id&&event.status!=="closed")}
           selectedDate={date} onSelectDate={select}/>} initialEventId={eventDesign.id} onChanged={refresh} onBack={backDesign}/>}
       </>}
@@ -1234,7 +1234,7 @@ function ScheduleLegend() {
   </div>;
 }
 
-function ClassDesignMonth({ classes, events, canCreate, onCreate, onOpenEvent, onOpenClass, selectedDate, onSelectDate, lessonDesign, onSelectTime, selectionKind, selectStartOnly = false }: {
+function ClassDesignMonth({ classes, events, canCreate, onCreate, onOpenEvent, onOpenClass, selectedDate, onSelectDate, lessonDesign, onSelectTime, selectionKind, duration, startTime, selectStartOnly = false }: {
   classes: SchoolClass[];
   events: ClassEvent[];
   canCreate?: boolean;
@@ -1242,6 +1242,8 @@ function ClassDesignMonth({ classes, events, canCreate, onCreate, onOpenEvent, o
   lessonDesign?: unknown;
   selectStartOnly?: boolean;
   selectionKind?: ClassEventKind;
+  duration?: number;
+  startTime?: string;
   onSelectTime?: (date: string, start: string, end: string) => void;
   onSelectDate?: (date: string) => void;
   onCreate?: (kind: ClassEventKind, date: string) => void;
@@ -1319,7 +1321,7 @@ function ClassDesignMonth({ classes, events, canCreate, onCreate, onOpenEvent, o
       {availability.length>0&&<section className={"rounded p-2 "+scheduleColors.lesson.card}><strong>個人レッスンの受付可能時間</strong>
         {availability.map(time=><p key={time.id}>{time.start}〜{time.end} {time.name}</p>)}</section>}
       {(selectedDate||!onSelectDate)&&<ClassDayTimeline key={day} occupied={occupied} availability={availability}
-        startOnly={selectStartOnly} selectionKind={selectionKind} onSelect={onSelectTime ? (start,end)=>onSelectTime(day,start,end) : undefined}/>}
+        startOnly={selectStartOnly} selectionKind={selectionKind} selectedRange={selectedDate===day&&startTime&&duration ? {start:startTime,end:calendarEnd(startTime,duration)} : undefined} onSelect={onSelectTime ? (start,end)=>onSelectTime(day,start,end) : undefined}/>}
       {onCreate&&<div className="flex flex-wrap gap-2">
         <button type="button" className={addButton} disabled={!canCreate} onClick={()=>onCreate("workshop",day)}>＋短期講習会を作る</button>
         <button type="button" className={addButton} disabled={!canCreate} onClick={()=>onCreate("event",day)}>＋イベントを作る</button>
@@ -1334,10 +1336,11 @@ function calendarEnd(start: string, duration: number) {
   return String(Math.floor(end/60)).padStart(2,"0")+":"+String(end%60).padStart(2,"0");
 }
 
-function ClassDayTimeline({ occupied, availability, startOnly, onSelect, selectionKind = "event" }: {
+function ClassDayTimeline({ occupied, availability, startOnly, onSelect, selectedRange, selectionKind = "event" }: {
   occupied: (LessonTime & {kind: ClassEventKind | "class"})[];
   selectionKind?: ClassEventKind;
   availability: LessonTime[];
+  selectedRange?: {start:string;end:string};
   startOnly: boolean;
   onSelect?: (start: string, end: string) => void;
 }) {
@@ -1349,6 +1352,7 @@ function ClassDayTimeline({ occupied, availability, startOnly, onSelect, selecti
     const [hour,minute]=time.split(":").map(Number);
     return hour*60+minute;
   };
+  const visibleRange = range ?? (selectedRange ? {start:minutes(selectedRange.start)/30,end:minutes(selectedRange.end)/30} : null);
   function point(event:PointerEvent<HTMLDivElement>){
     const bounds=event.currentTarget.getBoundingClientRect();
     return Math.max(0,Math.min(48,Math.round((event.clientX-bounds.left)/bounds.width*48)));
@@ -1392,9 +1396,10 @@ function ClassDayTimeline({ occupied, availability, startOnly, onSelect, selecti
             if(!startOnly&&start===end)return;
             setRange({start,end});
             onSelect(lessonClock(start),lessonClock(end));
+            if(selectionKind==="workshop")setRange(null);
           }}>
-          {range&&<span className={"pointer-events-none absolute inset-y-1 min-w-[3px] rounded border-2 border-dashed border-neutral-900 "+scheduleColors[selectionKind].block}
-            style={{left:range.start*24,width:(range.end-range.start)*24}}/>}
+          {visibleRange&&<span className={"pointer-events-none absolute inset-y-1 min-w-[3px] rounded border-2 border-dashed border-neutral-900 "+scheduleColors[selectionKind].block}
+            style={{left:visibleRange.start*24,width:(visibleRange.end-visibleRange.start)*24}}/>}
         </div>}
       </div>
     </div>
