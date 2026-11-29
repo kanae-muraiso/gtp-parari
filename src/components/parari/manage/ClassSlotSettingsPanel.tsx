@@ -130,12 +130,17 @@ export default function ClassSlotSettingsPanel({ item, additionalSlots, startId,
           });
         }
         const standard = standardFields(slotDefaults ?? defaultClassSlotSettings);
+        const usesTimetable = Boolean(renderTimetable && row.rules.rules.length === 1 && row.rules.rules[0].kind === "weekly");
         const customized = row.duration !== standard.duration || row.delivery !== standard.delivery ||
           (row.delivery !== "online" && row.location !== standard.location) ||
           row.feeOverride !== "" || row.rules.overrides.length > 0;
         return <div key={row.id} className="grid min-w-0 gap-3 border-t border-neutral-200 pt-3">
-          {renderTimetable && row.rules.rules.length === 1 && row.rules.rules[0].kind === "weekly" &&
-            renderTimetable((weekday, start, duration) => {
+          {usesTimetable && <label className="grid max-w-xs gap-1">タイムテーブルの枠の長さ（分）
+            <input className={field} type="number" min={5} max={480} required value={row.duration}
+              onChange={e => patch(row.id, { duration: e.target.value })}/>
+          </label>}
+          {usesTimetable && Number(row.duration)>=5 && Number(row.duration)<=480 &&
+            renderTimetable?.((weekday, start, duration) => {
               if (duration < 5 || duration > 480) {
                 setSaveError("授業時間は8時間以内で選んでください。");
                 return;
@@ -186,9 +191,9 @@ export default function ClassSlotSettingsPanel({ item, additionalSlots, startId,
               </label>
             </div>
             <div className="mt-3 grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <label className="grid gap-1">所要時間（分）
+              {!usesTimetable && <label className="grid gap-1">所要時間（分）
                 <input className={field} type="number" min={5} max={480} required value={row.duration} onChange={e => patch(row.id, { duration: e.target.value })} />
-              </label>
+              </label>}
               <label className="grid gap-1">方法
                 <select className={field} value={row.delivery} onChange={e => patch(row.id, { delivery: e.target.value as SlotRow["delivery"] })}>
                   <option value="onsite">対面</option><option value="online">オンライン</option><option value="hybrid">対面とオンライン</option>
