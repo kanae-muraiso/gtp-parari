@@ -319,6 +319,8 @@ export async function POST(request: NextRequest) {
     const location = sessions?.[0]?.location ?? clean(body.location, 200);
     const startsAt = sessions?.[0]?.startsAt ?? parseDate(body.startsAt);
     const registration = kind === "workshop" || body.registration === true;
+    const endsAt = !sessions && body.endsAt ? parseDate(body.endsAt) : null;
+    if (!sessions && body.endsAt && (!startsAt || !endsAt || endsAt <= startsAt)) return fail("終了日時は開始日時より後にしてください。");
     const deadline = registration && body.deadline ? parseDate(body.deadline) : startsAt;
     const audience = body.audience;
     if (!title || !location || !startsAt || !deadline || deadline > startsAt ||
@@ -344,6 +346,7 @@ export async function POST(request: NextRequest) {
       if (!parsed || parsed.protocol !== "https:" || parsed.username || parsed.password) return fail("HTTPSの決済URLを入力してください。");
     }
     const settings: ClassEventSettings = { startsAt, location, audience, classIds, registration, deadline,
+      ...(endsAt ? { endsAt } : {}),
       ...(sessions ? { sessions, lastStartsAt: sessions.at(-1)?.startsAt } : {}) };
     const payload = { owner_user_id: user, origin: "manual", application_type: "EVENT", status: "draft", acceptance_mode: "instant",
       title, description, class_event_school_id: school, class_event: settings, definition: { mode: "lite", fields: [], blocks: [], capacity },
