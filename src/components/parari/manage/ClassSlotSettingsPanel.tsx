@@ -55,7 +55,8 @@ function newRow(id: string, productId: string | undefined, defaults: ClassSlotDe
     rules: { rules: [originalRule("weekly", today)], overrides: [] } };
 }
 
-export default function ClassSlotSettingsPanel({ item, additionalSlots, startId, productId, slotDefaults, basicFee, walkIn, busy, save, onDraftChange, onSaveError, renderTimetable }: {
+export default function ClassSlotSettingsPanel({ item, additionalSlots, startId, productId, slotDefaults, basicFee, walkIn, busy, save, onDraftChange, onSaveError, renderTimetable, staff }: {
+  staff?: {id:string;name:string}[];
   renderTimetable?: (select: (weekday: number, start: string, duration: number) => void, duration: number, rowId: string) => ReactNode;
   onDraftChange?: () => void;
   onSaveError?: () => void;
@@ -77,6 +78,7 @@ export default function ClassSlotSettingsPanel({ item, additionalSlots, startId,
       useLegacy: !item.schedule_rules?.rules.length,
       rules: {
         parentSlotId: item.schedule_rules?.parentSlotId,
+        staffId: item.schedule_rules?.staffId,
         rules: item.schedule_rules?.rules.length ? item.schedule_rules.rules : [originalRule(item.cadence, item.starts_on)],
         overrides: item.schedule_rules?.overrides ?? [],
       },
@@ -99,7 +101,7 @@ export default function ClassSlotSettingsPanel({ item, additionalSlots, startId,
       ...first, ...(slotDefaults ? standardFields(slotDefaults) : {}), id, productId, new: true, useLegacy: false,
       date: firstMatchingDate(rules, first.date > today ? first.date : today), customDate: false,
       meetingUrl: !slotDefaults || slotDefaults.delivery === first.delivery ? first.meetingUrl : "",
-      rules: { parentSlotId: first.id, rules, overrides: [] },
+      rules: { parentSlotId: first.id, staffId: first.rules.staffId, rules, overrides: [] },
     }]);
   }
 
@@ -135,6 +137,13 @@ export default function ClassSlotSettingsPanel({ item, additionalSlots, startId,
           (row.delivery !== "online" && row.location !== standard.location) ||
           row.feeOverride !== "" || row.rules.overrides.length > 0;
         return <div key={row.id} className="grid min-w-0 gap-3 border-t border-neutral-200 pt-3">
+          {staff && <label className="grid max-w-xs gap-1">担当者
+            <select className={field} value={row.rules.staffId ?? ""} onChange={e=>patch(row.id,{rules:{...row.rules,staffId:e.target.value||undefined}})}>
+              <option value="">未指定</option>
+              {row.rules.staffId&&!staff.some(person=>person.id===row.rules.staffId)&&<option value={row.rules.staffId}>登録から外れた担当者</option>}
+              {staff.map(person=><option key={person.id} value={person.id}>{person.name}</option>)}
+            </select>
+          </label>}
           {usesTimetable && <label className="grid max-w-xs gap-1">タイムテーブルの枠の長さ（分）
             <input className={field} type="number" min={5} max={480} required value={row.duration}
               onChange={e => patch(row.id, { duration: e.target.value })}/>
