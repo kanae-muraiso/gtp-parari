@@ -3,6 +3,7 @@ export type ClassEventKind = "event" | "workshop";
 export type ClassEventSettings = ClassEventSession & {
   sessions?: ClassEventSession[];
   lastStartsAt?: string;
+  endsAt?: string;
   audience: "members" | "public" | "mixed";
   classIds: string[];
   registration: boolean;
