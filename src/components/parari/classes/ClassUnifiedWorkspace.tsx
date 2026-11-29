@@ -535,7 +535,7 @@ export default function ClassUnifiedWorkspace(){
         {chooseCourse&&<section className={panel+" grid gap-2"}><h3 className="text-lg font-bold">どの{serviceLabels.course}に{serviceLabels.class}を追加しますか？</h3>{products.map(product=><button type="button" key={product.id} className={button+" text-left"} onClick={()=>addClassToCourse(product.id)}>{product.name} ›</button>)}</section>}
         {newCourse&&<section><ClassProductPanel labels={serviceLabels} key={business+":new-course"} classes={slots} allowProductSelection={false} onSaved={id=>{backDesign();setNotice("コースを保存しました。構成図のコース名の横からクラスを追加できます。");refresh();}}/></section>}
         {preview&&eventDesign?.kind==="workshop"&&eventDesign.id&&flowTargets.find(t=>t.kind===eventDesign.kind&&t.id===eventDesign.id)&&<ClassServiceQualification key={eventDesign.id} schoolId={business} target={flowTargets.find(t=>t.kind===eventDesign.kind&&t.id===eventDesign.id)!} membership={model.membership}/>}
-        {eventDesign&&<ClassEventsPanel key={business+":"+eventDesign.kind+":"+(eventDesign.id??"new")} labels={serviceLabels} kind={eventDesign.kind} classes={slots} roster={roster} mode="design" initialCreate={!eventDesign.id} initialDate={eventDesign.date} renderDatePicker={(date,select,selectTime)=><ClassDesignMonth lessonDesign={details?.draft.wizard.personalLessonDesign} onSelectTime={selectTime}
+        {eventDesign&&<ClassEventsPanel key={business+":"+eventDesign.kind+":"+(eventDesign.id??"new")} labels={serviceLabels} kind={eventDesign.kind} classes={slots} roster={roster} mode="design" initialCreate={!eventDesign.id} initialDate={eventDesign.date} renderDatePicker={(date,select,selectTime)=><ClassDesignMonth lessonDesign={details?.draft.wizard.personalLessonDesign} onSelectTime={selectTime} selectStartOnly={eventDesign.kind==="workshop"}
           classes={slots} events={[...designWorkshops,...designEvents].filter(event=>event.id!==eventDesign.id&&event.status!=="closed")}
           selectedDate={date} onSelectDate={select}/>} initialEventId={eventDesign.id} onChanged={refresh} onBack={backDesign}/>}
       </>}
@@ -1216,12 +1216,13 @@ function LessonWeekCalendar({ title, times, limit, onChange, hours, expanded = f
   </details>;
 }
 
-function ClassDesignMonth({ classes, events, canCreate, onCreate, onOpenEvent, onOpenClass, selectedDate, onSelectDate, lessonDesign, onSelectTime }: {
+function ClassDesignMonth({ classes, events, canCreate, onCreate, onOpenEvent, onOpenClass, selectedDate, onSelectDate, lessonDesign, onSelectTime, selectStartOnly = false }: {
   classes: SchoolClass[];
   events: ClassEvent[];
   canCreate?: boolean;
   selectedDate?: string;
   lessonDesign?: unknown;
+  selectStartOnly?: boolean;
   onSelectTime?: (date: string, start: string, end: string) => void;
   onSelectDate?: (date: string) => void;
   onCreate?: (kind: ClassEventKind, date: string) => void;
@@ -1297,10 +1298,8 @@ function ClassDesignMonth({ classes, events, canCreate, onCreate, onOpenEvent, o
         onClick={entry.open}>{entry.time}{entry.end?"〜"+entry.end:" 開始"} {entry.title}</button>:<p key={entry.key} className={"rounded p-2 "+style[entry.kind]}>{entry.time}{entry.end?"〜"+entry.end:" 開始"} {entry.title}</p>)}
       {availability.length>0&&<section className="rounded bg-teal-50 p-2"><strong>個人レッスンの受付可能時間</strong>
         {availability.map(time=><p key={time.id}>{time.start}〜{time.end} {time.name}</p>)}</section>}
-      {onSelectTime&&<LessonWeekCalendar key={day} title="イベントの時間帯" onlyDay={weekday} occupied={occupied}
-        times={[]} limit={1} hours={defaultLessonHours} selectionOnly expanded onChange={([time])=>{
-          onSelectTime(day,time.start,time.end);
-        }}/>}
+      {(selectedDate||!onSelectDate)&&<ClassDayTimeline key={day} occupied={occupied} availability={availability}
+        startOnly={selectStartOnly} onSelect={onSelectTime ? (start,end)=>onSelectTime(day,start,end) : undefined}/>}
       {onCreate&&<div className="flex flex-wrap gap-2">
         <button type="button" className={addButton} disabled={!canCreate} onClick={()=>onCreate("workshop",day)}>＋短期講習会を作る</button>
         <button type="button" className={addButton} disabled={!canCreate} onClick={()=>onCreate("event",day)}>＋イベントを作る</button>
@@ -1313,4 +1312,66 @@ function calendarEnd(start: string, duration: number) {
   const [hour,minute]=start.split(":").map(Number);
   const end=Math.min(1440,hour*60+minute+duration);
   return String(Math.floor(end/60)).padStart(2,"0")+":"+String(end%60).padStart(2,"0");
+}
+
+function ClassDayTimeline({ occupied, availability, startOnly, onSelect }: {
+  occupied: LessonTime[];
+  availability: LessonTime[];
+  startOnly: boolean;
+  onSelect?: (start: string, end: string) => void;
+}) {
+  const [range,setRange]=useState<{start:number;end:number}|null>(null);
+  const origin=useRef<number|null>(null);
+  const viewport=useRef<HTMLDivElement>(null);
+  useEffect(()=>{if(viewport.current)viewport.current.scrollLeft=20*24;},[]);
+  const minutes=(time:string)=>{
+    const [hour,minute]=time.split(":").map(Number);
+    return hour*60+minute;
+  };
+  function point(event:PointerEvent<HTMLDivElement>){
+    const bounds=event.currentTarget.getBoundingClientRect();
+    return Math.max(0,Math.min(48,Math.round((event.clientX-bounds.left)/bounds.width*48)));
+  }
+  function blocks(times:LessonTime[],color:string){
+    return times.map(time=><span key={time.id} className={"absolute inset-y-1 min-w-[2px] rounded "+color}
+      style={{left:minutes(time.start)/1440*100+"%",width:Math.max(0,minutes(time.end)-minutes(time.start))/1440*100+"%"}}/>);
+  }
+  const grid={backgroundImage:"linear-gradient(to right,#cbd5e1 1px,transparent 1px)",backgroundSize:"24px 100%"};
+  return <section className="min-w-0 rounded-lg border border-neutral-200 p-2" aria-label="その日のタイムテーブル">
+    <h4 className="font-semibold">その日のタイムテーブル</h4>
+    {onSelect&&<p className="text-sm text-neutral-600">{startOnly?"時間軸を押して開始時刻を選びます。":"時間軸を横にドラッグして開始・終了時刻を選びます。"}</p>}
+    <div ref={viewport} className="mt-2 overflow-x-auto" tabIndex={0} aria-label="時刻を横にスクロール">
+      <div className="w-[1152px]">
+        <div className="relative h-6 text-xs tabular-nums">
+          {Array.from({length:24},(_,hour)=><span key={hour} className="absolute" style={{left:hour*48}}>{hour}:00</span>)}
+        </div>
+        <div className="relative h-9 bg-violet-50" style={grid} aria-label="開催予定">{blocks(occupied,"bg-violet-400")}</div>
+        {availability.length>0&&<div className="relative mt-1 h-7 bg-teal-50" style={grid} aria-label="個人レッスンの受付可能時間">{blocks(availability,"bg-teal-300")}</div>}
+        {onSelect&&<div className={"relative mt-1 h-11 bg-sky-50 "+(startOnly?"touch-pan-x":"touch-none select-none")} style={grid}
+          aria-hidden="true" onPointerDown={event=>{
+            if(!event.isPrimary||event.button!==0)return;
+            origin.current=Math.min(47,point(event));
+            if(!startOnly)event.currentTarget.setPointerCapture(event.pointerId);
+          }} onPointerMove={event=>{
+            if(startOnly||origin.current===null||!event.currentTarget.hasPointerCapture(event.pointerId))return;
+            const end=point(event);
+            setRange({start:Math.min(origin.current,end),end:Math.max(origin.current,end)});
+          }} onPointerCancel={()=>{origin.current=null;setRange(null);}} onPointerUp={event=>{
+            if(origin.current===null)return;
+            const first=origin.current,last=point(event);
+            origin.current=null;
+            if(startOnly&&Math.abs(last-first)>1)return;
+            const start=startOnly?first:Math.min(first,last);
+            const end=startOnly?start:Math.max(first,last);
+            if(!startOnly&&start===end)return;
+            setRange({start,end});
+            onSelect(lessonClock(start),lessonClock(end));
+          }}>
+          {range&&<span className="pointer-events-none absolute inset-y-1 min-w-[3px] rounded bg-sky-700"
+            style={{left:range.start*24,width:(range.end-range.start)*24}}/>}
+        </div>}
+      </div>
+    </div>
+    <p className="mt-1 text-xs text-neutral-600">紫：開催予定{availability.length>0?" ／ 緑：個人レッスンの受付可能時間":""}{onSelect?" ／ 青：選択した時刻":""}</p>
+  </section>;
 }
