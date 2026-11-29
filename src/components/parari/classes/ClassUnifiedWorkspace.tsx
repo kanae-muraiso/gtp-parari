@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent, type FormEvent } from "react";
 import Link from "next/link";
 import { classRequest } from "@/lib/classRequests";
-import { classSchedule, type ClassManagement, type SchoolClass } from "@/lib/classes";
+import { classSchedule, compareClassWeeklySchedule, type ClassManagement, type SchoolClass } from "@/lib/classes";
 import { supabase } from "@/lib/supabaseClient";
 import { starterClassHomeSsot } from "@/lib/classHomePage";
 import { classCalendarToday, classCalendarDays, generateClassDays, shiftCalendarMonth } from "@/lib/classCalendar";
@@ -59,14 +59,6 @@ const firstQuestions=[
   ["確認","この内容でクラスを作りますか？"],
 ] as const;
 const money=(fee:number|undefined|null)=>fee==null?"未設定":fee.toLocaleString("ja-JP")+"円";
-
-function classWeekdayOrder(slot: SchoolClass) {
-  const weekdays = (slot.schedule_rules?.rules ?? []).flatMap(rule =>
-    rule.kind === "weekly" || rule.kind === "nth" ? [(rule.weekday + 6) % 7] : []);
-  if (weekdays.length) return Math.min(...weekdays);
-  const day = new Date(slot.starts_on + "T00:00:00Z").getUTCDay();
-  return Number.isNaN(day) ? 7 : (day + 6) % 7;
-}
 
 export default function ClassUnifiedWorkspace(){
   const [businesses,setBusinesses]=useState<Business[]>([]);
@@ -504,8 +496,7 @@ export default function ClassUnifiedWorkspace(){
             <div className="flex items-center justify-between gap-2"><h3 className="text-lg font-bold text-sky-950">{serviceLabels.course==="コース"?"定期クラス":serviceLabels.course}</h3><button type="button" className={addButton} aria-label={serviceLabels.course+"を作る"} onClick={()=>{resetDesign();setNewCourse(true);}}>＋作る</button></div>
             {!products.length&&<p className="text-base text-neutral-600">{serviceLabels.course}はまだありません。</p>}
             {products.map(product=>{
-              const listed=slots.filter(slot=>slot.product_id===product.id).sort((a,b)=>
-                classWeekdayOrder(a)-classWeekdayOrder(b) || a.starts_at.localeCompare(b.starts_at));
+              const listed=slots.filter(slot=>slot.product_id===product.id).sort(compareClassWeeklySchedule);
               return <div key={product.id} className="ml-2 space-y-1 border-l-2 border-sky-200 pl-3">
                 <div className="flex flex-wrap items-center justify-between gap-1"><button type="button" onClick={()=>pickDesign("course",product.id)} className="min-h-11 flex-1 text-left text-base font-bold text-sky-950 hover:underline">□ {product.name} <span className="font-normal text-neutral-600">({listed.length}{serviceLabels.class})</span></button><button type="button" className={addButton} onClick={()=>addClassToCourse(product.id)}>＋ {serviceLabels.class}追加</button></div>
                 <div className="grid gap-1 pl-3">
