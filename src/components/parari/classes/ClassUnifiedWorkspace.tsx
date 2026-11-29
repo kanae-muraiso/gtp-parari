@@ -529,8 +529,10 @@ export default function ClassUnifiedWorkspace(){
           }}/>}
         {chooseCourse&&<section className={panel+" grid gap-2"}><h3 className="text-lg font-bold">どの{serviceLabels.course}に{serviceLabels.class}を追加しますか？</h3>{products.map(product=><button type="button" key={product.id} className={button+" text-left"} onClick={()=>addClassToCourse(product.id)}>{product.name} ›</button>)}</section>}
         {newCourse&&<section><ClassProductPanel labels={serviceLabels} key={business+":new-course"} classes={slots} allowProductSelection={false} onSaved={id=>{backDesign();setNotice("コースを保存しました。構成図のコース名の横からクラスを追加できます。");refresh();}}/></section>}
-        {preview&&eventDesign?.id&&flowTargets.find(t=>t.kind===eventDesign.kind&&t.id===eventDesign.id)&&<ClassServiceQualification key={eventDesign.id} schoolId={business} target={flowTargets.find(t=>t.kind===eventDesign.kind&&t.id===eventDesign.id)!} membership={model.membership}/>}
-        {eventDesign&&<ClassEventsPanel key={business+":"+eventDesign.kind+":"+(eventDesign.id??"new")} labels={serviceLabels} kind={eventDesign.kind} classes={slots} roster={roster} mode="design" initialCreate={!eventDesign.id} initialDate={eventDesign.date} initialEventId={eventDesign.id} onChanged={refresh} onBack={backDesign}/>}
+        {preview&&eventDesign?.kind==="workshop"&&eventDesign.id&&flowTargets.find(t=>t.kind===eventDesign.kind&&t.id===eventDesign.id)&&<ClassServiceQualification key={eventDesign.id} schoolId={business} target={flowTargets.find(t=>t.kind===eventDesign.kind&&t.id===eventDesign.id)!} membership={model.membership}/>}
+        {eventDesign&&<ClassEventsPanel key={business+":"+eventDesign.kind+":"+(eventDesign.id??"new")} labels={serviceLabels} kind={eventDesign.kind} classes={slots} roster={roster} mode="design" initialCreate={!eventDesign.id} initialDate={eventDesign.date} renderDatePicker={(date,select)=><ClassDesignMonth
+          classes={slots} events={[...designWorkshops,...designEvents].filter(event=>event.id!==eventDesign.id&&event.status!=="closed")}
+          selectedDate={date} onSelectDate={select}/>} initialEventId={eventDesign.id} onChanged={refresh} onBack={backDesign}/>}
       </>}
       {school&&area==="募集"&&tab!=="services"&&<button type="button" className={button} onClick={()=>go("services")}>‹ 募集に戻る</button>}
       {loading&&business&&<p role="status" className="text-sm">教室の情報を確認しています…</p>}
@@ -1205,26 +1207,31 @@ function LessonWeekCalendar({ title, times, limit, onChange, hours, expanded = f
   </details>;
 }
 
-function ClassDesignMonth({ classes, events, canCreate, onCreate, onOpenEvent, onOpenClass }: {
+function ClassDesignMonth({ classes, events, canCreate, onCreate, onOpenEvent, onOpenClass, selectedDate, onSelectDate }: {
   classes: SchoolClass[];
   events: ClassEvent[];
-  canCreate: boolean;
-  onCreate: (kind: ClassEventKind, date: string) => void;
-  onOpenEvent: (event: ClassEvent) => void;
-  onOpenClass: (id: string) => void;
+  canCreate?: boolean;
+  selectedDate?: string;
+  onSelectDate?: (date: string) => void;
+  onCreate?: (kind: ClassEventKind, date: string) => void;
+  onOpenEvent?: (event: ClassEvent) => void;
+  onOpenClass?: (id: string) => void;
 }) {
   const today = classCalendarToday();
-  const [month, setMonth] = useState(today.slice(0,7));
-  const [day, setDay] = useState(today);
+  const [month, setMonth] = useState((selectedDate||today).slice(0,7));
+  const [day, setDay] = useState(selectedDate||today);
+  useEffect(()=>{
+    if(selectedDate){setMonth(selectedDate.slice(0,7));setDay(selectedDate);}
+  },[selectedDate]);
   const days = classCalendarDays(month);
   const offset = days.length ? (new Date(days[0]+"T00:00:00Z").getUTCDay()+6)%7 : 0;
-  const entries = new Map<string, { key: string; title: string; time: string; kind: "class" | ClassEventKind; open: () => void }[]>();
+  const entries = new Map<string, { key: string; title: string; time: string; kind: "class" | ClassEventKind; open?: () => void }[]>();
   function add(date: string, entry: NonNullable<ReturnType<typeof entries.get>>[number]) {
     entries.set(date,[...(entries.get(date) ?? []),entry]);
   }
   for (const item of classes) {
     for (const date of generateClassDays(item,month,false)) {
-      add(date,{key:item.id,title:item.name,time:item.starts_at.slice(0,5),kind:"class",open:()=>onOpenClass(item.id)});
+      add(date,{key:item.id,title:item.name,time:item.starts_at.slice(0,5),kind:"class",open:onOpenClass ? ()=>onOpenClass(item.id) : undefined});
     }
   }
   for (const event of events) {
@@ -1234,7 +1241,7 @@ function ClassDesignMonth({ classes, events, canCreate, onCreate, onOpenEvent, o
       if (!Number.isFinite(instant.getTime())) continue;
       const [date,time] = formatter.format(instant).split(" ");
       if (date.slice(0,7)!==month) continue;
-      add(date,{key:event.id+session.startsAt,title:event.title,time,kind:event.class_event.sessions?"workshop":"event",open:()=>onOpenEvent(event)});
+      add(date,{key:event.id+session.startsAt,title:event.title,time,kind:event.class_event.sessions?"workshop":"event",open:onOpenEvent ? ()=>onOpenEvent(event) : undefined});
     }
   }
   const style = {class:"bg-violet-100 text-violet-950",workshop:"bg-amber-100 text-amber-950",event:"bg-sky-100 text-sky-950"};
@@ -1243,8 +1250,8 @@ function ClassDesignMonth({ classes, events, canCreate, onCreate, onOpenEvent, o
     setMonth(next);setDay(next+"-01");
   }
   const selected = [...(entries.get(day) ?? [])].sort((a,b)=>a.time.localeCompare(b.time));
-  return <details className="rounded-lg border border-sky-200 bg-white p-3">
-    <summary className="cursor-pointer font-semibold">月間カレンダー</summary>
+  return <details open={onSelectDate ? true : undefined} className="rounded-lg border border-sky-200 bg-white p-3">
+    <summary className="cursor-pointer font-semibold">{onSelectDate?"カレンダーで開催日を選ぶ":"月間カレンダー"}</summary>
     <div className="my-3 flex items-center justify-between gap-2">
       <button type="button" className={button} onClick={()=>shift(-1)}>前月</button>
       <strong>{month.replace("-","年")}月</strong>
@@ -1258,7 +1265,7 @@ function ClassDesignMonth({ classes, events, canCreate, onCreate, onOpenEvent, o
       {Array.from({length:offset},(_,index)=><span key={"empty"+index}/>)}
       {days.map(date=><button key={date} type="button" aria-pressed={date===day} aria-label={date}
         className={"min-h-11 min-w-0 rounded border p-1 text-left "+(date===day?"border-sky-700 bg-sky-50":"border-neutral-200")}
-        onClick={()=>setDay(date)}>
+        onClick={()=>{setDay(date);onSelectDate?.(date);}}>
         <span>{Number(date.slice(-2))}</span>
         {[...new Set((entries.get(date)??[]).map(item=>item.kind))].map(kind=>
           <span key={kind} aria-hidden="true" className={"mt-0.5 block h-1.5 rounded "+style[kind]}/>)}
@@ -1267,12 +1274,12 @@ function ClassDesignMonth({ classes, events, canCreate, onCreate, onOpenEvent, o
     <div className="mt-4 grid gap-2">
       <strong>{day}の予定</strong>
       {selected.length===0&&<p className="text-sm text-neutral-600">予定はありません。</p>}
-      {selected.map(entry=><button key={entry.key} type="button" className={button+" text-left "+style[entry.kind]}
-        onClick={entry.open}>{entry.time} {entry.title}</button>)}
-      <div className="flex flex-wrap gap-2">
+      {selected.map(entry=>entry.open?<button key={entry.key} type="button" className={button+" text-left "+style[entry.kind]}
+        onClick={entry.open}>{entry.time} {entry.title}</button>:<p key={entry.key} className={"rounded p-2 "+style[entry.kind]}>{entry.time} {entry.title}</p>)}
+      {onCreate&&<div className="flex flex-wrap gap-2">
         <button type="button" className={addButton} disabled={!canCreate} onClick={()=>onCreate("workshop",day)}>＋短期講習会を作る</button>
         <button type="button" className={addButton} disabled={!canCreate} onClick={()=>onCreate("event",day)}>＋イベントを作る</button>
-      </div>
+      </div>}
     </div>
   </details>;
 }
