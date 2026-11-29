@@ -779,7 +779,7 @@ export default function ClassUnifiedWorkspace(){
 type LessonPrice = [minutes: number, yen: number];
 type LessonMenu = { id: string; name: string; description: string; prices: LessonPrice[]; times: LessonTime[] };
 type LessonTime = { id: string; weekday: number; start: string; end: string };
-type LessonStaff = { id: string; name: string; email: string; role?: string; menuIds: string[]; times: LessonTime[]; daysOff: string[] };
+type LessonStaff = { id: string; name: string; email: string; role?: string; menuIds: string[]; times: LessonTime[]; daysOff: string[]; unavailable?: {date:string;start:string;end:string}[] };
 type LessonHours = { start: number; end: number };
 const defaultLessonHours: LessonHours = { start: 20, end: 44 };
 type LessonDesign = { menus: LessonMenu[]; staff: LessonStaff[]; hours?: LessonHours };
@@ -975,6 +975,24 @@ function PersonalLessonDesign({ initial, occupied, save, step }: {
           })}/> {menu.name.trim() || "未入力のメニュー"}
         </label>)}
       </fieldset>
+      <section className="grid gap-2" key={staff.id+":exceptions"}>
+        <h3 className="text-lg font-bold">日付ごとの勤務不可時間</h3>
+        <p className="text-sm text-neutral-600">日付を選び、時間軸を横にドラッグします。毎週のシフトから、その日の指定時間だけを除きます。</p>
+        <ClassDesignMonth classes={[]} events={[]} selectedDate={dayOff}
+          onSelectDate={setDayOff} exceptionStaff={staff}
+          onSelectTime={(date,start,end)=>{
+            const existing=staff.unavailable??[];
+            if(!existing.some(item=>item.date===date&&item.start===start&&item.end===end))
+              updateStaff({unavailable:[...existing,{date,start,end}]});
+          }}/>
+        {(staff.unavailable??[]).filter(item=>item.date===dayOff).map(item=>
+          <div className="flex items-center gap-3" key={item.date+item.start+item.end}>
+            <span>{item.start}〜{item.end} 勤務不可</span>
+            <button className={button} type="button" onClick={()=>updateStaff({
+              unavailable:staff.unavailable?.filter(value=>value!==item),
+            })}>削除</button>
+          </div>)}
+      </section>
       <h3 className="font-semibold">臨時休み</h3>
       {staff.daysOff.map(day => <div key={day} className="flex items-center gap-3">
         <span>{day}</span>
@@ -1229,12 +1247,13 @@ function ScheduleLegend() {
   </div>;
 }
 
-function ClassDesignMonth({ classes, events, canCreate, onCreate, onOpenEvent, onOpenClass, selectedDate, onSelectDate, lessonDesign, onSelectTime, selectionKind, duration, startTime, selectStartOnly = false }: {
+function ClassDesignMonth({ classes, events, canCreate, onCreate, onOpenEvent, onOpenClass, selectedDate, onSelectDate, lessonDesign, onSelectTime, selectionKind, duration, startTime, exceptionStaff, selectStartOnly = false }: {
   classes: SchoolClass[];
   events: ClassEvent[];
   canCreate?: boolean;
   selectedDate?: string;
   lessonDesign?: unknown;
+  exceptionStaff?: LessonStaff;
   selectStartOnly?: boolean;
   selectionKind?: ClassEventKind;
   duration?: number;
@@ -1283,13 +1302,13 @@ function ClassDesignMonth({ classes, events, canCreate, onCreate, onOpenEvent, o
   const lesson = readLessonDesign(lessonDesign);
   const availabilityOn = (date: string) => {
     const dayOfWeek = new Date(date+"T00:00:00Z").getUTCDay();
-    return lesson.staff.flatMap(person=>person.daysOff.includes(date) ? [] :
-      person.times.filter(time=>time.weekday===dayOfWeek).map(time=>({...time,name:person.name})));
+    return (exceptionStaff?[exceptionStaff]:lesson.staff).flatMap(person=>
+      availableStaffTimes(person,date,dayOfWeek).map(time=>({...time,name:person.name})));
   };
   const availability = availabilityOn(day);
   const occupied = selected.map(entry=>({id:entry.key,weekday,start:entry.time,end:entry.end??entry.time,kind:entry.kind}));
   return <details open={onSelectDate ? true : undefined} className="rounded-lg border border-sky-200 bg-white p-3">
-    <summary className="cursor-pointer font-semibold">{onSelectDate?"カレンダーで開催日を選ぶ":"月間カレンダー"}</summary>
+    <summary className="cursor-pointer font-semibold">{exceptionStaff?"勤務できない日を選ぶ":onSelectDate?"カレンダーで開催日を選ぶ":"月間カレンダー"}</summary>
     <div className="grid gap-4 lg:grid-cols-2"><div className="min-w-0">
     <div className="my-3 flex items-center justify-between gap-2">
       <button type="button" className={button} onClick={()=>shift(-1)}>前月</button>
@@ -1304,6 +1323,7 @@ function ClassDesignMonth({ classes, events, canCreate, onCreate, onOpenEvent, o
         className={"min-h-11 min-w-0 rounded border p-1 text-left "+(date===day?"border-sky-700 bg-sky-50":"border-neutral-200")}
         onClick={()=>{setDay(date);onSelectDate?.(date);}}>
         <span>{Number(date.slice(-2))}</span>
+        {exceptionStaff&&(exceptionStaff.daysOff.includes(date)||exceptionStaff.unavailable?.some(item=>item.date===date))&&<span className="block text-xs text-neutral-700">勤務不可</span>}
         {scheduleKinds.filter(kind=>kind==="lesson" ? availabilityOn(date).length>0 : entries.get(date)?.some(item=>item.kind===kind)).map(kind=>
           <span key={kind} aria-hidden="true" className={"mt-0.5 block h-1.5 rounded "+scheduleColors[kind].block}/>)}
       </button>)}
@@ -1316,7 +1336,7 @@ function ClassDesignMonth({ classes, events, canCreate, onCreate, onOpenEvent, o
       {availability.length>0&&<section className={"rounded p-2 "+scheduleColors.lesson.card}><strong>個人レッスンの受付可能時間</strong>
         {availability.map(time=><p key={time.id}>{time.start}〜{time.end} {time.name}</p>)}</section>}
       {(selectedDate||!onSelectDate)&&<ClassDayTimeline key={day} occupied={occupied} availability={availability}
-        startOnly={selectStartOnly} selectionKind={selectionKind} selectedRange={selectedDate===day&&startTime&&duration ? {start:startTime,end:calendarEnd(startTime,duration)} : undefined} onSelect={onSelectTime ? (start,end)=>onSelectTime(day,start,end) : undefined}/>}
+        startOnly={selectStartOnly} selectionKind={selectionKind} exceptionMode={Boolean(exceptionStaff)} exceptions={(exceptionStaff?.unavailable??[]).filter(item=>item.date===day).map((item,index)=>({...item,id:String(index),weekday}))} selectedRange={selectedDate===day&&startTime&&duration ? {start:startTime,end:calendarEnd(startTime,duration)} : undefined} onSelect={onSelectTime ? (start,end)=>onSelectTime(day,start,end) : undefined}/>}
       {onCreate&&<div className="flex flex-wrap gap-2">
         <button type="button" className={addButton} disabled={!canCreate} onClick={()=>onCreate("workshop",day)}>＋短期講習会を作る</button>
         <button type="button" className={addButton} disabled={!canCreate} onClick={()=>onCreate("event",day)}>＋イベントを作る</button>
@@ -1331,11 +1351,13 @@ function calendarEnd(start: string, duration: number) {
   return String(Math.floor(end/60)).padStart(2,"0")+":"+String(end%60).padStart(2,"0");
 }
 
-function ClassDayTimeline({ occupied, availability, startOnly, onSelect, selectedRange, selectionKind = "event" }: {
+function ClassDayTimeline({ occupied, availability, startOnly, onSelect, selectedRange, exceptionMode = false, exceptions = [], selectionKind = "event" }: {
   occupied: (LessonTime & {kind: ClassEventKind | "class"})[];
   selectionKind?: ClassEventKind;
   availability: LessonTime[];
   selectedRange?: {start:string;end:string};
+  exceptionMode?: boolean;
+  exceptions?: LessonTime[];
   startOnly: boolean;
   onSelect?: (start: string, end: string) => void;
 }) {
@@ -1359,7 +1381,7 @@ function ClassDayTimeline({ occupied, availability, startOnly, onSelect, selecte
   const grid={backgroundImage:"linear-gradient(to right,#cbd5e1 1px,transparent 1px)",backgroundSize:"24px 100%"};
   return <section className="min-w-0 rounded-lg border border-neutral-200 p-2" aria-label="その日のタイムテーブル">
     <h4 className="font-semibold">その日のタイムテーブル</h4>
-    {onSelect&&<p className="text-sm text-neutral-600">{startOnly?"時間軸を押して開始時刻を選びます。":"時間軸を横にドラッグして開始・終了時刻を選びます。"}</p>}
+    {onSelect&&<p className="text-sm text-neutral-600">{exceptionMode?"時間軸を横にドラッグして勤務不可時間を追加します。":startOnly?"時間軸を押して開始時刻を選びます。":"時間軸を横にドラッグして開始・終了時刻を選びます。"}</p>}
     <div ref={viewport} className="mt-2 overflow-x-auto" tabIndex={0} aria-label="時刻を横にスクロール">
       <div className="w-[1152px]">
         <div className="relative h-6 text-xs tabular-nums">
@@ -1372,6 +1394,7 @@ function ClassDayTimeline({ occupied, availability, startOnly, onSelect, selecte
             {blocks(times,scheduleColors[kind].block)}
           </div>;
         })}
+        {exceptions.length>0&&<div className="relative mt-1 h-8 bg-neutral-100" style={grid} aria-label="勤務不可時間">{blocks(exceptions,"bg-neutral-500")}</div>}
         {onSelect&&<div className={"relative mt-1 h-11 bg-sky-50 "+(startOnly?"touch-pan-x":"touch-none select-none")} style={grid}
           aria-hidden="true" onPointerDown={event=>{
             if(!event.isPrimary||event.button!==0)return;
@@ -1391,13 +1414,31 @@ function ClassDayTimeline({ occupied, availability, startOnly, onSelect, selecte
             if(!startOnly&&start===end)return;
             setRange({start,end});
             onSelect(lessonClock(start),lessonClock(end));
-            if(selectionKind==="workshop")setRange(null);
+            if(selectionKind==="workshop"||exceptionMode)setRange(null);
           }}>
-          {visibleRange&&<span className={"pointer-events-none absolute inset-y-1 min-w-[3px] rounded "+scheduleColors[selectionKind].block}
+          {visibleRange&&<span className={"pointer-events-none absolute inset-y-1 min-w-[3px] rounded "+(exceptionMode?"bg-neutral-500":scheduleColors[selectionKind].block)}
             style={{left:visibleRange.start*24,width:(visibleRange.end-visibleRange.start)*24}}/>}
         </div>}
       </div>
     </div>
     <div className="mt-2"><ScheduleLegend/></div>
   </section>;
+}
+
+function availableStaffTimes(person: LessonStaff, date: string, weekday: number): LessonTime[] {
+  if (person.daysOff.includes(date)) return [];
+  const unavailable = (person.unavailable ?? []).filter(item=>item.date===date);
+  return person.times.filter(time=>time.weekday===weekday).flatMap(time=>{
+    let parts = [time];
+    for (const block of unavailable) {
+      parts = parts.flatMap(part=>{
+        if (block.start>=part.end || block.end<=part.start) return [part];
+        const remaining: LessonTime[] = [];
+        if (part.start<block.start) remaining.push({...part,end:block.start});
+        if (block.end<part.end) remaining.push({...part,start:block.end});
+        return remaining;
+      });
+    }
+    return parts.map(part=>({...part,id:part.id+":"+part.start}));
+  });
 }
