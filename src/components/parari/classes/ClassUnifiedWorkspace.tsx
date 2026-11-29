@@ -773,7 +773,7 @@ export default function ClassUnifiedWorkspace(){
 type LessonPrice = [minutes: number, yen: number];
 type LessonMenu = { id: string; name: string; description: string; prices: LessonPrice[]; times: LessonTime[] };
 type LessonTime = { id: string; weekday: number; start: string; end: string };
-type LessonStaff = { id: string; name: string; email: string; menuIds: string[]; times: LessonTime[]; daysOff: string[] };
+type LessonStaff = { id: string; name: string; email: string; role?: string; menuIds: string[]; times: LessonTime[]; daysOff: string[] };
 type LessonDesign = { menus: LessonMenu[]; staff: LessonStaff[] };
 const lessonOwnerId = "owner";
 const lessonDurations = Array.from({ length: 16 }, (_, index) => (index + 1) * 30);
@@ -881,7 +881,7 @@ function PersonalLessonDesign({ initial, save }: {
             onChange={e => update({ name: e.target.value })}/></label>
           <label>内容<textarea className={field} rows={3} maxLength={1000} value={menu.description}
             onChange={e => update({ description: e.target.value })}/></label>
-          <LessonWeekCalendar title="サービスを提供できる時間帯" times={menu.times} limit={40}
+          <LessonWeekCalendar title="サービス可能時間" times={menu.times} limit={40}
             onChange={times => update({ times })}/>
           <p className="text-sm text-neutral-600">時間帯を設定すると、担当スタッフの空き時間と重なる時間が提供候補になります。空欄ならスタッフの空き時間を使います。</p>
           {menu.prices.map(([duration, fee], index) => {
@@ -899,16 +899,16 @@ function PersonalLessonDesign({ initial, save }: {
                 onClick={() => update({ prices: menu.prices.filter((_, i) => i !== index) })}>この時間と料金を削除</button>}
             </div>;
           })}
-          {!solo&&<fieldset className="grid gap-2">
+          <fieldset className="grid gap-2">
             <legend className="font-semibold">このメニューを担当するスタッフ</legend>
             {draft.staff.map(person=><label key={person.id}>
-              <input type="checkbox" checked={person.menuIds.includes(menu.id)} onChange={e=>change({
+              <input type="checkbox" checked={solo || person.menuIds.includes(menu.id)} disabled={solo} onChange={e=>change({
                 ...draft,staff:draft.staff.map(item=>item.id===person.id?{
                   ...item,menuIds:e.target.checked?[...item.menuIds,menu.id]:item.menuIds.filter(id=>id!==menu.id),
                 }:item),
               })}/> {person.name}
             </label>)}
-          </fieldset>}
+          </fieldset>
           <div className="flex flex-wrap gap-2">
             <button className={button} type="button" disabled={nextDuration === undefined}
               onClick={() => { if (nextDuration !== undefined) update({ prices: [...menu.prices, [nextDuration, 0]] }); }}>＋ 時間と料金を追加</button>
@@ -924,28 +924,39 @@ function PersonalLessonDesign({ initial, save }: {
     </fieldset>
     <fieldset hidden={step!=="staff"} className={step==="staff"?"grid min-w-0 gap-3":"hidden"} disabled={busy}>
       <legend className="text-lg font-bold">スタッフ登録</legend>
-      <div className="flex flex-wrap gap-2">
-        {draft.staff.map((person, index) => <button key={person.id} className={button} type="button"
-          aria-pressed={person.id === staff.id} onClick={() => { setStaffId(person.id); setDayOff(""); }}>
+      {draft.staff.map((person, index) => {
+        const update = (patch: Partial<LessonStaff>) => change({
+          ...draft, staff: draft.staff.map(item => item.id === person.id ? { ...item, ...patch } : item),
+        });
+        return <div key={person.id} className="grid items-end gap-2 rounded-lg border p-3 sm:grid-cols-[1fr_1fr_2fr_auto]">
+          <label>役職<input className={field} maxLength={60} value={person.role ?? (person.id === lessonOwnerId ? "オーナー" : "")}
+            onChange={e => update({ role: e.target.value })}/></label>
+          <label>名前<input className={field} required maxLength={60} placeholder={"スタッフ " + (index + 1)}
+            value={person.name} onChange={e => update({ name: e.target.value })}/></label>
+          <label>PARARI登録メールアドレス<input className={field} required type="email" maxLength={254}
+            value={person.email} onChange={e => update({ email: e.target.value })}/></label>
+          {person.id !== lessonOwnerId && <button className={button} type="button" onClick={() => {
+            change({ ...draft, staff: draft.staff.filter(item => item.id !== person.id) });
+            if (staff.id === person.id) { setStaffId(lessonOwnerId); setDayOff(""); }
+          }}>削除</button>}
+        </div>;
+      })}
+      <button className={button+" w-fit"} type="button" disabled={draft.staff.length >= 5} onClick={() => {
+        const id = crypto.randomUUID();
+        const existing = solo ? [{ ...staff, menuIds: draft.menus.map(menu => menu.id) }] : draft.staff;
+        change({ ...draft, staff: [...existing, { id, role: "", name: "", email: "", menuIds: [], times: [], daysOff: [] }] });
+        setStaffId(id);
+        setDayOff("");
+      }}>＋ スタッフを追加（最大5名）</button>
+      <h3 className="mt-4 text-lg font-bold">シフトカレンダー</h3>
+      <div className="flex flex-wrap gap-2" aria-label="シフトを編集するスタッフ">
+        {draft.staff.map((person, index) => <button key={person.id} className={person.id === staff.id ? primary : button}
+          type="button" aria-pressed={person.id === staff.id} onClick={() => { setStaffId(person.id); setDayOff(""); }}>
           {person.name.trim() || "スタッフ " + (index + 1)}
         </button>)}
-        <button className={button} type="button" disabled={draft.staff.length >= 5} onClick={() => {
-          const id = crypto.randomUUID();
-          const existing = solo ? [{ ...staff, menuIds: draft.menus.map(menu => menu.id) }] : draft.staff;
-          change({ ...draft, staff: [...existing, { id, name: "スタッフ " + (existing.length + 1), email: "", menuIds: [], times: [], daysOff: [] }] });
-          setStaffId(id);
-          setDayOff("");
-        }}>＋ スタッフ追加（最大5名）</button>
       </div>
-      <label>表示名<input className={field} required maxLength={60} value={staff.name}
-        onChange={e => updateStaff({ name: e.target.value })}/></label>
-      <label>PARARIに登録しているメールアドレス<input className={field} type="email" maxLength={254}
-        value={staff.email} onChange={e => updateStaff({ email: e.target.value })}/></label>
-      {staff.id !== lessonOwnerId && <button className={button+" w-fit"} type="button" onClick={() => {
-        change({ ...draft, staff: draft.staff.filter(person => person.id !== staff.id) });
-        setStaffId(lessonOwnerId);
-        setDayOff("");
-      }}>このスタッフを削除</button>}
+      <LessonWeekCalendar key={staff.id} expanded title="毎週のシフト" times={staff.times}
+        limit={40-timeCount+staff.times.length} onChange={times => updateStaff({ times })}/>
       <fieldset className="grid gap-2">
         <legend className="font-semibold">担当メニュー</legend>
         {solo ? <p>オーナーが全メニューを担当します。</p> : draft.menus.map(menu => <label key={menu.id}>
@@ -954,8 +965,6 @@ function PersonalLessonDesign({ initial, save }: {
           })}/> {menu.name.trim() || "未入力のメニュー"}
         </label>)}
       </fieldset>
-      <LessonWeekCalendar key={staff.id} title="毎週の空き時間" times={staff.times}
-        limit={40-timeCount+staff.times.length} onChange={times => updateStaff({ times })}/>
       <h3 className="font-semibold">臨時休み</h3>
       {staff.daysOff.map(day => <div key={day} className="flex items-center gap-3">
         <span>{day}</span>
@@ -976,8 +985,9 @@ function PersonalLessonDesign({ initial, save }: {
   </form>;
 }
 
-function LessonWeekCalendar({ title, times, limit, onChange }: {
+function LessonWeekCalendar({ title, times, limit, onChange, expanded = false }: {
   title: string;
+  expanded?: boolean;
   times: LessonTime[];
   limit: number;
   onChange: (times: LessonTime[]) => void;
@@ -985,9 +995,7 @@ function LessonWeekCalendar({ title, times, limit, onChange }: {
   const [weekday, setWeekday] = useState(1);
   const week = [1, 2, 3, 4, 5, 6, 0];
   const current = times.filter(time => time.weekday === weekday);
-  return <details className="rounded-lg border border-sky-200 p-3">
-    <summary className="cursor-pointer font-semibold">{title}のカレンダーを開く（{times.length}件）</summary>
-    <div className="mt-3 grid gap-3">
+  const calendar = <div className="mt-3 grid gap-3">
       <div className="grid grid-cols-7 gap-1" aria-label={title+"の曜日"}>
         {week.map(day => <button key={day} type="button" aria-pressed={weekday===day}
           className={weekday===day?primary+" px-0":button+" px-0"} onClick={() => setWeekday(day)}>
@@ -1011,6 +1019,10 @@ function LessonWeekCalendar({ title, times, limit, onChange }: {
         onClick={() => onChange([...times, { id: crypto.randomUUID(), weekday, start: "09:00", end: "10:00" }])}>
         ＋ 時間帯を追加
       </button>
-    </div>
+    </div>;
+  if (expanded) return <section aria-label={title}>{calendar}</section>;
+  return <details className="rounded-lg border border-sky-200 p-3">
+    <summary className="cursor-pointer font-semibold">{title}（{times.length}件）</summary>
+    {calendar}
   </details>;
 }
