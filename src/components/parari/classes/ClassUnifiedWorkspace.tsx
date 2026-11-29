@@ -771,9 +771,9 @@ export default function ClassUnifiedWorkspace(){
 }
 
 type LessonPrice = [minutes: number, yen: number];
-type LessonMenu = { id: string; name: string; prices: LessonPrice[] };
+type LessonMenu = { id: string; name: string; description: string; prices: LessonPrice[]; times: LessonTime[] };
 type LessonTime = { id: string; weekday: number; start: string; end: string };
-type LessonStaff = { id: string; name: string; menuIds: string[]; times: LessonTime[]; daysOff: string[] };
+type LessonStaff = { id: string; name: string; email: string; menuIds: string[]; times: LessonTime[]; daysOff: string[] };
 type LessonDesign = { menus: LessonMenu[]; staff: LessonStaff[] };
 const lessonOwnerId = "owner";
 const lessonDurations = Array.from({ length: 16 }, (_, index) => (index + 1) * 30);
@@ -785,17 +785,17 @@ function readLessonDesign(raw: unknown): LessonDesign {
       const saved = JSON.parse(raw);
       if (Array.isArray(saved?.menus)) {
         const menus = saved.menus.map((menu: LessonMenu & { duration?: number; fee?: number }): LessonMenu => ({
-          id: menu.id, name: menu.name, prices: menu.prices ?? [[menu.duration ?? 60, menu.fee ?? 0]],
+          id: menu.id, name: menu.name, description: menu.description ?? "", times: menu.times ?? [], prices: menu.prices ?? [[menu.duration ?? 60, menu.fee ?? 0]],
         }));
-        if (Array.isArray(saved.staff) && saved.staff.length) return { menus, staff: saved.staff };
+        if (Array.isArray(saved.staff) && saved.staff.length) return { menus, staff: saved.staff.map((person: LessonStaff) => ({ ...person, email: person.email ?? "" })) };
         return { menus, staff: [{
-          id: lessonOwnerId, name: "オーナー", menuIds: menus.map((menu: LessonMenu) => menu.id),
+          id: lessonOwnerId, name: "オーナー", email: "", menuIds: menus.map((menu: LessonMenu) => menu.id),
           times: Array.isArray(saved.times) ? saved.times : [], daysOff: [],
         }] };
       }
     } catch {}
   }
-  return { menus: [], staff: [{ id: lessonOwnerId, name: "オーナー", menuIds: [], times: [], daysOff: [] }] };
+  return { menus: [], staff: [{ id: lessonOwnerId, name: "オーナー", email: "", menuIds: [], times: [], daysOff: [] }] };
 }
 
 function PersonalLessonDesign({ initial, save }: {
@@ -807,6 +807,18 @@ function PersonalLessonDesign({ initial, save }: {
   const [step, setStep] = useState<"staff"|"menus">("staff");
   const [dayOff, setDayOff] = useState("");
   const staff = draft.staff.find(person => person.id === staffId) ?? draft.staff[0];
+  useEffect(() => {
+    let active = true;
+    void supabase.auth.getUser().then(({ data }) => {
+      const email = data.user?.email;
+      if (active && email) setDraft(current => ({
+        ...current,
+        staff: current.staff.map(person => person.id === lessonOwnerId && !person.email ? { ...person, email } : person),
+      }));
+    });
+    return () => { active = false; };
+  }, []);
+
   const timeCount = draft.staff.reduce((count, person) => count + person.times.length, 0);
   const solo = draft.staff.length === 1 && staff.id === lessonOwnerId;
 
@@ -827,7 +839,13 @@ function PersonalLessonDesign({ initial, save }: {
   return <form className={panel} noValidate onSubmit={async event => {
     event.preventDefault();
     if (busy) return;
-    if (draft.menus.some(menu => !menu.name.trim() || menu.prices.some(([,fee])=>!Number.isInteger(fee)||fee<0||fee>1000000) || new Set(menu.prices.map(([minutes]) => minutes)).size !== menu.prices.length) ||
+    const emails = draft.staff.map(person => person.email.trim().toLowerCase());
+    if (emails.some(email => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) || new Set(emails).size !== emails.length) {
+      setStep("staff");
+      setError("スタッフごとに異なるPARARI登録メールアドレスを入力してください。");
+      return;
+    }
+    if (draft.menus.some(menu => !menu.name.trim() || menu.times.some(time => !time.start || !time.end || time.start >= time.end) || menu.prices.some(([,fee])=>!Number.isInteger(fee)||fee<0||fee>1000000) || new Set(menu.prices.map(([minutes]) => minutes)).size !== menu.prices.length) ||
         draft.staff.some(person => !person.name.trim() || person.times.some(time => !time.start || !time.end || time.start >= time.end))) {
       setError("メニュー名、スタッフ名、受付時間を確認してください。同じメニューには同じ所要時間を複数登録できません。");
       return;
@@ -838,7 +856,7 @@ function PersonalLessonDesign({ initial, save }: {
       await save({
         menus: draft.menus.map(menu => ({ ...menu, name: menu.name.trim() })),
         staff: draft.staff.map(person => ({
-          ...person, name: person.name.trim(), menuIds: solo ? draft.menus.map(menu => menu.id) : person.menuIds,
+          ...person, name: person.name.trim(), email: person.email.trim().toLowerCase(), menuIds: solo ? draft.menus.map(menu => menu.id) : person.menuIds,
         })),
       });
       setSaved(true);
@@ -849,11 +867,11 @@ function PersonalLessonDesign({ initial, save }: {
     }
   }}>
     <nav className="mb-4 flex flex-wrap gap-2" aria-label="個人レッスンの設計手順">
-      <button className={step==="staff"?primary:button} type="button" disabled={busy} onClick={()=>setStep("staff")}>スタッフ登録・受付時間</button>
-      <button className={step==="menus"?primary:button} type="button" disabled={busy||draft.staff.some(person=>!person.name.trim())} onClick={()=>setStep("menus")}>メニュー・料金</button>
+      <button className={step==="staff"?primary:button} type="button" disabled={busy} onClick={()=>setStep("staff")}>スタッフ登録</button>
+      <button className={step==="menus"?primary:button} type="button" disabled={busy||draft.staff.some(person=>!person.name.trim())} onClick={()=>setStep("menus")}>メニュー設計</button>
     </nav>
     <fieldset hidden={step!=="menus"} className={step==="menus"?"grid min-w-0 gap-3":"hidden"} disabled={busy}>
-      <legend className="text-lg font-bold">レッスンメニュー</legend>
+      <legend className="text-lg font-bold">メニュー設計</legend>
       {draft.menus.map(menu => {
         const update = (patch: Partial<LessonMenu>) =>
           change({ ...draft, menus: draft.menus.map(item => item.id === menu.id ? { ...item, ...patch } : item) });
@@ -861,6 +879,11 @@ function PersonalLessonDesign({ initial, save }: {
         return <div key={menu.id} className="grid gap-3 rounded-lg border p-3">
           <label>メニュー名<input className={field} required maxLength={120} value={menu.name}
             onChange={e => update({ name: e.target.value })}/></label>
+          <label>内容<textarea className={field} rows={3} maxLength={1000} value={menu.description}
+            onChange={e => update({ description: e.target.value })}/></label>
+          <LessonWeekCalendar title="サービスを提供できる時間帯" times={menu.times} limit={40}
+            onChange={times => update({ times })}/>
+          <p className="text-sm text-neutral-600">時間帯を設定すると、担当スタッフの空き時間と重なる時間が提供候補になります。空欄ならスタッフの空き時間を使います。</p>
           {menu.prices.map(([duration, fee], index) => {
             const updatePrice = (price: LessonPrice) =>
               update({ prices: menu.prices.map((item, i) => i === index ? price : item) });
@@ -897,10 +920,10 @@ function PersonalLessonDesign({ initial, save }: {
         </div>;
       })}
       <button className={button+" w-fit"} type="button" disabled={draft.menus.length >= 30}
-        onClick={() => change({ ...draft, menus: [...draft.menus, { id: crypto.randomUUID(), name: "", prices: [[60, 0]] }] })}>＋ メニュー追加（最大30件）</button>
+        onClick={() => change({ ...draft, menus: [...draft.menus, { id: crypto.randomUUID(), name: "", description: "", times: [], prices: [[60, 0]] }] })}>＋ メニュー追加（最大30件）</button>
     </fieldset>
     <fieldset hidden={step!=="staff"} className={step==="staff"?"grid min-w-0 gap-3":"hidden"} disabled={busy}>
-      <legend className="text-lg font-bold">スタッフと受付時間</legend>
+      <legend className="text-lg font-bold">スタッフ登録</legend>
       <div className="flex flex-wrap gap-2">
         {draft.staff.map((person, index) => <button key={person.id} className={button} type="button"
           aria-pressed={person.id === staff.id} onClick={() => { setStaffId(person.id); setDayOff(""); }}>
@@ -909,13 +932,15 @@ function PersonalLessonDesign({ initial, save }: {
         <button className={button} type="button" disabled={draft.staff.length >= 5} onClick={() => {
           const id = crypto.randomUUID();
           const existing = solo ? [{ ...staff, menuIds: draft.menus.map(menu => menu.id) }] : draft.staff;
-          change({ ...draft, staff: [...existing, { id, name: "スタッフ " + (existing.length + 1), menuIds: [], times: [], daysOff: [] }] });
+          change({ ...draft, staff: [...existing, { id, name: "スタッフ " + (existing.length + 1), email: "", menuIds: [], times: [], daysOff: [] }] });
           setStaffId(id);
           setDayOff("");
         }}>＋ スタッフ追加（最大5名）</button>
       </div>
       <label>表示名<input className={field} required maxLength={60} value={staff.name}
         onChange={e => updateStaff({ name: e.target.value })}/></label>
+      <label>PARARIに登録しているメールアドレス<input className={field} type="email" maxLength={254}
+        value={staff.email} onChange={e => updateStaff({ email: e.target.value })}/></label>
       {staff.id !== lessonOwnerId && <button className={button+" w-fit"} type="button" onClick={() => {
         change({ ...draft, staff: draft.staff.filter(person => person.id !== staff.id) });
         setStaffId(lessonOwnerId);
@@ -929,22 +954,8 @@ function PersonalLessonDesign({ initial, save }: {
           })}/> {menu.name.trim() || "未入力のメニュー"}
         </label>)}
       </fieldset>
-      <h3 className="font-semibold">毎週の受付時間</h3>
-      {staff.times.map(time => {
-        const update = (patch: Partial<LessonTime>) =>
-          updateStaff({ times: staff.times.map(item => item.id === time.id ? { ...item, ...patch } : item) });
-        return <div key={time.id} className="grid items-end gap-2 rounded-lg border p-3 sm:grid-cols-4">
-          <label>曜日<select className={field} value={time.weekday} onChange={e => update({ weekday: Number(e.target.value) })}>
-            {lessonDays.map((day, index) => <option key={day} value={index}>{day}曜日</option>)}
-          </select></label>
-          <label>開始<input className={field} type="time" required value={time.start} onChange={e => update({ start: e.target.value })}/></label>
-          <label>終了<input className={field} type="time" required value={time.end} onChange={e => update({ end: e.target.value })}/></label>
-          <button className={button} type="button" onClick={() => updateStaff({ times: staff.times.filter(item => item.id !== time.id) })}>削除</button>
-        </div>;
-      })}
-      <button className={button+" w-fit"} type="button" disabled={timeCount >= 40} onClick={() => updateStaff({
-        times: [...staff.times, { id: crypto.randomUUID(), weekday: 1, start: "09:00", end: "10:00" }],
-      })}>＋ 受付時間を追加（事業全体で最大40件）</button>
+      <LessonWeekCalendar key={staff.id} title="毎週の空き時間" times={staff.times}
+        limit={40-timeCount+staff.times.length} onChange={times => updateStaff({ times })}/>
       <h3 className="font-semibold">臨時休み</h3>
       {staff.daysOff.map(day => <div key={day} className="flex items-center gap-3">
         <span>{day}</span>
@@ -963,4 +974,43 @@ function PersonalLessonDesign({ initial, save }: {
     {saved&&<p role="status" className="mt-2">個人レッスンの設計を保存しました。</p>}
     {error&&<p role="alert" className="mt-2 text-red-800">{error}</p>}
   </form>;
+}
+
+function LessonWeekCalendar({ title, times, limit, onChange }: {
+  title: string;
+  times: LessonTime[];
+  limit: number;
+  onChange: (times: LessonTime[]) => void;
+}) {
+  const [weekday, setWeekday] = useState(1);
+  const week = [1, 2, 3, 4, 5, 6, 0];
+  const current = times.filter(time => time.weekday === weekday);
+  return <details className="rounded-lg border border-sky-200 p-3">
+    <summary className="cursor-pointer font-semibold">{title}のカレンダーを開く（{times.length}件）</summary>
+    <div className="mt-3 grid gap-3">
+      <div className="grid grid-cols-7 gap-1" aria-label={title+"の曜日"}>
+        {week.map(day => <button key={day} type="button" aria-pressed={weekday===day}
+          className={weekday===day?primary+" px-0":button+" px-0"} onClick={() => setWeekday(day)}>
+          {lessonDays[day]}<span className="block text-xs">{times.filter(time => time.weekday===day).length}件</span>
+        </button>)}
+      </div>
+      <p className="text-sm font-medium">{lessonDays[weekday]}曜日 · 日本時間</p>
+      {current.map(time => {
+        const update = (patch: Partial<LessonTime>) =>
+          onChange(times.map(item => item.id===time.id ? { ...item, ...patch } : item));
+        return <div key={time.id} className="grid grid-cols-2 items-end gap-2 sm:grid-cols-3">
+          <label>開始<input className={field} type="time" value={time.start}
+            onChange={e => update({ start: e.target.value })}/></label>
+          <label>終了<input className={field} type="time" value={time.end}
+            onChange={e => update({ end: e.target.value })}/></label>
+          <button className={button} type="button"
+            onClick={() => onChange(times.filter(item => item.id!==time.id))}>この時間帯を削除</button>
+        </div>;
+      })}
+      <button className={button+" w-fit"} type="button" disabled={times.length>=limit}
+        onClick={() => onChange([...times, { id: crypto.randomUUID(), weekday, start: "09:00", end: "10:00" }])}>
+        ＋ 時間帯を追加
+      </button>
+    </div>
+  </details>;
 }
