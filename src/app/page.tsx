@@ -135,7 +135,7 @@ export default function HomePage() {
         </p>
 
         <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">
-          PARARI（パラリ）
+          PARARI（ぱらり）
         </h1>
 
         <p className="mt-6 text-lg leading-8 text-neutral-700">
@@ -166,7 +166,7 @@ export default function HomePage() {
             href="https://parari.cpp.co.jp/"
             className="rounded-full border border-neutral-300 bg-white px-6 py-3 text-sm font-medium text-neutral-800"
           >
-            パラリとは？
+            ぱらりとは？
           </Link>
         </div>
       </section>
