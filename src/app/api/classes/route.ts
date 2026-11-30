@@ -1,3 +1,4 @@
+import { classFeatureAccess } from "@/lib/classFeatureAccess";
 import { classDateRuleKey, classDateRulesOverlap, hasDuplicateClassDateRules, matchesClassDateRule, parseClassScheduleRules, type ClassDateRule } from "@/lib/classRecurrence";
 import { classGuardianEnrollmentIds, classParticipantMembers } from "@/lib/classCalendarAccess";
 import { classBusinessId, canManageClassStudio } from "@/lib/classBusinessScope";
@@ -245,6 +246,20 @@ export async function POST(request: NextRequest) {
       return await manage(user.id, scope);
     }
     if (body?.action === "create" || body?.action === "schedule") {
+      if(process.env.VERCEL_ENV === "production" && body.action==="create" && !user.isMonitor) {
+        const access = scope ? await classFeatureAccess(scope,user.id) : null;
+        if(!access?.canManage) return fail("事業を確認してください。",404);
+        if(access.plan!=="b") {
+          const owned = await db.from("class_schools").select("id").eq("owner_user_id",user.id);
+          if(owned.error)throw owned.error;
+          if(owned.data.length) {
+            const count = await db.from("school_classes").select("id",{count:"exact",head:true})
+              .in("school_id",owned.data.map(item=>item.id));
+            if(count.error)throw count.error;
+            if((count.count??0)>=1)return fail("CLASS Aではクラスは1件までです。",403);
+          }
+        }
+      }
       const date = clean(body.date);
       const time = clean(body.time);
       const location = clean(body.location);
@@ -282,6 +297,14 @@ export async function POST(request: NextRequest) {
     const school = await ownedSchool(user.id, scope);
     if (!school) return fail("教室が見つかりません。", 404);
     if (body?.action === "saveSlotRows") {
+      if(process.env.VERCEL_ENV === "production" && !user.isMonitor && Array.isArray(body.rows) && body.rows.some((row: {new?: boolean})=>row?.new===true)){
+        const access=await classFeatureAccess(school.id,user.id);
+        if(access.plan!=="b"){
+          const count=await db.from("school_classes").select("id",{count:"exact",head:true}).eq("school_id",school.id);
+          if(count.error)throw count.error;
+          if((count.count??0)>=1)return fail("CLASS Aではクラスは1件までです。",403);
+        }
+      }
       if (!Array.isArray(body.rows) || body.rows.length < 1 || body.rows.length > 40) return fail("時間枠は1〜40件で登録してください。");
       const byId = new Map(school.classes.map(item => [item.id, item]));
       const ids = new Set<string>();
@@ -389,6 +412,15 @@ export async function POST(request: NextRequest) {
     }
     if (body?.action === "saveContentProduct") {
       const id = clean(body.productId);
+      if(process.env.VERCEL_ENV === "production" && !user.isMonitor) {
+        const access=await classFeatureAccess(school.id,user.id);
+        if(access.plan!=="b") {
+          const existing=await db.from("school_class_products").select("id").eq("school_id",school.id);
+          if(existing.error)throw existing.error;
+          if(existing.data.length && !existing.data.some(item=>item.id===id))
+            return fail("CLASS Aではコースは1件までです。",403);
+        }
+      }
       const existing=await db.from("school_class_products").select("id").eq("school_id",school.id);
       if(existing.error)throw existing.error;
       if(existing.data.length >= 30 && !existing.data.some(item=>item.id===id))
