@@ -526,8 +526,15 @@ export default function ClassUnifiedWorkspace(){
               <button key={id} type="button" className={designStage===id?primary:button}
                 aria-current={designStage===id?"step":undefined} disabled={busy} onClick={()=>setDesignStage(id)}>{label}</button>)}
           </nav>
-          {designStage==="staff"&&details&&<FacilitySetup key={business} facilities={facilities} hours={calendarHours} facilityHours={facilityHours} busy={busy} save={async (names,openingHours)=>{
-            const wizard={...details.draft.wizard,facilities:JSON.stringify(names),facilityHours:JSON.stringify(openingHours)};
+          {designStage==="staff"&&details&&<FacilitySetup key={business} facilities={facilities} hours={calendarHours} facilityHours={facilityHours} busy={busy} save={async (names,openingHours,renames)=>{
+            const wizard:Record<string,unknown>={...details.draft.wizard,facilities:JSON.stringify(names),facilityHours:JSON.stringify(openingHours)};
+            if(renames.size&&typeof wizard.personalLessonDesign==="string"){
+              const design=readLessonDesign(wizard.personalLessonDesign);
+              wizard.personalLessonDesign=JSON.stringify({...design,menus:design.menus.map(menu=>{
+                const renamed=menu.facility ? renames.get(menu.facility) : undefined;
+                return renamed ? {...menu,facility:renamed} : menu;
+              })});
+            }
             setBusy(true);setError("");setNotice("");
             try{
               const saved=await classRequest<{revision:number}>("/onboarding?school="+business,{
@@ -581,7 +588,9 @@ export default function ClassUnifiedWorkspace(){
         {(editLessons||(!editingDesign&&!showCalendarSettings&&designStage==="staff"))&&details&&<PersonalLessonDesign hours={calendarHours} facilities={facilities} facilityHours={facilityHours}
           key={business+":"+(editLessons??"staff")} step={editLessons??"staff"} initial={details.draft.wizard.personalLessonDesign} occupied={classWeeklyBlocks(slots)}
           save={async design=>{
-            const wizard={...details.draft.wizard,personalLessonDesign:JSON.stringify(design)};
+            const wizard={...details.draft.wizard,personalLessonDesign:JSON.stringify(editLessons==="menus" ? design : {
+              ...readLessonDesign(details.draft.wizard.personalLessonDesign),staff:design.staff,
+            })};
             if(JSON.stringify(wizard).length>20000)throw new Error("事業の設計データの保存上限を超えました。");
             const saved=await classRequest<{revision:number}>("/onboarding?school="+business,{
               action:"saveWizard",revision:details.draft.revision,wizard,
@@ -1594,14 +1603,22 @@ function FacilitySetup({ facilities, busy, save, hours, facilityHours }: {
   facilityHours: FacilityHours;
   facilities: string[];
   busy: boolean;
-  save: (names: string[], openingHours: FacilityHours)=>Promise<boolean>;
+  save: (names: string[], openingHours: FacilityHours, renames: Map<string,string>)=>Promise<boolean>;
 }) {
-  const [rows,setRows]=useState(()=>facilities.map((name,index)=>({id:String(index),name,times:facilityOpeningTimes(facilityHours,name)})));
+  const [rows,setRows]=useState(()=>facilities.map((name,index)=>({id:String(index),name,originalName:name,times:facilityOpeningTimes(facilityHours,name)})));
   const names=rows.map(row=>row.name.trim());
   const valid=names.every(Boolean)&&new Set(names).size===names.length&&rows.every(row=>row.times.every(time=>time.start&&time.end&&time.start<time.end));
   return <form className="grid gap-3 rounded-lg border border-neutral-200 bg-white p-3" onSubmit={event=>{
     event.preventDefault();
-    if(!busy&&valid)void save(names,Object.fromEntries(rows.map(row=>[row.name.trim(),row.times])));
+    if(busy||!valid)return;
+    const renames=new Map(rows.flatMap(row=>row.originalName&&row.originalName!==row.name.trim()
+      ? [[row.originalName,row.name.trim()] as const] : []));
+    void save(names,Object.fromEntries(rows.map(row=>[row.name.trim(),row.times])),renames).then(saved=>{
+      if(saved)setRows(current=>current.map(row=>{
+        const persisted=rows.find(item=>item.id===row.id);
+        return persisted ? {...row,originalName:persisted.name.trim()} : row;
+      }));
+    });
   }}>
     <h3 className="font-semibold">施設を登録する</h3>
     <p className="text-sm text-neutral-600">教室や施術台など、使う場所・設備を一つずつ登録します。</p>
@@ -1616,7 +1633,7 @@ function FacilitySetup({ facilities, busy, save, hours, facilityHours }: {
     {!valid&&<p className="text-sm text-red-800">施設名の空欄・重複と、営業時間の開始・終了を確認してください。</p>}
     <div className="flex flex-wrap gap-2">
       <button type="button" className={button} disabled={busy||rows.length>=50}
-        onClick={()=>setRows(current=>[...current,{id:crypto.randomUUID(),name:"",times:[]}])}>＋ 施設を追加</button>
+        onClick={()=>setRows(current=>[...current,{id:crypto.randomUUID(),name:"",originalName:"",times:[]}])}>＋ 施設を追加</button>
       <button className={primary} disabled={busy||!valid}>施設を保存</button>
     </div>
   </form>;
