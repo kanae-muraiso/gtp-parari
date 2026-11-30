@@ -85,6 +85,8 @@ export default function ClassUnifiedWorkspace(){
   const [firstStep,setFirstStep]=useState(0);
   const [firstActive,setFirstActive]=useState(false);
   const [newCourse,setNewCourse]=useState(false);
+  const [designStage,setDesignStage]=useState<"staff"|"services"|"calendar">("staff");
+  const [calendarStaff,setCalendarStaff]=useState("");
   const [editLessons,setEditLessons]=useState<"staff"|"menus"|null>(null);
   const [chooseCourse,setChooseCourse]=useState(false);
   const [eventDesign,setEventDesign]=useState<{kind:ClassEventKind;id?:string;date?:string}|null>(null);
@@ -137,7 +139,7 @@ export default function ClassUnifiedWorkspace(){
   function selectBusiness(id:string){
     window.history.replaceState(null,"",id?"/my/class-onboarding?business="+encodeURIComponent(id):"/my/class-onboarding");
     setBusiness(id);setModel(legacyBusinessModel);setSettingsFocus(null);setRecruitService(null);setLegacyRecruit(false);setServiceLabels(defaultServiceLabels);setRoleLabels(defaultRoleLabels);setLabelsLoaded(false);setManagement(null);setDetails(null);setRecruitment(null);setProducts([]);setDesignEvents([]);setDesignWorkshops([]);setCanDesignEvents(false);setDesignError("");setLoading(Boolean(id));
-    setEditLessons(null);setNewCourse(false);setChooseCourse(false);setEventDesign(null);setShowCreateBusiness(false);
+    setDesignStage("staff");setCalendarStaff("");setEditLessons(null);setNewCourse(false);setChooseCourse(false);setEventDesign(null);setShowCreateBusiness(false);
     setSelected(id?{kind:"business",id}:null);
     setFirstActive(false);setNewSlot(null);setTab("home");setError("");setNotice("");
   }
@@ -376,6 +378,7 @@ export default function ClassUnifiedWorkspace(){
   function openFlowDesign(target:FlowTarget){
     if(target.kind==="membership"){go("services");return;}
     go("classes");
+    setDesignStage("services");
     if(target.kind==="course")pickDesign("course",target.id);
     else setEventDesign({kind:target.kind,id:target.id});
   }
@@ -483,11 +486,28 @@ export default function ClassUnifiedWorkspace(){
           <h2 className="text-lg font-bold">事業設定</h2>
           <div className="grid grid-cols-2 gap-2">{settingEntries.map(([id,title])=><button key={id} type="button" className="flex min-h-12 items-center justify-between gap-1 rounded-lg border border-neutral-200 px-3 py-2 text-left text-base font-medium" onClick={()=>{go("settings");setSettingsFocus(id);}}><span>{title}</span><span aria-hidden="true">›</span></button>)}</div>
         </section><section className="space-y-4 rounded-2xl border border-sky-100 bg-sky-50/70 p-4 sm:p-5" aria-label="事業の構成図">
-          <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-xl font-bold text-sky-950">事業構成図</h2><button type="button" className={addButton} disabled={!details} onClick={()=>{resetDesign();setEditLessons("staff");}}>スタッフ設定</button></div>
-          <ClassDesignMonth lessonDesign={details?.draft.wizard.personalLessonDesign} classes={slots} events={[...designWorkshops,...designEvents].filter(event=>event.status!=="closed")}
-            canCreate={canDesignEvents} onCreate={(kind,date)=>{resetDesign();setEventDesign({kind,date});}}
-            onOpenEvent={event=>{resetDesign();setEventDesign({kind:event.class_event.sessions?"workshop":"event",id:event.id});}}
-            onOpenClass={id=>pickDesign("class",id)}/>
+          <h2 className="text-xl font-bold text-sky-950">事業構成図</h2>
+          <nav className="flex flex-wrap gap-2" aria-label="設計の段階">
+            {([["staff","1. スタッフ準備"],["services","2. サービス設計"],["calendar","3. カレンダー確認"]] as const).map(([id,label])=>
+              <button key={id} type="button" className={designStage===id?primary:button}
+                aria-current={designStage===id?"step":undefined} disabled={busy} onClick={()=>setDesignStage(id)}>{label}</button>)}
+          </nav>
+          {designStage==="staff"&&<p className="text-sm text-neutral-700">スタッフを登録し、通常の勤務時間と日付ごとの休みを設定します。</p>}
+          {designStage==="calendar"&&<>
+            <label className="grid max-w-xs gap-1">表示する予定
+              <select className={field} value={calendarStaff} onChange={e=>setCalendarStaff(e.target.value)}>
+                <option value="">事業全体</option>
+                {designStaff.map(person=><option key={person.id} value={person.id}>{person.name}</option>)}
+              </select>
+            </label>
+            {calendarStaff&&<button type="button" className={addButton} onClick={()=>setDesignStage("staff")}>スタッフ設定を開く</button>}
+            <ClassDesignMonth key={calendarStaff} lessonDesign={details?.draft.wizard.personalLessonDesign} staffFilter={calendarStaff}
+              classes={slots.filter(slot=>!calendarStaff||slot.schedule_rules?.staffId===calendarStaff)}
+              events={[...designWorkshops,...designEvents].filter(event=>event.status!=="closed"&&(!calendarStaff||event.class_event.staffId===calendarStaff))}
+              onOpenEvent={event=>{resetDesign();setEventDesign({kind:event.class_event.sessions?"workshop":"event",id:event.id});}}
+              onOpenClass={id=>pickDesign("class",id)}/>
+          </>}
+          {designStage==="services"&&<>
           <fieldset className="flex flex-wrap gap-x-5 gap-y-2" disabled={busy||!details}>
             <legend className="mb-2 text-sm font-semibold">提供するサービス</legend>
             {categoryLabels.map(([kind,label])=><label key={kind} className="inline-flex items-center gap-2">
@@ -521,10 +541,12 @@ export default function ClassUnifiedWorkspace(){
             </button>)}
             {items.some(item=>item.status==="closed")&&<details><summary className="min-h-11 cursor-pointer py-2 text-base">受付終了の{title}を見る</summary>{items.filter(item=>item.status==="closed").map(item=><button key={item.id} type="button" className={button+" mb-1 block w-full text-left"} onClick={()=>{resetDesign();setEventDesign({kind,id:item.id});}}>{item.title} · {classEventDate(item.class_event.startsAt)}</button>)}</details>}
           </div>)}
+          </>}
         </section>
-        {model.kinds.some(k=>k!=="course")&&!canDesignEvents&&!designLoading&&!designError&&<p className="text-base text-neutral-600">{serviceLabels.workshop}・{serviceLabels.event}の作成はCLASS Bで利用できます。</p>}
-        </>:<div className="flex flex-wrap items-center gap-3"><button type="button" className={button} onClick={backDesign}>‹ 構成図に戻る</button><h2 className="flex-1 text-xl font-bold">{designTitle}</h2></div>}
-        {editLessons&&details&&<PersonalLessonDesign key={business+":"+editLessons} step={editLessons} initial={details.draft.wizard.personalLessonDesign} occupied={classWeeklyBlocks(slots)}
+        {designStage==="services"&&model.kinds.some(k=>k!=="course")&&!canDesignEvents&&!designLoading&&!designError&&<p className="text-base text-neutral-600">{serviceLabels.workshop}・{serviceLabels.event}の作成はCLASS Bで利用できます。</p>}
+        </>:<div className="flex flex-wrap items-center gap-3"><button type="button" className={button} onClick={backDesign}>‹ 設計に戻る</button><h2 className="flex-1 text-xl font-bold">{designTitle}</h2></div>}
+        {(editLessons||(!editingDesign&&designStage==="staff"))&&details&&<PersonalLessonDesign
+          key={business+":"+(editLessons??"staff")} step={editLessons??"staff"} initial={details.draft.wizard.personalLessonDesign} occupied={classWeeklyBlocks(slots)}
           save={async design=>{
             const wizard={...details.draft.wizard,personalLessonDesign:JSON.stringify(design)};
             if(JSON.stringify(wizard).length>20000)throw new Error("事業の設計データの保存上限を超えました。");
@@ -1254,13 +1276,14 @@ function ScheduleLegend() {
   </div>;
 }
 
-function ClassDesignMonth({ classes, events, canCreate, onCreate, onOpenEvent, onOpenClass, selectedDate, onSelectDate, lessonDesign, onSelectTime, selectionKind, duration, startTime, exceptionStaff, selectStartOnly = false }: {
+function ClassDesignMonth({ classes, events, canCreate, onCreate, onOpenEvent, onOpenClass, selectedDate, onSelectDate, lessonDesign, onSelectTime, selectionKind, duration, startTime, exceptionStaff, staffFilter, selectStartOnly = false }: {
   classes: SchoolClass[];
   events: ClassEvent[];
   canCreate?: boolean;
   selectedDate?: string;
   lessonDesign?: unknown;
   exceptionStaff?: LessonStaff;
+  staffFilter?: string;
   selectStartOnly?: boolean;
   selectionKind?: ClassEventKind;
   duration?: number;
@@ -1309,13 +1332,13 @@ function ClassDesignMonth({ classes, events, canCreate, onCreate, onOpenEvent, o
   const lesson = readLessonDesign(lessonDesign);
   const availabilityOn = (date: string) => {
     const dayOfWeek = new Date(date+"T00:00:00Z").getUTCDay();
-    return (exceptionStaff?[exceptionStaff]:lesson.staff).flatMap(person=>
+    return (exceptionStaff?[exceptionStaff]:lesson.staff.filter(person=>!staffFilter||person.id===staffFilter)).flatMap(person=>
       availableStaffTimes(person,date,dayOfWeek).map(time=>({...time,name:person.name})));
   };
   const availability = availabilityOn(day);
   const originalShift = exceptionStaff?.times.filter(time=>time.weekday===weekday) ?? [];
   const occupied = selected.map(entry=>({id:entry.key,weekday,start:entry.time,end:entry.end??entry.time,kind:entry.kind}));
-  return <details open={onSelectDate ? true : undefined} className="rounded-lg border border-sky-200 bg-white p-3">
+  return <details open={onSelectDate||staffFilter!==undefined ? true : undefined} className="rounded-lg border border-sky-200 bg-white p-3">
     <summary className="cursor-pointer font-semibold">{exceptionStaff?"勤務できない日を選ぶ":onSelectDate?"カレンダーで開催日を選ぶ":"月間カレンダー"}</summary>
     <div className="grid gap-4 lg:grid-cols-2"><div className="min-w-0">
     <div className="my-3 flex items-center justify-between gap-2">
