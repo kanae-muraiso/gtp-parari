@@ -895,6 +895,13 @@ function PersonalLessonDesign({ initial, occupied, save, step, facilities, hours
   const timeCount = draft.staff.reduce((count, person) => count + person.times.length, 0);
   const solo = draft.staff.length === 1 && staff.id === lessonOwnerId;
 
+  function addLessonMenu() {
+    change({...draft,menus:[...draft.menus,{
+      id:crypto.randomUUID(),name:"",description:"",facility:facilities.length===1?facilities[0]:"",
+      times:[],prices:[[60,0]],
+    }]});
+  }
+
   function updateStaff(patch: Partial<LessonStaff>) {
     change({ ...draft, staff: draft.staff.map(person => person.id === staff.id ? { ...person, ...patch } : person) });
   }
@@ -956,13 +963,13 @@ function PersonalLessonDesign({ initial, occupied, save, step, facilities, hours
     <fieldset hidden={step!=="menus"} className={step==="menus"?"grid min-w-0 gap-3":"hidden"} disabled={busy}>
       <legend className="text-lg font-bold">個人レッスンの設計</legend>
       <p className="text-sm text-neutral-700">{lessonOrder.length ? lessonOrder.map(id=>lessonSteps.find(([key])=>key===id)?.[1]).join(" → ") : "最初に設定する項目を選んでください。"}</p>
-      {choosingStep ? <nav className="flex flex-wrap gap-2" aria-label="次に設定する項目">
+      {choosingStep&&lessonOrder.length===0&&<nav className="flex flex-wrap gap-2" aria-label="設定する項目">
         {lessonSteps.filter(([id])=>!lessonOrder.includes(id)).map(([id,label])=>
-          <button key={id} type="button" className={button} onClick={()=>{setLessonOrder([...lessonOrder,id]);setChoosingStep(false);}}>{label}</button>)}
-      </nav> : <div className="flex flex-wrap gap-2">
-        {lessonOrder.length<3&&<button type="button" className={button} onClick={()=>setChoosingStep(true)}>次の項目を選ぶ</button>}
-      </div>}
-      {lessonOrder.length>0&&<button type="button" className={button+" w-fit"} onClick={()=>{setLessonOrder([]);setChoosingStep(true);}}>設定順を選び直す</button>}
+          <button key={id} type="button" className={button} onClick={()=>{
+            if(!draft.menus.length)addLessonMenu();
+            setLessonOrder([...lessonOrder,id]);setChoosingStep(false);
+          }}>{label}</button>)}
+      </nav>}
       {lessonSection==="facility"&&!facilities.length&&<p>施設は「スタッフ・施設の準備」で登録できます。</p>}
       {lessonSection&&draft.menus.map(menu => {
         const update = (patch: Partial<LessonMenu>) =>
@@ -1023,7 +1030,7 @@ function PersonalLessonDesign({ initial, occupied, save, step, facilities, hours
         </div>;
       })}
       {lessonSection&&<button className={button+" w-fit"} type="button" disabled={draft.menus.length >= 30}
-        onClick={() => change({ ...draft, menus: [...draft.menus, { id: crypto.randomUUID(), name: "", description: "", facility: facilities.length===1 ? facilities[0] : "", times: [], prices: [[60, 0]] }] })}>＋ メニュー追加（最大30件）</button>}
+        onClick={addLessonMenu}>＋ メニュー追加（最大30件）</button>}
     </fieldset>
     <fieldset hidden={step!=="staff"} className={step==="staff"?"grid min-w-0 gap-3 rounded-lg border p-3":"hidden"} disabled={busy}>
       <legend className="text-lg font-bold">スタッフ登録</legend>
@@ -1111,6 +1118,16 @@ function PersonalLessonDesign({ initial, occupied, save, step, facilities, hours
       <button className={primary+" w-fit"} type="submit" value="shifts" disabled={busy||!savedStaff.some(item=>item.id===staff.id)}>シフトを保存</button>
     </fieldset>
     <p className="my-4 text-sm text-neutral-600">設計の下書きを保存できます。生徒向けの予約受付は準備中です。</p>
+    {step==="menus"&&lessonOrder.length>0&&<div className="mb-3 grid gap-2">
+      {lessonOrder.length<3&&(choosingStep?<nav className="flex flex-wrap gap-2" aria-label="設定する項目">
+        {lessonSteps.filter(([id])=>!lessonOrder.includes(id)).map(([id,label])=>
+          <button key={id} type="button" className={button} onClick={()=>{
+            if(!draft.menus.length)addLessonMenu();
+            setLessonOrder([...lessonOrder,id]);setChoosingStep(false);
+          }}>{label}</button>)}
+      </nav>:<button type="button" className={button+" w-fit"} onClick={()=>setChoosingStep(true)}>次の項目を選ぶ</button>)}
+      <button type="button" className={button+" w-fit"} onClick={()=>{setLessonOrder([]);setChoosingStep(true);}}>設定順を選び直す</button>
+    </div>}
     {step==="menus"&&<button className={primary} type="submit" value="menus" disabled={busy}>{busy?"保存中…":"設計を保存"}</button>}
     {saved&&<p role="status" className="mt-2">設定を保存しました。</p>}
     {error&&<p role="alert" className="mt-2 text-red-800">{error}</p>}
