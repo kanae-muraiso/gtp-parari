@@ -991,10 +991,6 @@ function PersonalLessonDesign({ initial, occupied, save, step, facilities, hours
                 onClick={()=>setLessonSection(current=>current===id?null:id)}>{label}</button>)}
             </nav>
           </div>
-          {lessonSection===null&&<div className="rounded-lg bg-sky-50 p-3 text-sm leading-relaxed">
-            <p>まず「メニュー」を押して、メニュー名を決めましょう。次に「担当者」「実施場所」「実施日時」を開き、必要な項目を設定します。</p>
-            <p className="mt-1 text-neutral-700">空欄のままでも保存できます。名称が空欄なら「無題の個人レッスン」と表示します。</p>
-          </div>}
           <dl className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4" aria-label="保存前の設定概要">
             {[
               ["メモ",menu.description.trim().replace(/\s+/g," ")||"未入力"],
@@ -1148,6 +1144,10 @@ function PersonalLessonDesign({ initial, occupied, save, step, facilities, hours
       <button className={primary+" w-fit"} type="submit" value="shifts" disabled={busy||!savedStaff.some(item=>item.id===staff.id)}>シフトを保存</button>
     </fieldset>
     <p className="my-4 text-sm text-neutral-600">設計の下書きを保存できます。生徒向けの予約受付は準備中です。</p>
+          {step==="menus"&&lessonSection===null&&<div className="rounded-lg bg-sky-50 p-3 text-sm leading-relaxed">
+            <p>まず「メニュー」を押して、メニュー名を決めましょう。次に「担当者」「実施場所」「実施日時」を開き、必要な項目を設定します。</p>
+            <p className="mt-1 text-neutral-700">空欄のままでも保存できます。名称が空欄なら「無題の個人レッスン」と表示します。</p>
+          </div>}
     {step==="menus"&&<button className={primary} type="submit" value="menus" disabled={busy}>{busy?"保存中…":"設計を保存"}</button>}
     {saved&&<p role="status" className="mt-2">設定を保存しました。</p>}
     {error&&<p role="alert" className="mt-2 text-red-800">{error}</p>}
