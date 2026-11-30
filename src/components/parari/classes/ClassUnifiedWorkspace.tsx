@@ -1138,7 +1138,6 @@ function PersonalLessonDesign({ initial, occupied, save, step, facilities, hours
       {lessonOrder.length<3&&(choosingStep?<nav className="flex flex-wrap gap-2" aria-label="設定する項目">
         {lessonSteps.filter(([id])=>!lessonOrder.includes(id)).map(([id,label])=>
           <button key={id} type="button" className={button} onClick={()=>{
-            if(!draft.menus.length)addLessonMenu();
             setLessonOrder([...lessonOrder,id]);setChoosingStep(false);
           }}>{label}</button>)}
       </nav>:<button type="button" className={button+" w-fit"} onClick={()=>setChoosingStep(true)}>次の項目を選ぶ</button>)}
