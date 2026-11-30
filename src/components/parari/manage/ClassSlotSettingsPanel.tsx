@@ -55,7 +55,8 @@ function newRow(id: string, productId: string | undefined, defaults: ClassSlotDe
     rules: { rules: [originalRule("weekly", today)], overrides: [] } };
 }
 
-export default function ClassSlotSettingsPanel({ item, additionalSlots, startId, productId, slotDefaults, basicFee, walkIn, busy, save, onDraftChange, onSaveError, renderTimetable, staff }: {
+export default function ClassSlotSettingsPanel({ item, additionalSlots, startId, productId, slotDefaults, basicFee, walkIn, busy, save, onDraftChange, onSaveError, renderTimetable, staff, facilities }: {
+  facilities?: string[];
   staff?: {id:string;name:string}[];
   renderTimetable?: (select: (weekday: number, start: string, duration: number) => void, duration: number, rowId: string) => ReactNode;
   onDraftChange?: () => void;
@@ -83,7 +84,8 @@ export default function ClassSlotSettingsPanel({ item, additionalSlots, startId,
         overrides: item.schedule_rules?.overrides ?? [],
       },
     }))
-    : [newRow(startId, productId, slotDefaults ?? defaultClassSlotSettings)]);
+    : [newRow(startId, productId, { ...(slotDefaults ?? defaultClassSlotSettings),
+      location: slotDefaults?.location || (facilities?.length===1 ? facilities[0] : "") })]);
   const [saveError, setSaveError] = useState("");
   function patch(id: string, values: Partial<SlotRow>) {
     setSaveError("");
@@ -142,6 +144,13 @@ export default function ClassSlotSettingsPanel({ item, additionalSlots, startId,
               <option value="">未指定</option>
               {row.rules.staffId&&!staff.some(person=>person.id===row.rules.staffId)&&<option value={row.rules.staffId}>登録から外れた担当者</option>}
               {staff.map(person=><option key={person.id} value={person.id}>{person.name}</option>)}
+            </select>
+          </label>}
+          {!!facilities?.length && row.delivery!=="online" && <label className="grid max-w-sm gap-1">施設
+            <select className={field} value={row.location} onChange={e=>patch(row.id,{location:e.target.value})}>
+              <option value="">指定なし</option>
+              {row.location&&!facilities.includes(row.location)&&<option value={row.location}>{row.location}</option>}
+              {facilities.map(name=><option key={name}>{name}</option>)}
             </select>
           </label>}
           {usesTimetable && <label className="grid max-w-xs gap-1">タイムテーブルの枠の長さ（分）
