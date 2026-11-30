@@ -234,6 +234,7 @@ export default function ClassUnifiedWorkspace(){
 
   const school=management?.school;
   const facilities=readFacilities(details?.draft.wizard.facilities);
+  const facilityHours=readFacilityHours(details?.draft.wizard.facilityHours);
   const lessonDesign=readLessonDesign(details?.draft.wizard.personalLessonDesign);
   const designStaff=lessonDesign.staff;
   const calendarHours=readCalendarHours(details?.draft.wizard.calendarHours)??lessonDesign.hours??defaultLessonHours;
@@ -525,8 +526,8 @@ export default function ClassUnifiedWorkspace(){
               <button key={id} type="button" className={designStage===id?primary:button}
                 aria-current={designStage===id?"step":undefined} disabled={busy} onClick={()=>setDesignStage(id)}>{label}</button>)}
           </nav>
-          {designStage==="staff"&&details&&<FacilitySetup key={business} facilities={facilities} busy={busy} save={async names=>{
-            const wizard={...details.draft.wizard,facilities:JSON.stringify(names)};
+          {designStage==="staff"&&details&&<FacilitySetup key={business} facilities={facilities} hours={calendarHours} facilityHours={facilityHours} busy={busy} save={async (names,openingHours)=>{
+            const wizard={...details.draft.wizard,facilities:JSON.stringify(names),facilityHours:JSON.stringify(openingHours)};
             setBusy(true);setError("");setNotice("");
             try{
               const saved=await classRequest<{revision:number}>("/onboarding?school="+business,{
@@ -577,7 +578,7 @@ export default function ClassUnifiedWorkspace(){
         </section>
         {designStage==="services"&&model.kinds.some(k=>k!=="course")&&!canDesignEvents&&!designLoading&&!designError&&<p className="text-base text-neutral-600">{serviceLabels.workshop}・{serviceLabels.event}の作成はCLASS Bで利用できます。</p>}
         </>:<div className="flex flex-wrap items-center gap-3"><button type="button" className={button} onClick={backDesign}>‹ 設計に戻る</button><h2 className="flex-1 text-xl font-bold">{designTitle}</h2></div>}
-        {(editLessons||(!editingDesign&&!showCalendarSettings&&designStage==="staff"))&&details&&<PersonalLessonDesign hours={calendarHours} facilities={facilities}
+        {(editLessons||(!editingDesign&&!showCalendarSettings&&designStage==="staff"))&&details&&<PersonalLessonDesign hours={calendarHours} facilities={facilities} facilityHours={facilityHours}
           key={business+":"+(editLessons??"staff")} step={editLessons??"staff"} initial={details.draft.wizard.personalLessonDesign} occupied={classWeeklyBlocks(slots)}
           save={async design=>{
             const wizard={...details.draft.wizard,personalLessonDesign:JSON.stringify(design)};
@@ -860,7 +861,8 @@ function readLessonDesign(raw: unknown): LessonDesign {
   return { menus: [], staff: [{ id: lessonOwnerId, name: "オーナー", email: "", menuIds: [], times: [], daysOff: [] }] };
 }
 
-function PersonalLessonDesign({ initial, occupied, save, step, facilities, hours }: {
+function PersonalLessonDesign({ initial, occupied, save, step, facilities, hours, facilityHours }: {
+  facilityHours: FacilityHours;
   hours: LessonHours;
   facilities: string[];
   initial: unknown;
@@ -961,9 +963,6 @@ function PersonalLessonDesign({ initial, occupied, save, step, facilities, hours
         {lessonOrder.length<3&&<button type="button" className={button} onClick={()=>setChoosingStep(true)}>次の項目を選ぶ</button>}
       </div>}
       {lessonOrder.length>0&&<button type="button" className={button+" w-fit"} onClick={()=>{setLessonOrder([]);setChoosingStep(true);}}>設定順を選び直す</button>}
-      {lessonSection==="hours"&&<LessonWeekCalendar title="個人レッスン全体の提供時間帯" expanded hours={hours}
-        times={draft.serviceTimes??[]} occupied={occupied} limit={40}
-        onChange={serviceTimes=>change({...draft,serviceTimes})}/>}
       {lessonSection==="facility"&&!facilities.length&&<p>施設は「スタッフ・施設の準備」で登録できます。</p>}
       {lessonSection&&draft.menus.map(menu => {
         const update = (patch: Partial<LessonMenu>) =>
@@ -982,9 +981,11 @@ function PersonalLessonDesign({ initial, occupied, save, step, facilities, hours
             {menu.facility&&!facilities.includes(menu.facility)&&<option>{menu.facility}</option>}
             {facilities.map(name=><option key={name}>{name}</option>)}
           </select></label>}
-          {lessonSection==="hours"&&<><LessonWeekCalendar hours={hours} title="メニュー別の提供時間帯" occupied={occupied} durationOptions={menu.prices.map(([minutes])=>minutes)} times={menu.times} limit={40}
+          {lessonSection==="hours"&&<>
+          <LessonAvailability menu={menu} staff={draft.staff} solo={solo} facilityHours={facilityHours} hours={hours}/>
+          <LessonWeekCalendar hours={hours} title="このメニューだけ提供時間を絞る" occupied={occupied} durationOptions={menu.prices.map(([minutes])=>minutes)} times={menu.times} limit={40}
             onChange={times => update({ times })}/>
-          <p className="text-sm text-neutral-600">時間帯を設定すると、担当スタッフの空き時間と重なる時間が提供候補になります。空欄なら、全体の提供時間帯とスタッフの勤務時間を使います。</p></>}
+          <p className="text-sm text-neutral-600">必要な場合だけ指定します。空欄なら、施設の営業時間と担当者の通常シフトが重なる時間を使います。</p></>}
           {lessonSection==="menu"&&<>
           {menu.prices.map(([duration, fee], index) => {
             const updatePrice = (price: LessonPrice) =>
@@ -1155,9 +1156,10 @@ function renderClassTimetable(select: (weekday: number, start: string, duration:
     }} selectionOnly/>;
 }
 
-function LessonWeekCalendar({ title, times, limit, onChange, hours, expanded = false, selectionOnly = false, occupied = [], fixedDuration, durationOptions = [], onlyDay, workShift = false }: {
+function LessonWeekCalendar({ title, times, limit, onChange, hours, expanded = false, selectionOnly = false, occupied = [], fixedDuration, durationOptions = [], onlyDay, workShift = false, readOnly = false }: {
   title: string;
   workShift?: boolean;
+  readOnly?: boolean;
   expanded?: boolean;
   onlyDay?: number;
   selectionOnly?: boolean;
@@ -1224,7 +1226,7 @@ function LessonWeekCalendar({ title, times, limit, onChange, hours, expanded = f
       </select></label>}
       {duration>0&&<p className="text-sm text-neutral-600">開始時刻を押すと{duration}分の枠を置けます。置いた枠をドラッグして移動できます。</p>}
       {occupied.length>0&&<p className="text-sm font-medium text-blue-800">青：{onlyDay===undefined?"登録済みの定期クラス":"その日の開催予定"}</p>}
-      <p className="text-sm text-neutral-600">{duration>0?"曜日の行を押して配置し、横にドラッグして時刻を調整します。":"曜日の行で、開始から終了まで横にドラッグします。"}</p>
+      {!readOnly&&<p className="text-sm text-neutral-600">{duration>0?"曜日の行を押して配置し、横にドラッグして時刻を調整します。":"曜日の行で、開始から終了まで横にドラッグします。"}</p>}
       <div className="rounded-lg border border-neutral-200 bg-white p-2 sm:p-3">
         <div className="flex min-w-0">
           <div className="mt-6 w-10 shrink-0">
@@ -1243,7 +1245,7 @@ function LessonWeekCalendar({ title, times, limit, onChange, hours, expanded = f
             aria-hidden="true"
             style={{ backgroundImage: "linear-gradient(to right, #cbd5e1 1px, transparent 1px)", backgroundSize: "24px 100%" }}
             onPointerDown={event => {
-              if (!event.isPrimary || event.button !== 0 || (times.length >= limit && !duration)) return;
+              if (readOnly || !event.isPrimary || event.button !== 0 || (times.length >= limit && !duration)) return;
               const point = pointAt(event);
               event.currentTarget.setPointerCapture(event.pointerId);
               setWeekday(day);
@@ -1297,10 +1299,10 @@ function LessonWeekCalendar({ title, times, limit, onChange, hours, expanded = f
         <p className="min-h-5 text-sm font-medium tabular-nums text-sky-900" aria-live="polite">
           {range ? (range.start===range.end ? lessonDays[range.day]+"曜 "+clock(range.start)+" 開始点" :
             clock(Math.min(range.start, range.end))+"〜"+clock(Math.max(range.start, range.end))) :
-            times.length>=limit ? "登録できる時間帯の上限に達しました。" : "30分刻み"}
+            !readOnly&&times.length>=limit ? "登録できる時間帯の上限に達しました。" : "30分刻み"}
         </p>
       </div>
-      {!selectionOnly && <>
+      {!selectionOnly && !readOnly && <>
       <p className="text-sm font-medium">{lessonDays[weekday]}曜日の登録時間</p>
       {current.map(time => {
         const update = (patch: Partial<LessonTime>) =>
@@ -1570,29 +1572,34 @@ function readFacilities(raw: unknown): string[] {
   } catch {return [];}
 }
 
-function FacilitySetup({ facilities, busy, save }: {
+function FacilitySetup({ facilities, busy, save, hours, facilityHours }: {
+  hours: LessonHours;
+  facilityHours: FacilityHours;
   facilities: string[];
   busy: boolean;
-  save: (names: string[])=>Promise<boolean>;
+  save: (names: string[], openingHours: FacilityHours)=>Promise<boolean>;
 }) {
-  const [rows,setRows]=useState(()=>facilities.map((name,index)=>({id:String(index),name})));
+  const [rows,setRows]=useState(()=>facilities.map((name,index)=>({id:String(index),name,times:facilityHours[name]??[]})));
   const names=rows.map(row=>row.name.trim());
-  const valid=names.every(Boolean)&&new Set(names).size===names.length;
+  const valid=names.every(Boolean)&&new Set(names).size===names.length&&rows.every(row=>row.times.every(time=>time.start&&time.end&&time.start<time.end));
   return <form className="grid gap-3 rounded-lg border border-neutral-200 bg-white p-3" onSubmit={event=>{
     event.preventDefault();
-    if(!busy&&valid)void save(names);
+    if(!busy&&valid)void save(names,Object.fromEntries(rows.map(row=>[row.name.trim(),row.times])));
   }}>
     <h3 className="font-semibold">施設を登録する</h3>
     <p className="text-sm text-neutral-600">教室や施術台など、使う場所・設備を一つずつ登録します。</p>
-    {rows.map((row,index)=><div key={row.id} className="flex flex-wrap items-end gap-2">
+    {rows.map((row,index)=><div key={row.id} className="min-w-0 rounded-lg border p-3"><div className="flex flex-wrap items-end gap-2">
       <label className="min-w-0 flex-1">施設名<input required maxLength={100} className={field} value={row.name}
         onChange={event=>setRows(current=>current.map((item,i)=>i===index?{...item,name:event.target.value}:item))}/></label>
       <button type="button" className={button} onClick={()=>setRows(current=>current.filter(item=>item.id!==row.id))}>削除</button>
+    </div>
+    <LessonWeekCalendar title={(row.name.trim()||"新しい施設")+"の営業時間"} hours={hours} times={row.times} limit={40}
+      onChange={times=>setRows(current=>current.map(item=>item.id===row.id?{...item,times}:item))}/>
     </div>)}
-    {!valid&&<p className="text-sm text-red-800">空欄や重複した施設名を確認してください。</p>}
+    {!valid&&<p className="text-sm text-red-800">施設名の空欄・重複と、営業時間の開始・終了を確認してください。</p>}
     <div className="flex flex-wrap gap-2">
       <button type="button" className={button} disabled={busy||rows.length>=50}
-        onClick={()=>setRows(current=>[...current,{id:crypto.randomUUID(),name:""}])}>＋ 施設を追加</button>
+        onClick={()=>setRows(current=>[...current,{id:crypto.randomUUID(),name:"",times:[]}])}>＋ 施設を追加</button>
       <button className={primary} disabled={busy||!valid}>施設を保存</button>
     </div>
   </form>;
@@ -1654,5 +1661,47 @@ function CourseReference({products,slots}:{products:NamedClassProduct[];slots:Sc
         <button type="button" className={button+" w-fit"} onClick={()=>dialog.current?.close()}>閉じる</button>
       </div>}
     </dialog>
+  </section>;
+}
+
+type FacilityHours = Record<string, LessonTime[]>;
+
+function readFacilityHours(raw: unknown): FacilityHours {
+  if(typeof raw!=="string")return {};
+  try {
+    const value: unknown=JSON.parse(raw);
+    if(value&&typeof value==="object"&&!Array.isArray(value))return Object.fromEntries(
+      Object.entries(value).filter(([,times])=>Array.isArray(times)));
+  } catch {}
+  return {};
+}
+
+function intersectLessonTimes(left: LessonTime[], right: LessonTime[]): LessonTime[] {
+  return left.flatMap(a=>right.flatMap(b=>{
+    if(a.weekday!==b.weekday)return [];
+    const start=a.start>b.start?a.start:b.start;
+    const end=a.end<b.end?a.end:b.end;
+    return start<end?[{id:a.id+":"+b.id,weekday:a.weekday,start,end}]:[];
+  }));
+}
+
+function LessonAvailability({menu,staff,solo,facilityHours,hours}: {
+  menu: LessonMenu; staff: LessonStaff[]; solo: boolean; facilityHours: FacilityHours; hours: LessonHours;
+}) {
+  const people=staff.filter(person=>solo||person.menuIds.includes(menu.id));
+  const venueHours=menu.facility ? facilityHours[menu.facility] : undefined;
+  const candidates=people.flatMap(person=>{
+    const atFacility=menu.facility ? intersectLessonTimes(person.times,venueHours??[]) : person.times;
+    const applicable=menu.times.length ? intersectLessonTimes(atFacility,menu.times) : atFacility;
+    return applicable.map(time=>({...time,id:person.id+":"+time.id}));
+  });
+  return <section className="rounded-lg border border-green-200 p-3">
+    <h4 className="font-semibold">提供できる時間の候補</h4>
+    <p className="text-sm text-neutral-600">{menu.facility||"施設の指定なし"} ／ 担当：{people.map(person=>person.name).join("、")||"未設定"}</p>
+    {menu.facility&&!venueHours?.length&&<p className="text-sm">選んだ施設の営業時間を「スタッフ・施設の準備」で設定してください。</p>}
+    {!people.length&&<p className="text-sm">「メニュー」で担当者を選んでください。</p>}
+    {candidates.length ? <LessonWeekCalendar title="候補の週間タイムテーブル" hours={hours} times={candidates} limit={0}
+      onChange={()=>{}} expanded readOnly/> : <p className="text-sm text-neutral-600">条件が重なる時間帯はありません。</p>}
+    <p className="text-xs text-neutral-600">通常の週間設定から計算した候補です。日付ごとの休みや予約状況は含みません。</p>
   </section>;
 }
