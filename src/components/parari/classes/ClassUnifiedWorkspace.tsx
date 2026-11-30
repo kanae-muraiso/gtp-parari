@@ -913,7 +913,7 @@ function PersonalLessonDesign({ initial, occupied, save, step }: {
             onChange={e => update({ name: e.target.value })}/></label>
           <label>内容<textarea className={field} rows={3} maxLength={1000} value={menu.description}
             onChange={e => update({ description: e.target.value })}/></label>
-          <LessonWeekCalendar hours={draft.hours ?? defaultLessonHours} title="サービス可能時間" occupied={occupied} durationOptions={menu.prices.map(([minutes])=>minutes)} times={menu.times} limit={40}
+          <LessonWeekCalendar hours={draft.hours ?? defaultLessonHours} title="個人レッスンの提供時間を設定する" occupied={occupied} durationOptions={menu.prices.map(([minutes])=>minutes)} times={menu.times} limit={40}
             onChange={times => update({ times })}/>
           <p className="text-sm text-neutral-600">時間帯を設定すると、担当スタッフの空き時間と重なる時間が提供候補になります。空欄ならスタッフの空き時間を使います。</p>
           {menu.prices.map(([duration, fee], index) => {
@@ -987,7 +987,7 @@ function PersonalLessonDesign({ initial, occupied, save, step }: {
           {person.name.trim() || "スタッフ " + (index + 1)}
         </button>)}
       </div>
-      <LessonWeekCalendar hours={draft.hours ?? defaultLessonHours} key={staff.id} expanded title="毎週の勤務可能時間" occupied={occupied} times={staff.times}
+      <LessonWeekCalendar hours={draft.hours ?? defaultLessonHours} key={staff.id} workShift title="通常の勤務時間を設定する" occupied={occupied} times={staff.times}
         limit={40-timeCount+staff.times.length} onChange={times => updateStaff({ times })}/>
       <fieldset className="grid gap-2">
         <legend className="font-semibold">担当メニュー</legend>
@@ -997,8 +997,9 @@ function PersonalLessonDesign({ initial, occupied, save, step }: {
           })}/> {menu.name.trim() || "未入力のメニュー"}
         </label>)}
       </fieldset>
-      <section className="grid gap-2" key={staff.id+":exceptions"}>
-        <h3 className="text-lg font-bold">日付ごとの勤務不可時間</h3>
+      <details className="rounded-lg border border-neutral-200 bg-white p-3" key={staff.id+":exceptions"}>
+        <summary className="cursor-pointer font-semibold">お休みの日時を設定する</summary>
+        <div className="mt-3 grid gap-2">
         <p className="text-sm text-neutral-600">日付を選び、時間軸を横にドラッグします。毎週のシフトから、その日の指定時間だけを除きます。</p>
         <ClassDesignMonth classes={[]} events={[]} selectedDate={dayOff}
           onSelectDate={setDayOff} exceptionStaff={staff}
@@ -1021,8 +1022,7 @@ function PersonalLessonDesign({ initial, occupied, save, step }: {
               unavailable:staff.unavailable?.filter(value=>value!==item),
             })}>削除</button>
           </div>)}
-      </section>
-      <h3 className="font-semibold">臨時休み</h3>
+      <h3 className="font-semibold">登録済みの終日休み</h3>
       {staff.daysOff.map(day => <div key={day} className="flex items-center gap-3">
         <span>{day}</span>
         <button className={button} type="button" onClick={() => updateStaff({ daysOff: staff.daysOff.filter(date => date !== day) })}>削除</button>
@@ -1033,7 +1033,7 @@ function PersonalLessonDesign({ initial, occupied, save, step }: {
           updateStaff({ daysOff: [...staff.daysOff, dayOff].sort() });
           setDayOff("");
         }}>＋ 休みを追加</button>
-      </div>
+      </div></div></details>
     </fieldset>
     <p className="my-4 text-sm text-neutral-600">設計の下書きを保存できます。生徒向けの予約受付は準備中です。</p>
     <button className={primary} disabled={busy}>{busy?"保存中…":"設計を保存"}</button>
@@ -1073,7 +1073,7 @@ function classWeeklyBlocks(classes: SchoolClass[]): LessonTime[] {
 }
 
 function renderClassTimetable(select: (weekday: number, start: string, duration: number) => void, duration: number, occupied: LessonTime[]) {
-  return <LessonWeekCalendar title="タイムテーブルで開催日時を選ぶ" times={[]} limit={1} hours={defaultLessonHours} occupied={occupied} fixedDuration={duration}
+  return <LessonWeekCalendar title="定期クラスの開催枠を設定する" times={[]} limit={1} hours={defaultLessonHours} occupied={occupied} fixedDuration={duration}
     onChange={([time]) => {
       const [startHour, startMinute] = time.start.split(":").map(Number);
       const [endHour, endMinute] = time.end.split(":").map(Number);
@@ -1081,8 +1081,9 @@ function renderClassTimetable(select: (weekday: number, start: string, duration:
     }} selectionOnly/>;
 }
 
-function LessonWeekCalendar({ title, times, limit, onChange, hours, expanded = false, selectionOnly = false, occupied = [], fixedDuration, durationOptions = [], onlyDay }: {
+function LessonWeekCalendar({ title, times, limit, onChange, hours, expanded = false, selectionOnly = false, occupied = [], fixedDuration, durationOptions = [], onlyDay, workShift = false }: {
   title: string;
+  workShift?: boolean;
   expanded?: boolean;
   onlyDay?: number;
   selectionOnly?: boolean;
@@ -1103,18 +1104,17 @@ function LessonWeekCalendar({ title, times, limit, onChange, hours, expanded = f
   const [drag, setDrag] = useState<{ day: number; start: number; end: number } | null>(null);
   const [anchor, setAnchor] = useState<{ day: number; point: number } | null>(null);
   const week = onlyDay===undefined ? [1, 2, 3, 4, 5, 6, 0] : [onlyDay];
-  const columns = {gridTemplateColumns: "2.5rem repeat("+week.length+", minmax(0, 1fr))"};
   const clock = lessonClock;
   function clockAtMinutes(minutes: number) {
     return String(Math.floor(minutes/60)).padStart(2,"0")+":"+String(minutes%60).padStart(2,"0");
   }
   const viewport = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (viewport.current) viewport.current.scrollTop = hours.start * 12;
+    if (viewport.current) viewport.current.scrollLeft = hours.start * 24;
   }, [hours.start, hours.end]);
   function pointAt(event: PointerEvent<HTMLDivElement>) {
     const bounds = event.currentTarget.getBoundingClientRect();
-    return Math.min(48, Math.max(0, Math.round((event.clientY - bounds.top) / bounds.height * 48)));
+    return Math.min(48, Math.max(0, Math.round((event.clientX - bounds.left) / bounds.width * 48)));
   }
   function addRange(day: number, first: number, last: number) {
     if (first === last || times.length >= limit) return;
@@ -1149,28 +1149,24 @@ function LessonWeekCalendar({ title, times, limit, onChange, hours, expanded = f
       </select></label>}
       {duration>0&&<p className="text-sm text-neutral-600">開始時刻を押すと{duration}分の枠を置けます。置いた枠をドラッグして移動できます。</p>}
       {occupied.length>0&&<p className="text-sm font-medium text-blue-800">青：{onlyDay===undefined?"登録済みの定期クラス":"その日の開催予定"}</p>}
-      <p className="text-sm text-neutral-600">各曜日の列で縦にドラッグして時間帯を追加できます。スマホでは左側の時刻欄をスワイプすると、前後の時間を表示できます。</p>
-      <div className="rounded-lg border border-sky-200 bg-white p-2 sm:p-3">
-        <div className="grid" style={columns}>
-          <div />
-          {week.map(day => <button key={day} type="button" aria-pressed={weekday===day}
-            className={weekday===day?primary+" px-0":button+" px-0"}
-            onClick={() => { setWeekday(day); setAnchor(null); }}>
-            {lessonDays[day]}
-          </button>)}
-        </div>
-        <div ref={viewport} tabIndex={0} aria-label={title+"の時間表示"}
-          className="overflow-y-auto"
-          style={{ height: (hours.end - hours.start) * 12 }}>
-        <div className="grid" style={columns}>
-          <div className="relative touch-pan-y text-[11px] tabular-nums" aria-label="時刻">
-            {Array.from({length:25},(_,hour)=>hour).map(hour => <span key={hour} className="absolute left-0"
-              style={{ top: hour/24*100+"%", transform: hour===24?"translateY(-100%)":undefined }}>{hour}:00</span>)}
+      <p className="text-sm text-neutral-600">{duration>0?"曜日の行を押して配置し、横にドラッグして時刻を調整します。":"曜日の行で、開始から終了まで横にドラッグします。"}</p>
+      <div className="rounded-lg border border-neutral-200 bg-white p-2 sm:p-3">
+        <div className="flex min-w-0">
+          <div className="mt-6 w-10 shrink-0">
+            {week.map(day=><button key={day} type="button" aria-pressed={weekday===day}
+              className={"block h-11 w-full border-b border-neutral-200 text-sm "+(weekday===day?"bg-sky-100 font-bold":"bg-white")}
+              onClick={()=>{setWeekday(day);setAnchor(null);}}>{lessonDays[day]}曜</button>)}
           </div>
+          <div ref={viewport} tabIndex={0} aria-label={title+"の時間表示"} className="min-w-0 overflow-x-auto"
+            style={{width:(hours.end-hours.start)*24}}>
+          <div className="w-[1152px]">
+            <div className="relative h-6 text-xs tabular-nums">
+              {Array.from({length:24},(_,hour)=><span key={hour} className="absolute" style={{left:hour*48}}>{hour}:00</span>)}
+            </div>
           {week.map(day => <div key={day}
-            className="relative h-[576px] touch-none select-none border-r border-sky-200 bg-sky-50"
+            className="relative h-11 touch-none select-none border-b border-neutral-200 bg-slate-50"
             aria-hidden="true"
-            style={{ backgroundImage: "linear-gradient(to bottom, #bae6fd 1px, transparent 1px)", backgroundSize: "100% 12px" }}
+            style={{ backgroundImage: "linear-gradient(to right, #cbd5e1 1px, transparent 1px)", backgroundSize: "24px 100%" }}
             onPointerDown={event => {
               if (!event.isPrimary || event.button !== 0 || (times.length >= limit && !duration)) return;
               const point = pointAt(event);
@@ -1210,16 +1206,17 @@ function LessonWeekCalendar({ title, times, limit, onChange, hours, expanded = f
             }}
             onLostPointerCapture={() => {move.current=null;setDrag(null);}}>
             {occupied.filter(time=>time.weekday===day).map(time=><span key={time.id}
-              className="pointer-events-none absolute inset-x-0 min-h-[2px] rounded bg-blue-500"
-              style={{top:percent(time.start)+"%",height:(percent(time.end)-percent(time.start))+"%"}}/>)}
-            {visiblePlacement?.day===day && !drag && <span className="pointer-events-none absolute inset-x-1 rounded border-2 border-sky-800"
-              style={{top:visiblePlacement.start/48*100+"%",height:duration/1440*100+"%"}}/>}
+              className="pointer-events-none absolute inset-y-0 min-w-[2px] rounded bg-blue-500"
+              style={{left:percent(time.start)+"%",width:(percent(time.end)-percent(time.start))+"%"}}/>)}
+            {visiblePlacement?.day===day && !drag && <span className="pointer-events-none absolute inset-y-1 rounded border-2 border-sky-800"
+              style={{left:visiblePlacement.start/48*100+"%",width:duration/1440*100+"%"}}/>}
             {times.filter(time => time.weekday===day && time.start && time.end && time.start<time.end).map(time =>
-              <span key={time.id} className="pointer-events-none absolute inset-x-0.5 rounded bg-green-400"
-                style={{ top: percent(time.start)+"%", height: (percent(time.end)-percent(time.start))+"%" }}/>)}
-            {range?.day===day && <span className="pointer-events-none absolute inset-x-0.5 min-h-[2px] rounded bg-sky-700"
-              style={{ top: (Math.min(range.start, range.end)/48*100)+"%", height: (Math.abs(range.end-range.start)/48*100)+"%" }}/>}
+              <span key={time.id} className={"pointer-events-none absolute inset-y-1 rounded "+(workShift?"bg-violet-200":"bg-green-400")}
+                style={{ left: percent(time.start)+"%", width: (percent(time.end)-percent(time.start))+"%" }}/>)}
+            {range?.day===day && <span className={"pointer-events-none absolute inset-y-1 min-w-[2px] rounded "+(workShift?"bg-violet-200":selectionOnly?"bg-blue-600":"bg-green-400")}
+              style={{ left: (Math.min(range.start, range.end)/48*100)+"%", width: (Math.abs(range.end-range.start)/48*100)+"%" }}/>}
           </div>)}
+        </div>
         </div>
         </div>
         <p className="min-h-5 text-sm font-medium tabular-nums text-sky-900" aria-live="polite">
@@ -1252,7 +1249,7 @@ function LessonWeekCalendar({ title, times, limit, onChange, hours, expanded = f
     </div>;
   if (expanded) return <section aria-label={title}>{calendar}</section>;
   return <details className="rounded-lg border border-sky-200 p-3" onToggle={event => {
-    if (event.currentTarget.open && viewport.current) viewport.current.scrollTop = hours.start * 12;
+    if (event.currentTarget.open && viewport.current) viewport.current.scrollLeft = hours.start * 24;
   }}>
     <summary className="cursor-pointer font-semibold">{title}{!selectionOnly&&"（"+times.length+"件）"}</summary>
     {calendar}
@@ -1425,7 +1422,7 @@ function ClassDayTimeline({ occupied, availability, startOnly, onSelect, selecte
         </div>
         {exceptionMode&&originalShift.length>0&&<div className="relative mt-1 h-8 bg-neutral-50" style={grid} aria-label="元のシフトと勤務可能時間">
           {blocks(originalShift,"bg-neutral-200")}
-          {blocks(availability,"bg-slate-500")}
+          {blocks(availability,"bg-violet-200")}
         </div>}
         {scheduleKinds.map(kind=>{
           if(kind==="lesson")return null;
@@ -1435,7 +1432,7 @@ function ClassDayTimeline({ occupied, availability, startOnly, onSelect, selecte
             {blocks(times,scheduleColors[kind].block)}
           </div>;
         })}
-        {!exceptionMode&&availability.length>0&&<div className="relative mt-1 h-8 bg-slate-100" style={grid} aria-label="スタッフの勤務可能時間">{blocks(availability,"bg-slate-500")}</div>}
+        {!exceptionMode&&availability.length>0&&<div className="relative mt-1 h-8 bg-slate-100" style={grid} aria-label="スタッフの勤務可能時間">{blocks(availability,"bg-violet-200")}</div>}
         {exceptions.length>0&&<div className="relative mt-1 h-8 bg-neutral-100" style={grid} aria-label="勤務不可時間">{blocks(exceptions,"bg-neutral-200")}</div>}
         {onSelect&&<div className={"relative mt-1 h-11 bg-sky-50 "+(startOnly?"touch-pan-x":"touch-none select-none")} style={grid}
           aria-hidden="true" onPointerDown={event=>{
@@ -1463,7 +1460,7 @@ function ClassDayTimeline({ occupied, availability, startOnly, onSelect, selecte
         </div>}
       </div>
     </div>
-    {exceptionMode ? <p className="mt-2 text-xs text-neutral-600">薄いグレー：勤務不可になった時間 ／ 濃いグレー：勤務可能時間</p> : <div className="mt-2"><ScheduleLegend/>{availability.length>0&&<p className="text-xs text-neutral-600">濃いグレー：スタッフの勤務可能時間</p>}</div>}
+    {exceptionMode ? <p className="mt-2 text-xs text-neutral-600">薄いグレー：勤務不可になった時間 ／ 薄い紫：勤務可能時間</p> : <div className="mt-2"><ScheduleLegend/>{availability.length>0&&<p className="text-xs text-neutral-600">薄い紫：スタッフの勤務可能時間</p>}</div>}
   </section>;
 }
 
