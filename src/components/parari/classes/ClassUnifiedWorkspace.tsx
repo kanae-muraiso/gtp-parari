@@ -498,25 +498,7 @@ export default function ClassUnifiedWorkspace(){
             setDetails(current=>current?{...current,draft:{...current.draft,wizard,revision:saved.revision}}:current);
           }}/>}
           {!showCalendarSettings&&<>
-          <nav className="flex flex-wrap gap-2" aria-label="設計の段階">
-            {([["staff","1. スタッフ・施設の準備"],["services","2. サービス設計"]] as const).map(([id,label])=>
-              <button key={id} type="button" className={designStage===id?primary:button}
-                aria-current={designStage===id?"step":undefined} disabled={busy} onClick={()=>setDesignStage(id)}>{label}</button>)}
-          </nav>
-          {designStage==="staff"&&details&&<FacilitySetup key={business} facilities={facilities} busy={busy} save={async names=>{
-            const wizard={...details.draft.wizard,facilities:JSON.stringify(names)};
-            setBusy(true);setError("");setNotice("");
-            try{
-              const saved=await classRequest<{revision:number}>("/onboarding?school="+business,{
-                action:"saveWizard",revision:details.draft.revision,wizard,
-              });
-              setDetails(current=>current?{...current,draft:{...current.draft,wizard,revision:saved.revision}}:current);
-              setNotice("施設を保存しました。");return true;
-            }catch(cause){setError(cause instanceof Error?cause.message:"施設を保存できませんでした。");return false;}
-            finally{setBusy(false);}
-          }}/>}
-          {designStage==="staff"&&<p className="text-sm text-neutral-700">スタッフを登録し、通常の勤務時間と日付ごとの休みを設定します。</p>}
-          <details open className="grid gap-3 rounded-lg border border-neutral-200 bg-white p-3"><summary className="cursor-pointer font-semibold">事業のカレンダー・タイムテーブル</summary>
+          <details className="grid gap-3 rounded-lg border border-neutral-200 bg-white p-3"><summary className="cursor-pointer font-semibold">事業のカレンダー・タイムテーブル</summary>
             <div className="mt-3 grid gap-3">
             <label className="grid max-w-xs gap-1">表示する予定
               <select className={field} value={calendarStaff} onChange={e=>setCalendarStaff(e.target.value)}>
@@ -538,6 +520,24 @@ export default function ClassUnifiedWorkspace(){
               onOpenClass={id=>pickDesign("class",id)}/>
             </div>
           </details>
+          <nav className="flex flex-wrap gap-2" aria-label="設計の段階">
+            {([["staff","1. スタッフ・施設の準備"],["services","2. サービス設計"]] as const).map(([id,label])=>
+              <button key={id} type="button" className={designStage===id?primary:button}
+                aria-current={designStage===id?"step":undefined} disabled={busy} onClick={()=>setDesignStage(id)}>{label}</button>)}
+          </nav>
+          {designStage==="staff"&&details&&<FacilitySetup key={business} facilities={facilities} busy={busy} save={async names=>{
+            const wizard={...details.draft.wizard,facilities:JSON.stringify(names)};
+            setBusy(true);setError("");setNotice("");
+            try{
+              const saved=await classRequest<{revision:number}>("/onboarding?school="+business,{
+                action:"saveWizard",revision:details.draft.revision,wizard,
+              });
+              setDetails(current=>current?{...current,draft:{...current.draft,wizard,revision:saved.revision}}:current);
+              setNotice("施設を保存しました。");return true;
+            }catch(cause){setError(cause instanceof Error?cause.message:"施設を保存できませんでした。");return false;}
+            finally{setBusy(false);}
+          }}/>}
+          {designStage==="staff"&&<p className="text-sm text-neutral-700">スタッフを登録し、通常の勤務時間と日付ごとの休みを設定します。</p>}
           {designStage==="services"&&<>
           <fieldset className="flex flex-wrap gap-x-5 gap-y-2" disabled={busy||!details}>
             <legend className="mb-2 text-sm font-semibold">提供するサービス</legend>
