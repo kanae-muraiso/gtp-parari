@@ -1,10 +1,10 @@
 import "server-only";
 import { supabaseAdmin as db } from "@/lib/billing/supabaseAdmin";
 
-// This entitlement is limited to Preview deployments backed by parari-dev.
-export async function hasPreviewClassBMonitorAccess(userId: string): Promise<boolean> {
-  if (process.env.VERCEL_ENV !== "preview" ||
-      process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/$/, "") !== "https://nthvimbghnxiqrilwgkp.supabase.co") return false;
+// Existing monitor owners can exercise CLASS B without a billing contract.
+export async function hasClassBMonitorAccess(userId: string): Promise<boolean> {
+  if (process.env.VERCEL_ENV !== "production" && (process.env.VERCEL_ENV !== "preview" ||
+      process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/$/, "") !== "https://nthvimbghnxiqrilwgkp.supabase.co")) return false;
   const { data, error } = await db.from("profiles").select("is_monitor").eq("user_id", userId).maybeSingle();
   if (error) throw error;
   return data?.is_monitor === true;
@@ -12,7 +12,7 @@ export async function hasPreviewClassBMonitorAccess(userId: string): Promise<boo
 export async function classFeatureAccess(schoolId: string, userId: string) {
   const [school, monitor, entitlement] = await Promise.all([
     db.from("class_schools").select("id,owner_user_id").eq("id",schoolId).is("archived_at",null).maybeSingle(),
-    hasPreviewClassBMonitorAccess(userId),
+    hasClassBMonitorAccess(userId),
     db.from("class_feature_plans").select("plan,active_until").eq("school_id",schoolId).maybeSingle(),
   ]);
   if (school.error||entitlement.error) throw school.error??entitlement.error;
