@@ -83,3 +83,15 @@ export type ClassVisits = {
   makeups?: { id: string; source_class_id: string; expires_on: string; missed_on: string }[];
   makeupClasses?: SchoolClass[];
 };
+
+function classWeekdayOrder(slot: SchoolClass) {
+  const weekdays = (slot.schedule_rules?.rules ?? []).flatMap(rule =>
+    rule.kind === "weekly" || rule.kind === "nth" ? [(rule.weekday + 6) % 7] : []);
+  if (weekdays.length) return Math.min(...weekdays);
+  const day = new Date(slot.starts_on + "T00:00:00Z").getUTCDay();
+  return Number.isNaN(day) ? 7 : (day + 6) % 7;
+}
+
+export function compareClassWeeklySchedule(a: SchoolClass, b: SchoolClass) {
+  return classWeekdayOrder(a) - classWeekdayOrder(b) || a.starts_at.localeCompare(b.starts_at);
+}

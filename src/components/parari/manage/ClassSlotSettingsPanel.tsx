@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { classCalendarToday } from "@/lib/classCalendar";
 import { hasDuplicateClassDateRules, matchesClassDateRule, type ClassDateRule, type ClassScheduleRules } from "@/lib/classRecurrence";
 import { defaultClassSlotSettings, type ClassSlotDefaults } from "@/lib/classProduct";
@@ -55,7 +55,10 @@ function newRow(id: string, productId: string | undefined, defaults: ClassSlotDe
     rules: { rules: [originalRule("weekly", today)], overrides: [] } };
 }
 
-export default function ClassSlotSettingsPanel({ item, additionalSlots, startId, productId, slotDefaults, basicFee, walkIn, busy, save, onDraftChange, onSaveError }: {
+export default function ClassSlotSettingsPanel({ item, additionalSlots, startId, productId, slotDefaults, basicFee, walkIn, busy, save, onDraftChange, onSaveError, renderTimetable, staff, facilities }: {
+  facilities?: string[];
+  staff?: {id:string;name:string}[];
+  renderTimetable?: (select: (weekday: number, start: string, duration: number) => void, duration: number, rowId: string) => ReactNode;
   onDraftChange?: () => void;
   onSaveError?: () => void;
   item?: SchoolClass;
@@ -76,11 +79,13 @@ export default function ClassSlotSettingsPanel({ item, additionalSlots, startId,
       useLegacy: !item.schedule_rules?.rules.length,
       rules: {
         parentSlotId: item.schedule_rules?.parentSlotId,
+        staffId: item.schedule_rules?.staffId,
         rules: item.schedule_rules?.rules.length ? item.schedule_rules.rules : [originalRule(item.cadence, item.starts_on)],
         overrides: item.schedule_rules?.overrides ?? [],
       },
     }))
-    : [newRow(startId, productId, slotDefaults ?? defaultClassSlotSettings)]);
+    : [newRow(startId, productId, { ...(slotDefaults ?? defaultClassSlotSettings),
+      location: slotDefaults?.location || (facilities?.length===1 ? facilities[0] : "") })]);
   const [saveError, setSaveError] = useState("");
   function patch(id: string, values: Partial<SlotRow>) {
     setSaveError("");
@@ -98,7 +103,7 @@ export default function ClassSlotSettingsPanel({ item, additionalSlots, startId,
       ...first, ...(slotDefaults ? standardFields(slotDefaults) : {}), id, productId, new: true, useLegacy: false,
       date: firstMatchingDate(rules, first.date > today ? first.date : today), customDate: false,
       meetingUrl: !slotDefaults || slotDefaults.delivery === first.delivery ? first.meetingUrl : "",
-      rules: { parentSlotId: first.id, rules, overrides: [] },
+      rules: { parentSlotId: first.id, staffId: first.rules.staffId, rules, overrides: [] },
     }]);
   }
 
@@ -129,10 +134,44 @@ export default function ClassSlotSettingsPanel({ item, additionalSlots, startId,
           });
         }
         const standard = standardFields(slotDefaults ?? defaultClassSlotSettings);
+        const usesTimetable = Boolean(renderTimetable && row.rules.rules.length === 1 && row.rules.rules[0].kind === "weekly");
         const customized = row.duration !== standard.duration || row.delivery !== standard.delivery ||
           (row.delivery !== "online" && row.location !== standard.location) ||
           row.feeOverride !== "" || row.rules.overrides.length > 0;
         return <div key={row.id} className="grid min-w-0 gap-3 border-t border-neutral-200 pt-3">
+          {staff && <label className="grid max-w-xs gap-1">担当者
+            <select className={field} value={row.rules.staffId ?? ""} onChange={e=>patch(row.id,{rules:{...row.rules,staffId:e.target.value||undefined}})}>
+              <option value="">未指定</option>
+              {row.rules.staffId&&!staff.some(person=>person.id===row.rules.staffId)&&<option value={row.rules.staffId}>登録から外れた担当者</option>}
+              {staff.map(person=><option key={person.id} value={person.id}>{person.name}</option>)}
+            </select>
+          </label>}
+          {!!facilities?.length && row.delivery!=="online" && <label className="grid max-w-sm gap-1">施設
+            <select className={field} value={row.location} onChange={e=>patch(row.id,{location:e.target.value})}>
+              <option value="">指定なし</option>
+              {row.location&&!facilities.includes(row.location)&&<option value={row.location}>{row.location}</option>}
+              {facilities.map(name=><option key={name}>{name}</option>)}
+            </select>
+          </label>}
+          {usesTimetable && <label className="grid max-w-xs gap-1">タイムテーブルの枠の長さ（分）
+            <input className={field} type="number" min={5} max={480} required value={row.duration}
+              onChange={e => patch(row.id, { duration: e.target.value })}/>
+          </label>}
+          {usesTimetable && Number(row.duration)>=5 && Number(row.duration)<=480 &&
+            renderTimetable?.((weekday, start, duration) => {
+              if (duration < 5 || duration > 480) {
+                setSaveError("授業時間は8時間以内で選んでください。");
+                return;
+              }
+              const rules = [{ ...row.rules.rules[0], kind: "weekly", weekday } as ClassDateRule];
+              onDraftChange?.();
+              patch(row.id, {
+                time: start, duration: String(duration), useLegacy: false,
+                rules: { ...row.rules, rules },
+                ...(row.new ? { date: firstMatchingDate(rules, row.customDate ? row.date : classCalendarToday()) } : {}),
+              });
+            }, Number(row.duration), row.id)}
+          {row.time && <p className="text-sm text-neutral-600">{row.time}開始 · {row.duration}分</p>}
           {row.rules.rules.map((rule, ruleIndex) => <div key={ruleIndex} className="flex flex-wrap items-end gap-2">
             <ClassDateRuleFields rule={rule} change={next => setFrequencies(row.rules.rules.map((value, i) =>
               i === ruleIndex ? { ...next, name: value.name } : value))} />
@@ -170,9 +209,9 @@ export default function ClassSlotSettingsPanel({ item, additionalSlots, startId,
               </label>
             </div>
             <div className="mt-3 grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <label className="grid gap-1">所要時間（分）
+              {!usesTimetable && <label className="grid gap-1">所要時間（分）
                 <input className={field} type="number" min={5} max={480} required value={row.duration} onChange={e => patch(row.id, { duration: e.target.value })} />
-              </label>
+              </label>}
               <label className="grid gap-1">方法
                 <select className={field} value={row.delivery} onChange={e => patch(row.id, { delivery: e.target.value as SlotRow["delivery"] })}>
                   <option value="onsite">対面</option><option value="online">オンライン</option><option value="hybrid">対面とオンライン</option>
@@ -212,7 +251,7 @@ export default function ClassSlotSettingsPanel({ item, additionalSlots, startId,
           </details>
         </div>;
       })}
-      {productId && rows.length < 12 && <button type="button" className={secondary} onClick={addFrequency}>＋ 頻度を追加</button>}
+      {productId && rows.length < 40 && <button type="button" className={secondary} onClick={addFrequency}>＋ 時間枠を追加（最大40枠）</button>}
       {!productId && <p className="text-xs text-neutral-600">頻度ごとに日時や料金を設定するには、コースに登録したクラスを開いてください。</p>}
       {saveError && <p role="alert" className="text-red-700">{saveError}</p>}
       <button className="w-fit rounded-lg bg-neutral-900 px-4 py-2 font-semibold text-white">クラスを保存</button>

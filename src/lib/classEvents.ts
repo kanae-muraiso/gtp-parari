@@ -1,8 +1,10 @@
-export type ClassEventSession = { startsAt: string; location: string };
+export type ClassEventSession = { startsAt: string; location: string; durationMinutes?: number };
 export type ClassEventKind = "event" | "workshop";
 export type ClassEventSettings = ClassEventSession & {
   sessions?: ClassEventSession[];
   lastStartsAt?: string;
+  endsAt?: string;
+  staffId?: string;
   audience: "members" | "public" | "mixed";
   classIds: string[];
   registration: boolean;

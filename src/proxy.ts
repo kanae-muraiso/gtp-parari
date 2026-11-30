@@ -24,6 +24,7 @@ const RESERVED_SUBDOMAINS = new Set([
   "mail",
   "status",
   "support",
+  "preview",
 ]);
 
 export function proxy(request: NextRequest) {

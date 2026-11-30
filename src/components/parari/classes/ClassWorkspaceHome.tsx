@@ -11,7 +11,7 @@ export function classAreaForTab(tab:ClassWorkspaceTab){
 }
 const entries=[["classes","設計","事業・コース・クラス"],["services","募集","サービスの申込・募集ページ"],["operation","運営","生徒・出欠・開催予定"],["accounting","会計","月謝・入金・売上"]] as const;
 function HomeIcon({kind}:{kind:ClassWorkspaceTab}){
- return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" className="h-9 w-9 text-emerald-700 sm:h-11 sm:w-11">
+ return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" className="h-9 w-9 text-sky-700 sm:h-11 sm:w-11">
  {kind==="classes"?<><circle cx="12" cy="5" r="2"/><path d="m11 7-7 14m9-14 7 14M5 12c4 4 10 4 14 0"/></>:kind==="services"?<><path d="M3 9v5l17 4V5L3 9Zm2 5 2 6h4l-2-5"/></>:kind==="operation"?<><circle cx="9" cy="7" r="3"/><circle cx="19" cy="8" r="2.5"/><path d="M2 21v-2a7 7 0 0 1 14 0v2m1-7a5 5 0 0 1 5 5v2"/></>:<><path d="M3 7V5a2 2 0 0 1 2-2h14v4M3 7h17v14H5a2 2 0 0 1-2-2V7Zm17 5h-4a2 2 0 0 0 0 4h4"/></>}
  </svg>;
 }
@@ -21,7 +21,7 @@ export default function ClassWorkspaceHome({disabled,onNavigate,labels=defaultSe
   {disabled&&<p className="mb-4 text-center text-base text-neutral-600">事業を選択すると操作できます。</p>}
   <div className="grid grid-cols-2 gap-2 sm:gap-3">
    {entries.map(([tab,title,description])=><button key={tab} type="button" disabled={disabled} onClick={()=>onNavigate(tab)}
-    className="flex min-h-[156px] flex-col items-center justify-center gap-3 rounded-2xl border border-neutral-200 bg-white px-2 py-5 text-center transition-colors hover:border-emerald-700 hover:bg-emerald-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-700 disabled:opacity-50 sm:min-h-[182px] sm:px-4">
+    className="flex min-h-[156px] flex-col items-center justify-center gap-3 rounded-2xl border border-neutral-200 bg-white px-2 py-5 text-center transition-colors hover:border-sky-700 hover:bg-sky-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-700 disabled:opacity-50 sm:min-h-[182px] sm:px-4">
     <HomeIcon kind={tab}/><span className="text-xl font-bold sm:text-2xl">{title}</span><span className="text-base leading-6 text-neutral-600">{tab==="classes"?"事業・"+labels.course+"・"+labels.class:tab==="services"?"サービスの申込・募集ページ":description}</span>
    </button>)}
   </div>

@@ -1,7 +1,7 @@
+import { classFeatureAccess } from "@/lib/classFeatureAccess";
 import { classDateRuleKey, classDateRulesOverlap, hasDuplicateClassDateRules, matchesClassDateRule, parseClassScheduleRules, type ClassDateRule } from "@/lib/classRecurrence";
 import { classGuardianEnrollmentIds, classParticipantMembers } from "@/lib/classCalendarAccess";
 import { classBusinessId, canManageClassStudio } from "@/lib/classBusinessScope";
-import { classFeatureAccess } from "@/lib/classFeatureAccess";
 import { parseClassProduct, type NamedClassProduct } from "@/lib/classProduct";
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin as db } from "@/lib/billing/supabaseAdmin";
@@ -246,7 +246,7 @@ export async function POST(request: NextRequest) {
       return await manage(user.id, scope);
     }
     if (body?.action === "create" || body?.action === "schedule") {
-      if(body.action==="create" && !user.isMonitor) {
+      if(process.env.VERCEL_ENV === "production" && body.action==="create" && !user.isMonitor) {
         const access = scope ? await classFeatureAccess(scope,user.id) : null;
         if(!access?.canManage) return fail("事業を確認してください。",404);
         if(access.plan!=="b") {
@@ -297,7 +297,7 @@ export async function POST(request: NextRequest) {
     const school = await ownedSchool(user.id, scope);
     if (!school) return fail("教室が見つかりません。", 404);
     if (body?.action === "saveSlotRows") {
-      if(!user.isMonitor && Array.isArray(body.rows) && body.rows.some((row: {new?: boolean})=>row?.new===true)){
+      if(process.env.VERCEL_ENV === "production" && !user.isMonitor && Array.isArray(body.rows) && body.rows.some((row: {new?: boolean})=>row?.new===true)){
         const access=await classFeatureAccess(school.id,user.id);
         if(access.plan!=="b"){
           const count=await db.from("school_classes").select("id",{count:"exact",head:true}).eq("school_id",school.id);
@@ -305,7 +305,7 @@ export async function POST(request: NextRequest) {
           if((count.count??0)>=1)return fail("CLASS Aではクラスは1件までです。",403);
         }
       }
-      if (!Array.isArray(body.rows) || body.rows.length < 1 || body.rows.length > 12) return fail("開催枠を確認してください。");
+      if (!Array.isArray(body.rows) || body.rows.length < 1 || body.rows.length > 40) return fail("時間枠は1〜40件で登録してください。");
       const byId = new Map(school.classes.map(item => [item.id, item]));
       const ids = new Set<string>();
       const normalized = [];
@@ -386,7 +386,7 @@ export async function POST(request: NextRequest) {
       if (!rules || !item) return fail("開催ルールを確認してください。");
       if (hasDuplicateClassDateRules(rules.rules)) return fail("同じ頻度が複数あります。");
       const { error } = await db.rpc("save_class_schedule_rules", {
-        p_owner: user.id, p_school: school.id, p_class: body.classId, p_rules: { ...rules, parentSlotId: item.schedule_rules?.parentSlotId },
+        p_owner: user.id, p_school: school.id, p_class: body.classId, p_rules: { ...rules, parentSlotId: item.schedule_rules?.parentSlotId, staffId: item.schedule_rules?.staffId },
       });
       if (error?.code === "P0001") return fail("予約が入っている開催日はルールから外せません。", 409);
       if (error) throw error;
@@ -412,7 +412,7 @@ export async function POST(request: NextRequest) {
     }
     if (body?.action === "saveContentProduct") {
       const id = clean(body.productId);
-      if(!user.isMonitor) {
+      if(process.env.VERCEL_ENV === "production" && !user.isMonitor) {
         const access=await classFeatureAccess(school.id,user.id);
         if(access.plan!=="b") {
           const existing=await db.from("school_class_products").select("id").eq("school_id",school.id);
@@ -421,6 +421,10 @@ export async function POST(request: NextRequest) {
             return fail("CLASS Aではコースは1件までです。",403);
         }
       }
+      const existing=await db.from("school_class_products").select("id").eq("school_id",school.id);
+      if(existing.error)throw existing.error;
+      if(existing.data.length >= 30 && !existing.data.some(item=>item.id===id))
+        return fail("予約メニューは30件まで登録できます。既存メニューを整理してから追加してください。",409);
       const design = parseClassProduct(body.design, new Set(school.classes.filter(item => !item.product_id || item.product_id === id).map(item => item.id)), true);
       if (!classIdPattern.test(id) || !name || name.length > 120 || !design) return fail("商品名・開催枠・受講条件を確認してください。");
       const { error } = await db.rpc("save_school_content_product", { p_owner: user.id, p_school: school.id,

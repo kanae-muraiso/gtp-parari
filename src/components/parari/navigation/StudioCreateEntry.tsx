@@ -64,7 +64,7 @@ export default function StudioCreateEntry() {
 
   return <section className="space-y-4">
     {!loading&&studioEnabled ? (
-      <p className="rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-950">
+      <p className="rounded-xl bg-blue-50 px-4 py-3 text-sm text-blue-950">
         STUDIOは利用可能です。ここから作品作成・クラス開設を始められます。
       </p>
     ) : (

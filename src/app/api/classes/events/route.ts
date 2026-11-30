@@ -311,7 +311,9 @@ export async function POST(request: NextRequest) {
         const startsAt = parseDate(row?.startsAt);
         const location = clean(row?.location, 200);
         if (!startsAt || !location) return fail("すべての回の日時と場所を入力してください。");
-        sessions.push({ startsAt, location });
+        const durationMinutes = row?.durationMinutes == null || row.durationMinutes === "" ? undefined : Number(row.durationMinutes);
+        if (durationMinutes !== undefined && (!Number.isInteger(durationMinutes) || durationMinutes < 5 || durationMinutes > 1440)) return fail("講習時間は5〜1440分で入力してください。");
+        sessions.push({ startsAt, location, ...(durationMinutes === undefined ? {} : { durationMinutes }) });
       }
       sessions.sort((a, b) => a.startsAt.localeCompare(b.startsAt));
       if (new Set(sessions.map(row => row.startsAt)).size !== sessions.length) return fail("同じ開始日時が重複しています。");
@@ -319,6 +321,8 @@ export async function POST(request: NextRequest) {
     const location = sessions?.[0]?.location ?? clean(body.location, 200);
     const startsAt = sessions?.[0]?.startsAt ?? parseDate(body.startsAt);
     const registration = kind === "workshop" || body.registration === true;
+    const endsAt = !sessions && body.endsAt ? parseDate(body.endsAt) : null;
+    if (!sessions && body.endsAt && (!startsAt || !endsAt || endsAt <= startsAt)) return fail("終了日時は開始日時より後にしてください。");
     const deadline = registration && body.deadline ? parseDate(body.deadline) : startsAt;
     const audience = body.audience;
     if (!title || !location || !startsAt || !deadline || deadline > startsAt ||
@@ -343,7 +347,11 @@ export async function POST(request: NextRequest) {
       const parsed = URL.parse(url);
       if (!parsed || parsed.protocol !== "https:" || parsed.username || parsed.password) return fail("HTTPSの決済URLを入力してください。");
     }
+    const staffId = clean(body.staffId, 36);
+    if (staffId && !/^(owner|[a-f0-9-]{36})$/i.test(staffId)) return fail("担当者を確認してください。");
     const settings: ClassEventSettings = { startsAt, location, audience, classIds, registration, deadline,
+      ...(staffId ? { staffId } : {}),
+      ...(endsAt ? { endsAt } : {}),
       ...(sessions ? { sessions, lastStartsAt: sessions.at(-1)?.startsAt } : {}) };
     const payload = { owner_user_id: user, origin: "manual", application_type: "EVENT", status: "draft", acceptance_mode: "instant",
       title, description, class_event_school_id: school, class_event: settings, definition: { mode: "lite", fields: [], blocks: [], capacity },

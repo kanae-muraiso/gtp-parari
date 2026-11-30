@@ -4,12 +4,13 @@ import { useEffect, useState } from "react";
 import { classRequest } from "@/lib/classRequests";
 import { defaultClassSlotSettings, describeClassProduct, type ClassSlotDefaults, type ClassProduct, type NamedClassProduct } from "@/lib/classProduct";
 import { classParticipationFormat } from "@/lib/classBusinessFront";
-import type { SchoolClass } from "@/lib/classes";
+import { compareClassWeeklySchedule, type SchoolClass } from "@/lib/classes";
 import {defaultServiceLabels,type ServiceLabels} from "@/lib/classServiceLabels";
 
 const field = "block min-h-11 w-full rounded-lg border border-neutral-300 px-3 py-2 text-base";
 const panel = "grid gap-4 rounded-2xl border border-neutral-200 bg-white p-5";
 const button = "w-fit min-h-11 rounded-lg bg-neutral-900 px-4 py-2 text-base text-white disabled:opacity-50";
+const standardDurations = [30, 60, 90, 120, 150, 180];
 
 export default function ClassProductPanel({ classes, initialProduct, initialClass, onSaved, onSaveError, onDraftChange, allowProductSelection = true,labels=defaultServiceLabels }: {
   classes: SchoolClass[]; initialProduct?: string | null; initialClass?: string; onSaved?: (id: string) => void; onSaveError?: () => void; onDraftChange?: () => void; allowProductSelection?: boolean; labels?:ServiceLabels;
@@ -53,7 +54,7 @@ export default function ClassProductPanel({ classes, initialProduct, initialClas
   function patchSlotDefaults(values: Partial<ClassSlotDefaults>) {
     patch("slotDefaults", { ...slotDefaults, ...values });
   }
-  const available = classes.filter(item => !item.product_id || item.product_id === productId);
+  const available = classes.filter(item => !item.product_id || item.product_id === productId).sort(compareClassWeeklySchedule);
   const selected = available.filter(item => product.classIds.includes(item.id));
   return <form className={panel} onSubmit={async event => {
     event.preventDefault();
@@ -114,10 +115,20 @@ export default function ClassProductPanel({ classes, initialProduct, initialClas
       </div>}
       {product.booking === "multiple" && <p className="text-sm text-neutral-600">登録済みの複数枠は名簿で確認できます。</p>}
       <fieldset className="grid gap-2">
-        <legend className="mb-2 text-sm font-semibold">{labels.class}の標準設定</legend>
+        <legend className="mb-2 text-sm font-semibold">予約・開催の標準設定</legend>
         <div className="grid gap-3 sm:grid-cols-3">
-          <label>所要時間（分）<input className={field} type="number" min={5} max={480} required
-            value={slotDefaults.duration || ""} onChange={event => patchSlotDefaults({ duration: Number(event.target.value) })} /></label>
+          <label>所要時間<select className={field} required
+            value={standardDurations.includes(slotDefaults.duration) ? String(slotDefaults.duration) : "custom"}
+            onChange={event => {
+              if (event.target.value !== "custom") patchSlotDefaults({ duration: Number(event.target.value) });
+            }}>
+            {standardDurations.map(minutes => <option key={minutes} value={minutes}>{minutes < 60 ? minutes + "分" : Math.floor(minutes / 60) + "時間" + (minutes % 60 ? "30分" : "")}</option>)}
+            <option value="custom">3時間より長い時間を設定</option>
+          </select>
+          {slotDefaults.duration > 180 || !standardDurations.includes(slotDefaults.duration) ? <input aria-label="3時間を超える所要時間（30分単位）"
+            className={field} type="number" min={210} max={480} step={30} required
+            value={slotDefaults.duration || ""} onChange={event => patchSlotDefaults({ duration: Number(event.target.value) })} /> : null}
+          </label>
           <label>方法<select className={field} value={slotDefaults.delivery}
             onChange={event => patchSlotDefaults({ delivery: event.target.value as ClassSlotDefaults["delivery"] })}>
             <option value="onsite">対面</option><option value="online">オンライン</option><option value="hybrid">対面とオンライン</option>
@@ -150,7 +161,7 @@ export default function ClassProductPanel({ classes, initialProduct, initialClas
       </select></label>
       {product.makeup !== "none" && <label>振替期限<select className={field} value={product.makeupExpiry}
         onChange={event => patch("makeupExpiry", event.target.value as ClassProduct["makeupExpiry"])}>
-        <option value="same_month">欠席した月の末日</option><option value="next_month">欠席した月の翌月末</option>
+        <option value="same_month">欠席した月の末日</option><option value="next_month">欠席した月の翌月末</option><option value="second_month">欠席した月の翌々月末</option>
       </select></label>}
       </fieldset>}
       {selected.length > 0 && <details className="rounded-lg bg-neutral-50 p-4">

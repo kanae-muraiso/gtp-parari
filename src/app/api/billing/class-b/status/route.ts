@@ -1,6 +1,7 @@
 import { NextRequest,NextResponse } from "next/server";
 import { supabaseAdmin as db } from "@/lib/billing/supabaseAdmin";
 import { classBBillingTargetReady,classBPurchaseAllowed } from "@/lib/billing/classBReleasePolicy";
+import { hasClassBMonitorAccess } from "@/lib/classFeatureAccess";
 const reply=(body:object,status=200)=>NextResponse.json(body,{status,headers:{"Cache-Control":"private, no-store"}});
 export const runtime="nodejs";
 export async function GET(request:NextRequest){
@@ -12,7 +13,8 @@ export async function GET(request:NextRequest){
   const ready=classBPurchaseAllowed(user.id);
   const schools=await db.from("class_schools").select("id,name").eq("owner_user_id",user.id).is("archived_at",null).order("name");
   if(schools.error)throw schools.error;
-  if(!classBBillingTargetReady())return reply({ok:true,ready:false,schools:schools.data.map(s=>({...s,plan:"a",blocks:0,status:"unavailable",canManageBilling:false}))});
+  const monitor=await hasClassBMonitorAccess(user.id);
+  if(!classBBillingTargetReady())return reply({ok:true,ready:false,schools:schools.data.map(s=>({...s,plan:monitor?"b":"a",blocks:monitor?1:0,status:monitor?"monitor":"unavailable",canManageBilling:false}))});
   const ids=schools.data.map(s=>s.id);
   if(!ids.length)return reply({ok:true,ready,schools:[]});
   const [plans,contracts]=await Promise.all([
@@ -23,6 +25,7 @@ export async function GET(request:NextRequest){
   const rows=schools.data.map(s=>{
     const p=plans.data.find(x=>x.school_id===s.id),c=contracts.data.find(x=>x.school_id===s.id);
     const active=p?.plan==="b"&&(!p.active_until||Date.parse(p.active_until)>Date.now());
+    if(monitor&&!active&&!c)return {...s,plan:"b",blocks:1,status:"monitor",canManageBilling:false};
     return {...s,plan:active?"b":"a",blocks:active?p.class_blocks:0,status:c?.status??"none",
       requestedBlocks:c?.requested_blocks??null,paidUntil:c?.paid_until??null,
       canManageBilling:Boolean(c?.stripe_customer_id&&c.stripe_subscription_id&&process.env.STRIPE_CLASS_B_PORTAL_CONFIGURATION_ID)};
