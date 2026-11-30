@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode, useId } from "react";
 import { classRequest } from "@/lib/classRequests";
 import { supabase } from "@/lib/supabaseClient";
 import Link from "next/link";
@@ -22,7 +22,7 @@ const paymentLabels = { none: "無料", on_site: "当日払い", payment_link: "
 
 type Detail = { event: ClassEvent; entries: ClassEventEntry[]; eventPageId?: string | null };
 
-export default function ClassEventsPanel({ classes, roster, kind, labels=defaultServiceLabels, mode="all", initialCreate=false, initialEventId, initialSessionAt, initialDate, staff, renderDatePicker, onChanged, onBack, readOnly=false }: { classes: SchoolClass[]; roster: ClassRosterMember[]; kind: ClassEventKind; labels?:ServiceLabels; mode?:"all"|"design"|"recruit"|"operation"; initialCreate?:boolean; initialEventId?:string; initialSessionAt?:string; initialDate?:string; staff?: {id:string;name:string}[]; renderDatePicker?: EventDatePicker; onChanged?:()=>void; onBack?:()=>void; readOnly?:boolean }) {
+export default function ClassEventsPanel({ classes, roster, kind, labels=defaultServiceLabels, mode="all", initialCreate=false, initialEventId, initialSessionAt, initialDate, staff, facilities, renderDatePicker, onChanged, onBack, readOnly=false }: { classes: SchoolClass[]; roster: ClassRosterMember[]; kind: ClassEventKind; labels?:ServiceLabels; mode?:"all"|"design"|"recruit"|"operation"; initialCreate?:boolean; initialEventId?:string; initialSessionAt?:string; initialDate?:string; staff?: {id:string;name:string}[]; facilities?: string[]; renderDatePicker?: EventDatePicker; onChanged?:()=>void; onBack?:()=>void; readOnly?:boolean }) {
   const label = labels[kind];
   const [sessionAt, setSessionAt] = useState("");
   const [events, setEvents] = useState<ClassEvent[]>([]);
@@ -154,7 +154,7 @@ export default function ClassEventsPanel({ classes, roster, kind, labels=default
     </p>}
     {error && <p className="text-sm text-red-700" role="alert">{error}</p>}
     {notice && <p className="text-sm text-green-800" role="status">{notice}</p>}
-    {editing && canCreateEvents && (mode==="all"||mode==="design") ? <EventForm staff={staff} renderDatePicker={renderDatePicker} initialDate={initialDate} labels={labels} key={event?.id ?? "new"} kind={kind} event={event} classes={classes} busy={busy} onSave={values =>
+    {editing && canCreateEvents && (mode==="all"||mode==="design") ? <EventForm staff={staff} facilities={facilities} renderDatePicker={renderDatePicker} initialDate={initialDate} labels={labels} key={event?.id ?? "new"} kind={kind} event={event} classes={classes} busy={busy} onSave={values =>
       void change({ ...values, id: event?.id, kind, action: "save" }, "下書きを保存しました。")} /> : event && detail ? <>
       <article className="grid gap-2 rounded-xl border p-4" aria-label="参加者向けプレビュー">
         <p className="text-sm text-neutral-600">{statuses[event.status]} · {audiences[event.class_event.audience]}</p>
@@ -252,10 +252,12 @@ export default function ClassEventsPanel({ classes, roster, kind, labels=default
 
 type EventDatePicker = (date: string, select: (date: string) => void, selectTime?: (date: string, start: string, end: string) => void, duration?: number, startTime?: string) => ReactNode;
 
-function EventForm({ kind, event, classes, busy, onSave,labels,initialDate,staff,renderDatePicker }: { initialDate?:string; staff?: {id:string;name:string}[]; renderDatePicker?: EventDatePicker;
+function EventForm({ kind, event, classes, busy, onSave,labels,initialDate,staff,facilities,renderDatePicker }: { initialDate?:string; staff?: {id:string;name:string}[]; facilities?: string[]; renderDatePicker?: EventDatePicker;
   kind: ClassEventKind; event?: ClassEvent; classes: SchoolClass[]; busy: boolean; onSave: (values: object) => void;labels:ServiceLabels;
 }) {
   const defaults = event?.class_event;
+  const facilityListId = useId();
+  const defaultFacility = facilities?.length===1 ? facilities[0] : "";
   const workshop = kind === "workshop";
   const [rows, setRows] = useState<Array<ClassEventSession & {key:string}>>(() => (defaults?.sessions ?? [{ startsAt: initialDate ? initialDate+"T10:00:00+09:00" : "", location: "" }])
     .map((row, index) => ({ ...row, startsAt: row.startsAt ? localDate(row.startsAt) : "", key: String(index) })));
@@ -277,6 +279,7 @@ function EventForm({ kind, event, classes, busy, onSave,labels,initialDate,staff
   const [endsAt, setEndsAt] = useState(() => defaults?.endsAt ? localDate(defaults.endsAt) : "");
 
   return <form className="grid gap-4 text-base" onSubmit={submit}>
+    {facilities?.length ? <datalist id={facilityListId}>{facilities.map(name=><option key={name} value={name}/>)}</datalist> : null}
     <div id="event-content" className="grid gap-3 scroll-mt-24">
     <label className="grid gap-1">{labels[kind]}名<input className={input} name="title" required maxLength={120} defaultValue={event?.title} /></label>
     <label className="grid gap-1">案内文<textarea className={input} rows={3} name="description" maxLength={4000} defaultValue={event?.description ?? ""} /></label>
@@ -315,7 +318,7 @@ function EventForm({ kind, event, classes, busy, onSave,labels,initialDate,staff
                 ...item,durationMinutes:Number.isNaN(value)?undefined:value,
               } : item));
             }}/></label>
-          <label className="grid gap-1">場所<input className={input} name={"location-" + row.key} required maxLength={200} defaultValue={row.location} /></label>
+          <label className="grid gap-1">場所<input className={input} name={"location-" + row.key} required maxLength={200} list={facilities?.length ? facilityListId : undefined} defaultValue={row.location || defaultFacility} /></label>
         </div>
       </div>)}
       {rows.length < maxWorkshopSessions && <button type="button" className={button}
@@ -327,7 +330,7 @@ function EventForm({ kind, event, classes, busy, onSave,labels,initialDate,staff
         })}</div>}
       <label className="grid gap-1">開催日時（日本時間）<input className={input} type="datetime-local" name="startsAt" required value={startsAt} onChange={e=>setStartsAt(e.target.value)} /></label>
       <label className="grid gap-1">終了日時（日本時間）<input className={input} type="datetime-local" name="endsAt" value={endsAt} onChange={e=>setEndsAt(e.target.value)} /></label>
-      <label className="grid gap-1">場所<input className={input} name="location" required maxLength={200} defaultValue={defaults?.location} /></label>
+      <label className="grid gap-1">場所<input className={input} name="location" required maxLength={200} list={facilities?.length ? facilityListId : undefined} defaultValue={defaults?.location ?? defaultFacility} /></label>
     </div>}
     </div>
     <div id="event-registration" className="grid gap-3 scroll-mt-24">
