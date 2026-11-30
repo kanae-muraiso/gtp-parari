@@ -919,7 +919,7 @@ function PersonalLessonDesign({ initial, occupied, save, step, facilities, hours
       setError("スタッフごとに異なるPARARI登録メールアドレスを入力してください。");
       return;
     }
-    if (draft.serviceTimes?.some(time=>!time.start||!time.end||time.start>=time.end) || draft.menus.some(menu => !menu.name.trim() || menu.times.some(time => !time.start || !time.end || time.start >= time.end) || menu.prices.some(([,fee])=>!Number.isInteger(fee)||fee<0||fee>1000000) || new Set(menu.prices.map(([minutes]) => minutes)).size !== menu.prices.length) ||
+    if (draft.menus.some(menu => !menu.name.trim() || menu.times.some(time => !time.start || !time.end || time.start >= time.end) || menu.prices.some(([,fee])=>!Number.isInteger(fee)||fee<0||fee>1000000) || new Set(menu.prices.map(([minutes]) => minutes)).size !== menu.prices.length) ||
         draft.staff.some(person => !person.name.trim() || person.times.some(time => !time.start || !time.end || time.start >= time.end))) {
       setError("メニュー名、スタッフ名、受付時間を確認してください。同じメニューには同じ所要時間を複数登録できません。");
       return;
@@ -1579,7 +1579,7 @@ function FacilitySetup({ facilities, busy, save, hours, facilityHours }: {
   busy: boolean;
   save: (names: string[], openingHours: FacilityHours)=>Promise<boolean>;
 }) {
-  const [rows,setRows]=useState(()=>facilities.map((name,index)=>({id:String(index),name,times:facilityHours[name]??[]})));
+  const [rows,setRows]=useState(()=>facilities.map((name,index)=>({id:String(index),name,times:facilityOpeningTimes(facilityHours,name)})));
   const names=rows.map(row=>row.name.trim());
   const valid=names.every(Boolean)&&new Set(names).size===names.length&&rows.every(row=>row.times.every(time=>time.start&&time.end&&time.start<time.end));
   return <form className="grid gap-3 rounded-lg border border-neutral-200 bg-white p-3" onSubmit={event=>{
@@ -1689,7 +1689,7 @@ function LessonAvailability({menu,staff,solo,facilityHours,hours}: {
   menu: LessonMenu; staff: LessonStaff[]; solo: boolean; facilityHours: FacilityHours; hours: LessonHours;
 }) {
   const people=staff.filter(person=>solo||person.menuIds.includes(menu.id));
-  const venueHours=menu.facility ? facilityHours[menu.facility] : undefined;
+  const venueHours=menu.facility ? facilityOpeningTimes(facilityHours,menu.facility) : undefined;
   const candidates=people.flatMap(person=>{
     const atFacility=menu.facility ? intersectLessonTimes(person.times,venueHours??[]) : person.times;
     const applicable=menu.times.length ? intersectLessonTimes(atFacility,menu.times) : atFacility;
@@ -1704,4 +1704,8 @@ function LessonAvailability({menu,staff,solo,facilityHours,hours}: {
       onChange={()=>{}} expanded readOnly/> : <p className="text-sm text-neutral-600">条件が重なる時間帯はありません。</p>}
     <p className="text-xs text-neutral-600">通常の週間設定から計算した候補です。日付ごとの休みや予約状況は含みません。</p>
   </section>;
+}
+
+function facilityOpeningTimes(hours: FacilityHours, name: string): LessonTime[] {
+  return Object.prototype.hasOwnProperty.call(hours,name) ? hours[name] : [];
 }
