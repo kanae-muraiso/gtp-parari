@@ -896,7 +896,7 @@ function PersonalLessonDesign({ initial, occupied, save, step, facilities, hours
     }]} : design;
   });
   const lessonSections = [["menu","メニュー"],["staff","担当者"],["facility","実施場所"],["hours","実施日時"]] as const;
-  const [lessonSection,setLessonSection]=useState<typeof lessonSections[number][0]>("menu");
+  const [lessonSection,setLessonSection]=useState<typeof lessonSections[number][0] | null>(null);
   const [savedStaff,setSavedStaff]=useState(()=>readLessonDesign(initial).staff);
   const [staffId, setStaffId] = useState(lessonOwnerId);
   const [dayOff, setDayOff] = useState("");
@@ -977,7 +977,7 @@ function PersonalLessonDesign({ initial, occupied, save, step, facilities, hours
     <fieldset hidden={step!=="menus"} className={step==="menus"?"grid min-w-0 gap-3":"hidden"} disabled={busy}>
       <legend className="text-lg font-bold">個人レッスンの設計</legend>
       {lessonSection==="facility"&&!facilities.length&&<p>施設は「スタッフ・施設の準備」で登録できます。</p>}
-      {lessonSection&&draft.menus.filter(menu=>menu.id===(newMenuId??menuId)).map(menu => {
+      {draft.menus.filter(menu=>menu.id===(newMenuId??menuId)).map(menu => {
         const update = (patch: Partial<LessonMenu>) =>
           change({ ...draft, menus: draft.menus.map(item => item.id === menu.id ? { ...item, ...patch } : item) });
         const nextDuration = lessonDurations.find(minutes => !menu.prices.some(([duration]) => duration === minutes));
@@ -988,22 +988,25 @@ function PersonalLessonDesign({ initial, occupied, save, step, facilities, hours
             <nav className="flex flex-wrap gap-2" aria-label="個人レッスンの編集項目">
               {lessonSections.map(([id,label])=><button key={id} type="button"
                 className={lessonSection===id?primary:button} aria-pressed={lessonSection===id}
-                onClick={()=>setLessonSection(id)}>{label}</button>)}
+                onClick={()=>setLessonSection(current=>current===id?null:id)}>{label}</button>)}
             </nav>
           </div>
-          <dl className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="min-w-0 rounded-lg bg-neutral-50 p-3"><dt className="font-semibold">メモ</dt>
-              <dd className="whitespace-pre-wrap break-words">{menu.description.trim()||"未入力"}</dd></div>
-            <div className="rounded-lg bg-neutral-50 p-3"><dt className="font-semibold">担当者</dt>
-              <dd>{assigned.map(person=>person.name).join("、")||"予約時に選択"}</dd></div>
-            <div className="rounded-lg bg-neutral-50 p-3"><dt className="font-semibold">実施場所</dt>
-              <dd>{menu.facility||"指定なし"}</dd></div>
-            <div className="rounded-lg bg-neutral-50 p-3"><dt className="font-semibold">実施日時</dt>
-              <dd>{menu.times.length ? <ul>{[...menu.times].sort((a,b)=>(a.weekday+6)%7-(b.weekday+6)%7||a.start.localeCompare(b.start)).map(time=>
-                <li key={time.id}>{lessonDays[time.weekday]}曜 {time.start||"—"}〜{time.end||"—"}</li>)}</ul> :
-                menu.facility?"施設の営業時間と担当者の勤務時間内":"担当者の勤務時間内"}</dd></div>
+          {lessonSection===null&&<div className="rounded-lg bg-sky-50 p-3 text-sm leading-relaxed">
+            <p>まず「メニュー」を押して、メニュー名を決めましょう。次に「担当者」「実施場所」「実施日時」を開き、必要な項目を設定します。</p>
+            <p className="mt-1 text-neutral-700">空欄のままでも保存できます。名称が空欄なら「無題の個人レッスン」と表示します。</p>
+          </div>}
+          <dl className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4" aria-label="保存前の設定概要">
+            {[
+              ["メモ",menu.description.trim().replace(/\s+/g," ")||"未入力"],
+              ["担当者",assigned.map(person=>person.name).join("、")||"予約時に選択"],
+              ["実施場所",menu.facility||"指定なし"],
+              ["実施日時",menu.times.length ? [...menu.times].sort((a,b)=>(a.weekday+6)%7-(b.weekday+6)%7||a.start.localeCompare(b.start))
+                .map(time=>lessonDays[time.weekday]+"曜 "+(time.start||"—")+"〜"+(time.end||"—")).join("、") :
+                menu.facility?"施設の営業時間と担当者の勤務時間内":"担当者の勤務時間内"],
+            ].map(([label,value])=><div key={label} className="flex min-w-0 gap-2 rounded-lg bg-neutral-50 p-3 text-sm">
+              <dt className="shrink-0 font-semibold">{label}</dt><dd className="min-w-0 truncate" title={value}>{value}</dd>
+            </div>)}
           </dl>
-          <p className="text-sm text-neutral-600">編集中の内容です。「設計を保存」で事業構成図に反映します。</p>
           {lessonSection==="menu"&&<>
           <label>メニュー名（任意）<input className={field} maxLength={120} value={menu.name}
             onChange={e => update({ name: e.target.value })}/></label>
