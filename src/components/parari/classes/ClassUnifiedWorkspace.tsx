@@ -89,6 +89,7 @@ export default function ClassUnifiedWorkspace(){
   const [calendarStaff,setCalendarStaff]=useState("");
   const [showCalendarSettings,setShowCalendarSettings]=useState(false);
   const [calendarFacility,setCalendarFacility]=useState("");
+  const [lessonMenuId,setLessonMenuId]=useState("new");
   const [editLessons,setEditLessons]=useState<"staff"|"menus"|null>(null);
   const [chooseCourse,setChooseCourse]=useState(false);
   const [eventDesign,setEventDesign]=useState<{kind:ClassEventKind;id?:string;date?:string}|null>(null);
@@ -546,9 +547,24 @@ export default function ClassUnifiedWorkspace(){
               <input type="checkbox" checked={!hiddenCategories.includes(kind)} onChange={()=>void toggleCategory(kind)}/> {label}
             </label>)}
           </fieldset>
-          {!hiddenCategories.includes("lesson")&&<div className="flex items-center justify-between gap-2 border-t border-sky-200 pt-3">
-            <h3 className="text-lg font-bold text-sky-950">個人レッスン</h3>
-            <button type="button" className={addButton} disabled={!details} onClick={()=>{resetDesign();setEditLessons("menus");}}>＋作る</button>
+          {(!hiddenCategories.includes("lesson")||lessonDesign.menus.length>0)&&<div className="grid gap-2 border-t border-sky-200 pt-3">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-lg font-bold text-sky-950">個人レッスン</h3>
+              <button type="button" className={addButton} disabled={!details||lessonDesign.menus.length>=30}
+                onClick={()=>{resetDesign();setLessonMenuId("new");setEditLessons("menus");}}>＋作る</button>
+            </div>
+            {lessonDesign.menus.length===0&&<p className="text-sm text-neutral-600">保存済みのメニューはありません。</p>}
+            {lessonDesign.menus.map(menu=>{
+              const assigned=designStaff.filter(person=>person.menuIds.includes(menu.id));
+              return <button type="button" key={menu.id} className={button+" grid gap-1 text-left"}
+                onClick={()=>{resetDesign();setLessonMenuId(menu.id);setEditLessons("menus");}}>
+                <strong>{menu.name.trim()||"無題の個人レッスン"}</strong>
+                <span className="text-sm text-neutral-600">
+                  担当：{assigned.map(person=>person.name).join("、")||"予約時に選択"} ／ 場所：{menu.facility||"指定なし"} ／
+                  時間：{menu.times.length ? "メニューの指定時間" : menu.facility ? "施設の営業時間内" : "担当者の勤務時間内"}
+                </span>
+              </button>;
+            })}
           </div>}
           {(!hiddenCategories.includes("course")||products.length>0||slots.length>0)&&<div className="space-y-3 border-t border-sky-200 pt-3">
             <div className="flex items-center justify-between gap-2"><h3 className="text-lg font-bold text-sky-950">{serviceLabels.course==="コース"?"定期クラス":serviceLabels.course}</h3><button type="button" className={addButton} aria-label={serviceLabels.course+"を作る"} onClick={()=>{resetDesign();setNewCourse(true);}}>＋作る</button></div>
@@ -578,8 +594,8 @@ export default function ClassUnifiedWorkspace(){
         </section>
         {designStage==="services"&&model.kinds.some(k=>k!=="course")&&!canDesignEvents&&!designLoading&&!designError&&<p className="text-base text-neutral-600">{serviceLabels.workshop}・{serviceLabels.event}の作成はCLASS Bで利用できます。</p>}
         </>:<div className="flex flex-wrap items-center gap-3"><button type="button" className={button} onClick={backDesign}>‹ 設計に戻る</button><h2 className="flex-1 text-xl font-bold">{designTitle}</h2></div>}
-        {(editLessons||(!editingDesign&&!showCalendarSettings&&designStage==="staff"))&&details&&<PersonalLessonDesign hours={calendarHours} facilities={facilities} facilityHours={facilityHours}
-          key={business+":"+(editLessons??"staff")} step={editLessons??"staff"} initial={details.draft.wizard.personalLessonDesign} occupied={classWeeklyBlocks(slots)}
+        {(editLessons||(!editingDesign&&!showCalendarSettings&&designStage==="staff"))&&details&&<PersonalLessonDesign menuId={editLessons==="menus"?lessonMenuId:undefined} hours={calendarHours} facilities={facilities} facilityHours={facilityHours}
+          key={business+":"+(editLessons??"staff")+":"+(editLessons==="menus"?lessonMenuId:"")} step={editLessons??"staff"} initial={details.draft.wizard.personalLessonDesign} occupied={classWeeklyBlocks(slots)}
           save={async design=>{
             const wizard={...details.draft.wizard,personalLessonDesign:JSON.stringify(design)};
             if(JSON.stringify(wizard).length>20000)throw new Error("事業の設計データの保存上限を超えました。");
@@ -587,6 +603,7 @@ export default function ClassUnifiedWorkspace(){
               action:"saveWizard",revision:details.draft.revision,wizard,
             });
             setDetails(current=>current?{...current,draft:{...current.draft,wizard,revision:saved.revision}}:current);
+            if(editLessons==="menus"){backDesign();setNotice("個人レッスンのメニューを保存しました。");}
           }}/>}
         {chooseCourse&&<section className={panel+" grid gap-2"}><h3 className="text-lg font-bold">どの{serviceLabels.course}に{serviceLabels.class}を追加しますか？</h3>{products.map(product=><button type="button" key={product.id} className={button+" text-left"} onClick={()=>addClassToCourse(product.id)}>{product.name} ›</button>)}</section>}
         {newCourse&&<section className="grid gap-3"><CourseReference products={products} slots={slots}/><ClassProductPanel labels={serviceLabels} key={business+":new-course"} classes={slots} allowProductSelection={false} onSaved={id=>{backDesign();setNotice("コースを保存しました。構成図のコース名の横からクラスを追加できます。");refresh();}}/></section>}
@@ -861,7 +878,8 @@ function readLessonDesign(raw: unknown): LessonDesign {
   return { menus: [], staff: [{ id: lessonOwnerId, name: "オーナー", email: "", menuIds: [], times: [], daysOff: [] }] };
 }
 
-function PersonalLessonDesign({ initial, occupied, save, step, facilities, hours, facilityHours }: {
+function PersonalLessonDesign({ initial, occupied, save, step, facilities, hours, facilityHours, menuId }: {
+  menuId?: string;
   facilityHours: FacilityHours;
   hours: LessonHours;
   facilities: string[];
@@ -870,7 +888,13 @@ function PersonalLessonDesign({ initial, occupied, save, step, facilities, hours
   step: "staff"|"menus";
   save: (design: LessonDesign) => Promise<void>;
 }) {
-  const [draft, setDraft] = useState(() => readLessonDesign(initial));
+  const [newMenuId]=useState(()=>menuId==="new"?crypto.randomUUID():null);
+  const [draft, setDraft] = useState(()=>{
+    const design=readLessonDesign(initial);
+    return newMenuId&&design.menus.length<30 ? {...design,menus:[...design.menus,{
+      id:newMenuId,name:"",description:"",facility:"",times:[],prices:[[60,0]] as LessonPrice[],
+    }]} : design;
+  });
   const lessonSteps = [["menu","メニュー"],["facility","施設"],["hours","提供時間帯"]] as const;
   type LessonSection = typeof lessonSteps[number][0];
   const [lessonOrder,setLessonOrder]=useState<LessonSection[]>([]);
@@ -894,13 +918,6 @@ function PersonalLessonDesign({ initial, occupied, save, step, facilities, hours
 
   const timeCount = draft.staff.reduce((count, person) => count + person.times.length, 0);
   const solo = draft.staff.length === 1 && staff.id === lessonOwnerId;
-
-  function addLessonMenu() {
-    change({...draft,menus:[...draft.menus,{
-      id:crypto.randomUUID(),name:"",description:"",facility:facilities.length===1?facilities[0]:"",
-      times:[],prices:[[60,0]],
-    }]});
-  }
 
   function updateStaff(patch: Partial<LessonStaff>) {
     change({ ...draft, staff: draft.staff.map(person => person.id === staff.id ? { ...person, ...patch } : person) });
@@ -926,9 +943,9 @@ function PersonalLessonDesign({ initial, occupied, save, step, facilities, hours
       setError("スタッフごとに異なるPARARI登録メールアドレスを入力してください。");
       return;
     }
-    if (draft.menus.some(menu => !menu.name.trim() || menu.times.some(time => !time.start || !time.end || time.start >= time.end) || menu.prices.some(([,fee])=>!Number.isInteger(fee)||fee<0||fee>1000000) || new Set(menu.prices.map(([minutes]) => minutes)).size !== menu.prices.length) ||
+    if (draft.menus.some(menu => menu.times.some(time => !time.start || !time.end || time.start >= time.end) || menu.prices.some(([,fee])=>!Number.isInteger(fee)||fee<0||fee>1000000) || new Set(menu.prices.map(([minutes]) => minutes)).size !== menu.prices.length) ||
         draft.staff.some(person => !person.name.trim() || person.times.some(time => !time.start || !time.end || time.start >= time.end))) {
-      setError("メニュー名、スタッフ名、受付時間を確認してください。同じメニューには同じ所要時間を複数登録できません。");
+      setError("スタッフ名と受付時間を確認してください。同じメニューには同じ所要時間を複数登録できません。");
       return;
     }
     setBusy(true);
@@ -936,7 +953,7 @@ function PersonalLessonDesign({ initial, occupied, save, step, facilities, hours
     try {
       const normalizedStaff=draft.staff.map(person=>({
         ...person,name:person.name.trim(),email:person.email.trim().toLowerCase(),
-        menuIds:solo ? draft.menus.map(menu=>menu.id) : person.menuIds,
+        menuIds:person.menuIds,
       }));
       const shifts=(person:LessonStaff)=>({times:person.times,daysOff:person.daysOff,unavailable:person.unavailable});
       const staffToSave=scope==="staff" ? normalizedStaff.map(person=>{
@@ -966,19 +983,19 @@ function PersonalLessonDesign({ initial, occupied, save, step, facilities, hours
       {choosingStep&&lessonOrder.length===0&&<nav className="flex flex-wrap gap-2" aria-label="設定する項目">
         {lessonSteps.filter(([id])=>!lessonOrder.includes(id)).map(([id,label])=>
           <button key={id} type="button" className={button} onClick={()=>{
-            if(!draft.menus.length)addLessonMenu();
+            
             setLessonOrder([...lessonOrder,id]);setChoosingStep(false);
           }}>{label}</button>)}
       </nav>}
       {lessonSection==="facility"&&!facilities.length&&<p>施設は「スタッフ・施設の準備」で登録できます。</p>}
-      {lessonSection&&draft.menus.map(menu => {
+      {lessonSection&&draft.menus.filter(menu=>menu.id===(newMenuId??menuId)).map(menu => {
         const update = (patch: Partial<LessonMenu>) =>
           change({ ...draft, menus: draft.menus.map(item => item.id === menu.id ? { ...item, ...patch } : item) });
         const nextDuration = lessonDurations.find(minutes => !menu.prices.some(([duration]) => duration === minutes));
         return <div key={menu.id} className="grid gap-3 rounded-lg border p-3">
           {lessonSection!=="menu"&&<strong>{menu.name||"新しいメニュー"}</strong>}
           {lessonSection==="menu"&&<>
-          <label>メニュー名<input className={field} required maxLength={120} value={menu.name}
+          <label>メニュー名（任意）<input className={field} maxLength={120} value={menu.name}
             onChange={e => update({ name: e.target.value })}/></label>
           <label>内容<textarea className={field} rows={3} maxLength={1000} value={menu.description}
             onChange={e => update({ description: e.target.value })}/></label>
@@ -989,7 +1006,7 @@ function PersonalLessonDesign({ initial, occupied, save, step, facilities, hours
             {facilities.map(name=><option key={name}>{name}</option>)}
           </select></label>}
           {lessonSection==="hours"&&<>
-          <LessonAvailability menu={menu} staff={draft.staff} solo={solo} facilityHours={facilityHours} hours={hours}/>
+          <LessonAvailability menu={menu} staff={draft.staff} facilityHours={facilityHours} hours={hours}/>
           <LessonWeekCalendar hours={hours} title="このメニューだけ提供時間を絞る" occupied={occupied} durationOptions={menu.prices.map(([minutes])=>minutes)} times={menu.times} limit={40}
             onChange={times => update({ times })}/>
           <p className="text-sm text-neutral-600">必要な場合だけ指定します。空欄なら、施設の営業時間と担当者の通常シフトが重なる時間を使います。</p></>}
@@ -1011,8 +1028,9 @@ function PersonalLessonDesign({ initial, occupied, save, step, facilities, hours
           })}
           <fieldset className="grid gap-2">
             <legend className="font-semibold">このメニューを担当するスタッフ</legend>
+            <p className="text-sm text-neutral-600">指定しない場合は、予約時に担当者を選ぶ設定です。</p>
             {draft.staff.map(person=><label key={person.id}>
-              <input type="checkbox" checked={solo || person.menuIds.includes(menu.id)} disabled={solo} onChange={e=>change({
+              <input type="checkbox" checked={person.menuIds.includes(menu.id)} onChange={e=>change({
                 ...draft,staff:draft.staff.map(item=>item.id===person.id?{
                   ...item,menuIds:e.target.checked?[...item.menuIds,menu.id]:item.menuIds.filter(id=>id!==menu.id),
                 }:item),
@@ -1029,8 +1047,6 @@ function PersonalLessonDesign({ initial, occupied, save, step, facilities, hours
           </div></>}
         </div>;
       })}
-      {lessonSection&&<button className={button+" w-fit"} type="button" disabled={draft.menus.length >= 30}
-        onClick={addLessonMenu}>＋ メニュー追加（最大30件）</button>}
     </fieldset>
     <fieldset hidden={step!=="staff"} className={step==="staff"?"grid min-w-0 gap-3 rounded-lg border p-3":"hidden"} disabled={busy}>
       <legend className="text-lg font-bold">スタッフ登録</legend>
@@ -1702,10 +1718,11 @@ function intersectLessonTimes(left: LessonTime[], right: LessonTime[]): LessonTi
   }));
 }
 
-function LessonAvailability({menu,staff,solo,facilityHours,hours}: {
-  menu: LessonMenu; staff: LessonStaff[]; solo: boolean; facilityHours: FacilityHours; hours: LessonHours;
+function LessonAvailability({menu,staff,facilityHours,hours}: {
+  menu: LessonMenu; staff: LessonStaff[]; facilityHours: FacilityHours; hours: LessonHours;
 }) {
-  const people=staff.filter(person=>solo||person.menuIds.includes(menu.id));
+  const assigned=staff.filter(person=>person.menuIds.includes(menu.id));
+  const people=assigned.length?assigned:staff;
   const venueHours=menu.facility ? facilityOpeningTimes(facilityHours,menu.facility) : undefined;
   const candidates=people.flatMap(person=>{
     const atFacility=menu.facility ? intersectLessonTimes(person.times,venueHours??[]) : person.times;
