@@ -491,7 +491,7 @@ export default function ClassUnifiedWorkspace(){
           <h2 className="text-lg font-bold">事業設定</h2>
           <div className="grid grid-cols-2 gap-2">{settingEntries.map(([id,title])=><button key={id} type="button" className="flex min-h-12 items-center justify-between gap-1 rounded-lg border border-neutral-200 px-3 py-2 text-left text-base font-medium" onClick={()=>{go("settings");setSettingsFocus(id);}}><span>{title}</span><span aria-hidden="true">›</span></button>)}</div>
         </section><section className="space-y-4 rounded-2xl border border-sky-100 bg-sky-50/70 p-4 sm:p-5" aria-label="事業の構成図">
-          <div className="flex items-center justify-between gap-2"><h2 className="text-xl font-bold text-sky-950">事業構成図</h2><button type="button" className={addButton} disabled={!details||busy} aria-expanded={showCalendarSettings} onClick={()=>setShowCalendarSettings(value=>!value)}>設計の基本設定</button></div>
+          <div className="flex items-center justify-between gap-2"><h2 className="text-xl font-bold text-sky-950">事業構成図</h2><button type="button" className={addButton} disabled={!details||busy} aria-expanded={showCalendarSettings} onClick={()=>setShowCalendarSettings(value=>!value)}>{showCalendarSettings?"戻る":"設計の基本設定"}</button></div>
           {showCalendarSettings&&details&&<DesignCalendarSettings key={business} initial={calendarHours} save={async hours=>{
             const wizard={...details.draft.wizard,calendarHours:JSON.stringify(hours)};
             const saved=await classRequest<{revision:number}>("/onboarding?school="+business,{action:"saveWizard",revision:details.draft.revision,wizard});
@@ -1608,6 +1608,12 @@ function readCalendarHours(raw: unknown): LessonHours | undefined {
 
 function DesignCalendarSettings({initial,save}: {initial:LessonHours;save:(hours:LessonHours)=>Promise<void>}) {
   const [hours,setHours]=useState(initial);
+  const sampleStart=lessonClock(hours.start);
+  const sampleEnd=lessonClock(Math.min(hours.end,hours.start+3));
+  const samples=(["class","workshop","event"] as const).map((kind,index)=>({
+    id:kind,kind,weekday:1,start:lessonClock(Math.min(hours.end-1,hours.start+index)),
+    end:lessonClock(Math.min(hours.end,hours.start+index+3)),
+  }));
   const [busy,setBusy]=useState(false);
   const [message,setMessage]=useState("");
   return <form className={panel+" grid gap-3"} onSubmit={async event=>{
@@ -1621,7 +1627,8 @@ function DesignCalendarSettings({initial,save}: {initial:LessonHours;save:(hours
     <h3 className="font-bold">事業共通のカレンダー表示</h3>
     <div className="flex flex-wrap gap-3"><LessonDisplayHours hours={hours} onChange={setHours}/></div>
     <p className="text-sm">初期表示 {lessonClock(hours.start)}〜{lessonClock(hours.end)}</p>
-    <ClassDayTimeline hours={hours} occupied={[]} availability={[]} startOnly={false}/>
+    <p className="text-sm text-neutral-600">表示例（架空の予定）</p>
+    <ClassDayTimeline hours={hours} occupied={samples} availability={[{id:"sample-staff",weekday:1,start:sampleStart,end:sampleEnd}]} startOnly={false}/>
     <button className={primary+" w-fit"} disabled={busy}>表示設定を保存</button>
     {message&&<p role="status">{message}</p>}
   </form>;
