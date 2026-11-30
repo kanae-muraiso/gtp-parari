@@ -895,11 +895,8 @@ function PersonalLessonDesign({ initial, occupied, save, step, facilities, hours
       id:newMenuId,name:"",description:"",facility:"",times:[],prices:[[60,0]] as LessonPrice[],
     }]} : design;
   });
-  const lessonSteps = [["menu","メニュー"],["facility","施設"],["hours","提供時間帯"]] as const;
-  type LessonSection = typeof lessonSteps[number][0];
-  const [lessonOrder,setLessonOrder]=useState<LessonSection[]>([]);
-  const [choosingStep,setChoosingStep]=useState(true);
-  const lessonSection=choosingStep ? undefined : lessonOrder.at(-1);
+  const lessonSections = [["menu","メニュー"],["staff","担当者"],["facility","実施場所"],["hours","実施日時"]] as const;
+  const [lessonSection,setLessonSection]=useState<typeof lessonSections[number][0]>("menu");
   const [savedStaff,setSavedStaff]=useState(()=>readLessonDesign(initial).staff);
   const [staffId, setStaffId] = useState(lessonOwnerId);
   const [dayOff, setDayOff] = useState("");
@@ -979,25 +976,38 @@ function PersonalLessonDesign({ initial, occupied, save, step, facilities, hours
   }}>
     <fieldset hidden={step!=="menus"} className={step==="menus"?"grid min-w-0 gap-3":"hidden"} disabled={busy}>
       <legend className="text-lg font-bold">個人レッスンの設計</legend>
-      <p className="text-sm text-neutral-700">{lessonOrder.length ? lessonOrder.map(id=>lessonSteps.find(([key])=>key===id)?.[1]).join(" → ") : "最初に設定する項目を選んでください。"}</p>
-      {choosingStep&&lessonOrder.length===0&&<nav className="flex flex-wrap gap-2" aria-label="設定する項目">
-        {lessonSteps.filter(([id])=>!lessonOrder.includes(id)).map(([id,label])=>
-          <button key={id} type="button" className={button} onClick={()=>{
-            
-            setLessonOrder([...lessonOrder,id]);setChoosingStep(false);
-          }}>{label}</button>)}
-      </nav>}
       {lessonSection==="facility"&&!facilities.length&&<p>施設は「スタッフ・施設の準備」で登録できます。</p>}
       {lessonSection&&draft.menus.filter(menu=>menu.id===(newMenuId??menuId)).map(menu => {
         const update = (patch: Partial<LessonMenu>) =>
           change({ ...draft, menus: draft.menus.map(item => item.id === menu.id ? { ...item, ...patch } : item) });
         const nextDuration = lessonDurations.find(minutes => !menu.prices.some(([duration]) => duration === minutes));
-        return <div key={menu.id} className="grid gap-3 rounded-lg border p-3">
-          {lessonSection!=="menu"&&<strong>{menu.name||"新しいメニュー"}</strong>}
+        const assigned=draft.staff.filter(person=>person.menuIds.includes(menu.id));
+        return <div key={menu.id} className="grid gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h3 className="text-xl font-bold">{menu.name.trim()||"無題の個人レッスン"}</h3>
+            <nav className="flex flex-wrap gap-2" aria-label="個人レッスンの編集項目">
+              {lessonSections.map(([id,label])=><button key={id} type="button"
+                className={lessonSection===id?primary:button} aria-pressed={lessonSection===id}
+                onClick={()=>setLessonSection(id)}>{label}</button>)}
+            </nav>
+          </div>
+          <dl className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="min-w-0 rounded-lg bg-neutral-50 p-3"><dt className="font-semibold">メモ</dt>
+              <dd className="whitespace-pre-wrap break-words">{menu.description.trim()||"未入力"}</dd></div>
+            <div className="rounded-lg bg-neutral-50 p-3"><dt className="font-semibold">担当者</dt>
+              <dd>{assigned.map(person=>person.name).join("、")||"予約時に選択"}</dd></div>
+            <div className="rounded-lg bg-neutral-50 p-3"><dt className="font-semibold">実施場所</dt>
+              <dd>{menu.facility||"指定なし"}</dd></div>
+            <div className="rounded-lg bg-neutral-50 p-3"><dt className="font-semibold">実施日時</dt>
+              <dd>{menu.times.length ? <ul>{[...menu.times].sort((a,b)=>(a.weekday+6)%7-(b.weekday+6)%7||a.start.localeCompare(b.start)).map(time=>
+                <li key={time.id}>{lessonDays[time.weekday]}曜 {time.start||"—"}〜{time.end||"—"}</li>)}</ul> :
+                menu.facility?"施設の営業時間と担当者の勤務時間内":"担当者の勤務時間内"}</dd></div>
+          </dl>
+          <p className="text-sm text-neutral-600">編集中の内容です。「設計を保存」で事業構成図に反映します。</p>
           {lessonSection==="menu"&&<>
           <label>メニュー名（任意）<input className={field} maxLength={120} value={menu.name}
             onChange={e => update({ name: e.target.value })}/></label>
-          <label>内容<textarea className={field} rows={3} maxLength={1000} value={menu.description}
+          <label>内容のメモ<textarea className={field} rows={3} maxLength={1000} value={menu.description}
             onChange={e => update({ description: e.target.value })}/></label>
           </>}
           {lessonSection==="facility"&&!!facilities.length&&<label>施設<select className={field} value={menu.facility??""} onChange={e=>update({facility:e.target.value})}>
@@ -1026,7 +1036,8 @@ function PersonalLessonDesign({ initial, occupied, save, step, facilities, hours
                 onClick={() => update({ prices: menu.prices.filter((_, i) => i !== index) })}>この時間と料金を削除</button>}
             </div>;
           })}
-          <fieldset className="grid gap-2">
+          </>}
+          {lessonSection==="staff"&&<fieldset className="grid gap-2">
             <legend className="font-semibold">このメニューを担当するスタッフ</legend>
             <p className="text-sm text-neutral-600">指定しない場合は、予約時に担当者を選ぶ設定です。</p>
             {draft.staff.map(person=><label key={person.id}>
@@ -1036,15 +1047,15 @@ function PersonalLessonDesign({ initial, occupied, save, step, facilities, hours
                 }:item),
               })}/> {person.name}
             </label>)}
-          </fieldset>
-          <div className="flex flex-wrap gap-2">
+          </fieldset>}
+          {lessonSection==="menu"&&<div className="flex flex-wrap gap-2">
             <button className={button} type="button" disabled={nextDuration === undefined}
               onClick={() => { if (nextDuration !== undefined) update({ prices: [...menu.prices, [nextDuration, 0]] }); }}>＋ 時間と料金を追加</button>
             <button className={button} type="button" onClick={() => change({
               ...draft, menus: draft.menus.filter(item => item.id !== menu.id),
               staff: draft.staff.map(person => ({ ...person, menuIds: person.menuIds.filter(id => id !== menu.id) })),
             })}>メニューを削除</button>
-          </div></>}
+          </div>}
         </div>;
       })}
     </fieldset>
@@ -1134,15 +1145,6 @@ function PersonalLessonDesign({ initial, occupied, save, step, facilities, hours
       <button className={primary+" w-fit"} type="submit" value="shifts" disabled={busy||!savedStaff.some(item=>item.id===staff.id)}>シフトを保存</button>
     </fieldset>
     <p className="my-4 text-sm text-neutral-600">設計の下書きを保存できます。生徒向けの予約受付は準備中です。</p>
-    {step==="menus"&&lessonOrder.length>0&&<div className="mb-3 grid gap-2">
-      {lessonOrder.length<3&&(choosingStep?<nav className="flex flex-wrap gap-2" aria-label="設定する項目">
-        {lessonSteps.filter(([id])=>!lessonOrder.includes(id)).map(([id,label])=>
-          <button key={id} type="button" className={button} onClick={()=>{
-            setLessonOrder([...lessonOrder,id]);setChoosingStep(false);
-          }}>{label}</button>)}
-      </nav>:<button type="button" className={button+" w-fit"} onClick={()=>setChoosingStep(true)}>次の項目を選ぶ</button>)}
-      <button type="button" className={button+" w-fit"} onClick={()=>{setLessonOrder([]);setChoosingStep(true);}}>設定順を選び直す</button>
-    </div>}
     {step==="menus"&&<button className={primary} type="submit" value="menus" disabled={busy}>{busy?"保存中…":"設計を保存"}</button>}
     {saved&&<p role="status" className="mt-2">設定を保存しました。</p>}
     {error&&<p role="alert" className="mt-2 text-red-800">{error}</p>}
