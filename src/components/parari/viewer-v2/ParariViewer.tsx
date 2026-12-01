@@ -22,6 +22,7 @@ import {
 } from "./book/buildBookSheets";
 import {
   getPagePaginationImageUrl,
+  extractProjectedPageContent,
   paginateBookPageSheet,
   type PhysicalPagePart,
 } from "./book/paginateBookSheet";
@@ -95,9 +96,18 @@ export function ParariViewer(props: ViewerDocumentInput & { endActions?: React.R
   const [rubyMode, setRubyMode] = React.useState<ReaderRubyMode>("click");
   const [menuOpen, setMenuOpen] = React.useState(false);
   const [settingsOpen, setSettingsOpen] = React.useState(false);
+  const projectedPagination = React.useMemo(() => {
+    if (!props.compiledReader) return null;
+    const blocks = props.compiledReader.blocksBySheetId;
+    return new Map(book.pageSheets.map(sheet => [
+      sheet.id, extractProjectedPageContent(sheet, blocks[sheet.id] ?? []),
+    ]));
+  }, [book.pageSheets, props.compiledReader]);
   const paginationImageUrls = React.useMemo(
-    () => book.pageSheets.map(getPagePaginationImageUrl).filter(Boolean),
-    [book.pageSheets],
+    () => book.pageSheets.map(sheet => getPagePaginationImageUrl(
+      sheet, projectedPagination ? projectedPagination.get(sheet.id) ?? null : undefined,
+    )).filter(Boolean),
+    [book.pageSheets, projectedPagination],
   );
   const imageAspectRatios = useImageAspectRatios(paginationImageUrls);
 
@@ -230,14 +240,16 @@ export function ParariViewer(props: ViewerDocumentInput & { endActions?: React.R
           continue;
         }
 
+        const projectedContent = projectedPagination ? projectedPagination.get(sheet.id) ?? null : undefined;
         const parts = paginateBookPageSheet({
           sheet,
+          projectedContent,
           measureBox,
           maxHeight: pageMaxHeight,
           fontSize,
           fontFamily,
           imageAspectRatio: (() => {
-            const imageUrl = getPagePaginationImageUrl(sheet);
+            const imageUrl = getPagePaginationImageUrl(sheet, projectedContent);
             return imageUrl ? imageAspectRatios[imageUrl] : undefined;
           })(),
         });
@@ -342,6 +354,7 @@ export function ParariViewer(props: ViewerDocumentInput & { endActions?: React.R
     measureWidth,
     pageMaxHeight,
     readerPhysicalPagination,
+    projectedPagination,
   ]);
 
   React.useEffect(() => {
