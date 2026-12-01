@@ -1779,25 +1779,26 @@ function DesignCalendarSettings({initial,save}: {initial:LessonHours;save:(hours
 }
 
 function CourseReference({products,slots}:{products:NamedClassProduct[];slots:SchoolClass[]}) {
-  const [selected,setSelected]=useState<NamedClassProduct|null>(null);
-  const dialog=useRef<HTMLDialogElement>(null);
-  useEffect(()=>{if(selected&&!dialog.current?.open)dialog.current?.showModal();},[selected]);
+  const [copyMessage,setCopyMessage]=useState("");
   if(!products.length)return null;
-  return <section className={panel+" grid gap-2"}>
-    <h3 className="font-bold">既存のコースを参照する</h3>
-    <div className="flex flex-wrap gap-2">
-      {products.map(product=><button key={product.id} type="button" className={button} onClick={()=>setSelected(product)}>{product.name}</button>)}
-    </div>
-    <dialog ref={dialog} onClose={()=>setSelected(null)} className="m-auto w-[min(90vw,36rem)] rounded-xl p-5 backdrop:bg-black/30">
-      {selected&&<div className="grid gap-3">
-        <h3 className="text-xl font-bold">{selected.name}</h3>
-        {selected.design.description&&<p className="whitespace-pre-wrap">{selected.design.description}</p>}
-        <p>{selected.design.walkInFee!=null ? "参加費 "+money(selected.design.walkInFee) : "月謝 "+money(selected.design.monthlyFee)} · 定員 {selected.design.capacity}人</p>
-        <ul>{slots.filter(slot=>slot.product_id===selected.id).sort(compareClassWeeklySchedule).map(slot=>
+  return <section className="grid gap-2" aria-label="既存のコースを参照する">
+    <h4 className="font-semibold">既存のコースを参照する</h4>
+    {products.map(product=><details key={product.id} className="rounded-lg border border-neutral-200 bg-white p-3">
+      <summary className="cursor-pointer font-medium">{product.name}</summary>
+      <div className="mt-3 grid select-text gap-2 text-sm">
+        {product.design.description&&<>
+          <p className="whitespace-pre-wrap break-words">{product.design.description}</p>
+          <button type="button" className={button+" w-fit"} onClick={async()=>{
+            try{await navigator.clipboard.writeText(product.design.description);setCopyMessage(product.name+"の内容をコピーしました。");}
+            catch{setCopyMessage("文章を選択してコピーしてください。");}
+          }}>コース内容をコピー</button>
+        </>}
+        <p>{product.design.walkInFee!=null ? "参加費 "+money(product.design.walkInFee) : "月謝 "+money(product.design.monthlyFee)} · 定員 {product.design.capacity}人</p>
+        <ul>{slots.filter(slot=>slot.product_id===product.id).sort(compareClassWeeklySchedule).map(slot=>
           <li key={slot.id}>{slot.name} · {classSchedule(slot)}</li>)}</ul>
-        <button type="button" className={button+" w-fit"} onClick={()=>dialog.current?.close()}>閉じる</button>
-      </div>}
-    </dialog>
+      </div>
+    </details>)}
+    {copyMessage&&<p role="status" className="text-sm text-neutral-700">{copyMessage}</p>}
   </section>;
 }
 
