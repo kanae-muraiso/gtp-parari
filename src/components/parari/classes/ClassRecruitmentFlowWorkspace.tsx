@@ -66,6 +66,8 @@ export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membersh
  const [choice,setChoice]=useState<boolean|null>(null);
  const [confirmed,setConfirmed]=useState(false);
  const [intakeName,setIntakeName]=useState("");
+ const [choosingIntakeFor,setChoosingIntakeFor]=useState<string|null>(null);
+ const [returnService,setReturnService]=useState<FlowTarget|null>(null);
  const [drag,setDrag]=useState<{row:string;step:FlowStep}|null>(null);
  const identity=targets.map(rowKey).join("|");
  const shared:FlowTarget={kind:"membership",id:schoolId,title:"共通の入会手続き"};
@@ -176,7 +178,11 @@ export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membersh
  }
  const primary="min-h-11 rounded-lg bg-emerald-800 px-4 py-2 text-base font-semibold text-white disabled:opacity-50";
  return <section className="min-w-0 grid gap-4">
-  {!configuring&&!target&&<>{overviewHeader}<h2 className="text-xl font-bold">個別サービスの申込導線（設計）</h2></>}
+  {!configuring&&!target&&<>{overviewHeader}<h2 className="text-xl font-bold">申込方法を設計する</h2>
+   <div className="grid gap-2 rounded-xl border border-sky-200 bg-sky-50 p-4 text-sm">
+    <p><strong>直接申込</strong>　募集案内からそのままサービスに申し込みます。</p>
+    <p><strong>入会手続き後に申込</strong>　体験入学・説明会・テストなどを終えてから申し込みます。</p>
+   </div></>}
   <p className="text-sm text-neutral-600">{preview?"ブラウザ内の設計案です。実際の受付・公開・決済は変更しません。":"フロー設計は事業設定に保存されます。申込受付・募集公開・決済への反映は別途接続が必要です。"}</p>
   {!confirmed&&!configuring&&!target&&<details className="rounded-xl border p-3"><summary className="cursor-pointer font-medium">事業共通の参加資格設定</summary><section className="grid gap-3 rounded-xl border border-emerald-200 bg-white p-4">
     <h3 className="text-lg font-bold">共通の入会手続きを設けますか？</h3>
@@ -206,29 +212,55 @@ export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membersh
   })}
   {!visibleTargets.some(t=>t.kind!=="membership")&&<p className="text-base">設計でサービスを作ると、ここに募集の導線が表示されます。</p>}
   </div>}
-  {(configuring||target)&&<div className="flex items-center gap-3"><button type="button" className={btn} onClick={()=>{setSelection(null);setChecklist(null);setMessage("");}}>‹ 導線一覧に戻る</button><h2 className="flex-1 text-xl font-bold">{(configuring??target)?.title}</h2></div>}
-  {target&&draft&&target.kind!=="membership"&&(()=>{
-   const linkedId=draft.config?.common?.mode??"";
+  {(configuring||target)&&<div className="flex items-center gap-3"><button type="button" className={btn} onClick={()=>{setSelection(null);setChecklist(null);setMessage("");setReturnService(null);}}>‹ 導線一覧に戻る</button><h2 className="flex-1 text-xl font-bold">{(configuring??target)?.title}</h2></div>}
+  {returnService&&(target??configuring)?.kind==="membership"&&
+   <button type="button" className={btn+" w-fit"} disabled={saving} onClick={()=>{
+    const service=returnService;
+    setReturnService(null);
+    if(drafts[rowKey(service)]?.order?.length){setChecklist(null);setSelection({id:rowKey(service)});setMessage("");}
+    else openChecklist(service);
+   }}>‹ {returnService.title}の申込設定に戻る</button>}
+  {(target??configuring)&&(()=>{
+   const service=(target??configuring)!;
+   if(service.kind==="membership")return null;
+   const serviceDraft=drafts[rowKey(service)]??initialFlow(service);
+   const linkedId=serviceDraft.config?.common?.mode??"";
    const linked=intakeTargets.find(item=>item.id===linkedId);
-   return <section className="grid gap-3 rounded-xl border border-neutral-200 bg-white p-4">
-    <h3 className="text-lg font-bold">入会受付とつなぐ</h3>
-    <label className="grid gap-1">このサービスの申込に必要な入会受付
-     <select className={field} value={linkedId} disabled={saving} onChange={async event=>{
-      const mode=event.target.value;
-      const next={...draft,config:{...draft.config,common:{...draft.config?.common,mode}}};
-      if(await persist(target,next))setMessage("入会受付とのつながりを保存しました。");
-     }}>
-      <option value="">入会手続き不要</option>
-      {linkedId&&!completedIntakes.some(item=>item.id===linkedId)&&<option value={linkedId} disabled>{linked?.title??"以前の入会受付"}（設定を確認）</option>}
-      {completedIntakes.map(item=><option key={item.id} value={item.id}>{item.title}</option>)}
-     </select>
+   const needsIntake=Boolean(linkedId)||choosingIntakeFor===service.id;
+   const complete=completedIntakes.some(item=>item.id===linkedId);
+   async function saveLink(mode:string){
+    const next={...serviceDraft,config:{...serviceDraft.config,common:{...serviceDraft.config?.common,mode}}};
+    if(await persist(service,next))setMessage("申込方法を保存しました。");
+   }
+   return <fieldset className="grid gap-3 rounded-xl border border-sky-200 bg-sky-50 p-4" disabled={saving||!ready}>
+    <legend className="px-1 text-lg font-bold">このサービスの申込方法</legend>
+    <label className="flex min-h-10 items-center gap-2">
+     <input type="radio" name="service-application-route" checked={!needsIntake} onChange={()=>{
+      setChoosingIntakeFor(null);if(linkedId)void saveLink("");
+     }}/> 直接申込
     </label>
-    {linked?<div className="grid gap-1 text-sm">
-     <p>未完了の方 → {linked.title} → {target.title}</p>
-     <p>完了済みの方 → {target.title}へ直接申込</p>
-     <button type="button" className={btn+" w-fit"} onClick={()=>setSelection({id:rowKey(linked)})}>入会受付のフローを開く</button>
-    </div>:<p className="text-sm">{linkedId?"紐づけた入会受付の設定を確認してください。":"サービスへ直接申し込む流れです。"}</p>}
-   </section>;
+    <label className="flex min-h-10 items-center gap-2">
+     <input type="radio" name="service-application-route" checked={needsIntake} onChange={()=>setChoosingIntakeFor(service.id)}/> 入会手続き後に申込
+    </label>
+    {needsIntake&&<>
+     <label className="grid gap-1">使う入会手続き
+      <select className={field} value={linkedId} onChange={event=>void saveLink(event.target.value)}>
+       <option value="" disabled>入会手続きを選ぶ</option>
+       {linkedId&&!linked&&<option value={linkedId} disabled>以前の入会受付（設定を確認）</option>}
+       {intakeTargets.map(item=><option key={item.id} value={item.id}>{item.title}{completedIntakes.some(saved=>saved.id===item.id)?"":"（準備中）"}</option>)}
+      </select>
+     </label>
+     {!intakeTargets.length&&<p className="text-sm">申込導線の一覧にある「入会受付」で、先に手続きを作ってください。</p>}
+     {linked&&<div className="grid gap-2 text-sm">
+      {complete?<><p>未完了の方 → {linked.title} → {service.title}</p><p>完了済みの方 → {service.title}へ直接申込</p></>:<p>この入会手続きは準備中です。必要な工程を選んで保存してください。</p>}
+      <button type="button" className={btn+" w-fit"} onClick={()=>{
+       setReturnService(service);
+       if(complete){setChecklist(null);setSelection({id:rowKey(linked)});setMessage("");}
+       else openChecklist(linked);
+      }}>{complete?"入会手続きを編集":"入会手続きを設定する"}</button>
+     </div>}
+    </>}
+   </fieldset>;
   })()}
   {(target??configuring)&&((target??configuring)?.kind!=="membership"||(target??configuring)?.id===schoolId)&&(()=>{
    const service=(target??configuring)!;
