@@ -141,17 +141,17 @@ export default function ClassProductPanel({ classes, initialProduct, initialClas
       </fieldset>
       <fieldset className="grid gap-3 border-b border-neutral-200 pb-4"><legend className="mb-2 font-bold text-lg">料金・定員</legend>
       {product.walkInFee != null ? <>
-        <label>当日の基本参加費（円）<input className={field} type="number" min={0} max={1000000} required
+        <label>当日の基本参加費（円）<input className={field} type="number" onWheel={event => event.currentTarget.blur()} min={0} max={1000000} required
           value={product.walkInFee} onChange={event => patch("walkInFee", Number(event.target.value))} /></label>
         <p className="text-sm">保存すると、事業名・クラス名・日程・会場・参加費を案内ページに掲載します。</p>
       </> : <>
       <div className="grid gap-3 sm:grid-cols-3">
         <label>各回の定員<input className={field} type="number" min={1} max={1000} required value={product.capacity || ""} onChange={event => patch("capacity", Number(event.target.value))} /></label>
-        <label>月謝（円）<input className={field} type="number" min={0} max={1000000} required value={product.monthlyFee} onChange={event => patch("monthlyFee", Number(event.target.value))} /></label>
+        <label>月謝（円）<input className={field} type="number" onWheel={event => event.currentTarget.blur()} min={0} max={1000000} required value={product.monthlyFee} onChange={event => patch("monthlyFee", Number(event.target.value))} /></label>
         <label>{product.booking === "flexible" ? "月謝に含まれる予約回数" : "月の標準受講回数"}<input className={field} type="number" min={1} max={100} required value={product.monthlyVisits || ""} onChange={event => patch("monthlyVisits", Number(event.target.value))} /></label>
       </div>
       <label><input type="checkbox" checked={product.extraFee !== null} onChange={event => patch("extraFee", event.target.checked ? 0 : null)} /> 別料金で追加受講を受け付ける</label>
-      {product.extraFee !== null && <label>追加受講１回の料金（円）<input className={field} type="number" min={1} max={1000000} required
+      {product.extraFee !== null && <label>追加受講１回の料金（円）<input className={field} type="number" onWheel={event => event.currentTarget.blur()} min={1} max={1000000} required
         value={product.extraFee || ""} onChange={event => patch("extraFee", Number(event.target.value))} /></label>}
       </>}
       </fieldset>
