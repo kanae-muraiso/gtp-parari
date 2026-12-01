@@ -6,6 +6,7 @@
 
 import React from "react";
 import { ViewerTextBlock } from "./ViewerTextBlock";
+import { extractTextBlockHeadings } from "@/lib/parari/reader/readerToc";
 import { PanelFrame } from "@/components/parari/panels/shared/PanelFrame";
 import { PageInfoDisplayView } from "@/components/parari/panels/pageinfo/PageInfoPanelRenderer";
 import { LegacyUiDisplay } from "@/components/parari/reader/SsotBlockRenderer";
@@ -40,13 +41,8 @@ export function SafeReaderBody({
   for (const block of blocks) {
     starts.push(headings.length);
     if (block.kind !== "text") continue;
-    for (const paragraph of block.text.replace(/\r\n/g, "\n").split(/\n{2,}/)) {
-      const line = paragraph.trim();
-      const level: 2 | 3 | null = line.startsWith("### ") ? 3 : line.startsWith("## ") ? 2 : null;
-      if (level && !line.includes("\n")) {
-        headings.push({id: headingIdPrefix + "-" + headings.length, level,
-          title: line.slice(level === 3 ? 4 : 3).replace(/\*\*([^*]+)\*\*/g,"$1").trim()});
-      }
+    for (const heading of extractTextBlockHeadings(block.text)) {
+      headings.push({id: headingIdPrefix + "-" + headings.length, ...heading});
     }
   }
   if (!blocks.length) return null;
