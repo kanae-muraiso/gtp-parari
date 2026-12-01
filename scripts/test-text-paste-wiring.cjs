@@ -16,3 +16,43 @@ assert.match(panel,/<option value="markdown">Markdown<\/option>/);
 assert.match(panel,/<option value="html">HTML<\/option>/);
 assert.match(panel,/onReplaceWithSsot/);
 console.log("Code insertion opt-in and ordinary TEXT editor isolation tests passed");
+
+// Actual parser + editor deletion regression: separators must not become a second TEXT.
+const ts = require("typescript");
+const Module = require("node:module");
+const previousTsLoader = Module._extensions[".ts"];
+Module._extensions[".ts"] = (module, filename) => module._compile(
+  ts.transpileModule(fs.readFileSync(filename, "utf8"), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText, filename);
+const { parseBlocks } = require("../src/lib/parari/ssot-v2/parseBlocks.ts");
+const { isImplicitEmptyTextPanel, deleteEditorPanelSource } = require("../src/lib/parari/ssot-v2/editorTextPanels.ts");
+const visible = source => parseBlocks(source).filter(block => !isImplicitEmptyTextPanel(source, block));
+const prefix = "[PAGE]\ntitle: Fixture\n\n[T]\n残す文章";
+for (const prior of [
+  prefix,
+  prefix + "\n\n[BUTTON] Open | https://example.com",
+  prefix + "\n\n[IMAGE] https://example.com/a.jpg",
+  prefix + "\n\n[NOTICE]\nお知らせ",
+]) {
+  for (const suffix of ["\n\n[T]\n\u200b", "\n\n[T]", "\n\n[T pstyle.width=90]\n"]) {
+    const source = prior + suffix;
+    const target = visible(source).at(-1);
+    assert.equal(target.kind, "text");
+    assert.equal(target.raw.replace(/\u200b/g, "").trim(), "");
+    const deleted = deleteEditorPanelSource(source, target);
+    assert.equal(deleted, prior);
+    assert.equal(visible(deleted).length, visible(prior).length);
+    assert.ok(deleted.includes("残す文章"));
+  }
+}
+const separatorFixture = "[BUTTON] Go | https://example.com\n\n[T]\n\u200b";
+assert.equal(parseBlocks(separatorFixture).filter(b=>b.kind==="text").length,2);
+assert.equal(visible(separatorFixture).filter(b=>b.kind==="text").length,1);
+assert.equal(visible("[T]\n\n[T]\n").filter(b=>b.kind==="text").length,2);
+assert.equal(visible("旧本文").length,1);
+const middle = prefix + "\n\n[T]\n消す文章\n\n[T]\n後ろの文章";
+assert.equal(deleteEditorPanelSource(middle, visible(middle)[2]), prefix + "\n\n[T]\n後ろの文章");
+if (previousTsLoader) Module._extensions[".ts"] = previousTsLoader;
+else delete Module._extensions[".ts"];
+console.log("PASS: explicit TEXT removal and implicit separator filtering");

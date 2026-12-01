@@ -214,6 +214,17 @@ export function RichTextPanelEditor({
 
   if (mode === "view") {
     return (
+      <div className="relative">
+        {onDelete && !hasVisibleRichText(ssotText) ? (
+          <button
+            type="button"
+            onClick={onDelete}
+            aria-label="空のTEXTパネルを削除"
+            className="absolute right-2 top-2 z-10 rounded-full bg-white px-3 py-1 text-xs font-bold text-neutral-500 ring-1 ring-neutral-200 hover:bg-rose-50 hover:text-rose-600"
+          >
+            削除
+          </button>
+        ) : null}
       <div
         role="button"
         tabIndex={0}
@@ -245,6 +256,7 @@ export function RichTextPanelEditor({
         ) : (
           <div className="text-neutral-300">{placeholder}</div>
         )}
+      </div>
       </div>
     );
   }
