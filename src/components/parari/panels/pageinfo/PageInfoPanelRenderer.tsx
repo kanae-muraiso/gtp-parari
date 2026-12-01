@@ -10,38 +10,18 @@ import {
   viewerImageWidthClass,
 } from "../../viewer/viewerWidthRules";
 import type { PanelRendererProps } from "../panelDefinitionTypes";
-import { getMetaValue, parseMetaFields } from "../shared/metaFields";
+import { parsePageInfoDisplay, type PageInfoDisplay } from "./pageInfoDisplay";
 import type { PageInfoPanelData } from "./PageInfoPanelEditor";
 
 export function PageInfoPanelRenderer({
   data,
 }: PanelRendererProps<PageInfoPanelData>) {
-  const fields = parseMetaFields(data.raw);
+  return <PageInfoDisplayView data={parsePageInfoDisplay(data.raw)} />;
+}
 
-  const title = getMetaValue(fields, ["title"], "");
-  const subtitle = getMetaValue(fields, ["subtitle"], "");
-  const mainImage = getMetaValue(fields, ["mainImage", "main_image"], "");
-  const mainImageWidth = getMetaValue(
-    fields,
-    ["mainImageWidth", "main_image_width"],
-    "100",
-  );
-  const mainImageOrder = getMetaValue(
-    fields,
-    ["mainImageOrder", "main_image_order"],
-    "textFirst",
-  );
-  const titleAlign = getMetaValue(
-    fields,
-    ["titleAlign", "title_align"],
-    "left",
-  );
-
-  const showTitle = normalizeBooleanMeta(
-    getMetaValue(fields, ["showTitle", "show_title"], "true"),
-    true,
-  );
-
+// 2026-12-01 JST — shared presentation for source and safe reader data.
+export function PageInfoDisplayView({ data }: { data: PageInfoDisplay }) {
+  const { title, subtitle, mainImage, mainImageWidth, mainImageOrder, titleAlign, showTitle } = data;
   const titleAlignClass = getTitleAlignClass(titleAlign);
 
   if ((!showTitle || !title) && !subtitle && !mainImage) {
@@ -96,35 +76,6 @@ function PageImage({
       <img src={safeSrc} alt="" className="h-auto w-full rounded-2xl" />
     </div>
   );
-}
-
-function normalizeBooleanMeta(
-  value: string,
-  defaultValue: boolean,
-): boolean {
-  const normalized = String(value ?? "")
-    .trim()
-    .toLowerCase();
-
-  if (
-    normalized === "true" ||
-    normalized === "1" ||
-    normalized === "yes" ||
-    normalized === "on"
-  ) {
-    return true;
-  }
-
-  if (
-    normalized === "false" ||
-    normalized === "0" ||
-    normalized === "no" ||
-    normalized === "off"
-  ) {
-    return false;
-  }
-
-  return defaultValue;
 }
 
 function getTitleAlignClass(value: unknown): string {
