@@ -10,6 +10,10 @@ import "server-only";
 import { hasBookPageRefs } from "@/lib/parari/book/pageRefs";
 import { buildViewerDocument, type ViewerDocument } from "@/components/parari/viewer-v2/buildViewerDocument";
 import { parseBlocks } from "@/lib/parari/ssot-v2/parseBlocks";
+// 2026-12-01 JST — retain PAGE/TEXT display information without sending source.
+import { resolvePanelVisualStyle, stripPanelVisualStyleFromRaw, type PanelVisualStyle } from "@/lib/parari/ssot-v2/panelStyle";
+import { resolvePanelGap } from "@/components/parari/panels/shared/panelGap";
+import { parsePageInfoDisplay, type PageInfoDisplay } from "@/components/parari/panels/pageinfo/pageInfoDisplay";
 import { parseNoticePanel } from "@/components/parari/panels/notice/parseNoticePanel";
 import { parseListPanel } from "@/components/parari/panels/list/parseListPanel";
 import { parseAccordionPanel } from "@/components/parari/panels/accordion/parseAccordionPanel";
@@ -34,7 +38,8 @@ import { parseCarouselPanel } from "@/components/parari/panels/carousel/parseCar
 
 
 export type SafeReaderBlock =
-  | { kind: "text"; text: string }
+  | { kind: "text"; text: string; style?: PanelVisualStyle }
+  | { kind: "pageInfo"; data: PageInfoDisplay; style: PanelVisualStyle; gap: "default" | "zero" }
   | { kind: "notice" | "accordion"; title: string; body: SafeReaderBlock[] }
   | { kind: "list"; title: string; items: string[] }
   | { kind: "table"; caption: string; header: boolean; rows: string[][] }
@@ -69,12 +74,29 @@ function compileBlocks(body: string, depth = 0): SafeReaderBlock[] | null {
   const output: SafeReaderBlock[] = [];
   for (const block of parseBlocks(body)) {
     if (block.kind === "text") {
-      if (block.raw.trim()) output.push({ kind: "text", text: block.raw });
+      if (block.raw.trim()) output.push({ kind: "text", text: block.raw, style: resolvePanelVisualStyle("TEXT", block.attrs) });
       continue;
     }
     const panel = block as PanelBlock;
     switch (panel.tag) {
-      case "PAGE": case "PAGEINFO": case "BOOK": case "BOOKINFO":
+      case "PAGE": case "PAGEINFO": {
+        // BOOK composition has already removed its structural PAGE markers.
+        // A PAGE header still in a body is a visible panel, not disposable metadata.
+        const raw = stripPanelVisualStyleFromRaw(panel.raw);
+        const lines = raw.replace(/\r\n/g, "\n").trim().split("\n");
+        const inlineTitle = lines[0]?.match(/^\s*\[(?:PAGE|PAGEINFO)(?::[^\]]+)?\]\s*(.*)$/i)?.[1]?.trim();
+        const normalized = inlineTitle && !lines.slice(1).some(line => /^\s*title\s*:/i.test(line))
+          ? [lines[0], "title: " + inlineTitle, ...lines.slice(1)].join("\n")
+          : raw;
+        const data = parsePageInfoDisplay(normalized);
+        output.push({
+          kind: "pageInfo", data: { ...data, mainImage: safeUrl(data.mainImage) },
+          style: resolvePanelVisualStyle(panel.tag, panel.attrs, panel.variant),
+          gap: resolvePanelGap(panel),
+        });
+        break;
+      }
+      case "BOOK": case "BOOKINFO":
       case "CHAPTER": case "CHAPTERINFO": case "WEB": case "WEBINFO":
         // Structural metadata is not reader-facing text.
         break;
