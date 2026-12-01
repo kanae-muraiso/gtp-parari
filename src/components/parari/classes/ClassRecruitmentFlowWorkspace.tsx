@@ -220,7 +220,7 @@ export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membersh
     <p className="text-sm text-neutral-700">このサービスは有料です。料金をいつ受け取るか選んでください。</p>
     {(["payment","onsite"] as const).map(payment=><label key={payment} className="flex min-h-11 items-center gap-3">
      <input type="radio" name="recruitment-payment" checked={checked.includes(payment)&&!(checked.includes("payment")&&checked.includes("onsite"))} onChange={()=>{
-      const next=checked.filter(item=>item!=="payment"&&item!=="onsite");
+      const next:FlowStep[]=checked.filter(item=>item!=="payment"&&item!=="onsite");
       const confirmationIndex=next.indexOf("confirmation");
       if(payment==="payment"&&confirmationIndex>=0)next.splice(confirmationIndex,0,payment);
       else next.push(payment);
