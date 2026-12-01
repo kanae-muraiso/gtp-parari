@@ -7,6 +7,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { parseBlocks } from "@/lib/parari/ssot-v2/parseBlocks";
 import { serializeBlocks } from "@/lib/parari/ssot-v2/serializeBlocks";
+import { deleteEditorPanelSource, isImplicitEmptyTextPanel } from "@/lib/parari/ssot-v2/editorTextPanels";
 import type {
   SsotBlock,
   TextBlock,
@@ -204,6 +205,8 @@ export function PagePanelComposer({
     mode === "page" &&
     (Boolean(authoringSet) || /^\s*\[(BOOK|PAGE)\b/.test(value));
   const [structureVersion, setStructureVersion] = useState(0);
+  const deletionVersionRef = useRef(0);
+  const deletionVersion = deletionVersionRef.current;
   const [codeInsertEnabled,setCodeInsertEnabled]=useState(false);
   useEffect(()=>{try{setCodeInsertEnabled(window.localStorage.getItem("parari:code-insert-enabled")==="true");}catch{}},[]);
   const toggleCodeInsertion=(enabled:boolean)=>{setCodeInsertEnabled(enabled);try{window.localStorage.setItem("parari:code-insert-enabled",String(enabled));}catch{}};
@@ -271,7 +274,9 @@ const waitForNextPaint = () =>
     }
   };
     const blocks = parseBlocks(value);
-    const meaningfulBlocks = sanitizeBlocks(blocks);
+    const meaningfulBlocks = sanitizeBlocks(blocks).filter(
+      (block) => !isImplicitEmptyTextPanel(value, block),
+    );
     const serialized = serializeBlocks(meaningfulBlocks);
     const isSerializedSame = serialized === value;
 
@@ -281,6 +286,8 @@ const waitForNextPaint = () =>
         : [createEmptyTextBlock()];
     
     const replaceBlockRaw = (blockId: string, nextRaw: string) => {
+        // Ignore delayed Lexical updates from an editor invalidated by deletion.
+        if (deletionVersion !== deletionVersionRef.current) return;
         if (blockId === EMPTY_TEXT_BLOCK_ID) {
           onChange(nextRaw);
           return;
@@ -484,55 +491,20 @@ const waitForNextPaint = () =>
   };
 
   const deleteBlock = (blockId: string) => {
-    const ok = window.confirm("このパネルを削除します。よろしいですか？");
-
-    if (!ok) {
-      return;
-    }
-
-    if (blockId === EMPTY_TEXT_BLOCK_ID) {
-      onChange("");
-      setStructureVersion((current) => current + 1);
-      return;
-    }
-
+    if (deletionVersion !== deletionVersionRef.current) return;
     const targetBlock = renderBlocks.find((block) => block.id === blockId);
+    if (!targetBlock || blockId === EMPTY_TEXT_BLOCK_ID) return;
 
-    if (!targetBlock) {
-      return;
-    }
+    // Only content-bearing TEXT and other panel types need confirmation.
+    if (!(targetBlock.kind === "text" && !isMeaningfulRaw(targetBlock.raw)) &&
+        !window.confirm("このパネルを削除します。よろしいですか？")) return;
 
-    const bodyStart = Math.max(0, targetBlock.start ?? 0);
-    const end = Math.max(bodyStart, targetBlock.end ?? bodyStart);
-    let start = bodyStart;
+    const nextSsot = deleteEditorPanelSource(value, targetBlock) ??
+      serializeBlocks(sanitizeBlocks(renderBlocks.filter((block) => block.id !== blockId)));
 
-    // parseBlocks reports the TEXT body offset, excluding its explicit [T]
-    // header. Delete the header too, otherwise it reappears as an empty TEXT.
-    // For legacy implicit TEXT, keep the original body offset.
-    if (targetBlock.kind === "text" && bodyStart > 0) {
-      const previousLineEnd = value[bodyStart - 1] === "\n" ? bodyStart - 1 : bodyStart;
-      const headerStart = previousLineEnd === 0 ? 0 : value.lastIndexOf("\n", previousLineEnd - 1) + 1;
-      const header = value.slice(headerStart, bodyStart).replace(/\r?\n$/, "");
-      if (/^\s*\[T(?::[^\]\s]+)?(?:\s+[^\]]+)?\]\s*.*$/i.test(header)) {
-        start = headerStart;
-      }
-    }
-
-    if (end > start) {
-      const before = value.slice(0, start).replace(/\s+$/g, "");
-      const after = value.slice(end).replace(/^\s+/g, "");
-      const nextSsot = [before, after].filter(Boolean).join("\n\n");
-
-      onChange(normalizePageHeadersFromTitle(nextSsot));
-      setStructureVersion((current) => current + 1);
-      return;
-    }
-
-    const nextBlocks = renderBlocks.filter((block) => block.id !== blockId);
-    const nextSsot = serializeBlocks(sanitizeBlocks(nextBlocks));
-
-    onChange(normalizePageHeadersFromTitle(nextSsot));
+    deletionVersionRef.current += 1;
     setStructureVersion((current) => current + 1);
+    onChange(normalizePageHeadersFromTitle(nextSsot));
   };
 
     const isBookInfoBlock = (block: SsotBlock | undefined): boolean => {
