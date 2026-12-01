@@ -3,6 +3,11 @@
 const assert = require('node:assert/strict');
 const req = require;
 require('./test-unified-viewer.cjs');
+const Module=require("node:module");
+const oldLoad=Module._load;
+Module._load=function(name,...args){if(name==="server-only")return {};return oldLoad.call(this,name,...args);};
+const {compileReaderView}=require("../src/lib/parari/reader/compileReaderView.ts");
+const compiledMode=process.argv.includes("--compiled");
 const {JSDOM} = require('jsdom');
 const dom = new JSDOM('<!doctype html><html><body><div id="root"></div></body></html>', {url:'https://reader.test/',pretendToBeVisual:true});
 for (const key of ['window','document','Node','HTMLElement','Element','Image','Event','MouseEvent','KeyboardEvent','MutationObserver']) global[key] = dom.window[key];
@@ -35,12 +40,26 @@ const sources={
   page:`[PAGE]\ntitle: Test page\n\n[T]\n${text}\n\n[NOTICE] Important notice`,
   web:`[WEB]\ntitle: Test site\n\n[WEBPAGE]\npageType: top\ntitle: Home\nslug: home\nisHome: true\n\n[T]\n${text}\n[/WEBPAGE]\n\n[WEBPAGE]\npageType: fixed\ntitle: About\nslug: about\n\n[T]\nAbout original body.\n[/WEBPAGE]`,
 };
+sources.interactive=[
+ "[PAGE] Interaction test","","[ACCORDION:success/warning pstyle.width=75] 開閉テスト","**展開本文**","",
+ "[QA:yesno pstyle.width=75]","[Q] YesNo test","[A]","はい","いいえ","[ANS] はい","[GUIDE] 解説1","",
+ "[QA:select pstyle.width=90]","[Q] Select test","[A]","*正しい選択","間違った選択","[ANS] 正しい選択","[GUIDE] 解説2","",
+ "[QA:order]","[Q] Order test","[A]","first","second","[ANS] first second","",
+ "[QA:text]","[Q] Text test","[A] 入力例","[ANS] 模範解答","[GUIDE] 解説4",
+ "", "[T]", "最後の本文"
+].join("\n");
 let root;
 async function settle(ms=40){await React.act(async()=>{await new Promise(resolve=>setTimeout(resolve,ms));});}
 async function mount(format,pageSlug=null){
   if(root)await React.act(async()=>root.unmount());
   root=createRoot(document.getElementById('root'));
-  await React.act(async()=>root.render(React.createElement(ParariViewer,{content:sources[format],workId:`test-${format}`,pageSlug,publicBasePath:'/author/site'})));
+  const options={workId:`test-${format}`,pageSlug,publicBasePath:'/author/site'};
+  const compiledReader=compiledMode?compileReaderView(sources[format],options.workId,options):null;
+  if(compiledMode){
+    assert.ok(compiledReader);
+    assert.ok(compiledReader.document.book.sheets.every(s=>s.bodySsot===""));
+  }
+  await React.act(async()=>root.render(React.createElement(ParariViewer,{...options,content:compiledMode?"":sources[format],compiledReader})));
   await settle();
 }
 function findButton(label,scope=document){const b=[...scope.querySelectorAll('button')].find(x=>x.getAttribute('aria-label')===label || x.textContent.trim()===label);assert.ok(b,`Missing ${label}`);return b;}
@@ -77,6 +96,8 @@ async function keyEscape(){await React.act(async()=>document.dispatchEvent(new K
     await click('次へ');
     if(i===29)throw Error('pagination did not terminate');
   }
+  if(format==="book")assert.ok(collected.length>2,"BOOK must actually paginate long text, not merely show one sheet");
+  if(format==="web")assert.ok(collected.length>1,"WEB text-only page must actually paginate");
   const all=collected.join(' ');
   for(let i=1;i<=12;i++) assert.equal(all.split(`Paragraph ${i}.`).length-1,1,`${format}: paragraph ${i} preserved exactly once`);
   const last=document.querySelector('main').textContent;
@@ -94,7 +115,26 @@ async function keyEscape(){await React.act(async()=>document.dispatchEvent(new K
  }
  await mount('web','about');assert.ok(document.body.textContent.includes('About original body.'));assert.ok(document.querySelector('a[href="/author/site"]'));
  assert.equal(document.body.textContent.includes('Paragraph 1.'),false);
- await React.act(async()=>root.unmount());root=null;
  console.log('PASS interaction: WEB page navigation selects the requested body and preserves home links.');
+ if(compiledMode){
+  await mount("interactive");
+  const accordion=[...document.querySelectorAll("button")].find(b=>b.textContent.includes("開閉テスト"));
+  assert.ok(accordion);assert.ok(!document.body.textContent.includes("展開本文"));
+  await React.act(async()=>accordion.click());assert.ok(document.body.textContent.includes("展開本文"));
+  await React.act(async()=>accordion.click());assert.ok(!document.body.textContent.includes("展開本文"));
+  const qa=[...document.querySelectorAll("section")].filter(s=>s.className.includes("rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm"));
+  assert.equal(qa.length,4);
+  async function choose(scope,label){const button=[...scope.querySelectorAll("button")].find(b=>b.textContent.trim().endsWith(label));assert.ok(button,label);await React.act(async()=>button.click());}
+  await choose(qa[0],"いいえ");await click("答え合わせ",qa[0]);assert.ok(qa[0].textContent.includes("不正解です"));
+  await choose(qa[0],"はい");await click("答え合わせ",qa[0]);assert.ok(qa[0].textContent.includes("正解です"));
+  await choose(qa[1],"正しい選択");await click("答え合わせ",qa[1]);assert.ok(qa[1].textContent.includes("正解です"));
+  await click("first",qa[2]);await click("second",qa[2]);await click("答え合わせ",qa[2]);assert.ok(qa[2].textContent.includes("正解です"));
+  await click("やり直す",qa[2]);assert.ok(!qa[2].textContent.includes("正解です"));
+  assert.equal(qa[3].querySelector("textarea").placeholder,"入力例");
+  await click("答え合わせ",qa[3]);assert.ok(qa[3].textContent.includes("自動判定できません"));
+  assert.ok(qa[3].textContent.includes("模範解答"));assert.ok(qa[3].textContent.includes("解説4"));
+  console.log("PASS: compiled public accordion open/close and all four QA interactions");
+ }
+ await React.act(async()=>root.unmount());root=null;
  dom.window.close();
 })().catch(async e=>{console.error(e);if(root)await React.act(async()=>root.unmount());dom.window.close();process.exitCode=1;});
