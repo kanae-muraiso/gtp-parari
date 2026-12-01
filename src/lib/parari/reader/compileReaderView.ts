@@ -10,6 +10,7 @@ import "server-only";
 import { hasBookPageRefs } from "@/lib/parari/book/pageRefs";
 import { buildViewerDocument, type ViewerDocument } from "@/components/parari/viewer-v2/buildViewerDocument";
 import { parseBlocks } from "@/lib/parari/ssot-v2/parseBlocks";
+import { normalizeReaderTocTags } from "@/lib/parari/reader/readerToc";
 // 2026-12-01 JST — retain PAGE/TEXT display information without sending source.
 import { resolvePanelVisualStyle, stripPanelStyleAttrs, stripPanelVisualStyleFromRaw, type PanelVisualStyle } from "@/lib/parari/ssot-v2/panelStyle";
 import { resolvePanelGap } from "@/components/parari/panels/shared/panelGap";
@@ -69,7 +70,7 @@ function safeUrl(value: string): string {
 function compileBlocks(body: string, depth = 0): SafeReaderBlock[] | null {
   if (depth > 5) return null;
   const output: SafeReaderBlock[] = [];
-  for (const block of parseBlocks(body)) {
+  for (const block of parseBlocks(normalizeReaderTocTags(body))) {
     if (block.kind === "text") {
       if (block.raw.trim()) output.push({ kind: "text", text: block.raw, style: resolvePanelVisualStyle("TEXT", block.attrs) });
       continue;
@@ -289,7 +290,6 @@ export function compileReaderView(
         sheets: parsed.book.sheets.map(sheet => ({ ...sheet, bodySsot: "" })),
         pageSheets: parsed.book.pageSheets.map(sheet => ({ ...sheet, bodySsot: "" })),
         chapterSheets: parsed.book.chapterSheets.map(sheet => ({ ...sheet, bodySsot: "" })),
-        physicalPagination: false,
       },
       web: parsed.web ? {
         ...parsed.web,
