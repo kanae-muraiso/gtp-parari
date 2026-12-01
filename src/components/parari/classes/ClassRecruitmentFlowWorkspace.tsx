@@ -21,59 +21,102 @@ export function ClassServiceQualification({schoolId,target,membership}:{schoolId
  {message&&<p role="status" className="text-base">{message}</p>}
  </section>;
 }
-export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membership,onMembershipChange,onOpenLegacy,onOpenDesign,overviewHeader,preview,initialDraftsJson,onSaveDrafts,membershipConfigured}:{schoolId:string;targets:FlowTarget[];membership:boolean;membershipConfigured:boolean;onMembershipChange:(enabled:boolean)=>Promise<void>;onOpenLegacy:(target:FlowTarget,step:FlowStep)=>void;onOpenDesign:(target:FlowTarget)=>void;overviewHeader?:ReactNode;preview:boolean;initialDraftsJson:string;onSaveDrafts:(drafts:Record<string,FlowDraft>)=>Promise<void>}){
+const flowActors = {
+ teacher: { label: "先生・運営者", color: "border-blue-200 bg-blue-50 text-blue-950" },
+ student: { label: "生徒・保護者", color: "border-emerald-200 bg-emerald-50 text-emerald-950" },
+ parari: { label: "PARARIの自動処理", color: "border-violet-200 bg-violet-50 text-violet-950" },
+};
+
+const flowActions: Record<FlowStep, { actor: keyof typeof flowActors; action: string }> = {
+ page: { actor: "teacher", action: "募集案内を公開する" },
+ common: { actor: "student", action: "共通の入会手続きを行う" },
+ eligibility: { actor: "parari", action: "会員資格を確認する" },
+ booking: { actor: "student", action: "説明会の日時を予約する" },
+ briefing: { actor: "teacher", action: "説明会・体験を実施する" },
+ application: { actor: "student", action: "募集案内を読み、申込フォームを送る" },
+ testBooking: { actor: "student", action: "テストを申し込む" },
+ test: { actor: "student", action: "テストを受ける" },
+ result: { actor: "teacher", action: "合否を判定する" },
+ approval: { actor: "teacher", action: "申込内容を確認し、承認する" },
+ terms: { actor: "student", action: "規約を確認し、同意する" },
+ class: { actor: "student", action: "受講する開催枠を選ぶ" },
+ payment: { actor: "student", action: "料金を支払う" },
+ confirmation: { actor: "parari", action: "必要な手続きが完了したら受付を確定する" },
+ onsite: { actor: "student", action: "当日に料金を支払う" },
+};
+
+function flowNotification(step: FlowStep, draft: FlowDraft) {
+ if (draft.config?.[step]?.notify === false) return null;
+ if (step === "approval") return "承認後の手続き案内を生徒・保護者へ送る";
+ if (step === "result") return "結果の案内を生徒・保護者へ送る";
+ if (step === "confirmation") return "確定後の案内を生徒・保護者へ送る";
+ return null;
+}
+
+type Publication = { id: string; title: string; path?: string; status: string };
+
+export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membership,onOpenLegacy,onOpenDesign,getPublication,overviewHeader,preview,initialDraftsJson,onSaveDrafts}:{schoolId:string;targets:FlowTarget[];membership:boolean;onOpenLegacy:(target:FlowTarget,step:FlowStep)=>void;onOpenDesign:(target:FlowTarget)=>void;getPublication:(target:FlowTarget)=>Publication[];overviewHeader?:ReactNode;preview:boolean;initialDraftsJson:string;onSaveDrafts:(drafts:Record<string,FlowDraft>)=>Promise<void>}){
  const [drafts,setDrafts]=useState<Record<string,FlowDraft>>({});
- const [selection,setSelection]=useState<{id:string;step:FlowStep}|null>(null);
+ const [selection,setSelection]=useState<{id:string;step?:FlowStep}|null>(null);
  const [checklist,setChecklist]=useState<string|null>(null);
  const [checked,setChecked]=useState<FlowStep[]>([]);
  const [message,setMessage]=useState("");
  const [ready,setReady]=useState(false);
  const [saving,setSaving]=useState(false);
- const [choice,setChoice]=useState<boolean|null>(null);
- const [confirmed,setConfirmed]=useState(false);
+ const [overviewPanel,setOverviewPanel]=useState<"intake"|"service"|null>(null);
+ const [intakeName,setIntakeName]=useState("");
+ const [choosingIntakeFor,setChoosingIntakeFor]=useState<string|null>(null);
+ const [returnService,setReturnService]=useState<{target:FlowTarget;checked:FlowStep[]|null}|null>(null);
  const [drag,setDrag]=useState<{row:string;step:FlowStep}|null>(null);
  const identity=targets.map(rowKey).join("|");
  const shared:FlowTarget={kind:"membership",id:schoolId,title:"共通の入会手続き"};
  const sharedKey=rowKey(shared);
  const allTargets=[shared,...targets.filter(t=>t.kind!=="membership")];
- const visibleTargets=allTargets.filter(t=>t.kind!=="membership"||membership);
- const sharedConfigured=!!drafts[sharedKey]?.order?.length&&!flowOrderIssue(shared,drafts[sharedKey].order,true,true);
+ const intakeTargets=Object.keys(drafts).filter(key=>key.startsWith("membership:")&&(key!==sharedKey||membership||drafts[key].order?.length)).map((key):FlowTarget=>({
+  kind:"membership",id:key.slice("membership:".length),title:drafts[key].config?.common?.title??shared.title,
+ }));
+ const serviceTargets=targets.filter(t=>t.kind!=="membership");
+ const visibleTargets=[...intakeTargets,...serviceTargets];
+ const completedIntakes=intakeTargets.filter(t=>{
+  const order=drafts[rowKey(t)].order;
+  return order?.length&&!flowOrderIssue(t,order,false,true);
+ });
  useEffect(()=>{
   const next:Record<string,FlowDraft>={};
   let saved:Record<string,unknown>={};
   if(!preview)try{const parsed=JSON.parse(initialDraftsJson||"{}");if(parsed&&typeof parsed==="object"&&!Array.isArray(parsed))saved=parsed;}catch{}
-  for(const t of allTargets){
+  const prefix=flowKey(schoolId,{kind:"membership",id:""});
+  let intakeKeys=Object.keys(saved).filter(key=>key.startsWith("membership:"));
+  if(preview)try{
+   intakeKeys=Object.keys(sessionStorage).filter(key=>key.startsWith(prefix)).map(key=>"membership:"+key.slice(prefix.length));
+  }catch{}
+  const additional=intakeKeys.filter(key=>key!==sharedKey).map((key):FlowTarget=>({kind:"membership",id:key.slice("membership:".length),title:"入会受付"}));
+  for(const t of [...allTargets,...additional]){
    const key=rowKey(t);
    try{
     const raw=preview?sessionStorage.getItem(flowKey(schoolId,t)):typeof saved[key]==="string"?saved[key] as string:JSON.stringify(saved[key]??null);
-    next[key]=parseFlowDraft(raw,t);
+    const parsed=parseFlowDraft(raw,t);
+    if(t.kind!=="membership"&&parsed.order?.includes("common")){
+     parsed.order=parsed.order.filter(item=>item!=="common");
+     parsed.config={...parsed.config,common:{...parsed.config?.common,mode:shared.id}};
+    }
+    next[key]=parsed;
    }catch{next[key]=initialFlow(t);}
   }
   setDrafts(next);setReady(true);setSelection(old=>old&&next[old.id]?old:null);
  },[schoolId,identity,preview,initialDraftsJson]);
- useEffect(()=>{
-  if(preview){
-   try{const stored=sessionStorage.getItem("class-common-intake-choice:"+schoolId);setConfirmed(stored==="yes"||stored==="no");setChoice(stored===null?null:stored==="yes");}
-   catch{setConfirmed(false);setChoice(null);}
-  }else{setConfirmed(membershipConfigured);setChoice(membershipConfigured?membership:null);}
- },[schoolId,membership,membershipConfigured,preview]);
  const target=visibleTargets.find(t=>rowKey(t)===selection?.id);
  const draft=target?drafts[rowKey(target)]??initialFlow(target):null;
  const step=selection?.step??"page";
  const configuring=visibleTargets.find(t=>rowKey(t)===checklist);
  function openChecklist(t:FlowTarget){
   const d=drafts[rowKey(t)]??initialFlow(t);
-  setChecklist(rowKey(t));const current=flowOrder(t,d,membership);const required=requiredFlowSteps(t);setChecked(required.every(s=>current.includes(s))?current:availableFlowSteps(t,membership).filter(s=>current.includes(s)||required.includes(s)));setSelection(null);setMessage("");
+  setChecklist(rowKey(t));const current=flowOrder(t,d,false);const required=requiredFlowSteps(t);setChecked(required.every(s=>current.includes(s))?current:availableFlowSteps(t,false).filter(s=>current.includes(s)||required.includes(s)));setSelection(null);setMessage("");
  }
- async function chooseMembership(){
-  if(choice===null||saving)return;
-  setSaving(true);setMessage("");
-  try{
-   if(preview)sessionStorage.setItem("class-common-intake-choice:"+schoolId,choice?"yes":"no");
-   await onMembershipChange(choice);
-   setConfirmed(true);setSelection(null);setChecklist(null);setMessage(preview?"このブラウザに選択を保存しました。":"事業設定に選択を保存しました。");
-  }catch(cause){setMessage(cause instanceof Error?cause.message:"共通入会手続きを保存できませんでした。");}
-  finally{setSaving(false);}
+ function openFlow(t:FlowTarget, step?:FlowStep){
+  const d=drafts[rowKey(t)];
+  if(!d?.order?.length){openChecklist(t);return;}
+  setChecklist(null);setSelection({id:rowKey(t),step});setMessage("");
  }
  async function persist(t:FlowTarget,d:FlowDraft){
   const next={...drafts,[rowKey(t)]:d};
@@ -85,14 +128,22 @@ export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membersh
   }catch(cause){setMessage(cause instanceof Error?cause.message:"募集フローを保存できませんでした。");return false;}
   finally{setSaving(false);}
  }
+ async function createIntake(){
+  const title=intakeName.trim();
+  if(!title||saving)return;
+  const t:FlowTarget={kind:"membership",id:crypto.randomUUID(),title};
+  const next={...initialFlow(t),config:{common:{title}}};
+  if(await persist(t,next)){setIntakeName("");openChecklist(t);}
+ }
  async function saveChecklist(){
   if(!configuring)return;
   const t=configuring,d=drafts[rowKey(t)]??initialFlow(t);
+  if(t.kind!=="membership"&&choosingIntakeFor===t.id&&!d.config?.common?.mode){setMessage("使う入会手続きを選んでください。");return;}
   if(!membership&&d.audience==="members_only"){setMessage("設計で参加資格を見直してください。");return;}
-  const issue=flowOrderIssue(t,checked,membership,sharedConfigured);
+  const issue=flowOrderIssue(t,checked,false,true);
   if(issue){setMessage(issue);return;}
   const next:FlowDraft={...d,order:[...checked],route:checked.includes("briefing")?"briefing":"direct",test:checked.includes("test"),confirmation:checked.includes("approval")?"review":"automatic",payment:checked.includes("onsite")?"onsite":checked.includes("payment")?(t.defaultPayment==="recurring"?"recurring":"before"):"free"};
-  if(await persist(t,next)){setChecklist(null);setSelection({id:rowKey(t),step:checked[0]});setMessage(preview?"このブラウザに設計案を保存しました。":"事業設定にフローを保存しました。");}
+  if(await persist(t,next)){setChecklist(null);setSelection({id:rowKey(t),step:undefined});setMessage(preview?"このブラウザに設計案を保存しました。":"事業設定にフローを保存しました。");}
  }
  function update(patch:Partial<FlowDraft>){
   if(!target||!draft)return;
@@ -101,7 +152,7 @@ export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membersh
  async function save(){
   if(!target||!draft)return;
   if(!membership&&draft.audience==="members_only"){setMessage("設計で参加資格を見直してください。");return;}
-  const issue=flowOrderIssue(target,flowOrder(target,draft,membership),membership,sharedConfigured);
+  const issue=flowOrderIssue(target,flowOrder(target,draft,false),false,true);
   if(issue){setMessage(issue);return;}
   const configIssue=stepConfigIssue(step,draft.config?.[step]??{});
   if(configIssue){setMessage(configIssue);return;}
@@ -110,81 +161,226 @@ export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membersh
  }
  async function reorder(t:FlowTarget,from:FlowStep,to:FlowStep){
   const d=drafts[rowKey(t)]??initialFlow(t);
-  const order=moveFlowStep(flowOrder(t,d,membership),from,to);
-  const issue=flowOrderIssue(t,order,membership,sharedConfigured);
+  const order=moveFlowStep(flowOrder(t,d,false),from,to);
+  const issue=flowOrderIssue(t,order,false,true);
   if(issue){setMessage(issue);return;}
   if(await persist(t,{...d,order})){setMessage(preview?"このブラウザに設計案を保存しました。":"事業設定にフローを保存しました。");}
  }
  const primary="min-h-11 rounded-lg bg-emerald-800 px-4 py-2 text-base font-semibold text-white disabled:opacity-50";
  return <section className="min-w-0 grid gap-4">
-  {!configuring&&!target&&<>{overviewHeader}<h2 className="text-xl font-bold">個別サービスの申込導線（設計）</h2></>}
+  {!configuring&&!target&&<><section className="grid gap-3 rounded-xl border border-sky-200 bg-sky-50 p-4" aria-labelledby="recruitment-map-heading">
+    <h2 id="recruitment-map-heading" className="text-xl font-bold">募集の構成図</h2>
+    <p className="text-sm text-neutral-700">まず募集ページを{serviceTargets.length+1}つ作り{serviceTargets.length>0?`、各サービスの申込フローを${serviceTargets.length}つ仕上げます。`:"ます。"}</p>
+    {overviewHeader}
+    {serviceTargets.length>0&&<ul className="ml-3 grid gap-2 border-l border-sky-300 pl-3">
+     {serviceTargets.map(service=><li key={rowKey(service)} className="relative flex flex-wrap items-center gap-2 rounded-lg border border-sky-200 bg-white p-2 before:absolute before:-left-3 before:top-5 before:w-3 before:border-t before:border-sky-300">
+      <span className="min-w-0 flex-1 break-words font-semibold">{service.title}の募集ページ</span>
+      <button type="button" className={btn} onClick={()=>onOpenLegacy(service,"page")}>募集ページを開く</button>
+      <button type="button" className={btn} disabled={!ready} onClick={()=>{setOverviewPanel("service");openFlow(service);}}>申込フローを開く</button>
+     </li>)}
+    </ul>}
+   </section>
+   <h2 className="text-xl font-bold">申込方法を設計する</h2>
+   <div className="grid gap-2 rounded-xl border border-sky-200 bg-sky-50 p-4 text-sm">
+    <p><strong>直接申込</strong>　募集案内からそのままサービスに申し込みます。</p>
+    <p><strong>入会手続き後に申込</strong>　体験入学・説明会・テストなどを終えてから申し込みます。</p>
+   </div></>}
   <p className="text-sm text-neutral-600">{preview?"ブラウザ内の設計案です。実際の受付・公開・決済は変更しません。":"フロー設計は事業設定に保存されます。申込受付・募集公開・決済への反映は別途接続が必要です。"}</p>
-  {!confirmed?<section className="grid gap-3 rounded-xl border border-emerald-200 bg-white p-4">
-    <h3 className="text-lg font-bold">共通の入会手続きを設けますか？</h3>
-    <label className="flex min-h-11 items-center gap-2 text-base"><input type="radio" name="commonIntake" checked={choice===true} onChange={()=>setChoice(true)}/> 設ける</label>
-    <label className="flex min-h-11 items-center gap-2 text-base"><input type="radio" name="commonIntake" checked={choice===false} onChange={()=>setChoice(false)}/> 設けない</label>
-    <p className="text-sm text-neutral-600">設ける場合だけ、事業共通の入会手続きと各サービスで利用する選択肢が表示されます。</p>
-    <button type="button" disabled={choice===null||!ready||saving} className={primary} onClick={()=>void chooseMembership()}>{saving?"保存中…":"設定を確定"}</button>
-  </section>:<>
-  {!configuring&&!target&&<div className="flex flex-wrap items-center justify-between gap-2"><p className="text-base text-neutral-600">共通入会手続き：{membership?"あり":"なし"}</p><button type="button" className={btn} onClick={()=>{setChoice(membership);setConfirmed(false);setSelection(null);setChecklist(null);setMessage("");}}>再設定</button></div>}
-  {!configuring&&!target&&<div className="min-w-0 grid gap-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
-  {visibleTargets.map(t=>{
+  {!configuring&&!target&&<div className="grid grid-cols-2 gap-2" aria-label="募集の設計メニュー">
+   {([["intake","入会受付を設計する"],["service","サービス手続きを設計する"]] as const).map(([id,label])=>
+    <button key={id} type="button" className={btn+(overviewPanel===id?" border-sky-700 bg-sky-50 text-sky-950":"")}
+     aria-expanded={overviewPanel===id} aria-controls={"class-recruitment-"+id}
+     onClick={()=>setOverviewPanel(current=>current===id?null:id)}>{label}</button>)}
+  </div>}
+  {!configuring&&!target&&overviewPanel&&<section id={"class-recruitment-"+overviewPanel} className="min-w-0 grid gap-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
+  <h3 className="text-lg font-bold">{overviewPanel==="intake"?"入会受付":"サービス手続き"}</h3>
+  {overviewPanel==="intake"&&  <form className="flex flex-wrap gap-2" onSubmit={event=>{event.preventDefault();void createIntake();}}>
+   <label className="grid grow gap-1 text-sm">入会受付の名前<input className={field} placeholder="例：入会手続きA" maxLength={120} required value={intakeName} onChange={event=>setIntakeName(event.target.value)}/></label>
+   <button type="submit" className={btn+" self-end"} disabled={!ready||saving||!intakeName.trim()}>＋ 入会受付を作る</button>
+  </form>}
+  {(overviewPanel==="intake"?intakeTargets:targets.filter(t=>t.kind!=="membership")).map(t=>{
    const d=drafts[rowKey(t)]??initialFlow(t);
-   const order=flowOrder(t,d,membership);
+   const order=flowOrder(t,d,false);
    const configured=!!d.order?.length;
    return <div key={rowKey(t)} className="min-w-0 grid gap-2 border-b border-emerald-200 pb-4 last:border-0 last:pb-0">
-    <button type="button" className="min-h-11 text-left text-lg font-bold text-emerald-950" onClick={()=>{if(configured&&order.length){setSelection({id:rowKey(t),step:order[0]});setMessage("");}else openChecklist(t);}}>{t.title}　›</button>
-    {configured?<div className="min-w-0 overflow-x-auto"><div className="flex w-max items-center gap-2">
-    {order.map((s,i)=><div key={s} className="flex shrink-0 items-center gap-2" draggable onDragStart={e=>{e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",s);setDrag({row:rowKey(t),step:s});}} onDragEnd={()=>setDrag(null)} onDragOver={e=>{if(drag?.row===rowKey(t))e.preventDefault();}} onDrop={e=>{e.preventDefault();if(drag?.row===rowKey(t))void reorder(t,drag.step,s);setDrag(null);}}>{i>0&&<span aria-hidden="true" className="text-emerald-700">→</span>}<button type="button" disabled={!ready} aria-pressed={selection?.id===rowKey(t)&&step===s} onClick={()=>{setChecklist(null);setSelection({id:rowKey(t),step:s});setMessage("");}} className={"min-h-11 cursor-grab whitespace-nowrap rounded-lg border px-3 py-2 text-base font-medium "+(selection?.id===rowKey(t)&&step===s?"border-emerald-800 bg-emerald-800 text-white":"border-emerald-300 bg-white text-emerald-950")}>{stepLabel(s,t,d)}</button></div>)}
-    </div></div>:<p className="text-base text-neutral-600">必要な工程を選んでください。</p>}
+    <button type="button" className="min-h-11 text-left text-lg font-bold text-emerald-950" onClick={()=>openFlow(t)}>{t.title}　›</button>
+    <p className="text-sm text-neutral-600">{configured?`設定済み · ${order.length}工程`:"必要な工程を選んでください。"}</p>
 
-    {configured&&flowOrderIssue(t,order,membership,sharedConfigured)&&<p className="text-sm text-red-800">{flowOrderIssue(t,order,membership,sharedConfigured)}</p>}
+    {configured&&flowOrderIssue(t,order,false,true)&&<p className="text-sm text-red-800">{flowOrderIssue(t,order,false,true)}</p>}
    </div>;
   })}
-  {!visibleTargets.length&&<p className="text-base">設計でサービスを作ると、ここに募集の導線が表示されます。</p>}
-  </div>}
-  {(configuring||target)&&<div className="flex items-center gap-3"><button type="button" className={btn} onClick={()=>{setSelection(null);setChecklist(null);setMessage("");}}>‹ 導線一覧に戻る</button><h2 className="flex-1 text-xl font-bold">{(configuring??target)?.title}</h2></div>}
+  {overviewPanel==="service"&&!targets.some(t=>t.kind!=="membership")&&<p className="text-base">設計でサービスを作ると、ここに募集の導線が表示されます。</p>}
+  </section>}
+  {(configuring||target)&&<div className="flex items-center gap-3"><button type="button" className={btn} onClick={()=>{setSelection(null);setChecklist(null);setMessage("");setReturnService(null);}}>‹ 導線一覧に戻る</button><h2 className="flex-1 text-xl font-bold">{(configuring??target)?.title}</h2></div>}
+  {returnService&&(target??configuring)?.kind==="membership"&&
+   <button type="button" className={btn+" w-fit"} disabled={saving} onClick={()=>{
+    const {target:service,checked:serviceSteps}=returnService;
+    setReturnService(null);
+    if(serviceSteps){openChecklist(service);setChecked(serviceSteps);}
+    else if(drafts[rowKey(service)]?.order?.length){setChecklist(null);setSelection({id:rowKey(service)});setMessage("");}
+    else openChecklist(service);
+   }}>‹ {returnService.target.title}の申込設定に戻る</button>}
+  {(target??configuring)&&(()=>{
+   const service=(target??configuring)!;
+   if(service.kind==="membership")return null;
+   const serviceDraft=drafts[rowKey(service)]??initialFlow(service);
+   const linkedId=serviceDraft.config?.common?.mode??"";
+   const linked=intakeTargets.find(item=>item.id===linkedId);
+   const needsIntake=Boolean(linkedId)||choosingIntakeFor===service.id;
+   const complete=completedIntakes.some(item=>item.id===linkedId);
+   async function saveLink(mode:string){
+    const next={...serviceDraft,config:{...serviceDraft.config,common:{...serviceDraft.config?.common,mode}}};
+    if(await persist(service,next))setMessage("申込方法を保存しました。");
+   }
+   return <fieldset className="grid gap-3 rounded-xl border border-sky-200 bg-sky-50 p-4" disabled={saving||!ready}>
+    <legend className="px-1 text-lg font-bold">このサービスの申込方法</legend>
+    <label className="flex min-h-10 items-center gap-2">
+     <input type="radio" name="service-application-route" checked={!needsIntake} onChange={()=>{
+      setChoosingIntakeFor(null);if(linkedId)void saveLink("");
+     }}/> 直接申込
+    </label>
+    <label className="flex min-h-10 items-center gap-2">
+     <input type="radio" name="service-application-route" checked={needsIntake} onChange={()=>setChoosingIntakeFor(service.id)}/> 入会手続き後に申込
+    </label>
+    {needsIntake&&<>
+     <label className="grid gap-1">使う入会手続き
+      <select className={field} value={linkedId} onChange={event=>void saveLink(event.target.value)}>
+       <option value="" disabled>入会手続きを選ぶ</option>
+       {linkedId&&!linked&&<option value={linkedId} disabled>以前の入会受付（設定を確認）</option>}
+       {intakeTargets.map(item=><option key={item.id} value={item.id}>{item.title}{completedIntakes.some(saved=>saved.id===item.id)?"":"（準備中）"}</option>)}
+      </select>
+     </label>
+     {!intakeTargets.length&&<p className="text-sm">申込導線の一覧にある「入会受付」で、先に手続きを作ってください。</p>}
+     {linked&&<div className="grid gap-2 text-sm">
+      {complete?<><p>未完了の方 → {linked.title} → {service.title}</p><p>完了済みの方 → {service.title}へ直接申込</p></>:<p>この入会手続きは準備中です。必要な工程を選んで保存してください。</p>}
+      <button type="button" className={btn+" w-fit"} onClick={()=>{
+       setReturnService({target:service,checked:configuring?checked:null});
+       if(complete){setChecklist(null);setSelection({id:rowKey(linked)});setMessage("");}
+       else openChecklist(linked);
+      }}>{complete?"入会手続きを編集":"入会手続きを設定する"}</button>
+     </div>}
+    </>}
+   </fieldset>;
+  })()}
+  {(target??configuring)&&((target??configuring)?.kind!=="membership"||(target??configuring)?.id===schoolId)&&(()=>{
+   const service=(target??configuring)!;
+   const pages=getPublication(service);
+   return <section className="grid gap-3 rounded-xl border border-sky-200 bg-sky-50 p-4">
+    <h3 className="text-lg font-bold">生徒・保護者に送る募集ページのURL</h3>
+    {!pages.length&&<p className="text-sm">未公開</p>}
+    {pages.map(page=><div key={page.id} className="grid gap-2">
+     <p className="font-medium">{page.title} · {page.status}</p>
+     {page.path&&<div className="flex flex-wrap items-center gap-2">
+      <a className="break-all underline" href={page.path} target="_blank" rel="noreferrer">{typeof window==="undefined"?page.path:window.location.origin+page.path}</a>
+      <button type="button" className={btn} onClick={async()=>{
+       try{await navigator.clipboard.writeText(new URL(page.path!,window.location.origin).href);setMessage("募集ページのURLをコピーしました。");}
+       catch{setMessage("募集ページを開いてアドレスバーからURLをコピーしてください。");}
+      }}>URLをコピー</button>
+     </div>}
+    </div>)}
+    <div className="flex flex-wrap gap-2">
+     {target&&<button type="button" className={btn} onClick={()=>setSelection({id:rowKey(service),step:"page"})}>募集ページの下書き・プレビュー</button>}
+     <button type="button" className={btn} onClick={()=>onOpenLegacy(service,"page")}>
+      {service.kind==="event"||service.kind==="workshop"?"PARARI PAGEの編集・公開設定":"受付・公開設定"}
+     </button>
+    </div>
+   </section>;
+  })()}
+  {target&&draft&&<details className="rounded-xl border bg-white p-4">
+   <summary className="cursor-pointer font-bold">生徒・保護者が見るページとメール</summary>
+   <ul className="mt-3 grid gap-2">
+    {flowOrder(target,draft,false).flatMap(s=>{
+     const entries:{title:string;kind:string}[]=[];
+     if(["page","booking","application","testBooking","terms","class","payment"].includes(s))entries.push({title:stepLabel(s,target,draft),kind:"ページ"});
+     if(flowNotification(s,draft))entries.push({title:stepLabel(s,target,draft)+"の案内",kind:"メール"});
+     return entries.map(entry=><li key={s+":"+entry.kind}>
+      <button type="button" className={btn+" text-left"} onClick={()=>setSelection({id:rowKey(target),step:s})}>{entry.kind} · {entry.title} を編集</button>
+     </li>);
+    })}
+   </ul>
+  </details>}
   {configuring&&<section className="grid gap-3 rounded-xl border border-neutral-200 bg-white p-4">
    <h3 className="text-lg font-bold">必要な工程を選ぶ</h3>
-   <p className="text-sm text-neutral-600">チェックした工程を保存すると、フロー図が自動生成されます。</p>
-   {availableFlowSteps(configuring,membership).map(s=>{
+   {configuring.paid===true&&<fieldset className="grid gap-2 rounded-xl border border-sky-200 bg-sky-50 p-3">
+    <legend className="px-1 font-bold">お支払い方法を選ぶ（必須）</legend>
+    <p className="text-sm text-neutral-700">このサービスは有料です。料金をいつ受け取るか選んでください。</p>
+    {(["payment","onsite"] as const).map(payment=><label key={payment} className="flex min-h-11 items-center gap-3">
+     <input type="radio" name="recruitment-payment" checked={checked.includes(payment)&&!(checked.includes("payment")&&checked.includes("onsite"))} onChange={()=>{
+      const next:FlowStep[]=checked.filter(item=>item!=="payment"&&item!=="onsite");
+      const confirmationIndex=next.indexOf("confirmation");
+      if(payment==="payment"&&confirmationIndex>=0)next.splice(confirmationIndex,0,payment);
+      else next.push(payment);
+      setChecked(next);
+      setMessage("");
+     }}/>
+     <span>{payment==="onsite"?"当日、会場で受け取る":configuring.defaultPayment==="recurring"?"月謝として支払ってもらう":"参加前に支払ってもらう"}</span>
+    </label>)}
+    {checked.includes("payment")===checked.includes("onsite")&&<p className="text-sm font-medium text-sky-950">どちらか選ぶと、フロー図を作成できます。</p>}
+   </fieldset>}
+   <p className="text-sm text-neutral-600">説明会やテストなど、この募集に必要な工程にチェックを入れてください。</p>
+   {availableFlowSteps(configuring,false).filter(s=>configuring.paid!==true||s!=="payment"&&s!=="onsite").map(s=>{
     const required=requiredFlowSteps(configuring).includes(s);
     const d=drafts[rowKey(configuring)]??initialFlow(configuring);
-    return <label key={s} className="flex min-h-11 items-center gap-3 border-b border-neutral-100 px-1 text-base"><input className="h-5 w-5" type="checkbox" checked={checked.includes(s)} disabled={required} onChange={e=>{const next=e.target.checked?[...checked,s]:checked.filter(x=>x!==s);if(e.target.checked){const available=availableFlowSteps(configuring,membership);const position=checked.findIndex(x=>available.indexOf(x)>available.indexOf(s));if(position>=0){next.pop();next.splice(position,0,s);}}setChecked(next);setMessage("");}}/>{stepLabel(s,configuring,d)}{required&&<span className="ml-auto text-sm text-neutral-500">必須</span>}</label>;
+    return <label key={s} className="flex min-h-11 items-center gap-3 border-b border-neutral-100 px-1 text-base"><input className="h-5 w-5" type="checkbox" checked={checked.includes(s)} disabled={required} onChange={e=>{const next=e.target.checked?[...checked,s]:checked.filter(x=>x!==s);if(e.target.checked){const available=availableFlowSteps(configuring,false);const position=checked.findIndex(x=>available.indexOf(x)>available.indexOf(s));if(position>=0){next.pop();next.splice(position,0,s);}}setChecked(next);setMessage("");}}/>{stepLabel(s,configuring,d)}{required&&<span className="ml-auto text-sm text-neutral-500">必須</span>}</label>;
    })}
-   <div className="flex flex-wrap gap-2"><button type="button" className={primary} disabled={saving||!ready} onClick={()=>void saveChecklist()}>{saving?"保存中…":"工程を保存してフロー図を作る"}</button></div>
+   <div className="flex flex-wrap gap-2"><button type="button" className={primary} disabled={saving||!ready||configuring.paid===true&&checked.includes("payment")===checked.includes("onsite")} onClick={()=>void saveChecklist()}>{saving?"保存中…":"工程を保存してフロー図を作る"}</button></div>
   </section>}
   {target&&draft&&<section className="min-w-0 grid gap-4 rounded-2xl border border-neutral-200 bg-white p-4 sm:p-5" aria-label="選択中の募集工程">
    <div className="min-w-0 grid gap-2">
     <div className="flex flex-wrap items-center justify-between gap-2"><p className="font-bold">募集フロー</p><button type="button" className={btn} onClick={()=>openChecklist(target)}>工程を再設定</button></div>
-    <p className="text-sm text-neutral-600">工程を左右にドラッグして順番を変更できます。押すと編集欄が切り替わります。</p>
-    <div className="min-w-0 overflow-x-auto rounded-xl bg-emerald-50 p-3" aria-label="募集の横型フロー図">
-     <div className="flex w-max min-w-full items-center gap-2">
-      {flowOrder(target,draft,membership).map((s,i,order)=><div key={s} className="flex shrink-0 items-center gap-2">
-       {i>0&&<span aria-hidden="true" className="text-xl text-emerald-700">→</span>}
-       <button type="button" draggable aria-pressed={step===s}
-        aria-label={stepLabel(s,target,draft)+"を編集"}
-        onDragStart={e=>{e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",s);setDrag({row:rowKey(target),step:s});}}
-        onDragEnd={()=>setDrag(null)}
-        onDragOver={e=>{if(drag?.row===rowKey(target)){e.preventDefault();e.dataTransfer.dropEffect="move";}}}
-        onDrop={e=>{e.preventDefault();if(drag?.row===rowKey(target))void reorder(target,drag.step,s);setDrag(null);}}
-        onClick={()=>{setSelection({id:rowKey(target),step:s});setMessage("");}}
-        className={"min-h-12 cursor-grab whitespace-nowrap rounded-lg border px-4 py-2 text-base font-semibold active:cursor-grabbing "+(step===s?"border-emerald-800 bg-emerald-800 text-white":"border-emerald-300 bg-white text-emerald-950")+(drag?.row===rowKey(target)&&drag.step===s?" opacity-50":"")}>{stepLabel(s,target,draft)}</button>
-      </div>)}
-     </div>
-    </div>
-    {(()=>{const order=flowOrder(target,draft,membership),i=order.indexOf(step);return <div className="flex items-center justify-end gap-2"><button type="button" className={btn+" disabled:opacity-30"} disabled={i<=0} onClick={()=>void reorder(target,step,order[i-1])}>← 左へ</button><button type="button" className={btn+" disabled:opacity-30"} disabled={i<0||i===order.length-1} onClick={()=>void reorder(target,step,order[i+1])}>右へ →</button></div>;})()}
-   </div>
-   <div className="grid gap-3 border-t pt-4"><h3 className="text-lg font-bold">{stepLabel(step,target,draft)}の編集</h3>
+    <p className="text-sm text-neutral-600">上から順に進みます。工程を開くと設定を編集できます。</p>
+    <ol className="grid gap-3" aria-label="募集案内から参加までの流れ">
+     {flowOrder(target,draft,false).map((s,i,order)=>{
+      const {actor,action}=flowActions[s];
+      const appearance=flowActors[actor];
+      const expanded=selection?.step===s;
+      const notification=flowNotification(s,draft);
+      return <li key={s} className="grid gap-2">
+       {i>0&&<span aria-hidden="true" className="pl-4 text-neutral-500">↓</span>}
+       <div className={"rounded-xl border "+appearance.color}>
+        <button type="button" draggable={!saving} aria-expanded={expanded} aria-controls={expanded?"class-flow-step-editor":undefined} disabled={saving}
+         onDragStart={e=>{e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",s);setDrag({row:rowKey(target),step:s});}}
+         onDragEnd={()=>setDrag(null)}
+         onDragOver={e=>{if(drag?.row===rowKey(target)){e.preventDefault();e.dataTransfer.dropEffect="move";}}}
+         onDrop={e=>{e.preventDefault();if(!saving&&drag?.row===rowKey(target))void reorder(target,drag.step,s);setDrag(null);}}
+         onClick={()=>{setSelection({id:rowKey(target),step:expanded?undefined:s});}}
+         className="flex w-full items-center justify-between gap-3 p-3 text-left">
+         <span className="grid gap-1">
+          <span className="text-xs font-medium">{appearance.label}</span>
+          <span className="font-semibold">{stepLabel(s,target,draft)}</span>
+          <span className="text-sm">{action}</span>
+         </span>
+         <span className="shrink-0 text-sm">{expanded?"閉じる":"編集"}</span>
+        </button>
+        {expanded&&<div id="class-flow-step-editor" className="grid gap-3 rounded-b-xl border-t border-neutral-200 bg-white p-3 text-neutral-950 sm:p-4">
+         <div className="flex flex-wrap gap-2">
+          <button type="button" className={btn+" disabled:opacity-30"} disabled={saving||i===0} onClick={()=>void reorder(target,s,order[i-1])}>↑ 上へ</button>
+          <button type="button" className={btn+" disabled:opacity-30"} disabled={saving||i===order.length-1} onClick={()=>void reorder(target,s,order[i+1])}>↓ 下へ</button>
+         </div>
    {target.kind!=="membership"&&step==="page"&&<div className="grid gap-2 text-base"><p>参加資格：{draft.audience==="members_only"?"事業への入会者限定":"一般の方も参加可能"}</p>{target.priceText&&<p>設計で決めた料金：{target.priceText}</p>}<button type="button" className={btn+" w-fit"} onClick={()=>onOpenDesign(target)}>設計で変更する</button></div>}
    <ClassRecruitmentStepEditor key={rowKey(target)+":"+step} step={step} target={target} draft={draft} onChange={update} onCommon={()=>openChecklist(shared)}/>
    {step!=="common"&&<div className="flex flex-wrap gap-2"><button type="button" className={primary} disabled={saving} onClick={()=>void save()}>{saving?"保存中…":"保存"}</button></div>}
    {step==="page"&&<details className="rounded-lg border p-3"><summary className="min-h-11 cursor-pointer py-2 text-base font-medium">募集内容を改善する（16項目）</summary><ClassSalesPanel key={rowKey(target)+":sales"} schoolId={schoolId} answers={emptySalesAnswers} revision={0} onSaved={()=>{}} draftKey={"class-page-sales:"+schoolId+":"+rowKey(target)} pageTitle={target.title}/></details>}
    {!preview&&target.kind==="course"&&step==="page"&&<button type="button" className={btn+" w-fit"} onClick={()=>onOpenLegacy(target,step)}>実際の受付設定を開く</button>}
-   {step!=="common"&&(preview||target.kind!=="course"||step!=="page")&&<details className="text-sm text-neutral-600"><summary className="min-h-11 cursor-pointer py-2">{step==="page"?"既存ページの編集・公開設定":"移行前の設定を確認する"}</summary><button type="button" className={btn} onClick={()=>onOpenLegacy(target,step)}>既存の設定を開く</button></details>}
+   {step!=="common"&&(target.kind!=="membership"||target.id===schoolId)&&(preview||target.kind!=="course"||step!=="page")&&<details className="text-sm text-neutral-600"><summary className="min-h-11 cursor-pointer py-2">{step==="page"?"既存ページの編集・公開設定":"移行前の設定を確認する"}</summary><button type="button" className={btn} onClick={()=>onOpenLegacy(target,step)}>既存の設定を開く</button></details>}
+        </div>}
+       </div>
+       {notification&&<div className={"ml-4 rounded-lg border p-3 text-sm "+flowActors.parari.color}>
+        <p className="font-semibold">PARARIの自動処理（設計案）</p>
+        <p>✉ {notification}</p>
+       </div>}
+      </li>;
+     })}
+     <li className="grid gap-2">
+      <span aria-hidden="true" className="pl-4 text-neutral-500">↓</span>
+      <div className={"rounded-xl border p-3 "+flowActors.student.color}>
+       <p className="text-xs font-medium">{flowActors.student.label}</p>
+       <p className="font-semibold">{target.kind==="membership"?"入会後の案内を確認する":"日時・場所を確認して参加する"}</p>
+      </div>
+     </li>
+    </ol>
    </div>
   </section>}
   {message&&<p role="status" className="rounded-lg bg-neutral-50 p-3 text-base">{message}</p>}
-  </>}
  </section>;
 }

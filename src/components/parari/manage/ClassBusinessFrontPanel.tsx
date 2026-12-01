@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import ClassBusinessFrontView from "@/components/parari/classes/ClassBusinessFrontView";
+import { starterClassHomeSsot } from "@/lib/classHomePage";
 import { classFrontPublishIssues } from "@/lib/classSetup";
 import { classRequest } from "@/lib/classRequests";
 import {
@@ -14,8 +15,8 @@ export type FrontSettings = { front: ClassBusinessFront; links: ClassBusinessFro
 type FrontAction = "saveFront" | "publishFront" | "unpublishFront";
 const button = "w-fit rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm disabled:opacity-50";
 
-export default function ClassBusinessFrontPanel({ schoolId, name, products, onOpenRecruitment, onOpenSchedule, guided = false, onSaved, onSaveError, publicationBlockers = [], availableLinks }: {
-  guided?: boolean; onSaved?: () => void; onSaveError?: () => void; publicationBlockers?: string[]; availableLinks?: ClassBusinessFrontLink[];
+export default function ClassBusinessFrontPanel({ schoolId, name, products, onOpenRecruitment, onOpenSchedule, guided = false, onSaved, onSaveError, publicationBlockers = [], availableLinks, simple = false }: {
+  simple?: boolean; guided?: boolean; onSaved?: () => void; onSaveError?: () => void; publicationBlockers?: string[]; availableLinks?: ClassBusinessFrontLink[];
   schoolId: string; name: string; products: { id: string; name: string }[]; onOpenRecruitment: () => void; onOpenSchedule: () => void;
 }) {
   const [settings, setSettings] = useState<FrontSettings | null>(null);
@@ -31,11 +32,11 @@ export default function ClassBusinessFrontPanel({ schoolId, name, products, onOp
     void classRequest<FrontSettings>("/front", undefined, request.signal).then(result => {
       if (!request.signal.aborted) {
         setSettings(result);
-        setContent(guided && !result.front.draft.entries.length ? { ...result.front.draft, entries: result.links.map(link => link.key) } : result.front.draft);
+        setContent((guided || simple && result.front.revision === 0) && !result.front.draft.entries.length ? { ...result.front.draft, entries: result.links.map(link => link.key) } : result.front.draft);
       }
     }).catch(() => { if (!request.signal.aborted) setError("フロントページの設定を取得できませんでした。"); });
     return () => request.abort();
-  }, [schoolId, reload, guided]);
+  }, [schoolId, reload, guided, simple]);
 
   async function save(action: FrontAction) {
     if (!settings || busy) return false;
@@ -43,7 +44,7 @@ export default function ClassBusinessFrontPanel({ schoolId, name, products, onOp
     setError("");
     setNotice("");
     try {
-      const { front } = await classRequest<{ front: ClassBusinessFront }>("/front", { action, revision: settings.front.revision, content, validateEnrollment: guided });
+      const { front } = await classRequest<{ front: ClassBusinessFront }>("/front", { action, revision: settings.front.revision, content: simple ? { ...content, standardPage: true } : content, validateEnrollment: guided });
       setSettings({ ...settings, front });
       if (action !== "unpublishFront") setContent(front.draft);
       setNotice({ saveFront: "下書きを保存しました。", publishFront: "フロントページを公開しました。",
@@ -84,7 +85,32 @@ export default function ClassBusinessFrontPanel({ schoolId, name, products, onOp
       <h3 id="class-front-settings" className="font-semibold">教室トップページ</h3>
       <span className="text-sm text-neutral-600">{settings.front.published ? "公開中" : "非公開"}</span>
     </div>
+    {simple&&<section aria-label="公開前のプレビュー" className="rounded-xl bg-neutral-50 p-4 sm:p-6">
+      <ClassBusinessFrontView name={name} introduction={content.introduction} links={chosen}
+        homePage={{ id: schoolId, title: name, content: starterClassHomeSsot(name, schoolId, content.introduction || name + "のサービスをご案内します。") }} />
+    </section>}
     <fieldset className="grid min-w-0 gap-4" disabled={busy}>
+      {simple&&<details>
+        <summary className="cursor-pointer font-medium">紹介文・掲載サービスを変更する</summary>
+        <div className="mt-3 grid gap-4">
+          <label className="grid gap-1 text-sm">紹介文（任意）
+            <textarea rows={4} maxLength={3000} className="w-full rounded-lg border border-neutral-300 px-3 py-2" value={content.introduction}
+              onChange={event => setContent({ ...content, introduction: event.target.value })} />
+          </label>
+          <fieldset className="grid gap-2 text-sm"><legend>掲載項目</legend>
+            {links.map(link => <label key={link.key} className="flex items-start gap-2">
+              <input type="checkbox" checked={content.entries.includes(link.key)} onChange={event => setContent({ ...content, entries: event.target.checked ? [...content.entries, link.key] : content.entries.filter(key => key !== link.key) })} />
+              {link.title}
+            </label>)}
+          </fieldset>
+          <button type="button" className={button} onClick={() => void save("saveFront")}>下書きを保存</button>
+        </div>
+      </details>}
+      {simple&&!chosen.length&&<div className="grid gap-2 text-sm">
+        <p>掲載できるサービスを用意すると、ここに申込や日程の案内が表示されます。</p>
+        <button type="button" className={button} onClick={onOpenRecruitment}>サービスの募集設定を開く</button>
+      </div>}
+      {!simple&&<>
       <label className="grid gap-1 text-sm">紹介文
         <textarea rows={4} maxLength={3000} className="w-full rounded-lg border border-neutral-300 px-3 py-2"
           value={content.introduction} onChange={event => setContent({ ...content, introduction: event.target.value })} />
@@ -128,18 +154,19 @@ export default function ClassBusinessFrontPanel({ schoolId, name, products, onOp
           </div>;
         })}
       </fieldset>
+      </>}
       {error && <p role="alert" className="text-sm text-red-700">{error} <button type="button" className="underline" onClick={retry}>再読み込み</button></p>}
       {notice && <p role="status" className="text-sm text-green-800">{notice}</p>}
       {publicationIssues.length > 0 && <ul className="grid gap-1 rounded-lg bg-amber-50 p-3 text-sm text-amber-950" aria-label="公開前に必要な設定">
         {publicationIssues.map(issue => <li key={issue}>{issue}</li>)}
       </ul>}
       <div className="flex flex-wrap gap-2">
-        <button type="button" className={button} aria-expanded={preview} onClick={() => setPreview(value => !value)}>
+        {!simple&&<><button type="button" className={button} aria-expanded={preview} onClick={() => setPreview(value => !value)}>
           {preview ? "プレビューを閉じる" : "プレビュー"}
         </button>
-        <button type="button" data-setup-save className={button} onClick={() => void save("saveFront")}>下書きを保存</button>
+        <button type="button" data-setup-save className={button} onClick={() => void save("saveFront")}>下書きを保存</button></>}
         <button type="button" className="w-fit rounded-lg bg-neutral-900 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
-          disabled={publicationIssues.length > 0} onClick={() => void save("publishFront")}>{settings.front.published ? "トップページの変更を公開する" : "教室トップページを公開する"}</button>
+          disabled={publicationIssues.length > 0 || simple&&!chosen.length} onClick={() => void save("publishFront")}>{settings.front.published ? "トップページの変更を公開する" : "教室トップページを公開する"}</button>
         {settings.front.published && <button type="button" className={button} onClick={() => void save("unpublishFront")}>非公開にする</button>}
       </div>
     </fieldset>
@@ -152,7 +179,7 @@ export default function ClassBusinessFrontPanel({ schoolId, name, products, onOp
           await navigator.clipboard.writeText(new URL(href, window.location.origin).href);
           setNotice("公開URLをコピーしました。");
         } catch { setError("公開ページを開き、アドレスをコピーしてください。"); }
-      }}>トップページのURLをコピー</button>
+      }}>募集URLをコピー</button>
     </div>}
     {preview && <section aria-label="フロントページのプレビュー" className="rounded-xl bg-neutral-50 p-4 sm:p-6">
       <ClassBusinessFrontView name={name} introduction={content.introduction} links={chosen} />
