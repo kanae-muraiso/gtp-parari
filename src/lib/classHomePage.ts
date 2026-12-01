@@ -30,7 +30,7 @@ export function eligibleClassHomePage(content: string | null | undefined, busine
   return classHomeMetadata(content)?.businessId === businessId;
 }
 
-export function starterClassHomeSsot(name: string, businessId: string, welcome = ""): string {
+export function starterClassHomeSsot(name: string, businessId: string, welcome = "", services?: readonly string[]): string {
   if (!classIdPattern.test(businessId)) throw new Error("Invalid CLASS business");
   // Prevent user text from being interpreted as structural SSOT tags.
   const safe = (value: string, max: number) => value.replace(/\r/g, "")
@@ -46,6 +46,20 @@ export function starterClassHomeSsot(name: string, businessId: string, welcome =
     "schema_version: 1",
     "business_id: " + businessId,
     "[T]",
-    introduction,
+    ...(services ? [
+      "［案内画像を追加］",
+      "",
+      "# " + title,
+      "",
+      ...(welcome.trim() ? [introduction, ""] : []),
+      "## " + title + "が募集しているサービス",
+      ...(services.length ? services.map(service => "・" + safe(service.replace(/\n/g, " "), 120)) : ["掲載するサービスは準備中です。"]),
+      "",
+      "## 特商法に基づく表記",
+      "［必要な場合は、特定商取引法に基づく表記またはそのページへのリンクを追加］",
+      "",
+      "## お問い合わせ",
+      "［問い合わせ先を追加］",
+    ] : [introduction]),
   ].join("\n");
 }
