@@ -8,6 +8,10 @@ import React from "react";
 import { ViewerTextBlock } from "./ViewerTextBlock";
 import { PanelFrame } from "@/components/parari/panels/shared/PanelFrame";
 import { PageInfoDisplayView } from "@/components/parari/panels/pageinfo/PageInfoPanelRenderer";
+// 2026-12-01 JST — Restore original display components with projected fields only.
+import { ImagePanelRenderer } from "@/components/parari/panels/image/ImagePanelRenderer";
+import { ButtonPanelRenderer } from "@/components/parari/panels/button/ButtonPanelRenderer";
+import { TablePanelRenderer } from "@/components/parari/panels/table/TablePanelRenderer";
 import { QaPanelRenderer } from "@/components/parari/panels/qa/QaPanelRenderer";
 import { getPanelDefinition } from "@/components/parari/panels/registry";
 import { PageTocPanel, type PageTocEntry } from "@/components/parari/reader/PageTocPanel";
@@ -43,7 +47,7 @@ export function SafeReaderBody({
       }
     }
   }
-  return <div className={blocks.every(block => block.kind === "pageInfo" || block.kind === "text") ? undefined : "space-y-5"}>{blocks.map((block, index) => {
+  return <div className={blocks.every(block => ["pageInfo", "text", "image", "button", "table"].includes(block.kind)) ? undefined : "space-y-5"}>{blocks.map((block, index) => {
     switch (block.kind) {
       case "text":
         return <PanelFrame key={index} style={block.style} defaultWidth="text">
@@ -71,17 +75,10 @@ export function SafeReaderBody({
           <ul className="list-disc space-y-2 pl-6">{block.items.map((item, i) => <li key={i}>{item}</li>)}</ul>
         </section>;
       case "table":
-        return <div key={index} className="overflow-x-auto">
-          <table className="w-full border-collapse text-sm">
-            {block.caption && <caption className="mb-2 text-left font-semibold">{block.caption}</caption>}
-            <tbody>{block.rows.map((row, r) =>
-              <tr key={r}>{row.map((value, c) =>
-                r === 0 && block.header
-                  ? <th key={c} className="border border-neutral-200 bg-neutral-100 p-2 text-left">{value}</th>
-                  : <td key={c} className="border border-neutral-200 p-2">{value}</td>)}</tr>
-            )}</tbody>
-          </table>
-        </div>;
+        return <PanelFrame key={index} style={block.style} gap={block.gap} defaultWidth="panel">
+          <TablePanelRenderer block={{id:"reader-table-"+index,kind:"panel",tag:"TABLE",raw:"",start:0,end:0,implemented:true}}
+            data={{caption:block.caption,header:block.header,rows:block.rows}} />
+        </PanelFrame>;
       case "qa":
         return <QaPanelRenderer key={index}
           block={{ id: "public-question-" + index, kind: "panel", tag: "QA", raw: "", start: 0, end: 0, implemented: true }}
@@ -91,22 +88,20 @@ export function SafeReaderBody({
             textAnswerPlaceholder: block.placeholder, meta: "", raw: "",
           }}
         />;
-      case "image": {
-        if (!block.src) return <div key={index} className="rounded-xl border border-dashed border-neutral-200 bg-neutral-50 px-4 py-5 text-center text-sm text-neutral-500">画像なし</div>;
-        const img = <img src={block.src} alt={block.caption || ""} className="w-full rounded-xl object-contain"/>;
-        return <figure key={index} className="mx-auto max-w-[720px]">
-          {block.link ? <a href={block.link} rel="noopener noreferrer">{img}</a> : img}
-          {block.caption && <figcaption className="mt-2 text-center text-sm text-neutral-500">{block.caption}</figcaption>}
-        </figure>;
-      }
+      case "image":
+        return <PanelFrame key={index} style={block.style} gap={block.gap} defaultWidth="full">
+          <ImagePanelRenderer block={{id:"reader-image-"+index,kind:"panel",tag:"IMAGE",raw:"",start:0,end:0,implemented:true}}
+            data={{url:block.src,caption:block.caption,linkUrl:block.link,imageWidth:block.imageWidth,panelGap:block.gap,extraLines:[],raw:""}} />
+        </PanelFrame>;
       case "links":
         return <nav key={index} className="flex flex-col gap-2">{block.items.map((item, i) =>
           item.url ? <a key={i} href={item.url} className="text-blue-700 underline">{item.label || item.url}</a>
           : <span key={i}>{item.label}</span>)}</nav>;
       case "button":
-        return block.url
-          ? <a key={index} href={block.url} className="inline-flex rounded-full bg-neutral-900 px-4 py-2 text-sm font-semibold text-white">{block.label || "開く"}</a>
-          : <span key={index}>{block.label}</span>;
+        return <PanelFrame key={index} style={block.style} gap={block.gap} defaultWidth="panel">
+          <ButtonPanelRenderer block={{id:"reader-button-"+index,kind:"panel",tag:"BUTTON",raw:"",start:0,end:0,implemented:true}}
+            data={{label:block.label,url:block.url,variant:block.variant,align:block.align,raw:""}} />
+        </PanelFrame>;
       case "toc":
         return <PageTocPanel key={index} entries={headings} />;
       case "carousel":
