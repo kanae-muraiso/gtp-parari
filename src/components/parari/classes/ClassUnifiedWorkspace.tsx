@@ -368,6 +368,17 @@ export default function ClassUnifiedWorkspace(){
   const referenceKind=editLessons==="menus"?"lesson":eventDesign?.kind??"course";
   const referenceTitle=categoryLabels.find(([kind])=>kind===referenceKind)?.[1]??"サービス";
   const referenceEvents=referenceKind==="workshop"?designWorkshops:designEvents;
+  const breadcrumbService=editingDesign&&editLessons!=="staff" ? referenceKind :
+    serviceView!=="overview" ? serviceView : null;
+  const breadcrumbServiceLabel=categoryLabels.find(([kind])=>kind===breadcrumbService)?.[1];
+  const designStageLabel=designStage==="calendar"?"カレンダー":designStage==="staff"?"スタッフ・施設の準備":
+    designStage==="services"?"サービス設計":designStage==="settings"?"設定":null;
+  const settingsLabel=settingEntries.find(([id])=>id===settingsFocus)?.[1];
+  function navigateDesignPath(stage: typeof designStage, category: typeof serviceView = "overview") {
+    go("classes");
+    setDesignStage(stage);
+    setServiceView(category);
+  }
   const designTitle=editLessons==="staff"?"スタッフ設定":editLessons==="menus"?"個人レッスン":firstActive?serviceLabels.class+"を作る":newCourse?serviceLabels.course+"を作る":chooseCourse?serviceLabels.course+"を選ぶ":newSlot?serviceLabels.class+"を追加する":eventDesign?eventDesign.id?(eventDesign.kind==="event"?designEvents:designWorkshops).find(e=>e.id===eventDesign.id)?.title??serviceLabels[eventDesign.kind]:serviceLabels[eventDesign.kind]+"を作る":chosenLabel;
   const kinds=visibleServiceKinds(model,[...(products.length||slots.length?["course" as const]:[]),...(designWorkshops.length?["workshop" as const]:[]),...(designEvents.length?["event" as const]:[])]);
   const services=kinds.flatMap<{kind:ServiceKind;id:string;title:string;detail:string}>(kind=>kind==="course"?products.map(p=>({kind,id:p.id,title:p.name,detail:"受講申込"})):(kind==="workshop"?designWorkshops:designEvents).map(e=>({kind,id:e.id,title:e.title,detail:e.status==="draft"?"下書き":e.status==="open"?"公開中":"受付終了"})));
@@ -489,6 +500,29 @@ export default function ClassUnifiedWorkspace(){
             <button key={id} type="button" aria-current={area===label?"page":undefined} disabled={busy||pageBusy} onClick={()=>{if(area!==label||tab==="settings")go(id==="homepage"?"services":id);}}
               className={"min-h-11 rounded-lg px-1 py-2 text-base font-semibold transition-colors disabled:opacity-50 "+(area===label?"bg-sky-800 text-white":"text-neutral-700 hover:bg-sky-50")}>{label}</button>)}
         </nav>
+        {(tab==="classes"||tab==="settings")&&<nav aria-label="現在の場所" className="text-sm text-neutral-700">
+          <ol className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <li>{tab==="classes"&&!designStage&&!editingDesign ? <span aria-current="page">設計</span> :
+              <button type="button" className="min-h-9 text-sky-800 hover:underline" disabled={busy||pageBusy}
+                onClick={()=>navigateDesignPath(null)}>設計</button>}</li>
+            {tab==="settings" ? <>
+              <li aria-hidden="true">›</li>
+              <li><button type="button" className="min-h-9 text-sky-800 hover:underline" disabled={busy||pageBusy}
+                onClick={()=>navigateDesignPath("settings")}>設定</button></li>
+              {settingsLabel&&<><li aria-hidden="true">›</li><li aria-current="page">{settingsLabel}</li></>}
+            </> : (designStageLabel||editingDesign)&&<>
+              <li aria-hidden="true">›</li>
+              <li>{(designStage==="services"||editingDesign)&&breadcrumbServiceLabel ?
+                <button type="button" className="min-h-9 text-sky-800 hover:underline" disabled={busy||pageBusy}
+                  onClick={()=>navigateDesignPath("services")}>サービス設計</button> :
+                <span aria-current="page">{designStageLabel??"サービス設計"}</span>}</li>
+              {(designStage==="services"||editingDesign)&&breadcrumbServiceLabel&&<>
+                <li aria-hidden="true">›</li><li aria-current="page">{breadcrumbServiceLabel}</li>
+              </>}
+            </>}
+          </ol>
+        </nav>}
+
 
       </>}
       {school&&tab==="classes"&&<>
@@ -626,7 +660,7 @@ export default function ClassUnifiedWorkspace(){
           </>}
         </section>
         {designStage==="services"&&model.kinds.some(k=>k!=="course")&&!canDesignEvents&&!designLoading&&!designError&&<p className="text-base text-neutral-600">{serviceLabels.workshop}・{serviceLabels.event}の作成はCLASS Bで利用できます。</p>}
-        </>:<div className="flex flex-wrap items-center gap-3"><button type="button" className={button} onClick={backDesign}>‹ 設計に戻る</button><h2 className="flex-1 text-xl font-bold">{designTitle}</h2></div>}
+        </>:<h2 className="text-xl font-bold">{designTitle}</h2>}
         {editingDesign&&editLessons!=="staff"&&<section className={panel+" grid gap-3"} aria-label={referenceTitle+"の概要"}>
           <h3 className="font-bold">{referenceTitle}の概要</h3>
           {referenceKind==="lesson"?<>
@@ -866,7 +900,7 @@ export default function ClassUnifiedWorkspace(){
       </section>}
 
       {school&&tab==="settings"&&<>
-        <div className="flex flex-wrap items-center gap-3"><button type="button" className={button} onClick={()=>go("classes")}>‹ 設計に戻る</button><h2 className="flex-1 text-xl font-bold">{settingEntries.find(([id])=>id===settingsFocus)?.[1]??"事業設定"}</h2></div>
+        <h2 className="text-xl font-bold">{settingsLabel??"事業設定"}</h2>
         {settingsFocus==="business"?<section className={panel}>
           <form onSubmit={e=>void renameBusiness(e)} className="grid max-w-lg gap-3"><label className="grid gap-1 text-base font-medium">事業名<input className={field} required maxLength={120} value={editingBusinessName} onChange={e=>setEditingBusinessName(e.target.value)}/></label><button className={primary+" w-fit"} disabled={busy||!editingBusinessName.trim()||editingBusinessName.trim()===school.name}>保存</button></form>
           <button type="button" disabled={busy} onClick={()=>void archiveBusiness(school.id,school.name)}
