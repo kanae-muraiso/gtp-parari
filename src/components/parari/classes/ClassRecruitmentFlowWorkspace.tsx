@@ -67,7 +67,7 @@ export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membersh
  const [confirmed,setConfirmed]=useState(false);
  const [intakeName,setIntakeName]=useState("");
  const [choosingIntakeFor,setChoosingIntakeFor]=useState<string|null>(null);
- const [returnService,setReturnService]=useState<FlowTarget|null>(null);
+ const [returnService,setReturnService]=useState<{target:FlowTarget;checked:FlowStep[]|null}|null>(null);
  const [drag,setDrag]=useState<{row:string;step:FlowStep}|null>(null);
  const identity=targets.map(rowKey).join("|");
  const shared:FlowTarget={kind:"membership",id:schoolId,title:"共通の入会手続き"};
@@ -149,6 +149,7 @@ export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membersh
  async function saveChecklist(){
   if(!configuring)return;
   const t=configuring,d=drafts[rowKey(t)]??initialFlow(t);
+  if(t.kind!=="membership"&&choosingIntakeFor===t.id&&!d.config?.common?.mode){setMessage("使う入会手続きを選んでください。");return;}
   if(!membership&&d.audience==="members_only"){setMessage("設計で参加資格を見直してください。");return;}
   const issue=flowOrderIssue(t,checked,false,true);
   if(issue){setMessage(issue);return;}
@@ -215,11 +216,12 @@ export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membersh
   {(configuring||target)&&<div className="flex items-center gap-3"><button type="button" className={btn} onClick={()=>{setSelection(null);setChecklist(null);setMessage("");setReturnService(null);}}>‹ 導線一覧に戻る</button><h2 className="flex-1 text-xl font-bold">{(configuring??target)?.title}</h2></div>}
   {returnService&&(target??configuring)?.kind==="membership"&&
    <button type="button" className={btn+" w-fit"} disabled={saving} onClick={()=>{
-    const service=returnService;
+    const {target:service,checked:serviceSteps}=returnService;
     setReturnService(null);
-    if(drafts[rowKey(service)]?.order?.length){setChecklist(null);setSelection({id:rowKey(service)});setMessage("");}
+    if(serviceSteps){openChecklist(service);setChecked(serviceSteps);}
+    else if(drafts[rowKey(service)]?.order?.length){setChecklist(null);setSelection({id:rowKey(service)});setMessage("");}
     else openChecklist(service);
-   }}>‹ {returnService.title}の申込設定に戻る</button>}
+   }}>‹ {returnService.target.title}の申込設定に戻る</button>}
   {(target??configuring)&&(()=>{
    const service=(target??configuring)!;
    if(service.kind==="membership")return null;
@@ -254,7 +256,7 @@ export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membersh
      {linked&&<div className="grid gap-2 text-sm">
       {complete?<><p>未完了の方 → {linked.title} → {service.title}</p><p>完了済みの方 → {service.title}へ直接申込</p></>:<p>この入会手続きは準備中です。必要な工程を選んで保存してください。</p>}
       <button type="button" className={btn+" w-fit"} onClick={()=>{
-       setReturnService(service);
+       setReturnService({target:service,checked:configuring?checked:null});
        if(complete){setChecklist(null);setSelection({id:rowKey(linked)});setMessage("");}
        else openChecklist(linked);
       }}>{complete?"入会手続きを編集":"入会手続きを設定する"}</button>
