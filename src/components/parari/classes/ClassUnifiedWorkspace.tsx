@@ -878,7 +878,15 @@ export default function ClassUnifiedWorkspace(){
       </section>}
 
       {school&&tab==="services"&&<section className={panel+" grid gap-3"}>
-        {!legacyRecruit?<><ClassRecruitmentFlowWorkspace key={business} schoolId={business} targets={flowTargets} membership={model.membership} preview={preview} membershipConfigured={Boolean(details?.draft.wizard.classCommonIntakeConfigured)} initialDraftsJson={typeof details?.draft.wizard.classRecruitmentFlows==="string"?details.draft.wizard.classRecruitmentFlows:""} onSaveDrafts={saveRecruitmentFlows} onMembershipChange={saveMembershipChoice} onOpenLegacy={openLegacyFlow} onOpenDesign={openFlowDesign} overviewHeader={businessPageEntry}/>{designLoading&&<p>サービスを読み込んでいます…</p>}{designError&&<p role="alert">{designError}</p>}</>:<>
+        {!legacyRecruit?<><ClassRecruitmentFlowWorkspace key={business} schoolId={business} targets={flowTargets} membership={model.membership} preview={preview} membershipConfigured={Boolean(details?.draft.wizard.classCommonIntakeConfigured)} initialDraftsJson={typeof details?.draft.wizard.classRecruitmentFlows==="string"?details.draft.wizard.classRecruitmentFlows:""} onSaveDrafts={saveRecruitmentFlows} onMembershipChange={saveMembershipChoice} onOpenLegacy={openLegacyFlow} onOpenDesign={openFlowDesign} getPublication={target=>{
+          if(target.kind==="course"){
+            const ids=new Set(slots.filter(slot=>slot.product_id===target.id).map(slot=>slot.id));
+            return (recruitment?.offers??[]).filter(offer=>offer.class_ids.length&&offer.class_ids.every(id=>ids.has(id)))
+              .map(offer=>({id:offer.id,title:offer.name,path:offer.enabled?"/class-intake/"+offer.id:undefined,status:offer.enabled?"公開中":"未公開"}));
+          }
+          const event=(target.kind==="event"?designEvents:target.kind==="workshop"?designWorkshops:[]).find(item=>item.id===target.id);
+          return event?[{id:event.id,title:event.title,path:event.status==="draft"?undefined:"/class-event/"+event.id,status:event.status==="draft"?"未公開":event.status==="open"?"公開中":"受付終了"}]:[];
+        }} overviewHeader={businessPageEntry}/>{designLoading&&<p>サービスを読み込んでいます…</p>}{designError&&<p role="alert">{designError}</p>}</>:<>
         {!recruitService&&businessPageEntry}
         <h2 className="text-xl font-bold">個別サービスの申込導線（設計）</h2>
         <p className="text-base text-neutral-600">サービスを選んで、そのサービスの募集・申込を設定します。事業への入会とは別の入口です。</p>
