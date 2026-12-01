@@ -11,6 +11,35 @@ export default function ClassRecruitmentStepEditor({step,target,draft,onChange,o
  const select=(key:"mode"|"method",label:string,options:[string,string][],fallback:string)=><label className="grid gap-1 text-base">{label}<select className={field} value={c[key]??fallback} onChange={e=>set({[key]:e.target.value})}>{options.map(([id,title])=><option key={id} value={id}>{title}</option>)}</select></label>;
  const number=(key:"duration"|"maxScore"|"passScore"|"capacity",label:string,min:number,max:number)=><label className="grid gap-1 text-base">{label}<input className={field} type="number" min={min} max={max} step={1} value={c[key]??""} onChange={e=>set({[key]:e.target.value===""?undefined:Number(e.target.value)})}/></label>;
  const notify=<label className="flex min-h-11 items-center gap-2 text-base"><input type="checkbox" checked={c.notify??true} onChange={e=>set({notify:e.target.checked})}/> 結果・案内の通知を送る（設計案）</label>;
+ const emailDefaults = {
+  result: ["テスト結果のご案内", "{%宛名} 様\n{%サービス名}のテスト結果をご確認ください。\n{%手続きURL}"],
+  approval: ["承認後のお手続き", "{%宛名} 様\n{%サービス名}へのお申し込みを承認しました。\n次のリンクからお手続きください。\n{%手続きURL}"],
+  confirmation: ["受付確定のご案内", "{%宛名} 様\n{%サービス名}の受付が確定しました。\n参加のご案内をご確認ください。\n{%手続きURL}"],
+ };
+ const emailStep=step==="result"||step==="approval"||step==="confirmation"?step:null;
+ const defaultEmail=emailStep?emailDefaults[emailStep]:null;
+ const emailBody=c.body??draft.notes[step]??"";
+ const samples:Record<string,string>={"宛名":"佐藤 花子","生徒名":"佐藤 太郎","保護者名":"佐藤 花子","サービス名":target.title,"手続きURL":"https://example.com/class"};
+ const sample=(value:string)=>value.replace(/\{%([^}]+)\}/g,(token,key:string)=>samples[key]??token);
+ const email=defaultEmail&&c.notify!==false&&<div className="grid gap-3 rounded-lg border border-violet-200 bg-violet-50 p-3">
+  <h4 className="font-semibold">案内メール（設計案）</h4>
+  <label className="grid gap-1">文面<select className={field} value={c.method==="email_custom"||c.method!=="email_standard"&&Boolean(c.body||c.subject)?"custom":"standard"} onChange={e=>{
+   if(e.target.value==="standard")set({method:"email_standard"});
+   else set({method:"email_custom",subject:c.subject??defaultEmail[0],body:c.body??draft.notes[step]??defaultEmail[1]});
+  }}><option value="standard">標準を使う</option><option value="custom">標準をもとに編集する</option></select></label>
+  {(c.method==="email_custom"||c.method!=="email_standard"&&Boolean(c.body||c.subject))&&<>
+   {text("subject","件名")}{area("本文")}
+   <label className="grid gap-1">本文に差し込み項目を追加<select className={field} value="" onChange={e=>{
+    const token=e.target.value;
+    if(token&&emailBody.length+token.length<=4000)set({body:emailBody+token});
+   }}><option value="">差し込み項目を選ぶ</option>{Object.keys(samples).map(key=><option key={key} value={"{%"+key+"}"}>{key}</option>)}</select></label>
+  </>}
+  <details className="rounded-lg border bg-white p-3">
+   <summary className="cursor-pointer font-medium">受信者向けプレビュー</summary>
+   <p className="mt-2 font-semibold">{sample(c.method==="email_standard"?defaultEmail[0]:c.subject??defaultEmail[0])}</p>
+   <p className="whitespace-pre-wrap break-words">{sample(c.method==="email_standard"?defaultEmail[1]:c.body??draft.notes[step]??defaultEmail[1])}</p>
+  </details>
+ </div>;
  const applicant=target.audience??c.audience??"adult";
  const rules=formRules(c,applicant);
  const form=<div className="grid gap-3">
@@ -48,9 +77,9 @@ export default function ClassRecruitmentStepEditor({step,target,draft,onChange,o
  if(step==="result")return <>
   {select("mode","合否の判定方法",[["manual","運営者が合否を記録"],["score","点数を基準に判定"]],"manual")}
   {c.mode==="score"&&<div className="grid grid-cols-2 gap-2">{number("maxScore","満点",1,1000000)}{number("passScore","合格点",0,c.maxScore??1000000)}</div>}
-  {notify}{area("結果通知の案内（任意）")}
+  {notify}{email}
  </>;
- if(step==="approval")return <><p className="text-base">運営者が申込内容を確認し、承認・保留・不承認を記録します。</p>{select("mode","確認方法",[["review","申込内容を確認"],["interview","面談して確認"]],"review")}{notify}{area("確認する項目・案内（任意）")}</>;
+ if(step==="approval")return <><p className="text-base">運営者が申込内容を確認し、承認・保留・不承認を記録します。</p>{select("mode","確認方法",[["review","申込内容を確認"],["interview","面談して確認"]],"review")}{notify}{email}</>;
  if(step==="terms")return <><label className="grid gap-1 text-base">同意する規約<textarea className={field} rows={5} maxLength={8000} value={draft.terms} onChange={e=>onChange({terms:e.target.value})}/></label><p className="text-base">申込者の同意を必須にします。</p></>;
  if(step==="class")return <>{select("mode","開催枠の選択方法",[["choose","申込者が選択"],["assigned","運営者が指定"]],"choose")}<div className="grid gap-1"><strong>設計済みの開催枠</strong>{target.classNames?.map((name,i)=><p key={i}>{name}</p>)}{!target.classNames?.length&&<p>開催枠を設計で追加してください。</p>}</div>{area("選択時の案内（任意）")}</>;
  if(step==="payment"||step==="onsite")return <>
@@ -59,6 +88,6 @@ export default function ClassRecruitmentStepEditor({step,target,draft,onChange,o
   {step==="payment"&&c.method==="external"&&text("url","決済ページURL","https://")}
   {area("支払い案内（任意）")}
  </>;
- if(step==="confirmation")return <><p className="text-base">選択した必要手続きがすべて完了した時点で確定する設計です。</p>{notify}{text("subject","通知の件名")}{area("確定後の案内・メッセージ")}</>;
+ if(step==="confirmation")return <><p className="text-base">選択した必要手続きがすべて完了した時点で確定する設計です。</p>{notify}{email}</>;
  return <p>参加資格は設計画面から引き継ぎます。</p>;
 }
