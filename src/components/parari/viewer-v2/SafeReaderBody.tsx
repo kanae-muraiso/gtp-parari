@@ -6,6 +6,8 @@
 
 import React from "react";
 import { ViewerTextBlock } from "./ViewerTextBlock";
+import { PanelFrame } from "@/components/parari/panels/shared/PanelFrame";
+import { PageInfoDisplayView } from "@/components/parari/panels/pageinfo/PageInfoPanelRenderer";
 import { QaPanelRenderer } from "@/components/parari/panels/qa/QaPanelRenderer";
 import { getPanelDefinition } from "@/components/parari/panels/registry";
 import { PageTocPanel, type PageTocEntry } from "@/components/parari/reader/PageTocPanel";
@@ -41,12 +43,18 @@ export function SafeReaderBody({
       }
     }
   }
-  return <div className="space-y-5">{blocks.map((block, index) => {
+  return <div className={blocks.every(block => block.kind === "pageInfo" || block.kind === "text") ? undefined : "space-y-5"}>{blocks.map((block, index) => {
     switch (block.kind) {
       case "text":
-        return <ViewerTextBlock key={index} text={block.text} className={className}
-          dictionaryMode={dictionaryMode} rubyMode={rubyMode}
-          headingStartIndex={starts[index]} headingIdPrefix={headingIdPrefix} />;
+        return <PanelFrame key={index} style={block.style} defaultWidth="text">
+          <ViewerTextBlock text={block.text} className={className}
+            dictionaryMode={dictionaryMode} rubyMode={rubyMode}
+            headingStartIndex={starts[index]} headingIdPrefix={headingIdPrefix} />
+        </PanelFrame>;
+      case "pageInfo":
+        return <PanelFrame key={index} style={block.style} gap={block.gap} defaultWidth="panel">
+          <PageInfoDisplayView data={block.data} />
+        </PanelFrame>;
       case "notice":
         return <aside key={index} className="rounded-xl border-l-4 border-blue-400 bg-blue-50 px-4 py-3">
           {block.title && <strong className="block mb-2">{block.title}</strong>}
