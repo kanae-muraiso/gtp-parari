@@ -80,6 +80,7 @@ export default function ClassUnifiedWorkspace(){
   const [details,setDetails]=useState<OwnerDetails|null>(null);
   const [recruitment,setRecruitment]=useState<ClassRecruitmentData|null>(null);
   const [tab,setTab]=useState<Tab>("home");
+  const initialTabLoaded=useRef(false);
   const [selected,setSelected]=useState<Selection|null>(null);
   const [first,setFirst]=useState<FirstDraft>(firstDraft);
   const [firstStep,setFirstStep]=useState(0);
@@ -140,6 +141,7 @@ export default function ClassUnifiedWorkspace(){
   }
   const refresh=useCallback(()=>setRefreshKey(k=>k+1),[]);
   function selectBusiness(id:string){
+    initialTabLoaded.current=false;
     window.history.replaceState(null,"",id?"/my/class-onboarding?business="+encodeURIComponent(id):"/my/class-onboarding");
     setBusiness(id);setModel(legacyBusinessModel);setSettingsFocus(null);setRecruitService(null);setLegacyRecruit(false);setServiceLabels(defaultServiceLabels);setRoleLabels(defaultRoleLabels);setLabelsLoaded(false);setManagement(null);setDetails(null);setRecruitment(null);setProducts([]);setDesignEvents([]);setDesignWorkshops([]);setCanDesignEvents(false);setDesignError("");setLoading(Boolean(id));
     setDesignStage(null);setServiceView("overview");setCalendarStaff("");setCalendarFacility("");setEditLessons(null);setNewCourse(false);setChooseCourse(false);setEventDesign(null);setShowCreateBusiness(false);
@@ -170,6 +172,11 @@ export default function ClassUnifiedWorkspace(){
       if(controller.signal.aborted)return;
       if(m.school?.id!==business)throw new Error("表示中の事業を確認できませんでした。");
       setManagement(m);setProducts(p.products);setDetails(d);setRecruitment(r);
+      if(!initialTabLoaded.current){
+        initialTabLoaded.current=true;
+        const startTab=d.draft.wizard?.classStartTab;
+        if(startTab==="classes"||startTab==="operation")setTab(startTab);
+      }
       const saved=parseBusinessModel(d.draft.wizard?.businessModel);
       let local:ClassBusinessModel|null=null;
       if(preview)try{local=parseBusinessModel(sessionStorage.getItem("class-model:"+business));}catch{}
@@ -452,6 +459,7 @@ export default function ClassUnifiedWorkspace(){
   }
   const businessPageEntry=<button type="button" className="flex min-h-14 w-full items-center gap-3 rounded-xl border border-neutral-200 bg-white p-3 text-left" onClick={()=>go("homepage")}><span className="flex-1"><span className="block text-lg font-bold">事業の募集ページ</span><span className="block text-sm text-neutral-600">事業紹介・サービス一覧（任意）</span></span><span aria-hidden="true">›</span></button>;
   function go(next:Tab){
+    initialTabLoaded.current=true;
     if(next==="improve")next="homepage";
     resetDesign();setShowCreateBusiness(false);setRecruitService(null);setLegacyRecruit(false);setSettingsFocus(null);
     if(next==="classes")setSelected({kind:"business",id:business});
@@ -563,16 +571,22 @@ export default function ClassUnifiedWorkspace(){
       </>}
       {school&&tab==="classes"&&<>
         {!editingDesign?<><section className="space-y-4 rounded-2xl border border-sky-100 bg-sky-50/70 p-4 sm:p-5" aria-label="事業の構成図">
-          {!designStage&&<nav className="flex flex-wrap gap-2" aria-label="設計メニュー">
+          {!designStage&&<>
+            <div className="space-y-1">
+              <h2 className="text-lg font-bold">設計を始める</h2>
+              <p className="text-sm leading-relaxed text-neutral-700">初めての方は、まず「設定」で事業とカレンダーの基本設定を確認してください。次に「スタッフ・施設の準備」へ進み、「サービス設計」で提供するサービスを作ります。</p>
+            </div>
+            <nav className="flex flex-wrap gap-2" aria-label="設計メニュー">
             {([["calendar","カレンダー"],["staff","1. スタッフ・施設の準備"],["services","2. サービス設計"],["settings","設定"]] as const).map(([id,label])=>
               <button key={id} type="button" className={button+(id==="settings"?" sm:ml-auto":"")}
                 disabled={busy} onClick={()=>setDesignStage(id)}>{label}</button>)}
-          </nav>}
+            </nav>
+          </>}
           {designStage==="settings"&&<section className={panel+" grid gap-3"}>
             <h2 className="text-lg font-bold">事業設定</h2>
           <div className="grid grid-cols-2 gap-2">{settingEntries.map(([id,title])=><button key={id} type="button" className="flex min-h-12 items-center justify-between gap-1 rounded-lg border border-neutral-200 px-3 py-2 text-left text-base font-medium" onClick={()=>{go("settings");setSettingsFocus(id);}}><span>{title}</span><span aria-hidden="true">›</span></button>)}</div>
-          {details&&<DesignCalendarSettings key={business} initial={calendarHours} save={async hours=>{
-            const wizard={...details.draft.wizard,calendarHours:JSON.stringify(hours)};
+          {details&&<DesignCalendarSettings key={business} initial={calendarHours} initialTab={details.draft.wizard.classStartTab} save={async (hours,startTab)=>{
+            const wizard={...details.draft.wizard,calendarHours:JSON.stringify(hours),classStartTab:startTab};
             const saved=await classRequest<{revision:number}>("/onboarding?school="+business,{action:"saveWizard",revision:details.draft.revision,wizard});
             setDetails(current=>current?{...current,draft:{...current.draft,wizard,revision:saved.revision}}:current);
           }}/>}
@@ -1792,8 +1806,11 @@ function readCalendarHours(raw: unknown): LessonHours | undefined {
   }catch{}
 }
 
-function DesignCalendarSettings({initial,save}: {initial:LessonHours;save:(hours:LessonHours)=>Promise<void>}) {
+type ClassStartTab="home"|"classes"|"operation";
+
+function DesignCalendarSettings({initial,initialTab,save}: {initial:LessonHours;initialTab:unknown;save:(hours:LessonHours,startTab:ClassStartTab)=>Promise<void>}) {
   const [hours,setHours]=useState(initial);
+  const [startTab,setStartTab]=useState<ClassStartTab>(initialTab==="classes"||initialTab==="operation"?initialTab:"home");
   const sampleStart=lessonClock(hours.start);
   const sampleEnd=lessonClock(Math.min(hours.end,hours.start+3));
   const samples=(["class","workshop","event"] as const).map((kind,index)=>({
@@ -1806,11 +1823,20 @@ function DesignCalendarSettings({initial,save}: {initial:LessonHours;save:(hours
     event.preventDefault();
     if(busy)return;
     setBusy(true);setMessage("");
-    try{await save(hours);setMessage("表示設定を保存しました。");}
+    try{await save(hours,startTab);setMessage("表示設定を保存しました。");}
     catch(cause){setMessage(cause instanceof Error?cause.message:"表示設定を保存できませんでした。");}
     finally{setBusy(false);}
   }}>
-    <h3 className="font-bold">事業共通のカレンダー表示</h3>
+    <label className="grid gap-1 text-sm">
+      <span className="font-bold">事業を開いたときの初期画面</span>
+      <select className={field+" w-fit"} value={startTab} onChange={event=>setStartTab(event.target.value as ClassStartTab)}>
+        <option value="home">事業ホーム</option>
+        <option value="classes">設計</option>
+        <option value="operation">運営</option>
+      </select>
+      <span className="text-neutral-600">準備が済んだら「運営」を選ぶと、次にこの事業を開いたときに運営画面から始められます。</span>
+    </label>
+    <h3 className="mt-3 font-bold">事業共通のカレンダー表示</h3>
     <div className="flex flex-wrap gap-3"><LessonDisplayHours hours={hours} onChange={setHours}/></div>
     <p className="text-sm">初期表示 {lessonClock(hours.start)}〜{lessonClock(hours.end)}</p>
     <p className="text-sm text-neutral-600">表示例（架空の予定）</p>
