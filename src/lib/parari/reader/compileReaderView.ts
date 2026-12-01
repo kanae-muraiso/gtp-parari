@@ -14,13 +14,12 @@ import { parseBlocks } from "@/lib/parari/ssot-v2/parseBlocks";
 import { resolvePanelVisualStyle, stripPanelVisualStyleFromRaw, type PanelVisualStyle } from "@/lib/parari/ssot-v2/panelStyle";
 import { resolvePanelGap } from "@/components/parari/panels/shared/panelGap";
 import { parsePageInfoDisplay, type PageInfoDisplay } from "@/components/parari/panels/pageinfo/pageInfoDisplay";
-import { parseNoticePanel } from "@/components/parari/panels/notice/parseNoticePanel";
-import { parseListPanel } from "@/components/parari/panels/list/parseListPanel";
-import { parseAccordionPanel } from "@/components/parari/panels/accordion/parseAccordionPanel";
 import { parseQaPanel } from "@/components/parari/panels/qa/parseQaPanel";
 import { parseTablePanel } from "@/components/parari/panels/table/tableSsot";
 import { parseImagePanel, type ImageWidthMode } from "@/components/parari/panels/image/parseImagePanel";
 import { parseLinksPanel } from "@/components/parari/panels/links/parseLinksPanel";
+import { parseSsotBlocks } from "@/lib/parari/parseSsotBlocks";
+import { projectLegacyUiBlock, type LegacyUiDisplayBlock } from "@/lib/parari/reader/legacyUiDisplay";
 import { parseButtonPanel, type ButtonAlign } from "@/components/parari/panels/button/parseButtonPanel";
 import type { PanelBlock } from "@/lib/parari/ssot-v2/panelTypes";
 import { parseVideoPanel } from "@/components/parari/panels/video/parseVideoPanel";
@@ -40,12 +39,10 @@ import { parseCarouselPanel } from "@/components/parari/panels/carousel/parseCar
 export type SafeReaderBlock =
   | { kind: "text"; text: string; style?: PanelVisualStyle }
   | { kind: "pageInfo"; data: PageInfoDisplay; style: PanelVisualStyle; gap: "default" | "zero" }
-  | { kind: "notice" | "accordion"; title: string; body: SafeReaderBlock[] }
-  | { kind: "list"; title: string; items: string[] }
+  | { kind: "legacyUi"; tag: "NOTICE" | "LIST" | "ACCORDION" | "LINKS"; blocks: LegacyUiDisplayBlock[]; style: PanelVisualStyle; gap: "default" | "zero" }
   | { kind: "table"; caption: string; header: boolean; rows: string[][]; style: PanelVisualStyle; gap: "default" | "zero" }
   | { kind: "qa"; type: "yesno" | "select" | "text" | "order"; question: string; options: { text: string; correct: boolean }[]; answer: string; guide: string; placeholder: string }
   | { kind: "image"; src: string; caption: string; link: string; imageWidth: ImageWidthMode; style: PanelVisualStyle; gap: "default" | "zero" }
-  | { kind: "links"; items: { label: string; url: string }[] }
   | { kind: "button"; label: string; url: string; variant?: string; align: ButtonAlign; style: PanelVisualStyle; gap: "default" | "zero" }
   | { kind: "panel"; tag: "VIDEO" | "AUDIO" | "YOUTUBE" | "INSTAGRAM" | "APPLICATION" | "CALENDAR" | "MEMBERSHIP" | "FORM" | "MENU" | "MARKDOWN" | "ETTEXT"; data: Record<string, unknown> }
   | { kind: "carousel"; cards: { id: string; blocks: SafeReaderBlock[] }[] }
@@ -104,23 +101,28 @@ function compileBlocks(body: string, depth = 0): SafeReaderBlock[] | null {
       case "TOC":
         output.push({kind:"toc"});
         break;
-      case "NOTICE": {
-        const data = parseNoticePanel(panel.raw, panel);
-        const nested = compileBlocks(data.body, depth + 1);
-        if (!nested) return null;
-        output.push({ kind: "notice", title: data.title, body: nested });
-        break;
-      }
-      case "ACCORDION": {
-        const data = parseAccordionPanel(panel.raw, panel);
-        const nested = compileBlocks(data.body, depth + 1);
-        if (!nested) return null;
-        output.push({ kind: "accordion", title: data.title, body: nested });
-        break;
-      }
-      case "LIST": {
-        const data = parseListPanel(panel.raw);
-        output.push({ kind: "list", title: data.title, items: data.items });
+      case "NOTICE": case "LIST": case "ACCORDION": case "LINKS": {
+        // Use the same established rich UI parser and display projection.
+        // Never pass the source header or editor metadata to the client.
+        const raw = stripPanelVisualStyleFromRaw(panel.raw).trimStart();
+        const parsed = parseSsotBlocks(raw);
+        const blocks: LegacyUiDisplayBlock[] = [];
+        for (const item of parsed) {
+          // The legacy parser emits a literal [LINKS] marker for invalid
+          // link lists. Keep their labels, not that source syntax.
+          if (item.kind === "text" && panel.tag === "LINKS" && /^\[LINKS\]/i.test(item.text)) {
+            const fallback = parseLinksPanel(raw, panel);
+            blocks.push({kind:"links", variant:"primary", items:fallback.items.map(i=>({label:i.label,url:safeUrl(i.url)}))});
+            continue;
+          }
+          const visible = projectLegacyUiBlock(item);
+          if (!visible) continue;
+          if (visible.kind === "links") {
+            visible.items = visible.items.map(i=>({label:i.label,url:safeUrl(i.url)}));
+          }
+          blocks.push(visible);
+        }
+        output.push({kind:"legacyUi",tag:panel.tag,blocks,...frame});
         break;
       }
       case "TABLE": {
@@ -143,11 +145,6 @@ function compileBlocks(body: string, depth = 0): SafeReaderBlock[] | null {
         // They must not make the entire work unreadable.
         const src = safeUrl(data.url);
         output.push({ kind: "image", src, caption: data.caption, link: safeUrl(data.linkUrl), imageWidth: data.imageWidth, ...frame });
-        break;
-      }
-      case "LINKS": {
-        const data = parseLinksPanel(panel.raw, panel);
-        output.push({ kind: "links", items: data.items.map(i => ({ label: i.label, url: safeUrl(i.url) })) });
         break;
       }
       case "BUTTON": {
