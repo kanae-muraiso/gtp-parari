@@ -30,6 +30,7 @@ const applicationId=id(1),calendarId=id(2),formId=id(3),recruitmentId=id(4),occu
 const app={id:applicationId,title:"Fixture Event",description:"Test application",application_type:"EVENT",status:"open",definition:{mode:"builder",fields:[],actionLabel:"TEST APPLY"},acceptance_mode:"instant",payment_method:"none",payment_amount:null,payment_currency:"JPY",form_id:null,remaining_slots:3,cancellation_mode:"anytime",version:1};
 const fixtures={
  "/api/application/public":{key:"applicationId",id:applicationId,data:{ok:true,application:app}},
+ "/api/application/guest-meta":{key:"applicationId",id:applicationId,data:{ok:true,meta:{origin:"manual",calendar_item_id:null,status:"open"}}},
  "/api/application/my-entry":{key:"applicationId",id:applicationId,data:{ok:true,entry:null}},
  "/api/calendar/panel":{key:"calendarItemId",id:calendarId,data:{ok:true,item:{id:calendarId,title:"Fixture Calendar",summary:"Test calendar",duration_minutes:60,location:"Test room",fee_amount:0,fee_currency:"JPY"},occurrences:[{id:occurrenceId,calendar_item_id:calendarId,starts_at:"2099-01-01T10:00:00Z",ends_at:"2099-01-01T11:00:00Z",timezone:"Asia/Tokyo",title:"Session",location:"Test room",status:"scheduled"}]}},
  "/api/form/public":{key:"formId",id:formId,data:{ok:true,form:{id:formId,name:"Fixture Form",description:"Test form",version:1,definition:{fields:[{id:"answer",type:"text",label:"Answer",required:true}]}}}},
@@ -42,6 +43,7 @@ global.fetch=async(input,options={})=>{
  if(method==="GET"){const f=fixtures[url.pathname];assert.ok(f,"Unexpected GET "+url.pathname);assert.equal(url.searchParams.get(f.key),f.id);return Response.json(f.data);}
  if(url.pathname==="/api/form/submit"){assert.equal(body.formId,formId);assert.equal(body.answers.answer,"Fixture answer");return failForm?Response.json({ok:false,message:"Fixture rejected"},{status:400}):Response.json({ok:true,submission:{id:id(8)}});}
  if(url.pathname==="/api/membership/join"){assert.equal(body.recruitmentId,recruitmentId);assert.equal(body.fullName,"Fixture Reader");assert.equal(body.action,"prepare");assert.equal(body.email,"reader@example.invalid");return Response.json({ok:true,requestId:id(9)});}
+ if(url.pathname==="/api/application/guest-submit"){assert.equal(body.applicationId,applicationId);assert.equal(body.applicantName,"Guest Reader");assert.equal(body.applicantEmail,"guest@example.invalid");return Response.json({ok:true,verification_required:true,email_delivery:"sent"});}
  if(url.pathname==="/api/application/submit"){assert.equal(body.applicationId,applicationId);assert.equal(body.formSubmissionId,null);return Response.json({ok:true,entry:{id:id(10),status:"confirmed",qualification_status:"not_required",payment_status:"not_required",application_snapshot:{}}});}
  throw Error("Unexpected request "+method+" "+url.pathname);
 };
@@ -59,13 +61,13 @@ async function fill(input,value){assert.ok(input);await React.act(async()=>{Obje
  await mount();
  for(const title of ["Fixture Event","Fixture Calendar","Fixture Form","Fixture Club","End marker"])assert.ok(document.body.textContent.includes(title),title);
  const link=document.querySelector('a[href="/calendar/'+occurrenceId+'"]');assert.ok(link);assert.equal(link.textContent.trim(),"詳細");
- await click("TEST APPLY");assert.equal(nav.length,1);assert.equal(new URL(nav[0],"https://reader.test").searchParams.get("returnTo"),"/p/fixture#application-"+applicationId+"-apply");
+ const guest=document.getElementById("application-"+applicationId);assert.ok(guest);await fill(guest.querySelector('input[type="text"]'),"Guest Reader");await fill(guest.querySelector('input[type="email"]'),"guest@example.invalid");await click("TEST APPLY",guest);assert.equal(requests.filter(r=>r.path==="/api/application/guest-submit").length,1);assert.ok(document.body.textContent.includes("guest@example.invalid"));
  const form=[...document.querySelectorAll("form")].find(f=>f.textContent.includes("Answer"));
  await fill(form.querySelector("input"),"Fixture answer");await click("送信する",form);assert.ok(document.body.textContent.includes("Fixture rejected"));assert.ok(form.isConnected);
  failForm=false;await click("送信する",form);assert.ok(document.body.textContent.includes("送信しました"));
  const club=[...document.querySelectorAll("form")].find(f=>f.textContent.includes("メールアドレス"));await fill(club.querySelector('input[type="text"]'),"Fixture Reader");await fill(club.querySelector('input[type="email"]'),"reader@example.invalid");await click("Fixture Clubに会員登録する",club);
  assert.equal(otp.length,1);assert.equal(otp[0].email,"reader@example.invalid");assert.ok(decodeURIComponent(otp[0].options.emailRedirectTo).includes("/membership/join/complete?requestId="+id(9)));assert.ok(document.body.textContent.includes("メールをご確認ください"));
- console.log("PASS: compiled APPLICATION login return, CALENDAR detail href, FORM rejection/retry/success, MEMBERSHIP prepare and mocked OTP");
+ console.log("PASS: compiled APPLICATION guest verification, CALENDAR detail href, FORM rejection/retry/success, MEMBERSHIP prepare and mocked OTP");
  session={access_token:"fixture-only",user:{id:id(11),email:"reader@example.invalid"}};await mount();
  await click("TEST APPLY");assert.ok(document.body.textContent.includes("申込手続き"));await click("TEST APPLY");
  assert.equal(requests.filter(r=>r.path==="/api/application/submit").length,1);
