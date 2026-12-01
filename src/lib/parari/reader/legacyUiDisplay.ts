@@ -16,7 +16,7 @@ function parseRichListItems(body: string): string[] {
   const normalized = String(body ?? "").replace(/\r\n/g, "\n");
   const lines = normalized.split("\n");
 
-  if (!lines.some((line) => /^\s*\[ITEM\]\s*$/i.test(line))) {
+  if (!lines.some((line) => /^\s*[\[{]ITEM[\]}]\s*/i.test(line))) {
     return lines.map((line) => line.trim()).filter(Boolean);
   }
 
@@ -30,8 +30,10 @@ function parseRichListItems(body: string): string[] {
   };
 
   for (const line of lines) {
-    if (/^\s*\[ITEM\]\s*$/i.test(line)) {
+    const marker = line.match(/^\s*[\[{]ITEM[\]}]\s*(.*)$/i);
+    if (marker) {
       flush();
+      if (marker[1]) current.push(marker[1]);
       continue;
     }
 
