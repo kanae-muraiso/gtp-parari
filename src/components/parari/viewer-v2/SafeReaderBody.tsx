@@ -8,6 +8,7 @@ import React from "react";
 import { ViewerTextBlock } from "./ViewerTextBlock";
 import { PanelFrame } from "@/components/parari/panels/shared/PanelFrame";
 import { PageInfoDisplayView } from "@/components/parari/panels/pageinfo/PageInfoPanelRenderer";
+import { LegacyUiDisplay } from "@/components/parari/reader/SsotBlockRenderer";
 // 2026-12-01 JST — Restore original display components with projected fields only.
 import { ImagePanelRenderer } from "@/components/parari/panels/image/ImagePanelRenderer";
 import { ButtonPanelRenderer } from "@/components/parari/panels/button/ButtonPanelRenderer";
@@ -47,7 +48,7 @@ export function SafeReaderBody({
       }
     }
   }
-  return <div className={blocks.every(block => ["pageInfo", "text", "image", "button", "table"].includes(block.kind)) ? undefined : "space-y-5"}>{blocks.map((block, index) => {
+  return <div className={blocks.every(block => ["pageInfo", "text", "image", "button", "table", "legacyUi"].includes(block.kind)) ? undefined : "space-y-5"}>{blocks.map((block, index) => {
     switch (block.kind) {
       case "text":
         return <PanelFrame key={index} style={block.style} defaultWidth="text">
@@ -59,21 +60,10 @@ export function SafeReaderBody({
         return <PanelFrame key={index} style={block.style} gap={block.gap} defaultWidth="panel">
           <PageInfoDisplayView data={block.data} />
         </PanelFrame>;
-      case "notice":
-        return <aside key={index} className="rounded-xl border-l-4 border-blue-400 bg-blue-50 px-4 py-3">
-          {block.title && <strong className="block mb-2">{block.title}</strong>}
-          <SafeReaderBody blocks={block.body} className={className} dictionaryMode={dictionaryMode} rubyMode={rubyMode}/>
-        </aside>;
-      case "accordion":
-        return <details key={index} className="rounded-xl border border-neutral-200 px-4 py-3">
-          <summary className="cursor-pointer font-semibold">{block.title || "続きを読む"}</summary>
-          <div className="mt-3"><SafeReaderBody blocks={block.body} className={className} dictionaryMode={dictionaryMode} rubyMode={rubyMode}/></div>
-        </details>;
-      case "list":
-        return <section key={index} className="px-2">
-          {block.title && <h2 className="mb-2 font-bold">{block.title}</h2>}
-          <ul className="list-disc space-y-2 pl-6">{block.items.map((item, i) => <li key={i}>{item}</li>)}</ul>
-        </section>;
+      case "legacyUi":
+        return <PanelFrame key={index} style={block.style} gap={block.gap} defaultWidth={block.tag === "NOTICE" ? "text" : "panel"}>
+          <LegacyUiDisplay blocks={block.blocks} />
+        </PanelFrame>;
       case "table":
         return <PanelFrame key={index} style={block.style} gap={block.gap} defaultWidth="panel">
           <TablePanelRenderer block={{id:"reader-table-"+index,kind:"panel",tag:"TABLE",raw:"",start:0,end:0,implemented:true}}
@@ -93,10 +83,6 @@ export function SafeReaderBody({
           <ImagePanelRenderer block={{id:"reader-image-"+index,kind:"panel",tag:"IMAGE",raw:"",start:0,end:0,implemented:true}}
             data={{url:block.src,caption:block.caption,linkUrl:block.link,imageWidth:block.imageWidth,panelGap:block.gap,extraLines:[],raw:""}} />
         </PanelFrame>;
-      case "links":
-        return <nav key={index} className="flex flex-col gap-2">{block.items.map((item, i) =>
-          item.url ? <a key={i} href={item.url} className="text-blue-700 underline">{item.label || item.url}</a>
-          : <span key={i}>{item.label}</span>)}</nav>;
       case "button":
         return <PanelFrame key={index} style={block.style} gap={block.gap} defaultWidth="panel">
           <ButtonPanelRenderer block={{id:"reader-button-"+index,kind:"panel",tag:"BUTTON",raw:"",start:0,end:0,implemented:true}}
