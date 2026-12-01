@@ -53,7 +53,9 @@ function flowNotification(step: FlowStep, draft: FlowDraft) {
  return null;
 }
 
-export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membership,onMembershipChange,onOpenLegacy,onOpenDesign,overviewHeader,preview,initialDraftsJson,onSaveDrafts,membershipConfigured}:{schoolId:string;targets:FlowTarget[];membership:boolean;membershipConfigured:boolean;onMembershipChange:(enabled:boolean)=>Promise<void>;onOpenLegacy:(target:FlowTarget,step:FlowStep)=>void;onOpenDesign:(target:FlowTarget)=>void;overviewHeader?:ReactNode;preview:boolean;initialDraftsJson:string;onSaveDrafts:(drafts:Record<string,FlowDraft>)=>Promise<void>}){
+type Publication = { id: string; title: string; path?: string; status: string };
+
+export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membership,onMembershipChange,onOpenLegacy,onOpenDesign,getPublication,overviewHeader,preview,initialDraftsJson,onSaveDrafts,membershipConfigured}:{schoolId:string;targets:FlowTarget[];membership:boolean;membershipConfigured:boolean;onMembershipChange:(enabled:boolean)=>Promise<void>;onOpenLegacy:(target:FlowTarget,step:FlowStep)=>void;onOpenDesign:(target:FlowTarget)=>void;getPublication:(target:FlowTarget)=>Publication[];overviewHeader?:ReactNode;preview:boolean;initialDraftsJson:string;onSaveDrafts:(drafts:Record<string,FlowDraft>)=>Promise<void>}){
  const [drafts,setDrafts]=useState<Record<string,FlowDraft>>({});
  const [selection,setSelection]=useState<{id:string;step?:FlowStep}|null>(null);
  const [checklist,setChecklist]=useState<string|null>(null);
@@ -174,6 +176,43 @@ export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membersh
   {!visibleTargets.length&&<p className="text-base">設計でサービスを作ると、ここに募集の導線が表示されます。</p>}
   </div>}
   {(configuring||target)&&<div className="flex items-center gap-3"><button type="button" className={btn} onClick={()=>{setSelection(null);setChecklist(null);setMessage("");}}>‹ 導線一覧に戻る</button><h2 className="flex-1 text-xl font-bold">{(configuring??target)?.title}</h2></div>}
+  {(target??configuring)&&(()=>{
+   const service=(target??configuring)!;
+   const pages=getPublication(service);
+   return <section className="grid gap-3 rounded-xl border border-sky-200 bg-sky-50 p-4">
+    <h3 className="text-lg font-bold">生徒・保護者に送る募集ページのURL</h3>
+    {!pages.length&&<p className="text-sm">未公開</p>}
+    {pages.map(page=><div key={page.id} className="grid gap-2">
+     <p className="font-medium">{page.title} · {page.status}</p>
+     {page.path&&<div className="flex flex-wrap items-center gap-2">
+      <a className="break-all underline" href={page.path} target="_blank" rel="noreferrer">{typeof window==="undefined"?page.path:window.location.origin+page.path}</a>
+      <button type="button" className={btn} onClick={async()=>{
+       try{await navigator.clipboard.writeText(new URL(page.path!,window.location.origin).href);setMessage("募集ページのURLをコピーしました。");}
+       catch{setMessage("募集ページを開いてアドレスバーからURLをコピーしてください。");}
+      }}>URLをコピー</button>
+     </div>}
+    </div>)}
+    <div className="flex flex-wrap gap-2">
+     {target&&<button type="button" className={btn} onClick={()=>setSelection({id:rowKey(service),step:"page"})}>募集ページの下書き・プレビュー</button>}
+     <button type="button" className={btn} onClick={()=>onOpenLegacy(service,"page")}>
+      {service.kind==="event"||service.kind==="workshop"?"PARARI PAGEの編集・公開設定":"受付・公開設定"}
+     </button>
+    </div>
+   </section>;
+  })()}
+  {target&&draft&&<details className="rounded-xl border bg-white p-4">
+   <summary className="cursor-pointer font-bold">生徒・保護者が見るページとメール</summary>
+   <ul className="mt-3 grid gap-2">
+    {flowOrder(target,draft,membership).flatMap(s=>{
+     const entries:{title:string;kind:string}[]=[];
+     if(["page","booking","application","testBooking","terms","class","payment"].includes(s))entries.push({title:stepLabel(s,target,draft),kind:"ページ"});
+     if(flowNotification(s,draft))entries.push({title:stepLabel(s,target,draft)+"の案内",kind:"メール"});
+     return entries.map(entry=><li key={s+":"+entry.kind}>
+      <button type="button" className={btn+" text-left"} onClick={()=>setSelection({id:rowKey(target),step:s})}>{entry.kind} · {entry.title} を編集</button>
+     </li>);
+    })}
+   </ul>
+  </details>}
   {configuring&&<section className="grid gap-3 rounded-xl border border-neutral-200 bg-white p-4">
    <h3 className="text-lg font-bold">必要な工程を選ぶ</h3>
    <p className="text-sm text-neutral-600">チェックした工程を保存すると、フロー図が自動生成されます。</p>
