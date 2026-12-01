@@ -11,6 +11,7 @@ import { hasBookPageRefs } from "@/lib/parari/book/pageRefs";
 import { buildViewerDocument, type ViewerDocument } from "@/components/parari/viewer-v2/buildViewerDocument";
 import { parseBlocks } from "@/lib/parari/ssot-v2/parseBlocks";
 import { normalizeReaderTocTags } from "@/lib/parari/reader/readerToc";
+import { safeParariUrl } from "@/lib/parari/security/safeParariUrl";
 // 2026-12-01 JST — retain PAGE/TEXT display information without sending source.
 import { resolvePanelVisualStyle, stripPanelStyleAttrs, stripPanelVisualStyleFromRaw, type PanelVisualStyle } from "@/lib/parari/ssot-v2/panelStyle";
 import { resolvePanelGap } from "@/components/parari/panels/shared/panelGap";
@@ -57,14 +58,25 @@ export type CompiledReaderView = {
 
 // URL values are reader-facing attributes, never executable protocols.
 function safeUrl(value: string): string {
+  return safeParariUrl(value, "image") ?? "";
+}
+
+// Preserve the link types already supported by the original reader.
+// No executable protocols, control characters, backslashes or scheme-relative URLs.
+function safeReaderLink(value: string, kind: "link" | "button" | "imageLink" = "link"): string {
   const raw = String(value ?? "").trim();
-  if (raw.startsWith("/") && !raw.startsWith("//")) return raw;
-  try {
-    const url = new URL(raw);
-    return url.protocol === "https:" || url.protocol === "http:" ? url.toString() : "";
-  } catch {
-    return "";
+  if (!raw || /[\u0000-\u001f\u007f\\]/.test(raw) || raw.startsWith("//")) return "";
+  if (kind === "button") {
+    if (/^tel:\+?[0-9(). -]+(?:;ext=[0-9]+)?$/i.test(raw)) return raw;
+    if (raw.startsWith("#")) return "";
+    return safeParariUrl(raw, "link") ?? "";
   }
+  if (kind === "imageLink") {
+    const normalized = raw.replace(/^https\/\//i,"https://").replace(/^http\/\//i,"http://");
+    const url = /^[a-z0-9.-]+\.[a-z]{2,}([/:?#].*)?$/i.test(normalized) ? "https://" + normalized : normalized;
+    return safeParariUrl(url,"image") ?? "";
+  }
+  return safeParariUrl(raw,"link") ?? "";
 }
 
 function compileBlocks(body: string, depth = 0): SafeReaderBlock[] | null {
@@ -117,13 +129,13 @@ function compileBlocks(body: string, depth = 0): SafeReaderBlock[] | null {
           // link lists. Keep their labels, not that source syntax.
           if (item.kind === "text" && panel.tag === "LINKS" && /^\[LINKS\]/i.test(item.text)) {
             const fallback = parseLinksPanel(raw, contentPanel);
-            blocks.push({kind:"links", variant:"primary", items:fallback.items.map(i=>({label:i.label,url:safeUrl(i.url)}))});
+            blocks.push({kind:"links", variant:"primary", items:fallback.items.map(i=>({label:i.label,url:safeReaderLink(i.url)}))});
             continue;
           }
           const visible = projectLegacyUiBlock(item);
           if (!visible) continue;
           if (visible.kind === "links") {
-            visible.items = visible.items.map(i=>({label:i.label,url:safeUrl(i.url)}));
+            visible.items = visible.items.map(i=>({label:i.label,url:safeReaderLink(i.url)}));
           }
           blocks.push(visible);
         }
@@ -149,12 +161,12 @@ function compileBlocks(body: string, depth = 0): SafeReaderBlock[] | null {
         // Empty IMAGE panels are valid legacy authoring placeholders.
         // They must not make the entire work unreadable.
         const src = safeUrl(data.url);
-        output.push({ kind: "image", src, caption: data.caption, link: safeUrl(data.linkUrl), imageWidth: data.imageWidth, ...frame });
+        output.push({ kind: "image", src, caption: data.caption, link: safeReaderLink(data.linkUrl,"imageLink"), imageWidth: data.imageWidth, ...frame });
         break;
       }
       case "BUTTON": {
         const data = parseButtonPanel(contentRaw, contentPanel);
-        output.push({ kind: "button", label: data.label, url: safeUrl(data.url), variant: data.variant, align: data.align, ...frame });
+        output.push({ kind: "button", label: data.label, url: safeReaderLink(data.url,"button"), variant: data.variant, align: data.align, ...frame });
         break;
       }
       case "VIDEO": {
@@ -215,7 +227,7 @@ function compileBlocks(body: string, depth = 0): SafeReaderBlock[] | null {
         const data = parseMenuPanel(contentRaw, contentPanel);
         output.push({kind:"panel",tag:"MENU",...frame,data:{
           variant:data.variant,width:data.width,
-          items:data.items.map(item=>({label:item.label,url:safeUrl(item.url)||"#"})),
+          items:data.items.map(item=>({label:item.label,url:safeReaderLink(item.url)||"#"})),
         }});
         break;
       }
