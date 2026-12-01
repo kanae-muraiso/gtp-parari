@@ -75,7 +75,8 @@ export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membersh
  const intakeTargets=Object.keys(drafts).filter(key=>key.startsWith("membership:")&&(key!==sharedKey||membership||drafts[key].order?.length)).map((key):FlowTarget=>({
   kind:"membership",id:key.slice("membership:".length),title:drafts[key].config?.common?.title??shared.title,
  }));
- const visibleTargets=[...intakeTargets,...allTargets.filter(t=>t.kind!=="membership")];
+ const serviceTargets=targets.filter(t=>t.kind!=="membership");
+ const visibleTargets=[...intakeTargets,...serviceTargets];
  const completedIntakes=intakeTargets.filter(t=>{
   const order=drafts[rowKey(t)].order;
   return order?.length&&!flowOrderIssue(t,order,false,true);
@@ -111,6 +112,11 @@ export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membersh
  function openChecklist(t:FlowTarget){
   const d=drafts[rowKey(t)]??initialFlow(t);
   setChecklist(rowKey(t));const current=flowOrder(t,d,false);const required=requiredFlowSteps(t);setChecked(required.every(s=>current.includes(s))?current:availableFlowSteps(t,false).filter(s=>current.includes(s)||required.includes(s)));setSelection(null);setMessage("");
+ }
+ function openFlow(t:FlowTarget, step?:FlowStep){
+  const d=drafts[rowKey(t)];
+  if(!d?.order?.length){openChecklist(t);return;}
+  setChecklist(null);setSelection({id:rowKey(t),step});setMessage("");
  }
  async function persist(t:FlowTarget,d:FlowDraft){
   const next={...drafts,[rowKey(t)]:d};
@@ -162,7 +168,19 @@ export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membersh
  }
  const primary="min-h-11 rounded-lg bg-emerald-800 px-4 py-2 text-base font-semibold text-white disabled:opacity-50";
  return <section className="min-w-0 grid gap-4">
-  {!configuring&&!target&&<>{overviewHeader}<h2 className="text-xl font-bold">申込方法を設計する</h2>
+  {!configuring&&!target&&<><section className="grid gap-3 rounded-xl border border-sky-200 bg-sky-50 p-4" aria-labelledby="recruitment-map-heading">
+    <h2 id="recruitment-map-heading" className="text-xl font-bold">募集の構成図</h2>
+    <p className="text-sm text-neutral-700">まず募集ページを{serviceTargets.length+1}つ作り{serviceTargets.length>0?`、各サービスの申込フローを${serviceTargets.length}つ仕上げます。`:"ます。"}</p>
+    {overviewHeader}
+    {serviceTargets.length>0&&<ul className="ml-3 grid gap-2 border-l border-sky-300 pl-3">
+     {serviceTargets.map(service=><li key={rowKey(service)} className="relative flex flex-wrap items-center gap-2 rounded-lg border border-sky-200 bg-white p-2 before:absolute before:-left-3 before:top-5 before:w-3 before:border-t before:border-sky-300">
+      <span className="min-w-0 flex-1 break-words font-semibold">{service.title}の募集ページ</span>
+      <button type="button" className={btn} onClick={()=>onOpenLegacy(service,"page")}>募集ページを開く</button>
+      <button type="button" className={btn} disabled={!ready} onClick={()=>{setOverviewPanel("service");openFlow(service);}}>申込フローを開く</button>
+     </li>)}
+    </ul>}
+   </section>
+   <h2 className="text-xl font-bold">申込方法を設計する</h2>
    <div className="grid gap-2 rounded-xl border border-sky-200 bg-sky-50 p-4 text-sm">
     <p><strong>直接申込</strong>　募集案内からそのままサービスに申し込みます。</p>
     <p><strong>入会手続き後に申込</strong>　体験入学・説明会・テストなどを終えてから申し込みます。</p>
@@ -185,7 +203,7 @@ export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membersh
    const order=flowOrder(t,d,false);
    const configured=!!d.order?.length;
    return <div key={rowKey(t)} className="min-w-0 grid gap-2 border-b border-emerald-200 pb-4 last:border-0 last:pb-0">
-    <button type="button" className="min-h-11 text-left text-lg font-bold text-emerald-950" onClick={()=>{if(configured&&order.length){setSelection({id:rowKey(t),step:undefined});setMessage("");}else openChecklist(t);}}>{t.title}　›</button>
+    <button type="button" className="min-h-11 text-left text-lg font-bold text-emerald-950" onClick={()=>openFlow(t)}>{t.title}　›</button>
     <p className="text-sm text-neutral-600">{configured?`設定済み · ${order.length}工程`:"必要な工程を選んでください。"}</p>
 
     {configured&&flowOrderIssue(t,order,false,true)&&<p className="text-sm text-red-800">{flowOrderIssue(t,order,false,true)}</p>}
