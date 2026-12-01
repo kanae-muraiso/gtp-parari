@@ -5,6 +5,7 @@ import Link from "next/link";
 import { classRequest } from "@/lib/classRequests";
 import { classSchedule, compareClassWeeklySchedule, type ClassManagement, type SchoolClass } from "@/lib/classes";
 import { supabase } from "@/lib/supabaseClient";
+import ClassHomePageContent from "./ClassHomePageContent";
 import { starterClassHomeSsot } from "@/lib/classHomePage";
 import { classCalendarToday, classCalendarDays, generateClassDays, shiftCalendarMonth } from "@/lib/classCalendar";
 import { classEventDate, type ClassEvent, type ClassEventKind } from "@/lib/classEvents";
@@ -341,7 +342,7 @@ export default function ClassUnifiedWorkspace(){
         body:JSON.stringify({
           createRequestId:crypto.randomUUID(),
           stableSlug:"class-page-"+crypto.randomUUID().slice(0,12),
-          template:{kind:"page",initialTitle:title,ssot:starterClassHomeSsot(title,business,welcome)},
+          template:{kind:"page",initialTitle:title,ssot:starterClassHomeSsot(school.name,business,welcome,services.map(service=>service.title))},
         }),
       });
       const data=await response.json();
@@ -431,22 +432,6 @@ export default function ClassUnifiedWorkspace(){
     if(target.kind==="membership"){go("admission");setFlowFocus(step==="terms"?"agreement":step==="briefing"?"blueprint":"recruitment");return;}
     setRecruitService({kind:target.kind,id:target.id});setLegacyRecruit(true);
   }
-  async function saveMembershipChoice(enabled:boolean){
-    const next={...model,membership:enabled};
-    if(preview){
-      try{sessionStorage.setItem("class-model:"+business,JSON.stringify(next));}catch{}
-      setModel(next);
-      return;
-    }
-    if(!business||!details)throw new Error("事業設定を読み込めません。");
-    const wizard={...details.draft.wizard,businessModel:JSON.stringify(next),classCommonIntakeConfigured:true};
-    const saved=await classRequest<{revision:number}>("/onboarding?school="+business,{
-      action:"saveWizard",revision:details.draft.revision,wizard,
-    });
-    setDetails(current=>current?{...current,draft:{...current.draft,wizard,revision:saved.revision}}:current);
-    setModel(next);
-  }
-
   async function saveRecruitmentFlows(flows:Record<string,FlowDraft>){
     if(!business||!details)throw new Error("事業設定を読み込めません。");
     const encoded=JSON.stringify(flows);
@@ -457,7 +442,7 @@ export default function ClassUnifiedWorkspace(){
     });
     setDetails(current=>current?{...current,draft:{...current.draft,wizard,revision:saved.revision}}:current);
   }
-  const businessPageEntry=<button type="button" className="flex min-h-14 w-full items-center gap-3 rounded-xl border border-neutral-200 bg-white p-3 text-left" onClick={()=>go("homepage")}><span className="flex-1"><span className="block text-lg font-bold">事業の募集ページ</span><span className="block text-sm text-neutral-600">事業紹介・サービス一覧（任意）</span></span><span aria-hidden="true">›</span></button>;
+  const businessPageEntry=<button type="button" className="flex min-h-14 w-full items-center gap-3 rounded-xl border border-neutral-200 bg-white p-3 text-left" onClick={()=>go("homepage")}><span className="flex-1"><span className="block text-lg font-bold">事業の募集ページ</span><span className="block text-sm text-neutral-600">事業紹介とサービス一覧</span></span><span className="shrink-0 text-sm font-medium">募集ページを開く ›</span></button>;
   function go(next:Tab){
     initialTabLoaded.current=true;
     if(next==="improve")next="homepage";
@@ -887,7 +872,15 @@ export default function ClassUnifiedWorkspace(){
       </section>}
 
       {school&&tab==="services"&&<section className={panel+" grid gap-3"}>
-        {!legacyRecruit?<><ClassRecruitmentFlowWorkspace key={business} schoolId={business} targets={flowTargets} membership={model.membership} preview={preview} membershipConfigured={Boolean(details?.draft.wizard.classCommonIntakeConfigured)} initialDraftsJson={typeof details?.draft.wizard.classRecruitmentFlows==="string"?details.draft.wizard.classRecruitmentFlows:""} onSaveDrafts={saveRecruitmentFlows} onMembershipChange={saveMembershipChoice} onOpenLegacy={openLegacyFlow} onOpenDesign={openFlowDesign} overviewHeader={businessPageEntry}/>{designLoading&&<p>サービスを読み込んでいます…</p>}{designError&&<p role="alert">{designError}</p>}</>:<>
+        {!legacyRecruit?<><ClassRecruitmentFlowWorkspace key={business} schoolId={business} targets={flowTargets} membership={model.membership} preview={preview} initialDraftsJson={typeof details?.draft.wizard.classRecruitmentFlows==="string"?details.draft.wizard.classRecruitmentFlows:""} onSaveDrafts={saveRecruitmentFlows} onOpenLegacy={openLegacyFlow} onOpenDesign={openFlowDesign} getPublication={target=>{
+          if(target.kind==="course"){
+            const ids=new Set(slots.filter(slot=>slot.product_id===target.id).map(slot=>slot.id));
+            return (recruitment?.offers??[]).filter(offer=>offer.class_ids.length&&offer.class_ids.every(id=>ids.has(id)))
+              .map(offer=>({id:offer.id,title:offer.name,path:offer.enabled?"/class-intake/"+offer.id:undefined,status:offer.enabled?"公開中":"未公開"}));
+          }
+          const event=(target.kind==="event"?designEvents:target.kind==="workshop"?designWorkshops:[]).find(item=>item.id===target.id);
+          return event?[{id:event.id,title:event.title,path:event.status==="draft"?undefined:"/class-event/"+event.id,status:event.status==="draft"?"未公開":event.status==="open"?"公開中":"受付終了"}]:[];
+        }} overviewHeader={businessPageEntry}/>{designLoading&&<p>サービスを読み込んでいます…</p>}{designError&&<p role="alert">{designError}</p>}</>:<>
         {!recruitService&&businessPageEntry}
         <h2 className="text-xl font-bold">個別サービスの申込導線（設計）</h2>
         <p className="text-base text-neutral-600">サービスを選んで、そのサービスの募集・申込を設定します。事業への入会とは別の入口です。</p>
@@ -933,26 +926,28 @@ export default function ClassUnifiedWorkspace(){
       </section>}
 
       {school&&tab==="homepage"&&<section className={panel+" space-y-5"}>
-        <h2 className="text-xl font-bold">事業の募集ページ</h2>
-        <p className="text-base text-neutral-600">事業全体を紹介するページです。個別サービスの募集ページだけで運営する場合は作成不要です。</p>
-        {details?.draft.landing_page_id ? <div className="flex flex-wrap gap-2">
-          <Link className={primary} href={"/editor-v2/"+details.draft.landing_page_id}>紹介文や写真を編集</Link>
-          <Link className={button} href={"/class-business/"+business} target="_blank">公開ページを見る</Link>
-        </div>:<>
-          {details?.pages.length ? <div className="rounded-xl border bg-amber-50 p-3 text-sm">
-            <p>以前作成した教室紹介PAGEがあります。作り直さずに再利用できます。</p>
-            <button type="button" className={button+" mt-2"} onClick={()=>void linkExistingPage(details.pages[0].id)} disabled={busy}>以前のPAGEを使う</button>
-          </div>:null}
-          <label className="grid gap-1 text-sm">先生からのご挨拶（あとから変更可能）
-            <textarea className={field} rows={3} value={welcome} maxLength={2000} onChange={e=>setWelcome(e.target.value)}/></label>
-          <button type="button" className={primary} disabled={pageBusy||busy} onClick={()=>void createHomePage()}>この教室の紹介PAGEを作る</button>
-        </>}
-        {details&&<details className="rounded-xl border p-3"><summary className="min-h-11 cursor-pointer py-2 font-bold">募集内容を改善する（16項目）</summary><ClassSalesPanel key={business+":business-sales"} schoolId={business} answers={details.draft.sales_answers??[]} revision={details.draft.revision} onSaved={refresh} draftKey={preview?"class-page-sales:"+business+":business":undefined} pageTitle={school.name}/></details>}
+        <button type="button" className={button} onClick={()=>go("services")}>‹ 募集の構成図に戻る</button>
+        <h2 className="text-xl font-bold">事業全体の募集ページ</h2>
+        <p className="break-all text-sm text-neutral-700">公開先URL　{typeof window==="undefined"?"/class-business/"+business:window.location.origin+"/class-business/"+business}</p>
+        <ClassBusinessFrontPanel key={business+":front"} schoolId={business} name={school.name} simple
+          products={products} onOpenRecruitment={()=>go("services")} onOpenSchedule={()=>go("classes")} onSaved={refresh}/>
         <details className="rounded-xl border p-3">
-          <summary className="min-h-11 cursor-pointer py-2 font-bold">募集ページの掲載・公開設定</summary>
-          <div className="mt-3"><ClassBusinessFrontPanel key={business+":front"} schoolId={business} name={school.name}
-            products={products} onOpenRecruitment={()=>go("services")} onOpenSchedule={()=>go("classes")} onSaved={refresh}/></div>
+          <summary className="min-h-11 cursor-pointer py-2 font-bold">写真やレイアウトを編集する</summary>
+          <div className="mt-3 grid gap-3">
+            {details?.draft.landing_page_id ?
+              <Link className={button+" w-fit"} href={"/editor-v2/"+details.draft.landing_page_id}>PAGE編集を開く</Link> :
+              details?.pages.length ?
+                <button type="button" className={button+" w-fit"} disabled={busy} onClick={()=>void linkExistingPage(details.pages[0].id)}>作成済みの紹介PAGEを読み込む</button> :
+                <>
+                  <ClassHomePageContent content={starterClassHomeSsot(school.name,business,welcome,services.map(service=>service.title))}/>
+                  <button type="button" className={button+" w-fit"} disabled={pageBusy||busy||!details||designLoading} onClick={()=>void createHomePage()}>
+                    {pageBusy?"作成中…":"編集用のPAGEを作る"}
+                  </button>
+                </>}
+          </div>
         </details>
+        {details&&<details className="rounded-xl border p-3"><summary className="min-h-11 cursor-pointer py-2 font-bold">募集内容を改善する（16項目）</summary><ClassSalesPanel key={business+":business-sales"} schoolId={business} answers={details.draft.sales_answers??[]} revision={details.draft.revision} onSaved={refresh} draftKey={preview?"class-page-sales:"+business+":business":undefined} pageTitle={school.name}/></details>}
+
         {kinds.includes("course")&&<details className="rounded-xl border p-3">
           <summary className="cursor-pointer font-bold">継続サービスの既存共通受付</summary>
           <div className="mt-3"><ClassRecruitmentPanel key={business+":publish"} view="settings" publicationOnly classes={slots}
