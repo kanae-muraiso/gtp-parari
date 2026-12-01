@@ -15,7 +15,8 @@ export type FrontSettings = { front: ClassBusinessFront; links: ClassBusinessFro
 type FrontAction = "saveFront" | "publishFront" | "unpublishFront";
 const button = "w-fit rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm disabled:opacity-50";
 
-export default function ClassBusinessFrontPanel({ schoolId, name, products, onOpenRecruitment, onOpenSchedule, guided = false, onSaved, onSaveError, publicationBlockers = [], availableLinks, simple = false }: {
+export default function ClassBusinessFrontPanel({ schoolId, name, products, onOpenRecruitment, onOpenSchedule, guided = false, onSaved, onSaveError, publicationBlockers = [], availableLinks, simple = false, draftServices = [] }: {
+  draftServices?: { id: string; title: string; open: () => void }[];
   simple?: boolean; guided?: boolean; onSaved?: () => void; onSaveError?: () => void; publicationBlockers?: string[]; availableLinks?: ClassBusinessFrontLink[];
   schoolId: string; name: string; products: { id: string; name: string }[]; onOpenRecruitment: () => void; onOpenSchedule: () => void;
 }) {
@@ -88,6 +89,14 @@ export default function ClassBusinessFrontPanel({ schoolId, name, products, onOp
     {simple&&<section aria-label="公開前のプレビュー" className="rounded-xl bg-neutral-50 p-4 sm:p-6">
       <ClassBusinessFrontView name={name} introduction={content.introduction} links={chosen}
         homePage={{ id: schoolId, title: name, content: starterClassHomeSsot(name, schoolId, content.introduction || name + "のサービスをご案内します。") }} />
+    </section>}
+    {simple&&draftServices.length>0&&<section className="grid gap-2 rounded-lg border border-sky-200 bg-sky-50 p-3">
+      <h4 className="font-semibold">準備中のサービス</h4>
+      <p className="text-sm text-neutral-700">下書きのまま募集を準備できます。事業の募集ページに掲載できるのは、各サービスの受付を公開してからです。</p>
+      <ul className="grid gap-2">{draftServices.map(service=><li key={service.id} className="flex flex-wrap items-center justify-between gap-2">
+        <span>{service.title} <span className="text-sm text-neutral-600">（下書き）</span></span>
+        <button type="button" className={button} disabled={busy} onClick={service.open}>募集を準備する</button>
+      </li>)}</ul>
     </section>}
     <fieldset className="grid min-w-0 gap-4" disabled={busy}>
       {simple&&<details>
