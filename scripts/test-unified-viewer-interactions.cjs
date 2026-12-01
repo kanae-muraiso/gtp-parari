@@ -1,5 +1,7 @@
 // 2026-10-07 20:35 JST
 // PART: Real React DOM interactions with synthetic geometry and dictionary responses
+// React.act is development-only; this isolated test process runs inside a production build.
+process.env.NODE_ENV = 'development';
 const assert = require('node:assert/strict');
 const req = require;
 require('./test-unified-viewer.cjs');
