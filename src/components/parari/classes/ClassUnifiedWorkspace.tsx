@@ -304,6 +304,7 @@ export default function ClassUnifiedWorkspace(){
       }
       setFirstActive(false);setFirstStep(0);setFirst(firstDraft());
       setSelected({kind:"class",id:classId});setEditorKey(k=>k+1);
+      setDesignDirty(false);
       setNotice("定期開催するクラスが完成しました。いつでも選択して変更できます。");
       refresh();
     }catch(cause){setError(cause instanceof Error?cause.message:"クラスを保存できませんでした。");}
@@ -364,7 +365,23 @@ export default function ClassUnifiedWorkspace(){
   const roster=management?.roster??[];
   const area=classAreaForTab(tab);
   const editingDesign=Boolean(editLessons||firstActive||newCourse||chooseCourse||newSlot||eventDesign||(selected&&selected.kind!=="business"));
-  function backDesign(){resetDesign();setSelected({kind:"business",id:business});window.scrollTo(0,0);}
+  const [designDirty,setDesignDirty]=useState(false);
+  const [pendingDesignExit,setPendingDesignExit]=useState<(()=>void)|null>(null);
+  const exitDialog=useRef<HTMLDialogElement>(null);
+  useEffect(()=>{
+    if(pendingDesignExit&&!exitDialog.current?.open)exitDialog.current?.showModal();
+  },[pendingDesignExit]);
+  useEffect(()=>{
+    if(!designDirty)return;
+    const warn=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue="";};
+    window.addEventListener("beforeunload",warn);
+    return ()=>window.removeEventListener("beforeunload",warn);
+  },[designDirty]);
+  function leaveDesign(action:()=>void) {
+    if(designDirty){setPendingDesignExit(()=>action);return;}
+    action();
+  }
+  function backDesign(){setDesignDirty(false);resetDesign();setSelected({kind:"business",id:business});window.scrollTo(0,0);}
   const referenceKind=editLessons==="menus"?"lesson":eventDesign?.kind??"course";
   const referenceTitle=categoryLabels.find(([kind])=>kind===referenceKind)?.[1]??"サービス";
   const referenceEvents=referenceKind==="workshop"?designWorkshops:designEvents;
@@ -449,16 +466,35 @@ export default function ClassUnifiedWorkspace(){
     finally{setBusy(false);}
   }
 
-  return <main className="min-h-screen bg-neutral-100 px-4 py-6 text-neutral-950 sm:px-6">
+  return <main onChangeCapture={event=>{
+    if(editingDesign&&tab==="classes"&&event.target instanceof HTMLElement&&event.target.closest("form"))setDesignDirty(true);
+  }} className="min-h-screen bg-neutral-100 px-4 py-6 text-neutral-950 sm:px-6">
+    <dialog ref={exitDialog} onClose={()=>setPendingDesignExit(null)}
+      className="m-auto w-[min(90vw,28rem)] rounded-xl p-5 backdrop:bg-black/30" aria-labelledby="unsaved-design-title">
+      <h2 id="unsaved-design-title" className="text-lg font-bold">保存していない変更があります</h2>
+      <p className="my-3 text-sm">このまま移動すると、保存していない入力は失われます。</p>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className={primary} autoFocus onClick={()=>exitDialog.current?.close()}>編集を続ける</button>
+        <button type="button" className={button} onClick={()=>{
+          const action=pendingDesignExit;
+          exitDialog.current?.close();
+          setDesignDirty(false);
+          action?.();
+        }}>保存せずに移動</button>
+      </div>
+    </dialog>
+
     <div className="mx-auto max-w-6xl space-y-5">
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <Link href="/my/studio" className="inline-flex min-h-11 items-center text-base font-medium text-neutral-700">← STUDIO</Link>
+        <Link href="/my/studio" onClick={event=>{
+          if(designDirty){event.preventDefault();leaveDesign(()=>window.location.assign("/my/studio"));}
+        }} className="inline-flex min-h-11 items-center text-base font-medium text-neutral-700">← STUDIO</Link>
         {business&&tab==="home"&&<button type="button" className={button} disabled={busy||pageBusy} onClick={()=>selectBusiness("")}>事業一覧へ</button>}
       </header>
       {process.env.NEXT_PUBLIC_VERCEL_ENV==="preview"&&<p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-base text-amber-900">開発プレビュー：実データと接続している場合があります。既存事業の保存・公開・入金操作は行わず、画面と導線を確認してください。</p>}
       {error&&<div className="grid gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-900">
         <p role="alert">{error}</p>
-        {business&&error.includes("追加クラス枠をご契約ください")&&<button type="button" className={button+" w-fit"} onClick={()=>{go("settings");setSettingsFocus("contract");}}>CLASSの利用契約を開く</button>}
+        {business&&error.includes("追加クラス枠をご契約ください")&&<button type="button" className={button+" w-fit"} onClick={()=>leaveDesign(()=>{go("settings");setSettingsFocus("contract");})}>CLASSの利用契約を開く</button>}
       </div>}
       {notice&&<p role="status" className="rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm text-sky-950">{notice}</p>}
       {!business?<section className={panel+" space-y-4"}>
@@ -489,7 +525,7 @@ export default function ClassUnifiedWorkspace(){
         </form>}
 
       </section>:<section className={panel+" flex min-h-16 items-center gap-3"}>
-        {tab!=="home"&&<button type="button" className={button} disabled={busy||pageBusy} onClick={()=>go("home")}>‹ 事業ホーム</button>}
+        {tab!=="home"&&<button type="button" className={button} disabled={busy||pageBusy} onClick={()=>leaveDesign(()=>go("home"))}>‹ 事業ホーム</button>}
         <h1 className="flex-1 break-words text-center text-xl font-bold">{school?.name??businesses.find(item=>item.id===business)?.name??"事業を確認中…"}</h1>
         <span aria-hidden="true" className="w-16"/>
       </section>}
@@ -497,14 +533,14 @@ export default function ClassUnifiedWorkspace(){
       {tab!=="home"&&school&&<>
         <nav aria-label="CLASS 共通ナビゲーション" className="grid grid-cols-4 gap-1 rounded-xl border border-neutral-200 bg-white p-1 sm:gap-2 sm:p-2">
           {([["classes","設計"],["homepage","募集"],["operation","運営"],["accounting","会計"]] as const).map(([id,label])=>
-            <button key={id} type="button" aria-current={area===label?"page":undefined} disabled={busy||pageBusy} onClick={()=>{if(area!==label||tab==="settings")go(id==="homepage"?"services":id);}}
+            <button key={id} type="button" aria-current={area===label?"page":undefined} disabled={busy||pageBusy} onClick={()=>{if(area!==label||tab==="settings")leaveDesign(()=>go(id==="homepage"?"services":id));}}
               className={"min-h-11 rounded-lg px-1 py-2 text-base font-semibold transition-colors disabled:opacity-50 "+(area===label?"bg-sky-800 text-white":"text-neutral-700 hover:bg-sky-50")}>{label}</button>)}
         </nav>
         {(tab==="classes"||tab==="settings")&&<nav aria-label="現在の場所" className="text-sm text-neutral-700">
           <ol className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <li>{tab==="classes"&&!designStage&&!editingDesign ? <span aria-current="page">設計</span> :
               <button type="button" className="min-h-9 text-sky-800 hover:underline" disabled={busy||pageBusy}
-                onClick={()=>navigateDesignPath(null)}>設計</button>}</li>
+                onClick={()=>leaveDesign(()=>navigateDesignPath(null))}>設計</button>}</li>
             {tab==="settings" ? <>
               <li aria-hidden="true">›</li>
               <li><button type="button" className="min-h-9 text-sky-800 hover:underline" disabled={busy||pageBusy}
@@ -514,7 +550,7 @@ export default function ClassUnifiedWorkspace(){
               <li aria-hidden="true">›</li>
               <li>{(designStage==="services"||editingDesign)&&breadcrumbServiceLabel ?
                 <button type="button" className="min-h-9 text-sky-800 hover:underline" disabled={busy||pageBusy}
-                  onClick={()=>navigateDesignPath("services")}>サービス設計</button> :
+                  onClick={()=>leaveDesign(()=>navigateDesignPath("services"))}>サービス設計</button> :
                 <span aria-current="page">{designStageLabel??"サービス設計"}</span>}</li>
               {(designStage==="services"||editingDesign)&&breadcrumbServiceLabel&&<>
                 <li aria-hidden="true">›</li><li aria-current="page">{breadcrumbServiceLabel}</li>
@@ -663,7 +699,7 @@ export default function ClassUnifiedWorkspace(){
         </>:<div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-xl font-bold">{designTitle}</h2>
           {referenceKind==="course"&&editLessons!=="staff"&&<button type="button" className={button}
-            disabled={busy||pageBusy} onClick={()=>navigateDesignPath("services","course")}>‹ 定期クラス一覧に戻る</button>}
+            disabled={busy||pageBusy} onClick={()=>leaveDesign(()=>navigateDesignPath("services","course"))}>‹ 定期クラス一覧に戻る</button>}
         </div>}
         {editingDesign&&editLessons!=="staff"&&<section className={panel+" grid gap-3"} aria-label={referenceTitle+"の概要"}>
           <h3 className="font-bold">{referenceTitle}の概要</h3>
@@ -709,9 +745,9 @@ export default function ClassUnifiedWorkspace(){
         {chooseCourse&&<section className={panel+" grid gap-2"}><h3 className="text-lg font-bold">どの{serviceLabels.course}に{serviceLabels.class}を追加しますか？</h3>{products.map(product=><button type="button" key={product.id} className={button+" text-left"} onClick={()=>addClassToCourse(product.id)}>{product.name} ›</button>)}</section>}
         {newCourse&&<section className="grid gap-3"><ClassProductPanel labels={serviceLabels} key={business+":new-course"} classes={slots} allowProductSelection={false} onSaved={id=>{backDesign();setNotice("コースを保存しました。構成図のコース名の横からクラスを追加できます。");refresh();}}/></section>}
         {preview&&eventDesign?.kind==="workshop"&&eventDesign.id&&flowTargets.find(t=>t.kind===eventDesign.kind&&t.id===eventDesign.id)&&<ClassServiceQualification key={eventDesign.id} schoolId={business} target={flowTargets.find(t=>t.kind===eventDesign.kind&&t.id===eventDesign.id)!} membership={model.membership}/>}
-        {eventDesign&&<ClassEventsPanel key={business+":"+eventDesign.kind+":"+(eventDesign.id??"new")} labels={serviceLabels} kind={eventDesign.kind} classes={slots} roster={roster} mode="design" facilities={facilities} staff={designStaff} initialCreate={!eventDesign.id} initialDate={eventDesign.date} renderDatePicker={(date,select,selectTime,duration,startTime)=><ClassDesignMonth hours={calendarHours} lessonDesign={details?.draft.wizard.personalLessonDesign} onSelectTime={selectTime} selectionKind={eventDesign.kind} duration={duration} startTime={startTime}
+        {eventDesign&&<ClassEventsPanel key={business+":"+eventDesign.kind+":"+(eventDesign.id??"new")} labels={serviceLabels} kind={eventDesign.kind} classes={slots} roster={roster} mode="design" requestLeave={leaveDesign} onDraftChange={()=>setDesignDirty(true)} onDesignSaved={()=>setDesignDirty(false)} facilities={facilities} staff={designStaff} initialCreate={!eventDesign.id} initialDate={eventDesign.date} renderDatePicker={(date,select,selectTime,duration,startTime)=><ClassDesignMonth hours={calendarHours} lessonDesign={details?.draft.wizard.personalLessonDesign} onSelectTime={selectTime ? (...args)=>{setDesignDirty(true);selectTime(...args);} : undefined} selectionKind={eventDesign.kind} duration={duration} startTime={startTime}
           classes={slots} events={[...designWorkshops,...designEvents].filter(event=>event.id!==eventDesign.id&&event.status!=="closed")}
-          selectedDate={date} onSelectDate={select}/>} initialEventId={eventDesign.id} onChanged={refresh}/>}
+          selectedDate={date} onSelectDate={value=>{setDesignDirty(true);select(value);}}/>} initialEventId={eventDesign.id} onChanged={refresh}/>}
       </>}
       {school&&area==="募集"&&tab!=="services"&&<button type="button" className={button} onClick={()=>go("services")}>‹ 募集に戻る</button>}
       {loading&&business&&<p role="status" className="text-sm">教室の情報を確認しています…</p>}
@@ -784,7 +820,7 @@ export default function ClassUnifiedWorkspace(){
             <p className="mt-2 text-xs text-neutral-600">保存すると、内部に初期コースも自動作成され、開催予定と料金が紐付きます。</p>
           </div>}
           <div className="flex flex-wrap gap-2 border-t pt-4">
-            <button type="button" className={button} onClick={()=>firstStep===0?backDesign():setFirstStep(x=>x-1)}>
+            <button type="button" className={button} onClick={()=>firstStep===0?leaveDesign(backDesign):setFirstStep(x=>x-1)}>
               ← {firstStep===0?"閉じる":"戻る"}</button>
             {firstStep<5?<button className={primary} type="button" onClick={()=>{
               if(firstStep===0&&!first.name.trim()){setError("クラス名を入力してください。");return;}
@@ -797,7 +833,7 @@ export default function ClassUnifiedWorkspace(){
           </div>
         </>:newSlot&&activeProduct&&newSlot.productId===activeProduct.id?<>
           <p className="text-sm text-neutral-600">曜日・時刻・場所を設定して保存します。費用・定員はこのコースの設定を引き継ぎます。</p>
-          <ClassSlotSettingsPanel facilities={facilities} staff={designStaff} renderTimetable={(select,duration,rowId)=>renderClassTimetable(select,duration,classWeeklyBlocks(slots.filter(slot=>slot.id!==rowId)),calendarHours)} key={newSlot.id} startId={newSlot.id} productId={newSlot.productId}
+          <ClassSlotSettingsPanel onDraftChange={()=>setDesignDirty(true)} facilities={facilities} staff={designStaff} renderTimetable={(select,duration,rowId)=>renderClassTimetable(select,duration,classWeeklyBlocks(slots.filter(slot=>slot.id!==rowId)),calendarHours)} key={newSlot.id} startId={newSlot.id} productId={newSlot.productId}
             additionalSlots={[]} slotDefaults={newClassDefaults}
             basicFee={activeProduct.design.walkInFee??activeProduct.design.monthlyFee}
             walkIn={activeProduct.design.walkInFee!=null} busy={busy}
@@ -811,14 +847,14 @@ export default function ClassUnifiedWorkspace(){
           <div className="flex justify-end"><button type="button" className={addButton} onClick={()=>addClassToCourse(activeProduct.id)}>＋ {serviceLabels.class}追加</button></div>
           {preview&&flowTargets.find(t=>t.kind==="course"&&t.id===activeProduct.id)&&<ClassServiceQualification key={activeProduct.id} schoolId={business} target={flowTargets.find(t=>t.kind==="course"&&t.id===activeProduct.id)!} membership={model.membership}/>}
           <ClassProductPanel labels={serviceLabels} key={selected.id+":"+editorKey} classes={slots} initialProduct={activeProduct.id}
-            allowProductSelection={false} onSaved={()=>{setNotice("コースを保存しました。");refresh();}}/>
+            allowProductSelection={false} onSaved={()=>{setDesignDirty(false);setNotice("コースを保存しました。");refresh();}}/>
 
         </>:selected?.kind==="class"&&activeSlot&&activeProduct?<>
           <p className="text-sm text-neutral-600">{classSchedule(activeSlot)} · {activeSlot.location||"オンライン"}</p>
-          <ClassSlotSettingsPanel facilities={facilities} staff={designStaff} renderTimetable={(select,duration,rowId)=>renderClassTimetable(select,duration,classWeeklyBlocks(slots.filter(slot=>slot.id!==rowId)),calendarHours)} key={activeSlot.id+":"+editorKey} item={activeSlot} additionalSlots={childSlots} startId={activeSlot.id}
+          <ClassSlotSettingsPanel onDraftChange={()=>setDesignDirty(true)} facilities={facilities} staff={designStaff} renderTimetable={(select,duration,rowId)=>renderClassTimetable(select,duration,classWeeklyBlocks(slots.filter(slot=>slot.id!==rowId)),calendarHours)} key={activeSlot.id+":"+editorKey} item={activeSlot} additionalSlots={childSlots} startId={activeSlot.id}
             productId={activeProduct.id} slotDefaults={activeProduct.design.slotDefaults}
             basicFee={activeProduct.design.monthlyFee} walkIn={activeProduct.design.walkInFee!=null} busy={busy}
-            save={async rows=>saveSlotRows(rows)}/>
+            save={async rows=>{const saved=await saveSlotRows(rows);if(saved)setDesignDirty(false);return saved;}}/>
           <details className="rounded-xl border p-3"><summary className="cursor-pointer font-semibold">開催日や休講を確認</summary>
             <div className="mt-3"><ClassCalendarPanel classes={[activeSlot,...childSlots]} selectedClass={activeSlot} onSaved={refresh}/></div></details>
         </>:selected?.kind==="class"&&!activeSlot?<>
@@ -979,7 +1015,8 @@ function readLessonDesign(raw: unknown): LessonDesign {
   return { menus: [], staff: [{ id: lessonOwnerId, name: "オーナー", email: "", menuIds: [], times: [], daysOff: [] }] };
 }
 
-function PersonalLessonDesign({ initial, occupied, save, step, facilities, hours, facilityHours, menuId }: {
+function PersonalLessonDesign({ initial, occupied, save, step, facilities, hours, facilityHours, menuId, onDraftChange }: {
+  onDraftChange?: ()=>void;
   menuId?: string;
   facilityHours: FacilityHours;
   hours: LessonHours;
@@ -1026,6 +1063,7 @@ function PersonalLessonDesign({ initial, occupied, save, step, facilities, hours
   const [saved, setSaved] = useState(false);
 
   function change(next: LessonDesign) {
+    onDraftChange?.();
     setDraft(next);
     setSaved(false);
     setError("");
