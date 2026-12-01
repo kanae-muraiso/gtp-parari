@@ -29,6 +29,7 @@ jobs:
           npm run test:reader-page-compat
           npm run test:unified-viewer
           npm run test:reader-interaction-compat
+          npm run test:reader-functional-panels
       - name: Reader authorization and source isolation
         run: |
           npm run test:share-access
