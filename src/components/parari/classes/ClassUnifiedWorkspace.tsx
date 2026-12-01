@@ -439,7 +439,7 @@ export default function ClassUnifiedWorkspace(){
     <div className="mx-auto max-w-6xl space-y-5">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <Link href="/my/studio" className="inline-flex min-h-11 items-center text-base font-medium text-neutral-700">← STUDIO</Link>
-        {tab!=="home"&&<button className={button} onClick={()=>go("home")}>← CLASS ホーム</button>}
+        {business&&tab==="home"&&<button type="button" className={button} disabled={busy||pageBusy} onClick={()=>selectBusiness("")}>事業一覧へ</button>}
       </header>
       {process.env.NEXT_PUBLIC_VERCEL_ENV==="preview"&&<p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-base text-amber-900">開発プレビュー：実データと接続している場合があります。既存事業の保存・公開・入金操作は行わず、画面と導線を確認してください。</p>}
       {error&&<div className="grid gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-900">
@@ -475,7 +475,7 @@ export default function ClassUnifiedWorkspace(){
         </form>}
 
       </section>:<section className={panel+" flex min-h-16 items-center gap-3"}>
-        <button type="button" className={button} disabled={busy||pageBusy} onClick={()=>selectBusiness("")}>‹ 戻る</button>
+        {tab!=="home"&&<button type="button" className={button} disabled={busy||pageBusy} onClick={()=>go("home")}>‹ 事業ホーム</button>}
         <h1 className="flex-1 break-words text-center text-xl font-bold">{school?.name??businesses.find(item=>item.id===business)?.name??"事業を確認中…"}</h1>
         <span aria-hidden="true" className="w-16"/>
       </section>}
