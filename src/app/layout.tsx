@@ -4,6 +4,7 @@
 
 import "./globals.css";
 import React from "react";
+import NumericInputScrollGuard from "@/components/parari/navigation/NumericInputScrollGuard";
 import type { Metadata } from "next";
 import CppTestBanner from "@/components/parari/cpp/CppTestBanner";
 import { ParticipationProvider } from "@/components/parari/navigation/ParticipationProvider";
@@ -57,7 +58,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="ja">
-      <body><ParticipationProvider><StudioRouteBoundary>{children}</StudioRouteBoundary><CppTestBanner /></ParticipationProvider></body>
+      <body><NumericInputScrollGuard /><ParticipationProvider><StudioRouteBoundary>{children}</StudioRouteBoundary><CppTestBanner /></ParticipationProvider></body>
     </html>
   );
 }
