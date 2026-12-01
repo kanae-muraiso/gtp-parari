@@ -1,0 +1,110 @@
+// Reader regression gate: all registered panel kinds and every currently accepted
+// common pstyle value (including legacy aliases). Synthetic fixtures only.
+const assert=require("node:assert/strict");
+const Module=require("node:module");
+require("./test-unified-viewer.cjs");
+const oldLoad=Module._load;
+Module._load=function(name,...args){if(name==="server-only")return {};return oldLoad.call(this,name,...args);};
+const {compileReaderView}=require("../src/lib/parari/reader/compileReaderView.ts");
+const {getRegisteredPanelTags}=require("../src/components/parari/panels/registry.ts");
+const {buildViewerDocument}=require("../src/components/parari/viewer-v2/buildViewerDocument.ts");
+const {DEFAULT_PANEL_VISUAL_STYLE}=require("../src/lib/parari/ssot-v2/panelStyle.ts");
+const uuid="12345678-1234-1234-1234-123456789abc";
+const fixtures={
+ PAGE:["[PAGE] Audit title","title: Audit title","subtitle: Subtitle","mainImage: https://example.com/cover.png","titleAlign: left",""],
+ T:["[T]","Visible text"],
+ NOTICE:["[NOTICE:warning] Notice","Notice body"],
+ LIST:["[LIST] List","[ITEM]","Item"],
+ ACCORDION:["[ACCORDION:success/warning] Accordion","Accordion body"],
+ BUTTON:["[BUTTON:red:right] Button | https://example.com/button"],
+ LINKS:["[LINKS:danger] Link | https://example.com/link"],
+ MENU:["[MENU:white:full] Menu | /home"],
+ TABLE:["[TABLE]","caption: Table","header: true","|H|","|Cell|","[/TABLE]"],
+ MARKDOWN:["[MARKDOWN]","# Heading","**Markdown body**","[/MARKDOWN]"],
+ QA:["[QA:select]","[Q] Question","[A]","*Correct","Wrong","[ANS] Correct"],
+ IMAGE:["[IMAGE] https://example.com/image.png","[CAPTION] Caption"],
+ VIDEO:["[VIDEO] https://example.com/video.mp4","[TITLE] Video"],
+ AUDIO:["[AUDIO] https://example.com/audio.mp3","[TITLE] Audio"],
+ YOUTUBE:["[YOUTUBE] https://www.youtube.com/watch?v=abcDEF12345","[TITLE] YouTube"],
+ INSTAGRAM:["[INSTAGRAM] https://www.instagram.com/p/Example123/","[TITLE] Instagram"],
+ FORM:['[FORM id="'+uuid+'"]'],
+ APPLICATION:["[APPLICATION id: "+uuid+"]"],
+ CALENDAR:["[CALENDAR id: "+uuid+"]"],
+ MEMBERSHIP:['[MEMBERSHIP id="'+uuid+'"]'],
+ ETTEXT:["[ETTEXT]","audio: https://example.com/audio.mp3","","---TEXT---","Hello world","---/TEXT---","","---SYNC---","[]","---/SYNC---"],
+ CAROUSEL:["[CAROUSEL]","[CARD]","[T]","Card body","[/CARD]","[/CAROUSEL]"],
+ TOC:["[TOC]","[T]","## Heading","","Body"]
+};
+const structural=["BOOK","WEB","CHAPTER"];
+assert.deepEqual([...getRegisteredPanelTags()].sort(),[...Object.keys(fixtures).filter(t=>t!=="T"&&t!=="TOC"),...structural].sort(),"new registry tag requires a reader regression fixture");
+const allowed={
+ width:["default","100","90","75","50"],border:["none","thin"],
+ borderColor:["gray","black","red","orange","yellow","green","blue","purple"],
+ backgroundColor:["none","gray","black","red","orange","yellow","green","blue","purple"],
+ radius:["none","s","m","l"],padding:["none","s","m","l"],gap:["default","zero","s","m","l"],
+ lineHeight:["1","1.25","1.5","1.75","2","default","tight","wide","extra"],
+ paragraphGap:["0","0.5","1","1.5","2","default","none","s","l"]
+};
+const aliases={lineHeight:{default:"2",tight:"1.5",wide:"2",extra:"2"},paragraphGap:{default:"1",none:"0",s:"0.5",l:"2"}};
+const kind={PAGE:"pageInfo",T:"text",NOTICE:"legacyUi",LIST:"legacyUi",ACCORDION:"legacyUi",LINKS:"legacyUi",BUTTON:"button",TABLE:"table",QA:"qa",IMAGE:"image",CAROUSEL:"carousel",TOC:"toc"};
+function reader(ssot,id="matrix",options={}){
+ const compiled=compileReaderView(ssot,id,options);
+ assert.ok(compiled,"compile failed: "+ssot.slice(0,150));
+ for(const sheet of [...compiled.document.book.sheets,...compiled.document.book.pageSheets,...compiled.document.book.chapterSheets])assert.equal(sheet.bodySsot,"");
+ if(compiled.document.web){
+  assert.equal(compiled.document.web.parsed.webInfo.raw,"");
+  for(const p of compiled.document.web.parsed.pages){assert.equal(p.raw,"");assert.equal(p.containerRaw,"");}
+  if(compiled.document.web.selectedPage){assert.equal(compiled.document.web.selectedPage.raw,"");assert.equal(compiled.document.web.selectedPage.containerRaw,"");}
+ }
+ return compiled;
+}
+function makeFixture(tag,attr){
+ const lines=[...fixtures[tag]];
+ if(attr)lines[0]=lines[0].replace("]"," "+attr+"]");
+ const ssot=[...(tag==="PAGE"?[]:["[PAGE]","title: Matrix",""]),...lines,"","[T]","END_MARKER_VISIBLE"].join("\n");
+ const blocks=reader(ssot).blocksBySheetId["reader-page-1"];
+ const actual=blocks.find(b=>b.kind===(kind[tag]||"panel")&&(!b.tag||b.tag===tag));
+ assert.ok(actual,tag+" disappeared");
+ assert.notEqual(actual.kind,"unknown");
+ assert.ok(blocks.some(b=>b.kind==="text"&&b.text.includes("END_MARKER_VISIBLE")),tag+" swallowed subsequent text");
+ return actual;
+}
+let cases=0;
+for(const tag of Object.keys(fixtures)){
+ for(const [key,values] of Object.entries(allowed)){
+  for(const value of values){
+   const block=makeFixture(tag,"pstyle."+key+"="+value);
+   assert.deepEqual(block.style,{...DEFAULT_PANEL_VISUAL_STYLE,[key]:aliases[key]?.[value]??value},tag+" "+key+"="+value);
+   cases++;
+  }
+ }
+}
+console.log("PASS: "+Object.keys(fixtures).length+" body panel kinds x "+Object.values(allowed).flat().length+" common style values = "+cases+" projection cases; registry completeness");
+const book=["[BOOK]","title: Book","subtitle: Subtitle","author: Author","coverImage: https://example.com/cover.jpg","cover: true","titlePage: true","toc: true","physicalPagination: false","","[CHAPTER] Chapter","number: 1","title: Chapter","","[PAGE] First","title: First","subtitle: First subtitle","mainImage: https://example.com/page.jpg","showTitle: false","tocMode: section","","[T]","First body","","[PAGE] Second","tocMode: hidden","","[T]","Second body"].join("\n");
+const cb=reader(book,"book-matrix");
+const original=buildViewerDocument({content:book,workId:"book-matrix"});
+for(const k of ["sheets","pageSheets","chapterSheets"]){assert.deepEqual(cb.document.book[k],original.book[k].map(s=>({...s,bodySsot:""})));}
+assert.equal(cb.document.book.physicalPagination,false);
+assert.equal(cb.document.book.coverImage,"https://example.com/cover.jpg");
+assert.ok(cb.document.book.sheets.some(s=>s.kind==="cover"));
+assert.ok(cb.document.book.sheets.some(s=>s.kind==="chapter"));
+assert.ok(cb.document.book.sheets.some(s=>s.kind==="toc"));
+const web=["[WEB]","title: Web","homePageSlug: home","topBrandName: Brand","","[WEBPAGE]","title: Home","slug: home","pageType: top","isHome: true","","[T]","HOME_ONLY","","[BUTTON] About | page:about","[/WEBPAGE]","","[WEBPAGE]","title: About","slug: about","pageType: fixed","","[T]","ABOUT_ONLY","[/WEBPAGE]"].join("\n");
+const home=reader(web,"web-matrix",{publicBasePath:"/author/site"});
+const about=reader(web,"web-matrix",{publicBasePath:"/author/site",pageSlug:"about"});
+assert.equal(home.document.web.selectedPage.slug,"home");assert.equal(about.document.web.selectedPage.slug,"about");
+assert.match(JSON.stringify(home.blocksBySheetId),/HOME_ONLY/);assert.doesNotMatch(JSON.stringify(home),/ABOUT_ONLY/);
+assert.match(JSON.stringify(about.blocksBySheetId),/ABOUT_ONLY/);assert.doesNotMatch(JSON.stringify(about),/HOME_ONLY/);
+assert.equal(home.blocksBySheetId["reader-page-1"].find(b=>b.kind==="button").url,"/author/site/about");
+assert.equal(reader(web,"web-matrix",{pageSlug:"missing"}).document.web.selectedPage,null);
+const links=["[PAGE] Audit","","[BUTTON] Mail | mailto:reader@example.com","[BUTTON] Call | tel:+81-123-456-789","[BUTTON] Bad | javascript:alert(1)","[BUTTON] Bad path | /\\evil.example","[IMAGE] https://example.com/image.jpg","[LINK] example.com/path","","[LINKS] Anchor | #anchor","","[T]","End"].join("\n");
+const lb=reader(links).blocksBySheetId["reader-page-1"];
+assert.deepEqual(lb.filter(b=>b.kind==="button").map(b=>b.url),["mailto:reader@example.com","tel:+81-123-456-789","",""]);
+assert.equal(lb.find(b=>b.kind==="image").link,"https://example.com/path");
+assert.equal(lb.find(b=>b.kind==="legacyUi").blocks[0].items[0].url,"#anchor");
+const literal=["[PAGE] Audit","","[MARKDOWN]","[TOC]","[/MARKDOWN]","","[TOC pstyle.width=75]","","## Actual heading","","Body"].join("\n");
+const lc=reader(literal).blocksBySheetId["reader-page-1"];
+assert.equal(lc.find(b=>b.kind==="panel"&&b.tag==="MARKDOWN").data.source,"[TOC]");
+assert.equal(lc.find(b=>b.kind==="toc").style.width,"75");
+assert.ok(lc.some(b=>b.kind==="text"&&b.text.includes("Actual heading")));
+console.log("PASS: structural BOOK/WEB, selected body isolation, old link formats, unsafe URLs, literal/styled TOC");
