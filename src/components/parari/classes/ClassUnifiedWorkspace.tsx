@@ -431,22 +431,6 @@ export default function ClassUnifiedWorkspace(){
     if(target.kind==="membership"){go("admission");setFlowFocus(step==="terms"?"agreement":step==="briefing"?"blueprint":"recruitment");return;}
     setRecruitService({kind:target.kind,id:target.id});setLegacyRecruit(true);
   }
-  async function saveMembershipChoice(enabled:boolean){
-    const next={...model,membership:enabled};
-    if(preview){
-      try{sessionStorage.setItem("class-model:"+business,JSON.stringify(next));}catch{}
-      setModel(next);
-      return;
-    }
-    if(!business||!details)throw new Error("事業設定を読み込めません。");
-    const wizard={...details.draft.wizard,businessModel:JSON.stringify(next),classCommonIntakeConfigured:true};
-    const saved=await classRequest<{revision:number}>("/onboarding?school="+business,{
-      action:"saveWizard",revision:details.draft.revision,wizard,
-    });
-    setDetails(current=>current?{...current,draft:{...current.draft,wizard,revision:saved.revision}}:current);
-    setModel(next);
-  }
-
   async function saveRecruitmentFlows(flows:Record<string,FlowDraft>){
     if(!business||!details)throw new Error("事業設定を読み込めません。");
     const encoded=JSON.stringify(flows);
@@ -878,7 +862,7 @@ export default function ClassUnifiedWorkspace(){
       </section>}
 
       {school&&tab==="services"&&<section className={panel+" grid gap-3"}>
-        {!legacyRecruit?<><ClassRecruitmentFlowWorkspace key={business} schoolId={business} targets={flowTargets} membership={model.membership} preview={preview} membershipConfigured={Boolean(details?.draft.wizard.classCommonIntakeConfigured)} initialDraftsJson={typeof details?.draft.wizard.classRecruitmentFlows==="string"?details.draft.wizard.classRecruitmentFlows:""} onSaveDrafts={saveRecruitmentFlows} onMembershipChange={saveMembershipChoice} onOpenLegacy={openLegacyFlow} onOpenDesign={openFlowDesign} getPublication={target=>{
+        {!legacyRecruit?<><ClassRecruitmentFlowWorkspace key={business} schoolId={business} targets={flowTargets} membership={model.membership} preview={preview} initialDraftsJson={typeof details?.draft.wizard.classRecruitmentFlows==="string"?details.draft.wizard.classRecruitmentFlows:""} onSaveDrafts={saveRecruitmentFlows} onOpenLegacy={openLegacyFlow} onOpenDesign={openFlowDesign} getPublication={target=>{
           if(target.kind==="course"){
             const ids=new Set(slots.filter(slot=>slot.product_id===target.id).map(slot=>slot.id));
             return (recruitment?.offers??[]).filter(offer=>offer.class_ids.length&&offer.class_ids.every(id=>ids.has(id)))
