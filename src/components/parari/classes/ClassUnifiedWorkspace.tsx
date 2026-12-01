@@ -5,6 +5,7 @@ import Link from "next/link";
 import { classRequest } from "@/lib/classRequests";
 import { classSchedule, compareClassWeeklySchedule, type ClassManagement, type SchoolClass } from "@/lib/classes";
 import { supabase } from "@/lib/supabaseClient";
+import ClassHomePageContent from "./ClassHomePageContent";
 import { starterClassHomeSsot } from "@/lib/classHomePage";
 import { classCalendarToday, classCalendarDays, generateClassDays, shiftCalendarMonth } from "@/lib/classCalendar";
 import { classEventDate, type ClassEvent, type ClassEventKind } from "@/lib/classEvents";
@@ -341,7 +342,7 @@ export default function ClassUnifiedWorkspace(){
         body:JSON.stringify({
           createRequestId:crypto.randomUUID(),
           stableSlug:"class-page-"+crypto.randomUUID().slice(0,12),
-          template:{kind:"page",initialTitle:title,ssot:starterClassHomeSsot(title,business,welcome)},
+          template:{kind:"page",initialTitle:title,ssot:starterClassHomeSsot(school.name,business,welcome,services.map(service=>service.title))},
         }),
       });
       const data=await response.json();
@@ -441,7 +442,7 @@ export default function ClassUnifiedWorkspace(){
     });
     setDetails(current=>current?{...current,draft:{...current.draft,wizard,revision:saved.revision}}:current);
   }
-  const businessPageEntry=<button type="button" className="flex min-h-14 w-full items-center gap-3 rounded-xl border border-neutral-200 bg-white p-3 text-left" onClick={()=>go("homepage")}><span className="flex-1"><span className="block text-lg font-bold">事業の募集ページ</span><span className="block text-sm text-neutral-600">事業紹介・サービス一覧（任意）</span></span><span aria-hidden="true">›</span></button>;
+  const businessPageEntry=<button type="button" className="flex min-h-14 w-full items-center gap-3 rounded-xl border border-neutral-200 bg-white p-3 text-left" onClick={()=>go("homepage")}><span className="flex-1"><span className="block text-lg font-bold">事業の募集ページ</span><span className="block text-sm text-neutral-600">事業紹介とサービス一覧</span></span><span className="shrink-0 text-sm font-medium">募集ページを開く ›</span></button>;
   function go(next:Tab){
     initialTabLoaded.current=true;
     if(next==="improve")next="homepage";
@@ -916,8 +917,9 @@ export default function ClassUnifiedWorkspace(){
       </section>}
 
       {school&&tab==="homepage"&&<section className={panel+" space-y-5"}>
-        <h2 className="text-xl font-bold">事業の募集ページ</h2>
-        <p className="text-base text-neutral-600">事業全体を紹介するページです。個別サービスの募集ページだけで運営する場合は作成不要です。</p>
+        <button type="button" className={button} onClick={()=>go("services")}>‹ 募集の構成図に戻る</button>
+        <h2 className="text-xl font-bold">事業全体の募集ページ</h2>
+        <p className="break-all text-sm text-neutral-700">公開先URL　{typeof window==="undefined"?"/class-business/"+business:window.location.origin+"/class-business/"+business}</p>
         {details?.draft.landing_page_id ? <div className="flex flex-wrap gap-2">
           <Link className={primary} href={"/editor-v2/"+details.draft.landing_page_id}>紹介文や写真を編集</Link>
           <Link className={button} href={"/class-business/"+business} target="_blank">公開ページを見る</Link>
@@ -926,9 +928,15 @@ export default function ClassUnifiedWorkspace(){
             <p>以前作成した教室紹介PAGEがあります。作り直さずに再利用できます。</p>
             <button type="button" className={button+" mt-2"} onClick={()=>void linkExistingPage(details.pages[0].id)} disabled={busy}>以前のPAGEを使う</button>
           </div>:null}
-          <label className="grid gap-1 text-sm">先生からのご挨拶（あとから変更可能）
+          <section className="rounded-2xl border border-sky-100 bg-sky-50 p-4 sm:p-6" aria-label="募集ページの下書きプレビュー">
+            <h3 className="mb-4 text-sm font-semibold text-sky-900">自動生成した下書き</h3>
+            <article className="mx-auto max-w-2xl rounded-xl bg-white p-5 sm:p-8">
+              <ClassHomePageContent content={starterClassHomeSsot(school.name,business,welcome,services.map(service=>service.title))}/>
+            </article>
+          </section>
+          <label className="grid gap-1 text-sm">事業の紹介文（任意）
             <textarea className={field} rows={3} value={welcome} maxLength={2000} onChange={e=>setWelcome(e.target.value)}/></label>
-          <button type="button" className={primary} disabled={pageBusy||busy} onClick={()=>void createHomePage()}>この教室の紹介PAGEを作る</button>
+          <button type="button" className={primary} disabled={pageBusy||busy||!details||designLoading} onClick={()=>void createHomePage()}>{pageBusy?"作成中…":"この下書きをPAGEとして保存する"}</button>
         </>}
         {details&&<details className="rounded-xl border p-3"><summary className="min-h-11 cursor-pointer py-2 font-bold">募集内容を改善する（16項目）</summary><ClassSalesPanel key={business+":business-sales"} schoolId={business} answers={details.draft.sales_answers??[]} revision={details.draft.revision} onSaved={refresh} draftKey={preview?"class-page-sales:"+business+":business":undefined} pageTitle={school.name}/></details>}
         <details className="rounded-xl border p-3">
