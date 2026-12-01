@@ -527,11 +527,11 @@ export default function ClassUnifiedWorkspace(){
       </>}
       {school&&tab==="classes"&&<>
         {!editingDesign?<><section className="space-y-4 rounded-2xl border border-sky-100 bg-sky-50/70 p-4 sm:p-5" aria-label="事業の構成図">
-          <nav className="flex flex-wrap gap-2" aria-label="設計メニュー">
+          {!designStage&&<nav className="flex flex-wrap gap-2" aria-label="設計メニュー">
             {([["calendar","カレンダー"],["staff","1. スタッフ・施設の準備"],["services","2. サービス設計"],["settings","設定"]] as const).map(([id,label])=>
-              <button key={id} type="button" className={(designStage===id?primary:button)+(id==="settings"?" sm:ml-auto":"")}
-                aria-expanded={designStage===id} disabled={busy} onClick={()=>setDesignStage(designStage===id?null:id)}>{label}</button>)}
-          </nav>
+              <button key={id} type="button" className={button+(id==="settings"?" sm:ml-auto":"")}
+                disabled={busy} onClick={()=>setDesignStage(id)}>{label}</button>)}
+          </nav>}
           {designStage==="settings"&&<section className={panel+" grid gap-3"}>
             <h2 className="text-lg font-bold">事業設定</h2>
           <div className="grid grid-cols-2 gap-2">{settingEntries.map(([id,title])=><button key={id} type="button" className="flex min-h-12 items-center justify-between gap-1 rounded-lg border border-neutral-200 px-3 py-2 text-left text-base font-medium" onClick={()=>{go("settings");setSettingsFocus(id);}}><span>{title}</span><span aria-hidden="true">›</span></button>)}</div>
