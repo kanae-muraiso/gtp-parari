@@ -592,10 +592,18 @@ export default function ClassUnifiedWorkspace(){
           }}/>}
           {designStage==="services"&&<>
           <nav className="flex flex-wrap gap-2" aria-label="サービス設計の表示">
-            {([["overview","概要"],...categoryLabels] as const).map(([id,label])=>
+            {([["overview","概要"],...categoryLabels.filter(([id])=>!hiddenCategories.includes(id))] as const).map(([id,label])=>
               <button key={id} type="button" className={serviceView===id?primary:button}
                 aria-pressed={serviceView===id} onClick={()=>setServiceView(id)}>{label}</button>)}
           </nav>
+          {serviceView==="overview"&&
+
+          <fieldset className="flex flex-wrap gap-x-5 gap-y-2" disabled={busy||!details}>
+            <legend className="mb-2 text-sm font-semibold">提供するサービス</legend>
+            {categoryLabels.map(([kind,label])=><label key={kind} className="inline-flex items-center gap-2">
+              <input type="checkbox" checked={!hiddenCategories.includes(kind)} onChange={()=>void toggleCategory(kind)}/> {label}
+            </label>)}
+          </fieldset>}
           <section className="grid gap-2 rounded-lg border border-sky-100 bg-white p-4" aria-label="サービスの概要">
             <h2 className="font-bold">概要</h2>
             {categoryLabels.filter(([id])=>serviceView==="overview"||serviceView===id).map(([id,label])=>{
@@ -607,14 +615,6 @@ export default function ClassUnifiedWorkspace(){
               return <p key={id} className="text-sm"><strong>{label}</strong> · {hiddenCategories.includes(id)?"提供対象外 · ":""}{summary}</p>;
             })}
           </section>
-          {serviceView==="overview"&&
-
-          <fieldset className="flex flex-wrap gap-x-5 gap-y-2" disabled={busy||!details}>
-            <legend className="mb-2 text-sm font-semibold">提供するサービス</legend>
-            {categoryLabels.map(([kind,label])=><label key={kind} className="inline-flex items-center gap-2">
-              <input type="checkbox" checked={!hiddenCategories.includes(kind)} onChange={()=>void toggleCategory(kind)}/> {label}
-            </label>)}
-          </fieldset>}
           {serviceView==="lesson"&&(!hiddenCategories.includes("lesson")||lessonDesign.menus.length>0)&&<div className="grid gap-2 border-t border-sky-200 pt-3">
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-lg font-bold text-sky-950">個人レッスン</h3>
