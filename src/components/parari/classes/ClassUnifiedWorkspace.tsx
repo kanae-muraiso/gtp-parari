@@ -660,7 +660,11 @@ export default function ClassUnifiedWorkspace(){
           </>}
         </section>
         {designStage==="services"&&model.kinds.some(k=>k!=="course")&&!canDesignEvents&&!designLoading&&!designError&&<p className="text-base text-neutral-600">{serviceLabels.workshop}・{serviceLabels.event}の作成はCLASS Bで利用できます。</p>}
-        </>:<h2 className="text-xl font-bold">{designTitle}</h2>}
+        </>:<div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-xl font-bold">{designTitle}</h2>
+          {referenceKind==="course"&&editLessons!=="staff"&&<button type="button" className={button}
+            disabled={busy||pageBusy} onClick={()=>navigateDesignPath("services","course")}>‹ 定期クラス一覧に戻る</button>}
+        </div>}
         {editingDesign&&editLessons!=="staff"&&<section className={panel+" grid gap-3"} aria-label={referenceTitle+"の概要"}>
           <h3 className="font-bold">{referenceTitle}の概要</h3>
           {referenceKind==="lesson"?<>
