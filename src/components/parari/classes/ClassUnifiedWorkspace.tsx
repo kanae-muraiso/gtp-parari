@@ -920,30 +920,25 @@ export default function ClassUnifiedWorkspace(){
         <button type="button" className={button} onClick={()=>go("services")}>‹ 募集の構成図に戻る</button>
         <h2 className="text-xl font-bold">事業全体の募集ページ</h2>
         <p className="break-all text-sm text-neutral-700">公開先URL　{typeof window==="undefined"?"/class-business/"+business:window.location.origin+"/class-business/"+business}</p>
-        {details?.draft.landing_page_id ? <div className="flex flex-wrap gap-2">
-          <Link className={primary} href={"/editor-v2/"+details.draft.landing_page_id}>紹介文や写真を編集</Link>
-          <Link className={button} href={"/class-business/"+business} target="_blank">公開ページを見る</Link>
-        </div>:<>
-          {details?.pages.length ? <div className="rounded-xl border bg-amber-50 p-3 text-sm">
-            <p>以前作成した教室紹介PAGEがあります。作り直さずに再利用できます。</p>
-            <button type="button" className={button+" mt-2"} onClick={()=>void linkExistingPage(details.pages[0].id)} disabled={busy}>以前のPAGEを使う</button>
-          </div>:null}
-          <section className="rounded-2xl border border-sky-100 bg-sky-50 p-4 sm:p-6" aria-label="募集ページの下書きプレビュー">
-            <h3 className="mb-4 text-sm font-semibold text-sky-900">自動生成した下書き</h3>
-            <article className="mx-auto max-w-2xl rounded-xl bg-white p-5 sm:p-8">
-              <ClassHomePageContent content={starterClassHomeSsot(school.name,business,welcome,services.map(service=>service.title))}/>
-            </article>
-          </section>
-          <label className="grid gap-1 text-sm">事業の紹介文（任意）
-            <textarea className={field} rows={3} value={welcome} maxLength={2000} onChange={e=>setWelcome(e.target.value)}/></label>
-          <button type="button" className={primary} disabled={pageBusy||busy||!details||designLoading} onClick={()=>void createHomePage()}>{pageBusy?"作成中…":"この下書きをPAGEとして保存する"}</button>
-        </>}
-        {details&&<details className="rounded-xl border p-3"><summary className="min-h-11 cursor-pointer py-2 font-bold">募集内容を改善する（16項目）</summary><ClassSalesPanel key={business+":business-sales"} schoolId={business} answers={details.draft.sales_answers??[]} revision={details.draft.revision} onSaved={refresh} draftKey={preview?"class-page-sales:"+business+":business":undefined} pageTitle={school.name}/></details>}
+        <ClassBusinessFrontPanel key={business+":front"} schoolId={business} name={school.name} simple
+          products={products} onOpenRecruitment={()=>go("services")} onOpenSchedule={()=>go("classes")} onSaved={refresh}/>
         <details className="rounded-xl border p-3">
-          <summary className="min-h-11 cursor-pointer py-2 font-bold">募集ページの掲載・公開設定</summary>
-          <div className="mt-3"><ClassBusinessFrontPanel key={business+":front"} schoolId={business} name={school.name}
-            products={products} onOpenRecruitment={()=>go("services")} onOpenSchedule={()=>go("classes")} onSaved={refresh}/></div>
+          <summary className="min-h-11 cursor-pointer py-2 font-bold">写真やレイアウトを編集する</summary>
+          <div className="mt-3 grid gap-3">
+            {details?.draft.landing_page_id ?
+              <Link className={button+" w-fit"} href={"/editor-v2/"+details.draft.landing_page_id}>PAGE編集を開く</Link> :
+              details?.pages.length ?
+                <button type="button" className={button+" w-fit"} disabled={busy} onClick={()=>void linkExistingPage(details.pages[0].id)}>作成済みの紹介PAGEを読み込む</button> :
+                <>
+                  <ClassHomePageContent content={starterClassHomeSsot(school.name,business,welcome,services.map(service=>service.title))}/>
+                  <button type="button" className={button+" w-fit"} disabled={pageBusy||busy||!details||designLoading} onClick={()=>void createHomePage()}>
+                    {pageBusy?"作成中…":"編集用のPAGEを作る"}
+                  </button>
+                </>}
+          </div>
         </details>
+        {details&&<details className="rounded-xl border p-3"><summary className="min-h-11 cursor-pointer py-2 font-bold">募集内容を改善する（16項目）</summary><ClassSalesPanel key={business+":business-sales"} schoolId={business} answers={details.draft.sales_answers??[]} revision={details.draft.revision} onSaved={refresh} draftKey={preview?"class-page-sales:"+business+":business":undefined} pageTitle={school.name}/></details>}
+
         {kinds.includes("course")&&<details className="rounded-xl border p-3">
           <summary className="cursor-pointer font-bold">継続サービスの既存共通受付</summary>
           <div className="mt-3"><ClassRecruitmentPanel key={business+":publish"} view="settings" publicationOnly classes={slots}
