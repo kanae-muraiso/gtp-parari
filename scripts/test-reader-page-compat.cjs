@@ -60,3 +60,46 @@ assert.equal(legacy.blocksBySheetId["reader-page-1"][0].data.title, "旧タイ�
 const unsafe = compileReaderView("[PAGE]\ntitle: 安全\nmainImage: javascript:alert(1)\n\n[T]\n本文", "unsafe");
 assert.equal(unsafe.blocksBySheetId["reader-page-1"][0].data.mainImage, "");
 console.log("PASS: real PAGE/TEXT compiler, shared renderer, visual attributes and no raw SSOT");
+
+const basic = [
+  fixture(),
+  "",
+  "[IMAGE pstyle.width=75 pstyle.border=thin] https://example.com/extra.jpg",
+  "[IMAGE_WIDTH] 90", "[CAPTION] キャプション", "[LINK] https://example.com/target",
+  "[PANEL_GAP] zero", "",
+  "[BUTTON:red:right pstyle.width=50 pstyle.gap=zero] 開く | https://example.com/go",
+  "",
+  "[TABLE pstyle.width=100 pstyle.radius=m]",
+  "caption: 表の説明","header: true","|列A|列B|","|セルA|セルB|","[/TABLE]"
+].join("\n");
+const basicCompiled = compileReaderView(basic, "basic");
+assert.ok(basicCompiled);
+const basicBlocks = basicCompiled.blocksBySheetId["reader-page-1"];
+const imageBlock = basicBlocks.find(b=>b.kind==="image");
+assert.equal(imageBlock.src,"https://example.com/extra.jpg");
+assert.equal(imageBlock.imageWidth,"90");
+assert.equal(imageBlock.link,"https://example.com/target");
+assert.equal(imageBlock.gap,"zero");
+const buttonBlock = basicBlocks.find(b=>b.kind==="button");
+assert.equal(buttonBlock.variant,"red");
+assert.equal(buttonBlock.align,"right");
+assert.equal(buttonBlock.style.width,"50");
+const tableBlock = basicBlocks.find(b=>b.kind==="table");
+assert.deepEqual(tableBlock.rows,[["列A","列B"],["セルA","セルB"]]);
+assert.equal(tableBlock.style.radius,"m");
+assert.doesNotMatch(JSON.stringify(basicCompiled), /\[(PAGE|T|IMAGE|BUTTON|TABLE)|pstyle\.|NEVER_SEND_THIS_FIELD/);
+const beforeBasic = new JSDOM(renderToStaticMarkup(React.createElement(ParariViewer,{content:basic,workId:"basic"}))).window.document;
+const afterBasic = new JSDOM(renderToStaticMarkup(React.createElement(ParariViewer,{content:"",compiledReader:basicCompiled,workId:"basic"}))).window.document;
+for(const selector of ['figure:has(img[src="https://example.com/extra.jpg"])','div.my-4:has(a[href="https://example.com/go"])','[role="region"]:has(table)']){
+  const before=beforeBasic.querySelector(selector),after=afterBasic.querySelector(selector);
+  assert.ok(before && after,selector);
+  assert.equal(after.outerHTML,before.outerHTML,selector+" uses original Renderer");
+  assert.equal(after.parentElement.className,before.parentElement.className,selector+" frame classes");
+  assert.equal(after.parentElement.getAttribute("style"),before.parentElement.getAttribute("style"),selector+" frame CSS variables");
+}
+const unsafeBasic = compileReaderView("[PAGE] Test\n\n[IMAGE]\nurl: javascript:alert(1)\nlink: javascript:alert(2)\n\n[BUTTON] Go | javascript:alert(3)", "unsafe-basic");
+assert.ok(unsafeBasic);
+assert.equal(unsafeBasic.blocksBySheetId["reader-page-1"].find(b=>b.kind==="image").src,"");
+assert.equal(unsafeBasic.blocksBySheetId["reader-page-1"].find(b=>b.kind==="image").link,"");
+assert.equal(unsafeBasic.blocksBySheetId["reader-page-1"].find(b=>b.kind==="button").url,"");
+console.log("PASS: original IMAGE/BUTTON/TABLE components, projected layout fields and unsafe URL rejection");
