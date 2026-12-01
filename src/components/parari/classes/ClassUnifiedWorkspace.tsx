@@ -108,6 +108,7 @@ export default function ClassUnifiedWorkspace(){
   const [refreshKey,setRefreshKey]=useState(0);
   const [editorKey,setEditorKey]=useState(0);
 
+  const [serviceView,setServiceView]=useState<"overview"|"lesson"|"course"|"workshop"|"event">("overview");
   const categoryLabels = [["lesson","個人レッスン"],["course","定期クラス"],["workshop","短期講習会"],["event","イベント開催"]] as const;
   const hiddenCategories = String(details?.draft.wizard.hiddenDesignCategories ?? "").split(",");
   async function toggleCategory(kind: string) {
@@ -141,7 +142,7 @@ export default function ClassUnifiedWorkspace(){
   function selectBusiness(id:string){
     window.history.replaceState(null,"",id?"/my/class-onboarding?business="+encodeURIComponent(id):"/my/class-onboarding");
     setBusiness(id);setModel(legacyBusinessModel);setSettingsFocus(null);setRecruitService(null);setLegacyRecruit(false);setServiceLabels(defaultServiceLabels);setRoleLabels(defaultRoleLabels);setLabelsLoaded(false);setManagement(null);setDetails(null);setRecruitment(null);setProducts([]);setDesignEvents([]);setDesignWorkshops([]);setCanDesignEvents(false);setDesignError("");setLoading(Boolean(id));
-    setDesignStage(null);setCalendarStaff("");setCalendarFacility("");setEditLessons(null);setNewCourse(false);setChooseCourse(false);setEventDesign(null);setShowCreateBusiness(false);
+    setDesignStage(null);setServiceView("overview");setCalendarStaff("");setCalendarFacility("");setEditLessons(null);setNewCourse(false);setChooseCourse(false);setEventDesign(null);setShowCreateBusiness(false);
     setSelected(id?{kind:"business",id}:null);
     setFirstActive(false);setNewSlot(null);setTab("home");setError("");setNotice("");
   }
@@ -553,13 +554,31 @@ export default function ClassUnifiedWorkspace(){
             if(editLessons==="menus"){backDesign();setNotice("個人レッスンのメニューを保存しました。");}
           }}/>}
           {designStage==="services"&&<>
+          <nav className="flex flex-wrap gap-2" aria-label="サービス設計の表示">
+            {([["overview","概要"],...categoryLabels] as const).map(([id,label])=>
+              <button key={id} type="button" className={serviceView===id?primary:button}
+                aria-pressed={serviceView===id} onClick={()=>setServiceView(id)}>{label}</button>)}
+          </nav>
+          <section className="grid gap-2 rounded-lg border border-sky-100 bg-white p-4" aria-label="サービスの概要">
+            <h2 className="font-bold">概要</h2>
+            {categoryLabels.filter(([id])=>serviceView==="overview"||serviceView===id).map(([id,label])=>{
+              const items=id==="workshop"?designWorkshops:designEvents;
+              const summary=id==="lesson"?`メニュー ${lessonDesign.menus.length}件`:
+                id==="course"?`コース ${products.length}件・開催枠 ${slots.length}件`:
+                designLoading?"読み込み中":designError?"件数を取得できませんでした":
+                `下書き ${items.filter(item=>item.status==="draft").length}件・公開中 ${items.filter(item=>item.status==="open").length}件・受付終了 ${items.filter(item=>item.status==="closed").length}件`;
+              return <p key={id} className="text-sm"><strong>{label}</strong> · {hiddenCategories.includes(id)?"提供対象外 · ":""}{summary}</p>;
+            })}
+          </section>
+          {serviceView==="overview"&&
+
           <fieldset className="flex flex-wrap gap-x-5 gap-y-2" disabled={busy||!details}>
             <legend className="mb-2 text-sm font-semibold">提供するサービス</legend>
             {categoryLabels.map(([kind,label])=><label key={kind} className="inline-flex items-center gap-2">
               <input type="checkbox" checked={!hiddenCategories.includes(kind)} onChange={()=>void toggleCategory(kind)}/> {label}
             </label>)}
-          </fieldset>
-          {(!hiddenCategories.includes("lesson")||lessonDesign.menus.length>0)&&<div className="grid gap-2 border-t border-sky-200 pt-3">
+          </fieldset>}
+          {serviceView==="lesson"&&(!hiddenCategories.includes("lesson")||lessonDesign.menus.length>0)&&<div className="grid gap-2 border-t border-sky-200 pt-3">
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-lg font-bold text-sky-950">個人レッスン</h3>
               <button type="button" className={addButton} disabled={!details||lessonDesign.menus.length>=30}
@@ -578,7 +597,7 @@ export default function ClassUnifiedWorkspace(){
               </button>;
             })}
           </div>}
-          {(!hiddenCategories.includes("course")||products.length>0||slots.length>0)&&<div className="space-y-3 border-t border-sky-200 pt-3">
+          {serviceView==="course"&&(!hiddenCategories.includes("course")||products.length>0||slots.length>0)&&<div className="space-y-3 border-t border-sky-200 pt-3">
             <div className="flex items-center justify-between gap-2"><h3 className="text-lg font-bold text-sky-950">{serviceLabels.course==="コース"?"定期クラス":serviceLabels.course}</h3><button type="button" className={addButton} aria-label={serviceLabels.course+"を作る"} onClick={()=>{resetDesign();setNewCourse(true);}}>＋作る</button></div>
             {!products.length&&<p className="text-base text-neutral-600">{serviceLabels.course}はまだありません。</p>}
             {products.map(product=>{
@@ -593,7 +612,7 @@ export default function ClassUnifiedWorkspace(){
             })}
             {slots.filter(slot=>!slot.product_id).length>0&&<div className="grid gap-1"><p className="text-base text-amber-900">未分類の開催枠（既存データ）</p>{slots.filter(slot=>!slot.product_id).map(slot=><button key={slot.id} className={button+" text-left"} onClick={()=>pickDesign("class",slot.id)}>{slot.name}</button>)}</div>}
           </div>}
-          {([["workshop",serviceLabels.workshop,designWorkshops],["event",serviceLabels.event==="イベント"?"イベント開催":serviceLabels.event,designEvents]] as const).filter(([kind])=>!hiddenCategories.includes(kind)).map(([kind,title,items])=><div key={kind} className="space-y-2 border-t border-sky-200 pt-3">
+          {([["workshop",serviceLabels.workshop,designWorkshops],["event",serviceLabels.event==="イベント"?"イベント開催":serviceLabels.event,designEvents]] as const).filter(([kind,,items])=>serviceView===kind&&(!hiddenCategories.includes(kind)||items.length>0)).map(([kind,title,items])=><div key={kind} className="space-y-2 border-t border-sky-200 pt-3">
             <div className="flex items-center justify-between gap-2"><h3 className="text-lg font-bold text-sky-950">{title}</h3><button type="button" className={addButton} disabled={!canDesignEvents||designLoading} aria-label={title+"を作る"} onClick={()=>{resetDesign();setEventDesign({kind});}}>＋作る</button></div>
             {designLoading?<p className="text-base text-neutral-600">読み込み中…</p>:designError?<p className="text-base text-red-800">{designError}</p>:!items.filter(item=>item.status!=="closed").length?<p className="text-base text-neutral-600">現在の{title}はありません。</p>:null}
             {items.filter(item=>item.status!=="closed").map(item=><button type="button" key={item.id} onClick={()=>{resetDesign();setEventDesign({kind,id:item.id});}} className="flex min-h-11 w-full flex-wrap items-center gap-2 rounded-lg border border-sky-100 bg-white px-3 py-2 text-left text-base">
