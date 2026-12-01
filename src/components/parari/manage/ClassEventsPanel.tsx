@@ -22,7 +22,7 @@ const paymentLabels = { none: "無料", on_site: "当日払い", payment_link: "
 
 type Detail = { event: ClassEvent; entries: ClassEventEntry[]; eventPageId?: string | null };
 
-export default function ClassEventsPanel({ classes, roster, kind, labels=defaultServiceLabels, mode="all", initialCreate=false, initialEventId, initialSessionAt, initialDate, staff, facilities, renderDatePicker, onChanged, onBack, readOnly=false }: { classes: SchoolClass[]; roster: ClassRosterMember[]; kind: ClassEventKind; labels?:ServiceLabels; mode?:"all"|"design"|"recruit"|"operation"; initialCreate?:boolean; initialEventId?:string; initialSessionAt?:string; initialDate?:string; staff?: {id:string;name:string}[]; facilities?: string[]; renderDatePicker?: EventDatePicker; onChanged?:()=>void; onBack?:()=>void; readOnly?:boolean }) {
+export default function ClassEventsPanel({ classes, roster, kind, labels=defaultServiceLabels, mode="all", initialCreate=false, initialEventId, initialSessionAt, initialDate, staff, facilities, renderDatePicker, onChanged, onBack, requestLeave, onDraftChange, onDesignSaved, readOnly=false }: { classes: SchoolClass[]; roster: ClassRosterMember[]; kind: ClassEventKind; labels?:ServiceLabels; mode?:"all"|"design"|"recruit"|"operation"; initialCreate?:boolean; initialEventId?:string; initialSessionAt?:string; initialDate?:string; staff?: {id:string;name:string}[]; facilities?: string[]; renderDatePicker?: EventDatePicker; onChanged?:()=>void; onBack?:()=>void; requestLeave?:(action:()=>void)=>void; onDraftChange?:()=>void; onDesignSaved?:()=>void; readOnly?:boolean }) {
   const label = labels[kind];
   const [sessionAt, setSessionAt] = useState("");
   const [events, setEvents] = useState<ClassEvent[]>([]);
@@ -72,6 +72,7 @@ export default function ClassEventsPanel({ classes, roster, kind, labels=default
       setEditing(false);
       setRefresh(value => value + 1);
       setNotice(notice ?? message);
+      if("action" in body&&body.action==="save")onDesignSaved?.();
       onChanged?.();
     } catch (cause) { setError(cause instanceof Error ? cause.message : label + "を更新できませんでした。"); }
     finally { setBusy(false); }
@@ -145,7 +146,7 @@ export default function ClassEventsPanel({ classes, roster, kind, labels=default
     <header className="flex flex-wrap items-center justify-between gap-3">
       <h2 className="text-xl font-bold">{label}{mode==="design"?"の設計":mode==="recruit"?"の募集":mode==="operation"?"の受付・運営":""}</h2>
       {event || editing
-        ? <button className={button} disabled={busy} onClick={() => { setLiveRefresh(false); setDetail(null); setEditing(false); setNotice(""); setError(""); onBack?.(); }}>{onBack?(mode==="operation"?"開催の運営に戻る":"事業の構成図に戻る"):label+"一覧に戻る"}</button>
+        ? <button className={button} disabled={busy} onClick={() => { const leave=()=>{setLiveRefresh(false);setDetail(null);setEditing(false);setNotice("");setError("");onBack?.();}; if(requestLeave)requestLeave(leave);else leave(); }}>{onBack?(mode==="operation"?"開催の運営に戻る":"事業の構成図に戻る"):label+"一覧に戻る"}</button>
         : mode==="all"||mode==="design"?<button className={primary} disabled={busy||!canCreateEvents} onClick={() => { setEditing(true); setError(""); setNotice(""); }}>新規作成</button>:null}
     </header>
     {!canCreateEvents&&<p className="rounded-lg bg-neutral-50 p-3 text-sm text-neutral-700">
@@ -154,7 +155,7 @@ export default function ClassEventsPanel({ classes, roster, kind, labels=default
     </p>}
     {error && <p className="text-sm text-red-700" role="alert">{error}</p>}
     {notice && <p className="text-sm text-green-800" role="status">{notice}</p>}
-    {editing && canCreateEvents && (mode==="all"||mode==="design") ? <EventForm staff={staff} facilities={facilities} renderDatePicker={renderDatePicker} initialDate={initialDate} labels={labels} key={event?.id ?? "new"} kind={kind} event={event} classes={classes} busy={busy} onSave={values =>
+    {editing && canCreateEvents && (mode==="all"||mode==="design") ? <EventForm onDraftChange={onDraftChange} staff={staff} facilities={facilities} renderDatePicker={renderDatePicker} initialDate={initialDate} labels={labels} key={event?.id ?? "new"} kind={kind} event={event} classes={classes} busy={busy} onSave={values =>
       void change({ ...values, id: event?.id, kind, action: "save" }, "下書きを保存しました。")} /> : event && detail ? <>
       <article className="grid gap-2 rounded-xl border p-4" aria-label="参加者向けプレビュー">
         <p className="text-sm text-neutral-600">{statuses[event.status]} · {audiences[event.class_event.audience]}</p>
@@ -252,7 +253,7 @@ export default function ClassEventsPanel({ classes, roster, kind, labels=default
 
 type EventDatePicker = (date: string, select: (date: string) => void, selectTime?: (date: string, start: string, end: string) => void, duration?: number, startTime?: string) => ReactNode;
 
-function EventForm({ kind, event, classes, busy, onSave,labels,initialDate,staff,facilities,renderDatePicker }: { initialDate?:string; staff?: {id:string;name:string}[]; facilities?: string[]; renderDatePicker?: EventDatePicker;
+function EventForm({ kind, event, classes, busy, onSave,labels,initialDate,staff,facilities,renderDatePicker,onDraftChange }: { onDraftChange?:()=>void; initialDate?:string; staff?: {id:string;name:string}[]; facilities?: string[]; renderDatePicker?: EventDatePicker;
   kind: ClassEventKind; event?: ClassEvent; classes: SchoolClass[]; busy: boolean; onSave: (values: object) => void;labels:ServiceLabels;
 }) {
   const defaults = event?.class_event;
@@ -294,7 +295,7 @@ function EventForm({ kind, event, classes, busy, onSave,labels,initialDate,staff
         <div className="flex items-center justify-between gap-2">
           <strong>第{index + 1}回</strong>
           {rows.length > 1 && <button type="button" className={button} aria-label={`第${index + 1}回を削除`}
-            onClick={() => setRows(current => current.filter(item => item.key !== row.key))}>削除</button>}
+            onClick={() => {onDraftChange?.();setRows(current => current.filter(item => item.key !== row.key));}}>削除</button>}
         </div>
         {renderDatePicker && <details className="rounded-lg border border-neutral-200 p-3">
           <summary className="cursor-pointer font-semibold">第{index + 1}回のカレンダーを開く</summary>
@@ -322,7 +323,7 @@ function EventForm({ kind, event, classes, busy, onSave,labels,initialDate,staff
         </div>
       </div>)}
       {rows.length < maxWorkshopSessions && <button type="button" className={button}
-        onClick={() => setRows(current => [...current, { key: crypto.randomUUID(), startsAt: "", location: "" }])}>開催回を追加</button>}
+        onClick={() => {onDraftChange?.();setRows(current => [...current, { key: crypto.randomUUID(), startsAt: "", location: "" }]);}}>開催回を追加</button>}
     </fieldset> : <div className="grid gap-3 sm:grid-cols-2">
       {renderDatePicker && <div className="sm:col-span-2">{renderDatePicker(startsAt.slice(0,10),date=>
         {setStartsAt(date+"T"+(startsAt.slice(11)||"10:00"));if(endsAt)setEndsAt(eventEndDate(date,endsAt.slice(11),endsAt.slice(0,10)>startsAt.slice(0,10)));},(date,start,end)=>{
