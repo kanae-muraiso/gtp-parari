@@ -9,6 +9,7 @@ import { ViewerTextBlock } from "./ViewerTextBlock";
 import { PanelFrame } from "@/components/parari/panels/shared/PanelFrame";
 import { PageInfoDisplayView } from "@/components/parari/panels/pageinfo/PageInfoPanelRenderer";
 import { LegacyUiDisplay } from "@/components/parari/reader/SsotBlockRenderer";
+import { CarouselDisplay } from "@/components/parari/panels/carousel/CarouselPanelRenderer";
 // 2026-12-01 JST — Restore original display components with projected fields only.
 import { ImagePanelRenderer } from "@/components/parari/panels/image/ImagePanelRenderer";
 import { ButtonPanelRenderer } from "@/components/parari/panels/button/ButtonPanelRenderer";
@@ -48,7 +49,9 @@ export function SafeReaderBody({
       }
     }
   }
-  return <div className={blocks.every(block => ["pageInfo", "text", "image", "button", "table", "legacyUi"].includes(block.kind)) ? undefined : "space-y-5"}>{blocks.map((block, index) => {
+  if (!blocks.length) return null;
+  // Every panel uses its own frame gap; a global space-y rule overrides that contract.
+  return <div>{blocks.map((block, index) => {
     switch (block.kind) {
       case "text":
         return <PanelFrame key={index} style={block.style} defaultWidth="text">
@@ -70,14 +73,16 @@ export function SafeReaderBody({
             data={{caption:block.caption,header:block.header,rows:block.rows}} />
         </PanelFrame>;
       case "qa":
-        return <QaPanelRenderer key={index}
-          block={{ id: "public-question-" + index, kind: "panel", tag: "QA", raw: "", start: 0, end: 0, implemented: true }}
-          data={{
-            type: block.type, attrs: "", question: block.question,
-            options: block.options, answer: block.answer, guide: block.guide,
-            textAnswerPlaceholder: block.placeholder, meta: "", raw: "",
-          }}
-        />;
+        return <PanelFrame key={index} style={block.style} gap={block.gap} defaultWidth="panel">
+          <QaPanelRenderer
+            block={{ id: "public-question-" + index, kind: "panel", tag: "QA", raw: "", start: 0, end: 0, implemented: true }}
+            data={{
+              type: block.type, attrs: "", question: block.question,
+              options: block.options, answer: block.answer, guide: block.guide,
+              textAnswerPlaceholder: block.placeholder, meta: "", raw: "",
+            }}
+          />
+        </PanelFrame>;
       case "image":
         return <PanelFrame key={index} style={block.style} gap={block.gap} defaultWidth="full">
           <ImagePanelRenderer block={{id:"reader-image-"+index,kind:"panel",tag:"IMAGE",raw:"",start:0,end:0,implemented:true}}
@@ -89,27 +94,28 @@ export function SafeReaderBody({
             data={{label:block.label,url:block.url,variant:block.variant,align:block.align,raw:""}} />
         </PanelFrame>;
       case "toc":
-        return <PageTocPanel key={index} entries={headings} />;
+        return headings.length ? <PanelFrame key={index} style={block.style} gap={block.gap} defaultWidth="panel">
+          <PageTocPanel entries={headings} />
+        </PanelFrame> : null;
       case "carousel":
-        return <div key={index} className="w-full overflow-hidden">
-          <div className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2">
-            {block.cards.map((card) => <article key={card.id}
-              className="w-[82vw] max-w-[320px] shrink-0 snap-start overflow-hidden rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm md:w-[320px]">
-              <SafeReaderBody blocks={card.blocks} className={className}
-                dictionaryMode={dictionaryMode} rubyMode={rubyMode}/>
-            </article>)}
-          </div>
-        </div>;
+        return <PanelFrame key={index} style={block.style} gap={block.gap} defaultWidth="full">
+          <CarouselDisplay cards={block.cards} renderCard={card=><SafeReaderBody blocks={card.blocks} className={className}
+            dictionaryMode={dictionaryMode} rubyMode={rubyMode}/>} />
+        </PanelFrame>;
       case "panel": {
         const Renderer = getPanelDefinition(block.tag).Renderer;
-        return Renderer ? <Renderer key={index}
-          block={{id:"reader-panel-"+index,kind:"panel",tag:block.tag,raw:"",start:0,end:0,implemented:true}}
-          data={block.data} /> : null;
+        return Renderer ? <PanelFrame key={index} style={block.style} gap={block.gap} defaultWidth="panel">
+          <Renderer
+            block={{id:"reader-panel-"+index,kind:"panel",tag:block.tag,raw:"",start:0,end:0,implemented:true}}
+            data={block.data} />
+        </PanelFrame> : null;
       }
       case "unknown":
-        return <div key={index} className="rounded-2xl border border-neutral-200 bg-neutral-50 p-4 text-sm text-neutral-500">
-          [{block.tag}] は表示用Rendererがまだありません。
-        </div>;
+        return <PanelFrame key={index} style={block.style} gap={block.gap} defaultWidth="panel">
+          <div className="rounded-2xl border border-neutral-200 bg-neutral-50 p-4 text-sm text-neutral-500">
+            [{block.tag}] は表示用Rendererがまだありません。
+          </div>
+        </PanelFrame>;
     }
   })}</div>;
 }
