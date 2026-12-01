@@ -2,7 +2,7 @@ import type { ClassIntakeTarget } from "./classIntakeTargets";
 import type { ClassProduct } from "./classProduct";
 import { classIdPattern } from "./classes";
 
-export type ClassBusinessFrontContent = { introduction: string; entries: string[] };
+export type ClassBusinessFrontContent = { introduction: string; entries: string[]; standardPage?: boolean };
 export type ClassBusinessFront = {
   draft: ClassBusinessFrontContent;
   published: ClassBusinessFrontContent | null;
@@ -44,14 +44,14 @@ export function normalizeClassBusinessEntries(content: ClassBusinessFrontContent
 
 export function parseClassBusinessFront(value: unknown): ClassBusinessFrontContent | null {
   if (!value || typeof value !== "object") return null;
-  const { introduction, entries } = value as ClassBusinessFrontContent;
+  const { introduction, entries, standardPage } = value as ClassBusinessFrontContent;
   if (typeof introduction !== "string" || introduction.length > 3000 || !Array.isArray(entries) || entries.length > 100) return null;
   if (!entries.every(key => {
     if (typeof key !== "string") return false;
     const [kind, id, extra] = key.split(":");
     return extra === undefined && ["intake", "schedule", "product", "event"].includes(kind) && classIdPattern.test(id ?? "");
   })) return null;
-  return normalizeClassBusinessEntries({ introduction: introduction.trim(), entries });
+  return normalizeClassBusinessEntries({ introduction: introduction.trim(), entries, ...(standardPage===true?{standardPage:true}:{}) });
 }
 
 export function selectClassBusinessFrontLinks(entries: string[], links: ClassBusinessFrontLink[]) {
