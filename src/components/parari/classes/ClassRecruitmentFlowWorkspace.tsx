@@ -55,7 +55,7 @@ function flowNotification(step: FlowStep, draft: FlowDraft) {
 
 type Publication = { id: string; title: string; path?: string; status: string };
 
-export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membership,onMembershipChange,onOpenLegacy,onOpenDesign,getPublication,overviewHeader,preview,initialDraftsJson,onSaveDrafts,membershipConfigured}:{schoolId:string;targets:FlowTarget[];membership:boolean;membershipConfigured:boolean;onMembershipChange:(enabled:boolean)=>Promise<void>;onOpenLegacy:(target:FlowTarget,step:FlowStep)=>void;onOpenDesign:(target:FlowTarget)=>void;getPublication:(target:FlowTarget)=>Publication[];overviewHeader?:ReactNode;preview:boolean;initialDraftsJson:string;onSaveDrafts:(drafts:Record<string,FlowDraft>)=>Promise<void>}){
+export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membership,onOpenLegacy,onOpenDesign,getPublication,overviewHeader,preview,initialDraftsJson,onSaveDrafts}:{schoolId:string;targets:FlowTarget[];membership:boolean;onOpenLegacy:(target:FlowTarget,step:FlowStep)=>void;onOpenDesign:(target:FlowTarget)=>void;getPublication:(target:FlowTarget)=>Publication[];overviewHeader?:ReactNode;preview:boolean;initialDraftsJson:string;onSaveDrafts:(drafts:Record<string,FlowDraft>)=>Promise<void>}){
  const [drafts,setDrafts]=useState<Record<string,FlowDraft>>({});
  const [selection,setSelection]=useState<{id:string;step?:FlowStep}|null>(null);
  const [checklist,setChecklist]=useState<string|null>(null);
@@ -63,8 +63,7 @@ export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membersh
  const [message,setMessage]=useState("");
  const [ready,setReady]=useState(false);
  const [saving,setSaving]=useState(false);
- const [choice,setChoice]=useState<boolean|null>(null);
- const [confirmed,setConfirmed]=useState(false);
+ const [overviewPanel,setOverviewPanel]=useState<"intake"|"service"|null>(null);
  const [intakeName,setIntakeName]=useState("");
  const [choosingIntakeFor,setChoosingIntakeFor]=useState<string|null>(null);
  const [returnService,setReturnService]=useState<{target:FlowTarget;checked:FlowStep[]|null}|null>(null);
@@ -105,12 +104,6 @@ export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membersh
   }
   setDrafts(next);setReady(true);setSelection(old=>old&&next[old.id]?old:null);
  },[schoolId,identity,preview,initialDraftsJson]);
- useEffect(()=>{
-  if(preview){
-   try{const stored=sessionStorage.getItem("class-common-intake-choice:"+schoolId);setConfirmed(stored==="yes"||stored==="no");setChoice(stored===null?null:stored==="yes");}
-   catch{setConfirmed(false);setChoice(null);}
-  }else{setConfirmed(membershipConfigured);setChoice(membershipConfigured?membership:null);}
- },[schoolId,membership,membershipConfigured,preview]);
  const target=visibleTargets.find(t=>rowKey(t)===selection?.id);
  const draft=target?drafts[rowKey(target)]??initialFlow(target):null;
  const step=selection?.step??"page";
@@ -118,16 +111,6 @@ export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membersh
  function openChecklist(t:FlowTarget){
   const d=drafts[rowKey(t)]??initialFlow(t);
   setChecklist(rowKey(t));const current=flowOrder(t,d,false);const required=requiredFlowSteps(t);setChecked(required.every(s=>current.includes(s))?current:availableFlowSteps(t,false).filter(s=>current.includes(s)||required.includes(s)));setSelection(null);setMessage("");
- }
- async function chooseMembership(){
-  if(choice===null||saving)return;
-  setSaving(true);setMessage("");
-  try{
-   if(preview)sessionStorage.setItem("class-common-intake-choice:"+schoolId,choice?"yes":"no");
-   await onMembershipChange(choice);
-   setConfirmed(true);setSelection(null);setChecklist(null);setMessage(preview?"このブラウザに選択を保存しました。":"事業設定に選択を保存しました。");
-  }catch(cause){setMessage(cause instanceof Error?cause.message:"共通入会手続きを保存できませんでした。");}
-  finally{setSaving(false);}
  }
  async function persist(t:FlowTarget,d:FlowDraft){
   const next={...drafts,[rowKey(t)]:d};
@@ -185,22 +168,19 @@ export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membersh
     <p><strong>入会手続き後に申込</strong>　体験入学・説明会・テストなどを終えてから申し込みます。</p>
    </div></>}
   <p className="text-sm text-neutral-600">{preview?"ブラウザ内の設計案です。実際の受付・公開・決済は変更しません。":"フロー設計は事業設定に保存されます。申込受付・募集公開・決済への反映は別途接続が必要です。"}</p>
-  {!confirmed&&!configuring&&!target&&<details className="rounded-xl border p-3"><summary className="cursor-pointer font-medium">事業共通の参加資格設定</summary><section className="grid gap-3 rounded-xl border border-emerald-200 bg-white p-4">
-    <h3 className="text-lg font-bold">共通の入会手続きを設けますか？</h3>
-    <label className="flex min-h-11 items-center gap-2 text-base"><input type="radio" name="commonIntake" checked={choice===true} onChange={()=>setChoice(true)}/> 設ける</label>
-    <label className="flex min-h-11 items-center gap-2 text-base"><input type="radio" name="commonIntake" checked={choice===false} onChange={()=>setChoice(false)}/> 設けない</label>
-    <p className="text-sm text-neutral-600">設ける場合だけ、事業共通の入会手続きと各サービスで利用する選択肢が表示されます。</p>
-    <button type="button" disabled={choice===null||!ready||saving} className={primary} onClick={()=>void chooseMembership()}>{saving?"保存中…":"設定を確定"}</button>
-  </section></details>}
-  {confirmed&&!configuring&&!target&&<div className="flex flex-wrap items-center justify-between gap-2"><p className="text-base text-neutral-600">共通入会手続き：{membership?"あり":"なし"}</p><button type="button" className={btn} onClick={()=>{setChoice(membership);setConfirmed(false);setSelection(null);setChecklist(null);setMessage("");}}>再設定</button></div>}
-  {!configuring&&!target&&<div className="min-w-0 grid gap-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
-  <h3 className="text-lg font-bold">入会受付</h3>
-  <form className="flex flex-wrap gap-2" onSubmit={event=>{event.preventDefault();void createIntake();}}>
+  {!configuring&&!target&&<div className="grid grid-cols-2 gap-2" aria-label="募集の設計メニュー">
+   {([["intake","入会受付を設計する"],["service","サービス手続きを設計する"]] as const).map(([id,label])=>
+    <button key={id} type="button" className={btn+(overviewPanel===id?" border-sky-700 bg-sky-50 text-sky-950":"")}
+     aria-expanded={overviewPanel===id} aria-controls={"class-recruitment-"+id}
+     onClick={()=>setOverviewPanel(current=>current===id?null:id)}>{label}</button>)}
+  </div>}
+  {!configuring&&!target&&overviewPanel&&<section id={"class-recruitment-"+overviewPanel} className="min-w-0 grid gap-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
+  <h3 className="text-lg font-bold">{overviewPanel==="intake"?"入会受付":"サービス手続き"}</h3>
+  {overviewPanel==="intake"&&  <form className="flex flex-wrap gap-2" onSubmit={event=>{event.preventDefault();void createIntake();}}>
    <label className="grid grow gap-1 text-sm">入会受付の名前<input className={field} placeholder="例：入会手続きA" maxLength={120} required value={intakeName} onChange={event=>setIntakeName(event.target.value)}/></label>
    <button type="submit" className={btn+" self-end"} disabled={!ready||saving||!intakeName.trim()}>＋ 入会受付を作る</button>
-  </form>
-  {[...intakeTargets,null,...visibleTargets.filter(t=>t.kind!=="membership")].map(t=>{
-   if(!t)return <h3 key="service-heading" className="border-t border-emerald-200 pt-3 text-lg font-bold">サービス手続き</h3>;
+  </form>}
+  {(overviewPanel==="intake"?intakeTargets:targets.filter(t=>t.kind!=="membership")).map(t=>{
    const d=drafts[rowKey(t)]??initialFlow(t);
    const order=flowOrder(t,d,false);
    const configured=!!d.order?.length;
@@ -211,8 +191,8 @@ export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membersh
     {configured&&flowOrderIssue(t,order,false,true)&&<p className="text-sm text-red-800">{flowOrderIssue(t,order,false,true)}</p>}
    </div>;
   })}
-  {!visibleTargets.some(t=>t.kind!=="membership")&&<p className="text-base">設計でサービスを作ると、ここに募集の導線が表示されます。</p>}
-  </div>}
+  {overviewPanel==="service"&&!targets.some(t=>t.kind!=="membership")&&<p className="text-base">設計でサービスを作ると、ここに募集の導線が表示されます。</p>}
+  </section>}
   {(configuring||target)&&<div className="flex items-center gap-3"><button type="button" className={btn} onClick={()=>{setSelection(null);setChecklist(null);setMessage("");setReturnService(null);}}>‹ 導線一覧に戻る</button><h2 className="flex-1 text-xl font-bold">{(configuring??target)?.title}</h2></div>}
   {returnService&&(target??configuring)?.kind==="membership"&&
    <button type="button" className={btn+" w-fit"} disabled={saving} onClick={()=>{
