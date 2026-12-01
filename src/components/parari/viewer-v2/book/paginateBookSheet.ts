@@ -8,6 +8,8 @@
 // - TextBlock以外のPanelBlockを含むPAGEは、安全のため分割対象外として返す
 
 import { parseBlocks } from "@/lib/parari/ssot-v2/parseBlocks";
+import { DEFAULT_PANEL_VISUAL_STYLE, type PanelVisualStyle } from "@/lib/parari/ssot-v2/panelStyle";
+import type { SafeReaderBlock } from "@/lib/parari/reader/compileReaderView";
 import type { ReaderFontFamily, ReaderFontSize } from "../viewerTextStyles";
 import type { BookSheet } from "./buildBookSheets";
 
@@ -29,6 +31,8 @@ type PaginateBookSheetArgs = {
   fontSize: ReaderFontSize;
   fontFamily: ReaderFontFamily;
   imageAspectRatio?: number;
+  // undefined = original authoring path; null = projected page is indivisible.
+  projectedContent?: SplittablePageContent | null;
 };
 
 type MeasureArgs = {
@@ -44,7 +48,7 @@ type MeasureArgs = {
   imageDisplayHeight?: number;
 };
 
-type SplittablePageContent = {
+export type SplittablePageContent = {
   bodyText: string;
   imageUrl: string;
 };
@@ -90,12 +94,40 @@ export function extractSplittablePageContent(
   };
 }
 
-export function getPagePaginationImageUrl(sheet: BookSheet): string {
+// 2026-12-01 JST — paginate only display text, never reconstruct SSOT.
+// Styled TEXT and images with additional display semantics stay intact rather
+// than losing their styles, links or captions in the older physical renderer.
+export function extractProjectedPageContent(sheet: BookSheet, blocks: SafeReaderBlock[]): SplittablePageContent | null {
+  const textParts: string[] = [];
+  let imageUrl = "";
+  let hasStartedText = false;
+  const isDefault = (style?: PanelVisualStyle) =>
+    !style || Object.entries(DEFAULT_PANEL_VISUAL_STYLE).every(([key,value])=>style[key as keyof PanelVisualStyle] === value);
+  for (const block of blocks) {
+    if (block.kind === "text") {
+      if (!isDefault(block.style)) return null;
+      const text = block.text.trim();
+      if (text) { textParts.push(text); hasStartedText = true; }
+      continue;
+    }
+    if (block.kind === "image" && !sheet.mainImage && !imageUrl && !hasStartedText &&
+        block.src && !block.caption && !block.link && block.imageWidth === "normal" &&
+        isDefault(block.style) && block.gap === "default") {
+      imageUrl = block.src;
+      continue;
+    }
+    return null;
+  }
+  return { bodyText:textParts.join("\n\n").trim(), imageUrl };
+}
+
+export function getPagePaginationImageUrl(sheet: BookSheet, projectedContent?: SplittablePageContent | null): string {
   if (sheet.mainImage) {
     return sheet.mainImage;
   }
 
-  return extractSplittablePageContent(sheet.bodySsot)?.imageUrl ?? "";
+  const content = projectedContent === undefined ? extractSplittablePageContent(sheet.bodySsot) : projectedContent;
+  return content?.imageUrl ?? "";
 }
 
 export function paginateBookPageSheet({
@@ -105,12 +137,13 @@ export function paginateBookPageSheet({
   fontSize,
   fontFamily,
   imageAspectRatio,
+  projectedContent,
 }: PaginateBookSheetArgs): PhysicalPagePart[] | null {
   if (sheet.kind !== "page") {
     return null;
   }
 
-  const content = extractSplittablePageContent(sheet.bodySsot);
+  const content = projectedContent === undefined ? extractSplittablePageContent(sheet.bodySsot) : projectedContent;
 
   if (content === null) {
     return null;
