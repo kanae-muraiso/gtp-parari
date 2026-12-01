@@ -19,9 +19,9 @@ import { parseListPanel } from "@/components/parari/panels/list/parseListPanel";
 import { parseAccordionPanel } from "@/components/parari/panels/accordion/parseAccordionPanel";
 import { parseQaPanel } from "@/components/parari/panels/qa/parseQaPanel";
 import { parseTablePanel } from "@/components/parari/panels/table/tableSsot";
-import { parseImagePanel } from "@/components/parari/panels/image/parseImagePanel";
+import { parseImagePanel, type ImageWidthMode } from "@/components/parari/panels/image/parseImagePanel";
 import { parseLinksPanel } from "@/components/parari/panels/links/parseLinksPanel";
-import { parseButtonPanel } from "@/components/parari/panels/button/parseButtonPanel";
+import { parseButtonPanel, type ButtonAlign } from "@/components/parari/panels/button/parseButtonPanel";
 import type { PanelBlock } from "@/lib/parari/ssot-v2/panelTypes";
 import { parseVideoPanel } from "@/components/parari/panels/video/parseVideoPanel";
 import { parseAudioPanel } from "@/components/parari/panels/audio/parseAudioPanel";
@@ -42,11 +42,11 @@ export type SafeReaderBlock =
   | { kind: "pageInfo"; data: PageInfoDisplay; style: PanelVisualStyle; gap: "default" | "zero" }
   | { kind: "notice" | "accordion"; title: string; body: SafeReaderBlock[] }
   | { kind: "list"; title: string; items: string[] }
-  | { kind: "table"; caption: string; header: boolean; rows: string[][] }
+  | { kind: "table"; caption: string; header: boolean; rows: string[][]; style: PanelVisualStyle; gap: "default" | "zero" }
   | { kind: "qa"; type: "yesno" | "select" | "text" | "order"; question: string; options: { text: string; correct: boolean }[]; answer: string; guide: string; placeholder: string }
-  | { kind: "image"; src: string; caption: string; link: string }
+  | { kind: "image"; src: string; caption: string; link: string; imageWidth: ImageWidthMode; style: PanelVisualStyle; gap: "default" | "zero" }
   | { kind: "links"; items: { label: string; url: string }[] }
-  | { kind: "button"; label: string; url: string }
+  | { kind: "button"; label: string; url: string; variant?: string; align: ButtonAlign; style: PanelVisualStyle; gap: "default" | "zero" }
   | { kind: "panel"; tag: "VIDEO" | "AUDIO" | "YOUTUBE" | "INSTAGRAM" | "APPLICATION" | "CALENDAR" | "MEMBERSHIP" | "FORM" | "MENU" | "MARKDOWN" | "ETTEXT"; data: Record<string, unknown> }
   | { kind: "carousel"; cards: { id: string; blocks: SafeReaderBlock[] }[] }
   | { kind: "toc" }
@@ -78,6 +78,8 @@ function compileBlocks(body: string, depth = 0): SafeReaderBlock[] | null {
       continue;
     }
     const panel = block as PanelBlock;
+    // Keep the same frame semantics as ReaderBodyPanelRenderer.
+    const frame = { style: resolvePanelVisualStyle(panel.tag, panel.attrs, panel.variant), gap: resolvePanelGap(panel) };
     switch (panel.tag) {
       case "PAGE": case "PAGEINFO": {
         // BOOK composition has already removed its structural PAGE markers.
@@ -91,8 +93,7 @@ function compileBlocks(body: string, depth = 0): SafeReaderBlock[] | null {
         const data = parsePageInfoDisplay(normalized);
         output.push({
           kind: "pageInfo", data: { ...data, mainImage: safeUrl(data.mainImage) },
-          style: resolvePanelVisualStyle(panel.tag, panel.attrs, panel.variant),
-          gap: resolvePanelGap(panel),
+          ...frame,
         });
         break;
       }
@@ -123,8 +124,8 @@ function compileBlocks(body: string, depth = 0): SafeReaderBlock[] | null {
         break;
       }
       case "TABLE": {
-        const data = parseTablePanel(panel.raw);
-        output.push({ kind: "table", caption: data.caption, header: data.header, rows: data.rows });
+        const data = parseTablePanel(stripPanelVisualStyleFromRaw(panel.raw));
+        output.push({ kind: "table", caption: data.caption, header: data.header, rows: data.rows, ...frame });
         break;
       }
       case "QA": {
@@ -137,11 +138,11 @@ function compileBlocks(body: string, depth = 0): SafeReaderBlock[] | null {
         break;
       }
       case "IMAGE": {
-        const data = parseImagePanel(panel.raw, panel);
+        const data = parseImagePanel(stripPanelVisualStyleFromRaw(panel.raw), panel);
         // Empty IMAGE panels are valid legacy authoring placeholders.
         // They must not make the entire work unreadable.
         const src = safeUrl(data.url);
-        output.push({ kind: "image", src, caption: data.caption, link: safeUrl(data.linkUrl) });
+        output.push({ kind: "image", src, caption: data.caption, link: safeUrl(data.linkUrl), imageWidth: data.imageWidth, ...frame });
         break;
       }
       case "LINKS": {
@@ -150,8 +151,8 @@ function compileBlocks(body: string, depth = 0): SafeReaderBlock[] | null {
         break;
       }
       case "BUTTON": {
-        const data = parseButtonPanel(panel.raw, panel);
-        output.push({ kind: "button", label: data.label, url: safeUrl(data.url) });
+        const data = parseButtonPanel(stripPanelVisualStyleFromRaw(panel.raw), panel);
+        output.push({ kind: "button", label: data.label, url: safeUrl(data.url), variant: data.variant, align: data.align, ...frame });
         break;
       }
       case "VIDEO": {
