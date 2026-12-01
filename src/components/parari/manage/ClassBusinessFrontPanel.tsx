@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import ClassBusinessFrontView from "@/components/parari/classes/ClassBusinessFrontView";
+import { starterClassHomeSsot } from "@/lib/classHomePage";
 import { classFrontPublishIssues } from "@/lib/classSetup";
 import { classRequest } from "@/lib/classRequests";
 import {
@@ -43,7 +44,7 @@ export default function ClassBusinessFrontPanel({ schoolId, name, products, onOp
     setError("");
     setNotice("");
     try {
-      const { front } = await classRequest<{ front: ClassBusinessFront }>("/front", { action, revision: settings.front.revision, content, validateEnrollment: guided });
+      const { front } = await classRequest<{ front: ClassBusinessFront }>("/front", { action, revision: settings.front.revision, content: simple ? { ...content, standardPage: true } : content, validateEnrollment: guided });
       setSettings({ ...settings, front });
       if (action !== "unpublishFront") setContent(front.draft);
       setNotice({ saveFront: "下書きを保存しました。", publishFront: "フロントページを公開しました。",
@@ -85,7 +86,8 @@ export default function ClassBusinessFrontPanel({ schoolId, name, products, onOp
       <span className="text-sm text-neutral-600">{settings.front.published ? "公開中" : "非公開"}</span>
     </div>
     {simple&&<section aria-label="公開前のプレビュー" className="rounded-xl bg-neutral-50 p-4 sm:p-6">
-      <ClassBusinessFrontView name={name} introduction={content.introduction} links={chosen} />
+      <ClassBusinessFrontView name={name} introduction={content.introduction} links={chosen}
+        homePage={{ id: schoolId, title: name, content: starterClassHomeSsot(name, schoolId, content.introduction || name + "のサービスをご案内します。") }} />
     </section>}
     <fieldset className="grid min-w-0 gap-4" disabled={busy}>
       {simple&&<details>
