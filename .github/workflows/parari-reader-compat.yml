@@ -1,0 +1,36 @@
+name: PARARI Reader Compatibility
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  reader-compat:
+    name: reader-compat
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Registered panels and common styles
+        run: npm run test:reader-panel-matrix
+      - name: Author and public reader compatibility
+        run: |
+          npm run test:reader-page-compat
+          npm run test:unified-viewer
+          npm run test:reader-interaction-compat
+      - name: Reader authorization and source isolation
+        run: |
+          npm run test:share-access
+          npm run test:unlisted-rls
+          npm run test:book-resolve-security
