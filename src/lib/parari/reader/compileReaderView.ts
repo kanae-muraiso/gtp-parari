@@ -10,14 +10,19 @@ import "server-only";
 import { hasBookPageRefs } from "@/lib/parari/book/pageRefs";
 import { buildViewerDocument, type ViewerDocument } from "@/components/parari/viewer-v2/buildViewerDocument";
 import { parseBlocks } from "@/lib/parari/ssot-v2/parseBlocks";
-import { parseNoticePanel } from "@/components/parari/panels/notice/parseNoticePanel";
-import { parseListPanel } from "@/components/parari/panels/list/parseListPanel";
-import { parseAccordionPanel } from "@/components/parari/panels/accordion/parseAccordionPanel";
+import { normalizeReaderTocTags } from "@/lib/parari/reader/readerToc";
+import { safeParariUrl } from "@/lib/parari/security/safeParariUrl";
+// 2026-12-01 JST — retain PAGE/TEXT display information without sending source.
+import { resolvePanelVisualStyle, stripPanelStyleAttrs, stripPanelVisualStyleFromRaw, type PanelVisualStyle } from "@/lib/parari/ssot-v2/panelStyle";
+import { resolvePanelGap } from "@/components/parari/panels/shared/panelGap";
+import { parsePageInfoDisplay, type PageInfoDisplay } from "@/components/parari/panels/pageinfo/pageInfoDisplay";
 import { parseQaPanel } from "@/components/parari/panels/qa/parseQaPanel";
 import { parseTablePanel } from "@/components/parari/panels/table/tableSsot";
-import { parseImagePanel } from "@/components/parari/panels/image/parseImagePanel";
+import { parseImagePanel, type ImageWidthMode } from "@/components/parari/panels/image/parseImagePanel";
 import { parseLinksPanel } from "@/components/parari/panels/links/parseLinksPanel";
-import { parseButtonPanel } from "@/components/parari/panels/button/parseButtonPanel";
+import { parseSsotBlocks } from "@/lib/parari/parseSsotBlocks";
+import { projectLegacyUiBlock, type LegacyUiDisplayBlock } from "@/lib/parari/reader/legacyUiDisplay";
+import { parseButtonPanel, type ButtonAlign } from "@/components/parari/panels/button/parseButtonPanel";
 import type { PanelBlock } from "@/lib/parari/ssot-v2/panelTypes";
 import { parseVideoPanel } from "@/components/parari/panels/video/parseVideoPanel";
 import { parseAudioPanel } from "@/components/parari/panels/audio/parseAudioPanel";
@@ -34,18 +39,17 @@ import { parseCarouselPanel } from "@/components/parari/panels/carousel/parseCar
 
 
 export type SafeReaderBlock =
-  | { kind: "text"; text: string }
-  | { kind: "notice" | "accordion"; title: string; body: SafeReaderBlock[] }
-  | { kind: "list"; title: string; items: string[] }
-  | { kind: "table"; caption: string; header: boolean; rows: string[][] }
-  | { kind: "qa"; type: "yesno" | "select" | "text" | "order"; question: string; options: { text: string; correct: boolean }[]; answer: string; guide: string; placeholder: string }
-  | { kind: "image"; src: string; caption: string; link: string }
-  | { kind: "links"; items: { label: string; url: string }[] }
-  | { kind: "button"; label: string; url: string }
-  | { kind: "panel"; tag: "VIDEO" | "AUDIO" | "YOUTUBE" | "INSTAGRAM" | "APPLICATION" | "CALENDAR" | "MEMBERSHIP" | "FORM" | "MENU" | "MARKDOWN" | "ETTEXT"; data: Record<string, unknown> }
-  | { kind: "carousel"; cards: { id: string; blocks: SafeReaderBlock[] }[] }
-  | { kind: "toc" }
-  | { kind: "unknown"; tag: string };
+  | { kind: "text"; text: string; style?: PanelVisualStyle }
+  | { kind: "pageInfo"; data: PageInfoDisplay; style: PanelVisualStyle; gap: "default" | "zero" }
+  | { kind: "legacyUi"; tag: "NOTICE" | "LIST" | "ACCORDION" | "LINKS"; blocks: LegacyUiDisplayBlock[]; style: PanelVisualStyle; gap: "default" | "zero" }
+  | { kind: "table"; caption: string; header: boolean; rows: string[][]; style: PanelVisualStyle; gap: "default" | "zero" }
+  | { kind: "qa"; type: "yesno" | "select" | "text" | "order"; question: string; options: { text: string; correct: boolean }[]; answer: string; guide: string; placeholder: string; style: PanelVisualStyle; gap: "default" | "zero" }
+  | { kind: "image"; src: string; caption: string; link: string; imageWidth: ImageWidthMode; style: PanelVisualStyle; gap: "default" | "zero" }
+  | { kind: "button"; label: string; url: string; variant?: string; align: ButtonAlign; style: PanelVisualStyle; gap: "default" | "zero" }
+  | { kind: "panel"; tag: "VIDEO" | "AUDIO" | "YOUTUBE" | "INSTAGRAM" | "APPLICATION" | "CALENDAR" | "MEMBERSHIP" | "FORM" | "MENU" | "MARKDOWN" | "ETTEXT"; data: Record<string, unknown>; style: PanelVisualStyle; gap: "default" | "zero" }
+  | { kind: "carousel"; cards: { id: string; blocks: SafeReaderBlock[] }[]; style: PanelVisualStyle; gap: "default" | "zero" }
+  | { kind: "toc"; style: PanelVisualStyle; gap: "default" | "zero" }
+  | { kind: "unknown"; tag: string; style: PanelVisualStyle; gap: "default" | "zero" };
 
 export type CompiledReaderView = {
   document: ViewerDocument;
@@ -54,87 +58,120 @@ export type CompiledReaderView = {
 
 // URL values are reader-facing attributes, never executable protocols.
 function safeUrl(value: string): string {
+  return safeParariUrl(value, "image") ?? "";
+}
+
+// Preserve the link types already supported by the original reader.
+// No executable protocols, control characters, backslashes or scheme-relative URLs.
+function safeReaderLink(value: string, kind: "link" | "button" | "imageLink" = "link"): string {
   const raw = String(value ?? "").trim();
-  if (raw.startsWith("/") && !raw.startsWith("//")) return raw;
-  try {
-    const url = new URL(raw);
-    return url.protocol === "https:" || url.protocol === "http:" ? url.toString() : "";
-  } catch {
-    return "";
+  if (!raw || /[\u0000-\u001f\u007f\\]/.test(raw) || raw.startsWith("//")) return "";
+  if (kind === "button") {
+    if (/^tel:\+?[0-9(). -]+(?:;ext=[0-9]+)?$/i.test(raw)) return raw;
+    if (raw.startsWith("#")) return "";
+    return safeParariUrl(raw, "link") ?? "";
   }
+  if (kind === "imageLink") {
+    const normalized = raw.replace(/^https\/\//i,"https://").replace(/^http\/\//i,"http://");
+    const url = /^[a-z0-9.-]+\.[a-z]{2,}([/:?#].*)?$/i.test(normalized) ? "https://" + normalized : normalized;
+    return safeParariUrl(url,"image") ?? "";
+  }
+  return safeParariUrl(raw,"link") ?? "";
 }
 
 function compileBlocks(body: string, depth = 0): SafeReaderBlock[] | null {
   if (depth > 5) return null;
   const output: SafeReaderBlock[] = [];
-  for (const block of parseBlocks(body)) {
+  for (const block of parseBlocks(normalizeReaderTocTags(body))) {
     if (block.kind === "text") {
-      if (block.raw.trim()) output.push({ kind: "text", text: block.raw });
+      if (block.raw.trim()) output.push({ kind: "text", text: block.raw, style: resolvePanelVisualStyle("TEXT", block.attrs) });
       continue;
     }
     const panel = block as PanelBlock;
+    // Keep the same frame semantics as ReaderBodyPanelRenderer.
+    const frame = { style: resolvePanelVisualStyle(panel.tag, panel.attrs, panel.variant), gap: resolvePanelGap(panel) };
+    // Same separation as ReaderBodyPanelRenderer: pstyle controls only the frame,
+    // never the panel-specific parser (IDs, URLs, variants, or body).
+    const contentRaw = stripPanelVisualStyleFromRaw(panel.raw);
+    const contentPanel: PanelBlock = { ...panel, raw: contentRaw, attrs: stripPanelStyleAttrs(panel.attrs) };
     switch (panel.tag) {
-      case "PAGE": case "PAGEINFO": case "BOOK": case "BOOKINFO":
+      case "PAGE": case "PAGEINFO": {
+        // BOOK composition has already removed its structural PAGE markers.
+        // A PAGE header still in a body is a visible panel, not disposable metadata.
+        const raw = contentRaw;
+        const lines = raw.replace(/\r\n/g, "\n").trim().split("\n");
+        const inlineTitle = lines[0]?.match(/^\s*\[(?:PAGE|PAGEINFO)(?::[^\]]+)?\]\s*(.*)$/i)?.[1]?.trim();
+        const normalized = inlineTitle && !lines.slice(1).some(line => /^\s*title\s*:/i.test(line))
+          ? [lines[0], "title: " + inlineTitle, ...lines.slice(1)].join("\n")
+          : raw;
+        const data = parsePageInfoDisplay(normalized);
+        output.push({
+          kind: "pageInfo", data: { ...data, mainImage: safeUrl(data.mainImage) },
+          ...frame,
+        });
+        break;
+      }
+      case "BOOK": case "BOOKINFO":
       case "CHAPTER": case "CHAPTERINFO": case "WEB": case "WEBINFO":
         // Structural metadata is not reader-facing text.
         break;
       case "TOC":
-        output.push({kind:"toc"});
+        output.push({kind:"toc",...frame});
         break;
-      case "NOTICE": {
-        const data = parseNoticePanel(panel.raw, panel);
-        const nested = compileBlocks(data.body, depth + 1);
-        if (!nested) return null;
-        output.push({ kind: "notice", title: data.title, body: nested });
-        break;
-      }
-      case "ACCORDION": {
-        const data = parseAccordionPanel(panel.raw, panel);
-        const nested = compileBlocks(data.body, depth + 1);
-        if (!nested) return null;
-        output.push({ kind: "accordion", title: data.title, body: nested });
-        break;
-      }
-      case "LIST": {
-        const data = parseListPanel(panel.raw);
-        output.push({ kind: "list", title: data.title, items: data.items });
+      case "NOTICE": case "LIST": case "ACCORDION": case "LINKS": {
+        // Use the same established rich UI parser and display projection.
+        // Never pass the source header or editor metadata to the client.
+        const raw = contentRaw.trimStart();
+        const parsed = parseSsotBlocks(raw);
+        const blocks: LegacyUiDisplayBlock[] = [];
+        for (const item of parsed) {
+          // The legacy parser emits a literal [LINKS] marker for invalid
+          // link lists. Keep their labels, not that source syntax.
+          if (item.kind === "text" && panel.tag === "LINKS" && /^\[LINKS\]/i.test(item.text)) {
+            const fallback = parseLinksPanel(raw, contentPanel);
+            blocks.push({kind:"links", variant:"primary", items:fallback.items.map(i=>({label:i.label,url:safeReaderLink(i.url)}))});
+            continue;
+          }
+          const visible = projectLegacyUiBlock(item);
+          if (!visible) continue;
+          if (visible.kind === "links") {
+            visible.items = visible.items.map(i=>({label:i.label,url:safeReaderLink(i.url)}));
+          }
+          blocks.push(visible);
+        }
+        output.push({kind:"legacyUi",tag:panel.tag,blocks,...frame});
         break;
       }
       case "TABLE": {
-        const data = parseTablePanel(panel.raw);
-        output.push({ kind: "table", caption: data.caption, header: data.header, rows: data.rows });
+        const data = parseTablePanel(contentRaw);
+        output.push({ kind: "table", caption: data.caption, header: data.header, rows: data.rows, ...frame });
         break;
       }
       case "QA": {
-        const data = parseQaPanel(panel.raw);
+        const data = parseQaPanel(contentRaw);
         output.push({
           kind: "qa", type: data.type, question: data.question,
           options: data.options.map(o => ({ text: o.text, correct: o.correct })),
-          answer: data.answer, guide: data.guide, placeholder: data.textAnswerPlaceholder,
+          answer: data.answer, guide: data.guide, placeholder: data.textAnswerPlaceholder, ...frame,
         });
         break;
       }
       case "IMAGE": {
-        const data = parseImagePanel(panel.raw, panel);
+        const data = parseImagePanel(contentRaw, contentPanel);
         // Empty IMAGE panels are valid legacy authoring placeholders.
         // They must not make the entire work unreadable.
         const src = safeUrl(data.url);
-        output.push({ kind: "image", src, caption: data.caption, link: safeUrl(data.linkUrl) });
-        break;
-      }
-      case "LINKS": {
-        const data = parseLinksPanel(panel.raw, panel);
-        output.push({ kind: "links", items: data.items.map(i => ({ label: i.label, url: safeUrl(i.url) })) });
+        output.push({ kind: "image", src, caption: data.caption, link: safeReaderLink(data.linkUrl,"imageLink"), imageWidth: data.imageWidth, ...frame });
         break;
       }
       case "BUTTON": {
-        const data = parseButtonPanel(panel.raw, panel);
-        output.push({ kind: "button", label: data.label, url: safeUrl(data.url) });
+        const data = parseButtonPanel(contentRaw, contentPanel);
+        output.push({ kind: "button", label: data.label, url: safeReaderLink(data.url,"button"), variant: data.variant, align: data.align, ...frame });
         break;
       }
       case "VIDEO": {
-        const data = parseVideoPanel(panel.raw, panel);
-        output.push({kind:"panel",tag:"VIDEO",data:{
+        const data = parseVideoPanel(contentRaw, contentPanel);
+        output.push({kind:"panel",tag:"VIDEO",...frame,data:{
           url:safeUrl(data.url),title:data.title,poster:safeUrl(data.poster),
           aspect:data.aspect,videoWidth:data.videoWidth,caption:data.caption,
           loop:data.loop,muted:data.muted,
@@ -142,24 +179,24 @@ function compileBlocks(body: string, depth = 0): SafeReaderBlock[] | null {
         break;
       }
       case "AUDIO": {
-        const data = parseAudioPanel(panel.raw, panel);
-        output.push({kind:"panel",tag:"AUDIO",data:{
+        const data = parseAudioPanel(contentRaw, contentPanel);
+        output.push({kind:"panel",tag:"AUDIO",...frame,data:{
           url:safeUrl(data.url),title:data.title,audioWidth:data.audioWidth,
           caption:data.caption,transcript:data.transcript,
         }});
         break;
       }
       case "YOUTUBE": {
-        const data = parseYoutubePanel(panel.raw, panel);
-        output.push({kind:"panel",tag:"YOUTUBE",data:{
+        const data = parseYoutubePanel(contentRaw, contentPanel);
+        output.push({kind:"panel",tag:"YOUTUBE",...frame,data:{
           url:safeUrl(data.url),title:data.title,aspect:data.aspect,
           youtubeWidth:data.youtubeWidth,caption:data.caption,
         }});
         break;
       }
       case "INSTAGRAM": {
-        const data = parseInstagramPanel(panel.raw);
-        output.push({kind:"panel",tag:"INSTAGRAM",data:{
+        const data = parseInstagramPanel(contentRaw);
+        output.push({kind:"panel",tag:"INSTAGRAM",...frame,data:{
           url:safeUrl(data.url),title:data.title,caption:data.caption,
           thumbnail:safeUrl(data.thumbnail),aspect:data.aspect,
           instagramWidth:data.instagramWidth,displayMode:data.displayMode,
@@ -167,43 +204,43 @@ function compileBlocks(body: string, depth = 0): SafeReaderBlock[] | null {
         break;
       }
       case "APPLICATION":
-        output.push({kind:"panel",tag:"APPLICATION",data:{
-          applicationId:parseApplicationPanel(panel.raw).applicationId,
+        output.push({kind:"panel",tag:"APPLICATION",...frame,data:{
+          applicationId:parseApplicationPanel(contentRaw).applicationId,
         }});
         break;
       case "CALENDAR":
-        output.push({kind:"panel",tag:"CALENDAR",data:{
-          calendarItemId:parseCalendarPanel(panel.raw).calendarItemId,
+        output.push({kind:"panel",tag:"CALENDAR",...frame,data:{
+          calendarItemId:parseCalendarPanel(contentRaw).calendarItemId,
         }});
         break;
       case "FORM":
-        output.push({kind:"panel",tag:"FORM",data:{
-          formId:parseFormPanel(panel.raw).formId,
+        output.push({kind:"panel",tag:"FORM",...frame,data:{
+          formId:parseFormPanel(contentRaw).formId,
         }});
         break;
       case "MEMBERSHIP":
-        output.push({kind:"panel",tag:"MEMBERSHIP",data:{
-          recruitmentId:parseMembershipPanel(panel.raw).recruitmentId,
+        output.push({kind:"panel",tag:"MEMBERSHIP",...frame,data:{
+          recruitmentId:parseMembershipPanel(contentRaw).recruitmentId,
         }});
         break;
       case "MENU": {
-        const data = parseMenuPanel(panel.raw, panel);
-        output.push({kind:"panel",tag:"MENU",data:{
+        const data = parseMenuPanel(contentRaw, contentPanel);
+        output.push({kind:"panel",tag:"MENU",...frame,data:{
           variant:data.variant,width:data.width,
-          items:data.items.map(item=>({label:item.label,url:safeUrl(item.url)||"#"})),
+          items:data.items.map(item=>({label:item.label,url:safeReaderLink(item.url)||"#"})),
         }});
         break;
       }
       case "MARKDOWN": {
-        const data = parseMarkdownPanel(panel.raw);
-        output.push({kind:"panel",tag:"MARKDOWN",data:{
+        const data = parseMarkdownPanel(contentRaw);
+        output.push({kind:"panel",tag:"MARKDOWN",...frame,data:{
           source:data.source,format:data.format,
         }});
         break;
       }
       case "ETTEXT": {
-        const data = parseEtTextPanelBody(panel.raw);
-        output.push({kind:"panel",tag:"ETTEXT",data:{
+        const data = parseEtTextPanelBody(contentRaw);
+        output.push({kind:"panel",tag:"ETTEXT",...frame,data:{
           type:"ETTEXT",audioUrl:safeUrl(data.audioUrl),text:data.text,
           segments:data.segments.map(seg=>({
             id:seg.id,charStart:seg.charStart,charEnd:seg.charEnd,
@@ -213,20 +250,20 @@ function compileBlocks(body: string, depth = 0): SafeReaderBlock[] | null {
         break;
       }
       case "CAROUSEL": {
-        const data = parseCarouselPanel(panel.raw, panel);
+        const data = parseCarouselPanel(contentRaw, contentPanel);
         const cards: { id:string; blocks:SafeReaderBlock[] }[] = [];
         for(const card of data.cards) {
           const compiled = compileBlocks(card.bodySsot, depth+1);
           if (!compiled) return null;
           cards.push({id:card.id,blocks:compiled});
         }
-        output.push({kind:"carousel",cards});
+        output.push({kind:"carousel",cards,...frame});
         break;
       }
       default:
         // Unknown panels have no registered reader UI. Match the existing
         // viewer's placeholder without exposing their source syntax.
-        output.push({kind:"unknown",tag:panel.tag});
+        output.push({kind:"unknown",tag:panel.tag,...frame});
         break;
     }
   }
@@ -265,7 +302,6 @@ export function compileReaderView(
         sheets: parsed.book.sheets.map(sheet => ({ ...sheet, bodySsot: "" })),
         pageSheets: parsed.book.pageSheets.map(sheet => ({ ...sheet, bodySsot: "" })),
         chapterSheets: parsed.book.chapterSheets.map(sheet => ({ ...sheet, bodySsot: "" })),
-        physicalPagination: false,
       },
       web: parsed.web ? {
         ...parsed.web,

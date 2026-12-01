@@ -236,6 +236,8 @@ async function main() {
     "@/lib/classRequests":{classRequest:async(url,body)=>{if(body){lastBody=body;return {design:body.design};}
       return {design:null,products:[{id:"english",name:"英語",design:productDesign}]};}},
     "@/lib/classProduct":productDomain,"@/lib/classBusinessFront":{classParticipationFormat:()=>"fixed"},
+    // Existing isolated classes module for the real product editor dependency.
+    "@/lib/classes":classes,
   }).default;
   await act(async()=>root.render(React.createElement(ProductEditor,{classes:[],initialProduct:"english",allowProductSelection:false})));
   await tick();

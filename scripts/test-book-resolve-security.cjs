@@ -14,7 +14,7 @@ const bookSource="[BOOK]\ntitle: Example\n[PAGE_REF id="+firstId+"]\n[PAGE_REF i
 function reset(){
  rows=[
   {id:bookId,owner,content:bookSource,visibility:"unlisted",is_public:false,is_deleted:false},
-  {id:firstId,owner,title:"Public page",content:"[PAGE]\ntitle: Public\n\nPUBLIC TEXT",visibility:"private",is_public:false,is_deleted:false},
+  {id:firstId,owner,title:"Public page",content:"[PAGE pstyle.width=75]\ntitle: Public\n\n[T]\nPUBLIC TEXT",visibility:"private",is_public:false,is_deleted:false},
   {id:paidPageId,owner,title:"Sold page",content:"[PAGE]\ntitle: Paid\n\nPAID SECRET",visibility:"private",is_public:false,is_deleted:false}
  ];
  activeIds=new Set([paidPageId]);tokenUser=null;grant=false;brokenSale=false;
@@ -51,17 +51,13 @@ function load(relative){
   if(name==="@/lib/billing/supabaseAdmin")return {supabaseAdmin:admin};
   if(name==="@/lib/parari/sales/server")return {protectedSaleWorkIds:async ids=>new Set(ids.filter(id=>activeIds.has(id)))};
   if(name==="@/lib/parari/reader/compileAuthorizedWork")return load("src/lib/parari/reader/compileAuthorizedWork.ts");
-  if(name==="./compileReaderView")return {
-    compileReaderView:(source, id)=>({
-      document:{format:"book",book:{title:"Example",sheets:[]}},
-      blocksBySheetId:{"reader-page-1":[{kind:"text",text:source.replace(/\[(BOOK|PAGE)\][^\n]*/g,"")}]}
-    })
-  };
-  if(name==="@/lib/parari/book/pageRefs")return {
-    parseBookPageRefs:ssot=>ssot.split("\n").filter(line=>line.startsWith("[PAGE_REF id=")&&line.endsWith("]")).map(line=>({id:line.slice(13,-1)})),
-    resolveBookPageRefs:(ssot,map)=>ssot.split("\n").map(line=>line.startsWith("[PAGE_REF id=")&&line.endsWith("]")?(map.get(line.slice(13,-1))??""):line).join("\n")
-  };
-  if(name.startsWith("@/")){const p=path.join(root,"src",name.slice(2)+".ts");if(fs.existsSync(p))return load(path.relative(root,p));}
+  // Real PAGE_REF resolver and compiler; only external DB/auth/sales are mocked.
+  if(name.startsWith("@/")||name.startsWith(".")){
+   const base=name.startsWith("@/")?path.join(root,"src",name.slice(2)):path.resolve(path.dirname(filename),name);
+   for(const p of [base,base+".ts",base+".tsx",path.join(base,"index.ts"),path.join(base,"index.tsx")]){
+    if(fs.existsSync(p)&&fs.statSync(p).isFile()&&/\.tsx?$/.test(p))return load(path.relative(root,p));
+   }
+  }
   return old(name);
  };
  mod._compile(ts.transpileModule(fs.readFileSync(filename,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText,filename);
@@ -74,8 +70,18 @@ const req=(token=null)=>route.GET({nextUrl:new URL("https://test.invalid/api/wor
  let r=await req(),j=await r.json();
  assert.equal(r.status,200);
  assert.equal(j.resolvedContent,undefined,"Book resolve must not send SSOT");
+ assert.equal(j.reader.document.book.pageSheets.length,1,"attribute-bearing PAGE_REF must not produce duplicate sheets");
+ assert.equal(j.reader.document.book.pageSheets[0].title,"Public");
+ assert.ok(j.reader.document.book.sheets.every(sheet=>sheet.bodySsot===""));
+ assert.doesNotMatch(JSON.stringify(j.reader),/\[PAGE_REF|\[PAGE |pstyle\./);
  assert.match(JSON.stringify(j.reader),/PUBLIC TEXT/);
  assert.doesNotMatch(JSON.stringify(j.reader),/PAID SECRET/);
+ reset();rows[1].owner="different-author";
+ r=await req();j=await r.json();assert.equal(r.status,200);
+ assert.doesNotMatch(JSON.stringify(j.reader),/PUBLIC TEXT/,"foreign-owner PAGE cannot be resolved");
+ reset();rows[1].is_deleted=true;
+ r=await req();j=await r.json();assert.equal(r.status,200);
+ assert.doesNotMatch(JSON.stringify(j.reader),/PUBLIC TEXT/,"deleted PAGE cannot be resolved");
  reset();activeIds.add(bookId);
  r=await req();assert.equal(r.status,403,"sold BOOK cannot be resolved by anonymous reader");
  reset();activeIds.add(bookId);tokenUser="buyer";grant=true;

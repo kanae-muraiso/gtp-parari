@@ -5,7 +5,7 @@
 import "server-only";
 import { supabaseAdmin } from "@/lib/billing/supabaseAdmin";
 import { protectedSaleWorkIds } from "@/lib/parari/sales/server";
-import { parseBookPageRefs, resolveBookPageRefs } from "@/lib/parari/book/pageRefs";
+import { hasEmbeddedBookPages, parseBookPageRefs, resolveBookPageRefs } from "@/lib/parari/book/pageRefs";
 import { compileReaderView, type CompiledReaderView } from "./compileReaderView";
 
 type ReaderOptions = {
@@ -22,8 +22,9 @@ export type AuthorizedReaderResult = {
 
 function ensurePageSsot(content: string, title: string): string {
   const normalized = String(content ?? "").trim();
-  if (normalized.split(/\r?\n/).some(line =>
-    /^\s*\[(PAGE|PAGEINFO)(?::[^\]]+)?\](?:\s|$)/i.test(line))) return normalized;
+  // Attribute-bearing PAGE headers are valid, including pstyle.
+  // Reuse the established header detector instead of injecting a duplicate.
+  if (hasEmbeddedBookPages(normalized)) return normalized;
   return ["[PAGE]", "title: " + (title.replace(/\r?\n/g, " ").trim() || "無題のPAGE"), "", normalized].join("\n");
 }
 

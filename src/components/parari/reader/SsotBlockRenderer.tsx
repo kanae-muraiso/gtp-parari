@@ -12,7 +12,8 @@ import {
   type SsotVariant,
 } from "@/lib/parari/parseSsotBlocks";
 import RichTextRenderer from "@/components/parari/richText/RichTextRenderer";
-import { parseRichText } from "@/lib/parari/richText/parseRichText";
+import { projectLegacyUiBlock, type LegacyUiDisplayBlock } from "@/lib/parari/reader/legacyUiDisplay";
+import type { RichDocument } from "@/lib/parari/richText/types";
 
 type SsotBlockRendererProps = {
   text: string;
@@ -109,42 +110,12 @@ const variantClasses: Record<
   },
 };
 
-function TextBlock({ text }: { text: string }) {
+function TextBlock({ document }: { document: RichDocument }) {
   return (
     <div className="text-neutral-800">
-      <RichTextRenderer document={parseRichText(text)} />
+      <RichTextRenderer document={document} />
     </div>
   );
-}
-
-function parseRichListItems(body: string): string[] {
-  const normalized = String(body ?? "").replace(/\r\n/g, "\n");
-  const lines = normalized.split("\n");
-
-  if (!lines.some((line) => /^\s*\[ITEM\]\s*$/i.test(line))) {
-    return lines.map((line) => line.trim()).filter(Boolean);
-  }
-
-  const items: string[] = [];
-  let current: string[] = [];
-
-  const flush = () => {
-    const value = current.join("\n").trim();
-    if (value) items.push(value);
-    current = [];
-  };
-
-  for (const line of lines) {
-    if (/^\s*\[ITEM\]\s*$/i.test(line)) {
-      flush();
-      continue;
-    }
-
-    current.push(line);
-  }
-
-  flush();
-  return items;
 }
 
 function PlainBlock({
@@ -173,15 +144,12 @@ function PlainBlock({
 
 function RichCard({
   title,
-  body,
+  hasBody,
+  document,
+  items,
   variant,
   role,
-}: {
-  title: string;
-  body: string;
-  variant: SsotVariant;
-  role: "notice" | "list" | "profile";
-}) {
+}: Extract<LegacyUiDisplayBlock, {kind:"card"}>) {
   void variant;
 
   return (
@@ -192,20 +160,20 @@ function RichCard({
         </div>
       ) : null}
 
-      {body ? (
+      {hasBody ? (
         role === "list" ? (
           <ul className="space-y-2">
-            {parseRichListItems(body).map((item, index) => (
+            {items.map((item, index) => (
               <li key={`list-item-${index}`} className="flex items-start gap-2">
                 <span className="mt-[0.55em] shrink-0 text-xs">•</span>
                 <div className="min-w-0 flex-1">
-                  <RichTextRenderer document={parseRichText(item)} />
+                  <RichTextRenderer document={item} />
                 </div>
               </li>
             ))}
           </ul>
         ) : (
-          <RichTextRenderer document={parseRichText(body)} />
+          <RichTextRenderer document={document} />
         )
       ) : null}
     </div>
@@ -214,15 +182,10 @@ function RichCard({
 
 function RichAccordion({
   title,
-  body,
+  document,
   headerVariant,
   bodyVariant,
-}: {
-  title: string;
-  body: string;
-  headerVariant: SsotVariant;
-  bodyVariant: SsotVariant;
-}) {
+}: Extract<LegacyUiDisplayBlock, {kind:"accordion"}>) {
   const [open, setOpen] = useState(false);
 
   const headerClasses = variantClasses[headerVariant];
@@ -253,7 +216,7 @@ function RichAccordion({
             bodyClasses.border,
           ].join(" ")}
         >
-          <RichTextRenderer document={parseRichText(body)} />
+          <RichTextRenderer document={document} />
         </div>
       ) : null}
     </div>
@@ -324,7 +287,7 @@ function RichLinks({
       {items.map((item, index) => (
         <a
           key={`${item.label}-${index}`}
-          href={item.url}
+          href={item.url || undefined}
           target="_blank"
           rel="noreferrer"
           className={[
@@ -379,24 +342,27 @@ function MenuPlaceholder({ rich }: { rich: boolean }) {
   );
 }
 
+// Both the original SSOT reader and public projection render the same UI.
+function LegacyUiBlockView({block}: {block: LegacyUiDisplayBlock}) {
+  switch (block.kind) {
+    case "text": return <TextBlock document={block.document} />;
+    case "card": return <RichCard {...block} />;
+    case "accordion": return <RichAccordion {...block} />;
+    case "links": return <RichLinks items={block.items} variant={block.variant} />;
+  }
+}
+
+export function LegacyUiDisplay({blocks}: {blocks: LegacyUiDisplayBlock[]}) {
+  return <div className="space-y-3">{blocks.map((block,index)=><LegacyUiBlockView key={index} block={block} />)}</div>;
+}
+
 function renderBlock(block: SsotBlock, index: number, rich: boolean) {
-  if (block.kind === "text") {
-    return <TextBlock key={`text-${index}`} text={block.text} />;
+  if (block.kind === "text" || rich) {
+    const projected = projectLegacyUiBlock(block);
+    if (projected) return <LegacyUiBlockView key={`ui-${index}`} block={projected} />;
   }
 
   if (block.kind === "card") {
-    if (rich) {
-      return (
-        <RichCard
-          key={`card-${index}`}
-          title={block.title}
-          body={block.body}
-          variant={block.variant}
-          role={block.role}
-        />
-      );
-    }
-
     return (
       <PlainBlock
         key={`card-plain-${index}`}
@@ -407,18 +373,6 @@ function renderBlock(block: SsotBlock, index: number, rich: boolean) {
   }
 
   if (block.kind === "accordion") {
-    if (rich) {
-      return (
-        <RichAccordion
-          key={`accordion-${index}`}
-          title={block.title}
-          body={block.body}
-          headerVariant={block.headerVariant}
-          bodyVariant={block.bodyVariant}
-        />
-      );
-    }
-
     return (
       <PlainBlock
         key={`accordion-plain-${index}`}
@@ -450,16 +404,6 @@ function renderBlock(block: SsotBlock, index: number, rich: boolean) {
   }
 
   if (block.kind === "links") {
-    if (rich) {
-      return (
-        <RichLinks
-          key={`links-${index}`}
-          items={block.items}
-          variant={block.variant}
-        />
-      );
-    }
-
     return (
       <PlainLinks
         key={`links-plain-${index}`}

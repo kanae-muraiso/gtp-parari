@@ -10,6 +10,7 @@
 "use client";
 
 import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { ReaderBodyPanelRenderer } from "@/components/parari/reader/ReaderBodyPanelRenderer";
 import { SafeReaderBody } from "./SafeReaderBody";
 import type { CompiledReaderView, SafeReaderBlock } from "@/lib/parari/reader/compileReaderView";
@@ -22,6 +23,7 @@ import {
 } from "./book/buildBookSheets";
 import {
   getPagePaginationImageUrl,
+  extractProjectedPageContent,
   paginateBookPageSheet,
   type PhysicalPagePart,
 } from "./book/paginateBookSheet";
@@ -95,9 +97,18 @@ export function ParariViewer(props: ViewerDocumentInput & { endActions?: React.R
   const [rubyMode, setRubyMode] = React.useState<ReaderRubyMode>("click");
   const [menuOpen, setMenuOpen] = React.useState(false);
   const [settingsOpen, setSettingsOpen] = React.useState(false);
+  const projectedPagination = React.useMemo(() => {
+    if (!props.compiledReader) return null;
+    const blocks = props.compiledReader.blocksBySheetId;
+    return new Map(book.pageSheets.map(sheet => [
+      sheet.id, extractProjectedPageContent(sheet, blocks[sheet.id] ?? []),
+    ]));
+  }, [book.pageSheets, props.compiledReader]);
   const paginationImageUrls = React.useMemo(
-    () => book.pageSheets.map(getPagePaginationImageUrl).filter(Boolean),
-    [book.pageSheets],
+    () => book.pageSheets.map(sheet => getPagePaginationImageUrl(
+      sheet, projectedPagination ? projectedPagination.get(sheet.id) ?? null : undefined,
+    )).filter(Boolean),
+    [book.pageSheets, projectedPagination],
   );
   const imageAspectRatios = useImageAspectRatios(paginationImageUrls);
 
@@ -230,14 +241,20 @@ export function ParariViewer(props: ViewerDocumentInput & { endActions?: React.R
           continue;
         }
 
+        const projectedContent = projectedPagination ? projectedPagination.get(sheet.id) ?? null : undefined;
         const parts = paginateBookPageSheet({
           sheet,
+          projectedContent,
+          measureStyled: part => {
+            measureBox.innerHTML = renderToStaticMarkup(<PhysicalPageSheet sheet={sheet} part={part} textClassName={textClassName} dictionaryMode="off" rubyMode={rubyMode}/>);
+            return measureBox.scrollHeight;
+          },
           measureBox,
           maxHeight: pageMaxHeight,
           fontSize,
           fontFamily,
           imageAspectRatio: (() => {
-            const imageUrl = getPagePaginationImageUrl(sheet);
+            const imageUrl = getPagePaginationImageUrl(sheet, projectedContent);
             return imageUrl ? imageAspectRatios[imageUrl] : undefined;
           })(),
         });
@@ -342,6 +359,8 @@ export function ParariViewer(props: ViewerDocumentInput & { endActions?: React.R
     measureWidth,
     pageMaxHeight,
     readerPhysicalPagination,
+    projectedPagination,
+    rubyMode,
   ]);
 
   React.useEffect(() => {
@@ -990,7 +1009,9 @@ function PhysicalPageSheet({
         />
       ) : null}
 
-      {part.bodyText ? (
+      {part.textBlocks ? (
+        <SafeReaderBody blocks={part.textBlocks} className={textClassName} dictionaryMode={dictionaryMode} rubyMode={rubyMode} />
+      ) : part.bodyText ? (
         <ViewerTextBlock
           text={part.bodyText}
           className={textClassName}
