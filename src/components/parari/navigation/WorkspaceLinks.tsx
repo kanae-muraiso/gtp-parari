@@ -71,15 +71,6 @@ export default function WorkspaceLinks({ area }: WorkspaceLinksProps) {
       </div>
 
       <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
-        {studioEnabled ? (
-          <Link
-            href="/editor/quick"
-            className={`inline-flex shrink-0 rounded-full px-4 py-2 text-xs font-bold transition ${WORKSPACE_PALETTE.studio.button}` }
-          >
-            作成
-          </Link>
-        ) : null}
-
         <div className="relative shrink-0">
           <details ref={accountMenu}>
             <summary className="cursor-pointer list-none rounded-full bg-white px-3 py-2 text-xs font-bold text-neutral-600 ring-1 ring-neutral-200 transition hover:bg-neutral-50">
