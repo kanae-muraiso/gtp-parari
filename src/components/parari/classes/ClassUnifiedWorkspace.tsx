@@ -365,6 +365,9 @@ export default function ClassUnifiedWorkspace(){
   const area=classAreaForTab(tab);
   const editingDesign=Boolean(editLessons||firstActive||newCourse||chooseCourse||newSlot||eventDesign||(selected&&selected.kind!=="business"));
   function backDesign(){resetDesign();setSelected({kind:"business",id:business});window.scrollTo(0,0);}
+  const referenceKind=editLessons==="menus"?"lesson":eventDesign?.kind??"course";
+  const referenceTitle=categoryLabels.find(([kind])=>kind===referenceKind)?.[1]??"サービス";
+  const referenceEvents=referenceKind==="workshop"?designWorkshops:designEvents;
   const designTitle=editLessons==="staff"?"スタッフ設定":editLessons==="menus"?"個人レッスン":firstActive?serviceLabels.class+"を作る":newCourse?serviceLabels.course+"を作る":chooseCourse?serviceLabels.course+"を選ぶ":newSlot?serviceLabels.class+"を追加する":eventDesign?eventDesign.id?(eventDesign.kind==="event"?designEvents:designWorkshops).find(e=>e.id===eventDesign.id)?.title??serviceLabels[eventDesign.kind]:serviceLabels[eventDesign.kind]+"を作る":chosenLabel;
   const kinds=visibleServiceKinds(model,[...(products.length||slots.length?["course" as const]:[]),...(designWorkshops.length?["workshop" as const]:[]),...(designEvents.length?["event" as const]:[])]);
   const services=kinds.flatMap<{kind:ServiceKind;id:string;title:string;detail:string}>(kind=>kind==="course"?products.map(p=>({kind,id:p.id,title:p.name,detail:"受講申込"})):(kind==="workshop"?designWorkshops:designEvents).map(e=>({kind,id:e.id,title:e.title,detail:e.status==="draft"?"下書き":e.status==="open"?"公開中":"受付終了"})));
@@ -624,6 +627,36 @@ export default function ClassUnifiedWorkspace(){
         </section>
         {designStage==="services"&&model.kinds.some(k=>k!=="course")&&!canDesignEvents&&!designLoading&&!designError&&<p className="text-base text-neutral-600">{serviceLabels.workshop}・{serviceLabels.event}の作成はCLASS Bで利用できます。</p>}
         </>:<div className="flex flex-wrap items-center gap-3"><button type="button" className={button} onClick={backDesign}>‹ 設計に戻る</button><h2 className="flex-1 text-xl font-bold">{designTitle}</h2></div>}
+        {editingDesign&&editLessons!=="staff"&&<section className={panel+" grid gap-3"} aria-label={referenceTitle+"の概要"}>
+          <h3 className="font-bold">{referenceTitle}の概要</h3>
+          {referenceKind==="lesson"?<>
+            <p className="text-sm">メニュー {lessonDesign.menus.length}件</p>
+            {lessonDesign.menus.map(menu=><details key={menu.id} className="rounded border p-2">
+              <summary className="cursor-pointer font-medium">{menu.name.trim()||"無題の個人レッスン"}</summary>
+              <div className="mt-2 grid gap-1 text-sm">
+                {menu.description&&<p className="whitespace-pre-wrap break-words">{menu.description}</p>}
+                <p>{menu.prices.map(([minutes,fee])=>minutes+"分 "+money(fee)).join(" ／ ")}</p>
+                <p>担当：{designStaff.filter(person=>person.menuIds.includes(menu.id)).map(person=>person.name).join("、")||"予約時に選択"}</p>
+                <p>場所：{menu.facility||"指定なし"}</p>
+                <p>日時：{menu.times.map(time=>lessonDays[time.weekday]+"曜 "+time.start+"〜"+time.end).join("、")||"通常の提供時間内"}</p>
+              </div>
+            </details>)}
+          </>:referenceKind==="course"?<>
+            <p className="text-sm">コース {products.length}件・開催枠 {slots.length}件</p>
+            <CourseReference products={products} slots={slots}/>
+          </>:<>
+            <p className="text-sm">{designLoading?"読み込み中":designError?"登録済みの予定を取得できませんでした":
+              `下書き ${referenceEvents.filter(item=>item.status==="draft").length}件・公開中 ${referenceEvents.filter(item=>item.status==="open").length}件・受付終了 ${referenceEvents.filter(item=>item.status==="closed").length}件`}</p>
+            {referenceEvents.map(item=><details key={item.id} className="rounded border p-2">
+              <summary className="cursor-pointer font-medium">{item.title}</summary>
+              <div className="mt-2 grid gap-1 text-sm">
+                {item.description&&<p className="whitespace-pre-wrap break-words">{item.description}</p>}
+                {(item.class_event.sessions??[item.class_event]).map((session,index)=>
+                  <p key={index}>{classEventDate(session.startsAt)} · {session.location}</p>)}
+              </div>
+            </details>)}
+          </>}
+        </section>}
         {editLessons&&details&&<PersonalLessonDesign menuId={editLessons==="menus"?lessonMenuId:undefined} hours={calendarHours} facilities={facilities} facilityHours={facilityHours}
           key={business+":"+(editLessons??"staff")+":"+(editLessons==="menus"?lessonMenuId:"")} step={editLessons??"staff"} initial={details.draft.wizard.personalLessonDesign} occupied={classWeeklyBlocks(slots)}
           save={async design=>{
@@ -636,7 +669,7 @@ export default function ClassUnifiedWorkspace(){
             if(editLessons==="menus"){backDesign();setNotice("個人レッスンのメニューを保存しました。");}
           }}/>}
         {chooseCourse&&<section className={panel+" grid gap-2"}><h3 className="text-lg font-bold">どの{serviceLabels.course}に{serviceLabels.class}を追加しますか？</h3>{products.map(product=><button type="button" key={product.id} className={button+" text-left"} onClick={()=>addClassToCourse(product.id)}>{product.name} ›</button>)}</section>}
-        {newCourse&&<section className="grid gap-3"><CourseReference products={products} slots={slots}/><ClassProductPanel labels={serviceLabels} key={business+":new-course"} classes={slots} allowProductSelection={false} onSaved={id=>{backDesign();setNotice("コースを保存しました。構成図のコース名の横からクラスを追加できます。");refresh();}}/></section>}
+        {newCourse&&<section className="grid gap-3"><ClassProductPanel labels={serviceLabels} key={business+":new-course"} classes={slots} allowProductSelection={false} onSaved={id=>{backDesign();setNotice("コースを保存しました。構成図のコース名の横からクラスを追加できます。");refresh();}}/></section>}
         {preview&&eventDesign?.kind==="workshop"&&eventDesign.id&&flowTargets.find(t=>t.kind===eventDesign.kind&&t.id===eventDesign.id)&&<ClassServiceQualification key={eventDesign.id} schoolId={business} target={flowTargets.find(t=>t.kind===eventDesign.kind&&t.id===eventDesign.id)!} membership={model.membership}/>}
         {eventDesign&&<ClassEventsPanel key={business+":"+eventDesign.kind+":"+(eventDesign.id??"new")} labels={serviceLabels} kind={eventDesign.kind} classes={slots} roster={roster} mode="design" facilities={facilities} staff={designStaff} initialCreate={!eventDesign.id} initialDate={eventDesign.date} renderDatePicker={(date,select,selectTime,duration,startTime)=><ClassDesignMonth hours={calendarHours} lessonDesign={details?.draft.wizard.personalLessonDesign} onSelectTime={selectTime} selectionKind={eventDesign.kind} duration={duration} startTime={startTime}
           classes={slots} events={[...designWorkshops,...designEvents].filter(event=>event.id!==eventDesign.id&&event.status!=="closed")}
