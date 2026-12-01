@@ -474,7 +474,12 @@ export default function ClassUnifiedWorkspace(){
     finally{setBusy(false);}
   }
 
-  return <main onChangeCapture={event=>{
+  return <main onWheelCapture={event=>{
+    const input=event.target;
+    if(input instanceof HTMLInputElement&&input.type==="number"&&input===input.ownerDocument.activeElement){
+      input.blur();
+    }
+  }} onChangeCapture={event=>{
     if(editingDesign&&tab==="classes"&&event.target instanceof HTMLElement&&event.target.closest("form"))setDesignDirty(true);
   }} className="min-h-screen bg-neutral-100 px-4 py-6 text-neutral-950 sm:px-6">
     <dialog ref={exitDialog} onClose={()=>setPendingDesignExit(null)}
