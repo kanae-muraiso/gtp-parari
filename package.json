@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev -p 3001",
-    "build": "npm run test:pdf-import && npm run test:paste-envelope && npm run test:html-conversion && npm run test:text-split && npm run test:markdown-conversion && npm run test:markdown-security && npm run test:text-paste-wiring && npm run test:login-turnstile && npm run test:share-access && npm run test:unlisted-rls && npm run test:book-resolve-security && npm run test:reader-page-compat && next build",
+    "build": "npm run test:pdf-import && npm run test:paste-envelope && npm run test:html-conversion && npm run test:text-split && npm run test:markdown-conversion && npm run test:markdown-security && npm run test:text-paste-wiring && npm run test:login-turnstile && npm run test:share-access && npm run test:unlisted-rls && npm run test:book-resolve-security && npm run test:reader-page-compat && npm run test:reader-interaction-compat && next build",
     "start": "next start -p 3001",
     "typecheck": "tsc --noEmit && npm run test:class-b-payment && npm run test:class-b-checkin && npm run test:class-b-quotas && npm run test:class-b-lab && npm run test:class-b-operations && npm run test:class-b-stripe && npm run test:class-b-square-payments && npm run test:class-b-signed-webhook",
     "test:pdf-import": "node scripts/test-pdf-import.cjs",
@@ -41,7 +41,8 @@
     "test:class-b-stripe": "node scripts/test-class-b-stripe.cjs",
     "test:class-b-square-payments": "node scripts/test-class-b-square-payments.cjs",
     "test:class-b-signed-webhook": "node scripts/test-class-b-signed-webhook.cjs",
-    "test:reader-page-compat": "node scripts/test-reader-page-compat.cjs"
+    "test:reader-page-compat": "node scripts/test-reader-page-compat.cjs",
+    "test:reader-interaction-compat": "node scripts/test-unified-viewer-interactions.cjs --compiled"
   },
   "dependencies": {
     "@lexical/link": "^0.43.0",
