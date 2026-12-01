@@ -153,3 +153,80 @@ assert.doesNotMatch(JSON.stringify(listDoc), /\[ITEM\]|\{ITEM\}/);
 const badLinks=compileReaderView("[PAGE] Test\n\n[LINKS] unsafe | javascript:alert(1)\n\n[T]\nbody","bad-links");
 assert.equal(badLinks.blocksBySheetId["reader-page-1"].find(b=>b.kind==="legacyUi").blocks[0].items[0].url,"");
 console.log("PASS: NOTICE/LIST/ACCORDION/LINKS shared rich rendering, variants, list markers and safe links");
+
+const styledMedia = [
+  "[PAGE] Media test", "",
+  "[VIDEO pstyle.width=75 pstyle.radius=l] https://example.com/clip.mp4",
+  "[TITLE] 動画", "[POSTER] https://example.com/poster.jpg", "[VIDEO_WIDTH] 80",
+  "[ASPECT] 4:3", "[LOOP] true", "[MUTED] true", "[CAPTION] 動画説明", "[PANEL_GAP] zero", "",
+  "[AUDIO pstyle.width=90 pstyle.gap=s] https://example.com/sound.mp3",
+  "[TITLE] 音声", "[AUDIO_WIDTH] 70", "[CAPTION] 音声説明", "",
+  "[YOUTUBE pstyle.width=50] https://www.youtube.com/watch?v=abcDEF12345",
+  "[TITLE] 埋め込み動画", "[YOUTUBE_WIDTH] 60", "[ASPECT] 16:9", "[CAPTION] YouTube説明", "",
+  "[INSTAGRAM pstyle.width=75] https://www.instagram.com/p/Example123/",
+  "[TITLE] Instagram", "[INSTAGRAM_MODE] thumbnail", "[INSTAGRAM_WIDTH] 80",
+  "[THUMBNAIL] https://example.com/insta.jpg", "[CAPTION] 投稿説明", "",
+  "[MENU:white:full pstyle.width=90 pstyle.gap=zero] メニュー | /test",
+  "", "[T]", "後続の文章"
+].join("\n");
+const mediaCompiled=compileReaderView(styledMedia,"media");
+assert.ok(mediaCompiled);
+const mediaBlocks=mediaCompiled.blocksBySheetId["reader-page-1"].filter(b=>b.kind==="panel");
+assert.deepEqual(mediaBlocks.map(b=>b.tag),["VIDEO","AUDIO","YOUTUBE","INSTAGRAM","MENU"]);
+assert.equal(mediaBlocks[0].data.url,"https://example.com/clip.mp4");
+assert.equal(mediaBlocks[0].data.videoWidth,"80");
+assert.equal(mediaBlocks[0].data.aspect,"4:3");
+assert.equal(mediaBlocks[0].data.loop,true);
+assert.equal(mediaBlocks[0].data.muted,true);
+assert.equal(mediaBlocks[0].gap,"zero");
+assert.equal(mediaBlocks[1].data.audioWidth,"70");
+assert.equal(mediaBlocks[2].data.youtubeWidth,"60");
+assert.equal(mediaBlocks[3].data.displayMode,"thumbnail");
+assert.equal(mediaBlocks[3].data.instagramWidth,"80");
+assert.equal(mediaBlocks[4].data.variant,"white");
+assert.equal(mediaBlocks[4].data.width,"full");
+assert.equal(mediaBlocks[4].data.items[0].label,"メニュー");
+assert.doesNotMatch(JSON.stringify(mediaCompiled), /\[(PAGE|VIDEO|AUDIO|YOUTUBE|INSTAGRAM|MENU|TITLE|CAPTION|PANEL_GAP)[\s:\]]|pstyle\./);
+const oldMedia=new JSDOM(renderToStaticMarkup(React.createElement(ParariViewer,{content:styledMedia,workId:"media"}))).window.document;
+const newMedia=new JSDOM(renderToStaticMarkup(React.createElement(ParariViewer,{content:"",compiledReader:mediaCompiled,workId:"media"}))).window.document;
+for(const selector of ['video[src="https://example.com/clip.mp4"]','audio[src="https://example.com/sound.mp3"]','iframe[src="https://www.youtube.com/embed/abcDEF12345"]','img[src="https://example.com/insta.jpg"]','nav:has(a[href="/test"])']){
+  const before=oldMedia.querySelector(selector),after=newMedia.querySelector(selector);
+  assert.ok(before&&after,selector);
+  assert.equal(after.outerHTML,before.outerHTML,selector+" content");
+  const beforeFrame=before.closest('[style*="--parari-line-height"]'),afterFrame=after.closest('[style*="--parari-line-height"]');
+  assert.ok(beforeFrame&&afterFrame,selector+" frame");
+  assert.equal(afterFrame.className,beforeFrame.className,selector+" frame classes");
+  assert.equal(afterFrame.getAttribute("style"),beforeFrame.getAttribute("style"),selector+" frame CSS");
+}
+assert.ok(newMedia.body.textContent.includes("後続の文章"));
+const testId="12345678-1234-1234-1234-123456789abc";
+const featureSource=[
+ "[PAGE] Feature parser", "",
+ "[APPLICATION id: "+testId+" pstyle.width=75]",
+ "[CALENDAR id: "+testId+" pstyle.width=90]",
+ '[FORM id="'+testId+'" pstyle.width=50]',
+ '[MEMBERSHIP id="'+testId+'" pstyle.gap=s]',
+ "", "[T]", "本文"
+].join("\n");
+const feature=compileReaderView(featureSource,"features");
+assert.ok(feature);
+const featureBlocks=feature.blocksBySheetId["reader-page-1"].filter(b=>b.kind==="panel");
+assert.deepEqual(featureBlocks.map(b=>b.tag),["APPLICATION","CALENDAR","FORM","MEMBERSHIP"]);
+assert.equal(featureBlocks[0].data.applicationId,testId);
+assert.equal(featureBlocks[1].data.calendarItemId,testId);
+assert.equal(featureBlocks[2].data.formId,testId);
+assert.equal(featureBlocks[3].data.recruitmentId,testId);
+assert.equal(featureBlocks[0].style.width,"75");
+assert.equal(featureBlocks[3].style.gap,"s");
+assert.doesNotMatch(JSON.stringify(feature),/\[(APPLICATION|CALENDAR|FORM|MEMBERSHIP)[\s:\]]|pstyle\./);
+const carSource=["[PAGE] Cards","","[CAROUSEL pstyle.width=90 pstyle.gap=zero]","[CARD]","[T]","カード1","[/CARD]","[CARD]","[T]","カード2","[/CARD]","[/CAROUSEL]","","[T]","後続の本文"].join("\n");
+const carCompiled=compileReaderView(carSource,"carousel");
+const carBlock=carCompiled.blocksBySheetId["reader-page-1"].find(b=>b.kind==="carousel");
+assert.equal(carBlock.cards.length,2);
+assert.equal(carBlock.style.width,"90");
+assert.doesNotMatch(JSON.stringify(carCompiled),/\[(CAROUSEL|CARD|T)[\s:\]]|pstyle\./);
+const oldCar=new JSDOM(renderToStaticMarkup(React.createElement(ParariViewer,{content:carSource,workId:"carousel"}))).window.document;
+const newCar=new JSDOM(renderToStaticMarkup(React.createElement(ParariViewer,{content:"",compiledReader:carCompiled,workId:"carousel"}))).window.document;
+assert.deepEqual([...newCar.querySelectorAll("article")].map(x=>x.textContent),[...oldCar.querySelectorAll("article")].map(x=>x.textContent));
+assert.equal(newCar.querySelector(".snap-x").closest('[style*="--parari-line-height"]').className,oldCar.querySelector(".snap-x").closest('[style*="--parari-line-height"]').className);
+console.log("PASS: styled VIDEO/AUDIO/YOUTUBE/INSTAGRAM/MENU, feature IDs and shared CAROUSEL display/frame");
