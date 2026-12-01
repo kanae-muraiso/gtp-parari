@@ -502,8 +502,21 @@ const waitForNextPaint = () =>
       return;
     }
 
-    const start = Math.max(0, targetBlock.start ?? 0);
-    const end = Math.max(start, targetBlock.end ?? start);
+    const bodyStart = Math.max(0, targetBlock.start ?? 0);
+    const end = Math.max(bodyStart, targetBlock.end ?? bodyStart);
+    let start = bodyStart;
+
+    // parseBlocks reports the TEXT body offset, excluding its explicit [T]
+    // header. Delete the header too, otherwise it reappears as an empty TEXT.
+    // For legacy implicit TEXT, keep the original body offset.
+    if (targetBlock.kind === "text" && bodyStart > 0) {
+      const previousLineEnd = value[bodyStart - 1] === "\n" ? bodyStart - 1 : bodyStart;
+      const headerStart = previousLineEnd === 0 ? 0 : value.lastIndexOf("\n", previousLineEnd - 1) + 1;
+      const header = value.slice(headerStart, bodyStart).replace(/\r?\n$/, "");
+      if (/^\s*\[T(?::[^\]\s]+)?(?:\s+[^\]]+)?\]\s*.*$/i.test(header)) {
+        start = headerStart;
+      }
+    }
 
     if (end > start) {
       const before = value.slice(0, start).replace(/\s+$/g, "");
