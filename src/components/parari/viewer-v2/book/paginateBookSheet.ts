@@ -18,6 +18,7 @@ export type PhysicalPagePart = {
   sourceSheetId: string;
   partIndex: number;
   bodyText: string;
+  textBlocks?: {kind:"text";text:string;style?:PanelVisualStyle}[];
   showHeader: boolean;
   showImage: boolean;
   imageUrl?: string;
@@ -33,6 +34,7 @@ type PaginateBookSheetArgs = {
   imageAspectRatio?: number;
   // undefined = original authoring path; null = projected page is indivisible.
   projectedContent?: SplittablePageContent | null;
+  measureStyled?: (part: PhysicalPagePart) => number;
 };
 
 type MeasureArgs = {
@@ -51,6 +53,7 @@ type MeasureArgs = {
 export type SplittablePageContent = {
   bodyText: string;
   imageUrl: string;
+  styledBlocks?: {kind:"text";text:string;style?:PanelVisualStyle}[];
 };
 
 export function extractSplittablePageContent(
@@ -99,15 +102,15 @@ export function extractSplittablePageContent(
 // than losing their styles, links or captions in the older physical renderer.
 export function extractProjectedPageContent(sheet: BookSheet, blocks: SafeReaderBlock[]): SplittablePageContent | null {
   const textParts: string[] = [];
+  const styledBlocks: NonNullable<SplittablePageContent["styledBlocks"]> = [];
   let imageUrl = "";
   let hasStartedText = false;
   const isDefault = (style?: PanelVisualStyle) =>
     !style || Object.entries(DEFAULT_PANEL_VISUAL_STYLE).every(([key,value])=>style[key as keyof PanelVisualStyle] === value);
   for (const block of blocks) {
     if (block.kind === "text") {
-      if (!isDefault(block.style)) return null;
       const text = block.text.trim();
-      if (text) { textParts.push(text); hasStartedText = true; }
+      if (text) { textParts.push(text); styledBlocks.push({kind:"text",text,style:block.style}); hasStartedText = true; }
       continue;
     }
     if (block.kind === "image" && !sheet.mainImage && !imageUrl && !hasStartedText &&
@@ -118,7 +121,8 @@ export function extractProjectedPageContent(sheet: BookSheet, blocks: SafeReader
     }
     return null;
   }
-  return { bodyText:textParts.join("\n\n").trim(), imageUrl };
+  return { bodyText:textParts.join("\n\n").trim(), imageUrl,
+    ...(styledBlocks.some(block=>!isDefault(block.style)) ? {styledBlocks} : {}) };
 }
 
 export function getPagePaginationImageUrl(sheet: BookSheet, projectedContent?: SplittablePageContent | null): string {
@@ -138,6 +142,7 @@ export function paginateBookPageSheet({
   fontFamily,
   imageAspectRatio,
   projectedContent,
+  measureStyled,
 }: PaginateBookSheetArgs): PhysicalPagePart[] | null {
   if (sheet.kind !== "page") {
     return null;
@@ -149,6 +154,9 @@ export function paginateBookPageSheet({
     return null;
   }
 
+  if (content.styledBlocks) {
+    return measureStyled ? paginateStyledText(sheet, content, maxHeight, measureStyled) : null;
+  }
   const normalizedBody = normalizeBody(content.bodyText);
   const imageUrl = sheet.mainImage || content.imageUrl;
     const hasVisibleTitle =
@@ -762,4 +770,41 @@ function escapeHtml(value: string): string {
     .replace(/>/g, "&gt;")
     .replace(/\"/g, "&quot;")
     .replace(/'/g, "&#039;");
+}
+
+// Styled text is measured with the actual shared renderer. Preserve panel
+// boundaries and inline markup: an oversized indivisible paragraph scrolls
+// rather than being cut inside a ruby, link, note or decorated span.
+function paginateStyledText(
+  sheet: BookSheet, content: SplittablePageContent, maxHeight: number,
+  measure: (part: PhysicalPagePart)=>number,
+): PhysicalPagePart[] | null {
+  // Opening images use the established whole-page fallback until their
+  // geometry can be measured without discarding image-specific semantics.
+  if (sheet.mainImage || content.imageUrl) return null;
+  const parts: PhysicalPagePart[] = [];
+  type TextBlock = NonNullable<PhysicalPagePart["textBlocks"]>[number];
+  let current: TextBlock[] = [];
+  const part = (blocks:TextBlock[]):PhysicalPagePart => ({
+    ...createPart(sheet,parts.length,blocks.map(b=>b.text).join("\n\n"),parts.length===0,false),
+    textBlocks:blocks,
+  });
+  const flush=()=>{if(current.length){parts.push(part(current));current=[];}};
+  for(const block of content.styledBlocks ?? []){
+    const units=keepHeadingsWithFollowingBlock(splitIntoParagraphBlocks(block.text));
+    let fragment:TextBlock|null=null;
+    for(const unit of units){
+      const next:TextBlock={...block,text:fragment?joinBlocks(fragment.text,unit):unit};
+      const candidate=[...current,next];
+      if(measure(part(candidate))<=maxHeight){fragment=next;continue;}
+      if(fragment){current.push(fragment);fragment=null;}
+      flush();
+      fragment={...block,text:unit};
+      // An oversized paragraph remains intact. The reader can scroll it.
+      if(measure(part([fragment]))>maxHeight){current.push(fragment);flush();fragment=null;}
+    }
+    if(fragment)current.push(fragment);
+  }
+  flush();
+  return parts.length?parts:null;
 }
