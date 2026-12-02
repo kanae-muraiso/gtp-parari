@@ -32,7 +32,9 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
   saving?: boolean;
   flowSteps?: Record<string, string[]>;
 }) {
-  const [editing, setEditing] = useState(false);
+  const [mode, setMode] = useState<"test" | "flow" | "edit">("test");
+  const editing = mode === "edit";
+  const [testIndex, setTestIndex] = useState(0);
   const [activeButton, setActiveButton] = useState<string | null>(null);
   const [labels, setLabels] = useState<Record<string, string>>({});
   const [buttonFlows, setButtonFlows] = useState<Record<string, string[]>>({});
@@ -42,8 +44,10 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
   const draft = preview ? draftServices.find(item => item.id === selected) : undefined;
   const shell = (body: ReactNode) => <div className={compact ? "grid gap-3" : "grid gap-5"}>
     {preview && <div className="flex flex-wrap gap-2 border-b border-neutral-200 pb-3">
-      <button type="button" aria-pressed={!editing} className="rounded border px-3 py-2 text-sm" onClick={() => { setEditing(false); setActiveButton(null); }}>見え方</button>
-      <button type="button" aria-pressed={editing} className="rounded border px-3 py-2 text-sm" onClick={() => setEditing(true)}>編集</button>
+      {([["test", "見え方・動作テスト"], ["flow", "流れを見る"], ["edit", "編集"]] as const).map(([id, label]) =>
+        <button key={id} type="button" aria-pressed={mode === id}
+          className={"rounded border px-3 py-2 text-sm font-medium " + (mode === id ? "border-sky-800 bg-sky-800 text-white" : "border-neutral-300 bg-white text-neutral-700")}
+          onClick={() => { setMode(id); setActiveButton(null); setTestIndex(0); }}>{label}</button>)}
       {editing && <label className="flex items-center gap-2 px-2 text-sm"><input type="checkbox" checked={compact} onChange={e => setCompact(e.target.checked)} />余白を詰める</label>}
       {editing && !selected && onSave && <button type="button" disabled={saving} className="rounded border px-3 py-2 text-sm" onClick={onSave}>案内文を保存</button>}
     </div>}
@@ -62,6 +66,21 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
     const application = standard.find(step => ["参加申込","受講申込","入会申込","申込"].includes(step)) ?? "申込";
     const direct = standard.filter(step => !routeSteps.includes(step));
     const briefing = direct.flatMap(step => step === application ? [...routeSteps, step] : [step]);
+    const testOption = mode === "test" ? options.find(option => key + "|" + option.href === activeButton) : undefined;
+    if (testOption && activeButton) {
+      const steps = (buttonFlows[activeButton] ?? standard).slice(1);
+      const step = steps[testIndex];
+      return shell(<section className="mx-auto grid w-full max-w-xl gap-4 rounded-lg border border-sky-200 bg-white p-4">
+        <button type="button" className="w-fit text-sm underline" onClick={() => setActiveButton(null)}>‹ サービスページに戻る</button>
+        <p className="text-xs font-medium text-sky-900">動作テスト · 実際の申込や決済は行いません</p>
+        <h2 className="text-2xl font-bold">{step ?? "動作テスト完了"}</h2>
+        {step && <p className="text-sm text-neutral-600">工程 {testIndex + 1} / {steps.length} · {draft?.title ?? service?.title}</p>}
+        <div className="flex flex-wrap gap-3">
+          {testIndex > 0 && <button type="button" className="rounded border px-3 py-2 text-sm" onClick={() => setTestIndex(index => index - 1)}>前へ</button>}
+          {step && <button type="button" className="rounded bg-sky-800 px-3 py-2 text-sm text-white" onClick={() => setTestIndex(index => index + 1)}>{testIndex + 1 === steps.length ? "テストを完了する" : "次の工程へ"}</button>}
+        </div>
+      </section>);
+    }
     return shell(<article className="mx-auto grid w-full max-w-xl gap-5">
       {back}
       <h1 className="break-words text-3xl font-bold">{draft?.title ?? service?.title}</h1>
@@ -74,7 +93,7 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
           setButtonFlows(current => ({...current, [buttonKey]:next}));
         }
         return <li key={option.href}>
-          <button type="button" className={row} aria-expanded={expanded} onClick={() => setActiveButton(expanded ? null : buttonKey)}>{labels[buttonKey]?.trim() || option.label}</button>
+          <button type="button" className={row} aria-expanded={expanded} onClick={() => { setTestIndex(0); setActiveButton(expanded ? null : buttonKey); }}>{labels[buttonKey]?.trim() || option.label}</button>
           {expanded && <section className="grid gap-3 border-t bg-neutral-50 p-3">
             {labelEditor(buttonKey, option.label)}
             <h2 className="font-semibold">ボタンを押した後の流れ</h2>
@@ -82,8 +101,8 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
               <button type="button" className="rounded border bg-white px-3 py-2 text-sm" onClick={() => setSteps(direct)}>そのまま申し込む</button>
               <button type="button" className="rounded border bg-white px-3 py-2 text-sm" onClick={() => setSteps(briefing)}>体験・説明会を経て申し込む</button>
             </div>}
-            <ol className="grid gap-1 text-sm">{steps.map((step,index) => <li key={step} className="flex items-center justify-between gap-2">
-              <span>{index + 1}. {step}</span>
+            <ol className="grid gap-2 text-sm">{steps.map((step,index) => <li key={step} className="flex items-center justify-between gap-2">
+              <span className="min-w-0 flex-1 rounded border bg-white px-3 py-2">{index > 0 && <span aria-hidden="true" className="mr-2 text-neutral-500">↓</span>}{step}</span>
               {editing && (selectable.includes(step) || routeSteps.includes(step)) && <button type="button" className="rounded border px-2 py-1" aria-label={step + "を削除"} onClick={() => setSteps(steps.filter(item => routeSteps.includes(step) ? !routeSteps.includes(item) : item !== step))}>削除</button>}
             </li>)}</ol>
             {editing && <label className="grid gap-1 text-sm">工程を追加
