@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import ClassBusinessFrontView from "@/components/parari/classes/ClassBusinessFrontView";
 import ClassBusinessRecruitmentMenu from "@/components/parari/classes/ClassBusinessRecruitmentMenu";
@@ -15,7 +15,9 @@ export type FrontSettings = { front: ClassBusinessFront; links: ClassBusinessFro
 type FrontAction = "saveFront" | "publishFront" | "unpublishFront";
 const button = "w-fit rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm disabled:opacity-50";
 
-export default function ClassBusinessFrontPanel({ schoolId, name, products, onOpenRecruitment, onOpenSchedule, guided = false, onSaved, onSaveError, publicationBlockers = [], availableLinks, simple = false, draftServices = [], flowSteps }: {
+export default function ClassBusinessFrontPanel({ schoolId, name, products, onOpenRecruitment, onOpenSchedule, guided = false, onSaved, onSaveError, publicationBlockers = [], availableLinks, simple = false, draftServices = [], flowSteps, bookingSettings, bookingSlots }: {
+  bookingSettings?: ReactNode;
+  bookingSlots?: { id: string; starts_at: string }[];
   flowSteps?: Record<string, string[]>;
   draftServices?: { id: string; title: string; open: () => void }[];
   simple?: boolean; guided?: boolean; onSaved?: () => void; onSaveError?: () => void; publicationBlockers?: string[]; availableLinks?: ClassBusinessFrontLink[];
@@ -91,7 +93,7 @@ export default function ClassBusinessFrontPanel({ schoolId, name, products, onOp
       <span className="text-sm text-neutral-600">{settings.front.published ? "公開中" : "非公開"}</span>
     </div>
     {simple&&<section aria-label="公開ページの表示範囲" className="rounded-xl border-2 border-neutral-400 bg-neutral-50 p-4 sm:p-6">
-      <ClassBusinessRecruitmentMenu name={name} introduction={content.introduction} schoolId={schoolId} items={menuItems} draftServices={pendingMenuItems} flowSteps={flowSteps} onIntroductionChange={introduction=>setContent(current=>({...current,introduction}))} onSave={()=>void save("saveFront")} saving={busy} preview />
+      <ClassBusinessRecruitmentMenu name={name} introduction={content.introduction} schoolId={schoolId} items={menuItems} draftServices={pendingMenuItems} flowSteps={flowSteps} bookingSettings={bookingSettings} bookingSlots={bookingSlots} onIntroductionChange={introduction=>setContent(current=>({...current,introduction}))} onSave={()=>void save("saveFront")} saving={busy} preview />
     </section>}
     <fieldset className="grid min-w-0 gap-4" disabled={busy}>
       {simple&&<details>
