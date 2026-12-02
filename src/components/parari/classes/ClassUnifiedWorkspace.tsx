@@ -557,7 +557,7 @@ export default function ClassUnifiedWorkspace(){
       {school&&tab==="classes"&&<>
         {!editingDesign?<><section className="space-y-4 rounded-2xl border border-sky-100 bg-sky-50/70 p-4 sm:p-5" aria-label="事業の構成図">
           {!designStage&&<nav className="flex flex-wrap gap-2" aria-label="設計メニュー">
-            {([["calendar","カレンダー"],["staff","1. スタッフ・施設の準備"],["services","2. サービス設計"],["settings","設定"]] as const).map(([id,label])=>
+            {([["calendar","カレンダー"],["staff","スタッフ・施設の準備"],["services","サービス設計"],["settings","設定"]] as const).map(([id,label])=>
               <button key={id} type="button" className={button+(id==="settings"?" sm:ml-auto":"")}
                 disabled={busy} onClick={()=>setDesignStage(id)}>{label}</button>)}
           </nav>}
@@ -690,7 +690,7 @@ export default function ClassUnifiedWorkspace(){
         </section>
         {!designStage&&<div className="space-y-1">
           <h2 className="text-lg font-bold">設計を始める</h2>
-          <p className="text-sm leading-relaxed text-neutral-700">初めての方は、まず「設定」で事業とカレンダーの基本設定を確認してください。次に「スタッフ・施設の準備」へ進み、「サービス設計」で提供するサービスを作ります。</p>
+          <p className="text-sm leading-relaxed text-neutral-700">レッスンや講習会、イベントの内容、担当者、日時、会場を決める画面です。決まっているところから始められます。事業やカレンダーの基本設定は、必要に応じて「設定」で確認できます。</p>
         </div>}
         {designStage==="services"&&model.kinds.some(k=>k!=="course")&&!canDesignEvents&&!designLoading&&!designError&&<p className="text-base text-neutral-600">{serviceLabels.workshop}・{serviceLabels.event}の作成はCLASS Bで利用できます。</p>}
         </>:<div className="flex flex-wrap items-center justify-between gap-2">
