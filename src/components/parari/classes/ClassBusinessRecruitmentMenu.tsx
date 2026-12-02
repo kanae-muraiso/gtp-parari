@@ -16,6 +16,22 @@ const actors = {
   parari: { label: "PARARIの自動処理", color: "border-violet-200 bg-violet-50 text-violet-950" },
 };
 
+const applicantFields = [
+  { id: "name", label: "氏名", type: "text", fixed: true },
+  { id: "email", label: "メールアドレス", type: "email", fixed: true },
+  { id: "phone", label: "電話番号", type: "tel", fixed: false },
+  { id: "address", label: "住所", type: "text", fixed: false },
+  { id: "school", label: "学校名", type: "text", fixed: false },
+  { id: "guardianName", label: "保護者の氏名", type: "text", fixed: false },
+  { id: "guardianEmail", label: "保護者のメールアドレス", type: "email", fixed: false },
+];
+type FieldMode = "required" | "optional" | "hidden";
+type FieldModes = Record<string, FieldMode>;
+
+function isApplicationStep(id: string) {
+  return ["申込", "参加申込", "受講申込", "入会申込"].includes(id);
+}
+
 type StepCopy = { title: string; body: string };
 
 function describeStep(step: string): { actor: keyof typeof actors; body: string; email?: string } {
@@ -65,6 +81,7 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
   const [mode, setMode] = useState<"test" | "flow" | "edit">("test");
   const editing = mode === "edit";
   const [testIndex, setTestIndex] = useState(0);
+  const [formFields, setFormFields] = useState<Record<string, FieldModes>>({});
   const [stepCopies, setStepCopies] = useState<Record<string, StepCopy>>({});
   const [activeButton, setActiveButton] = useState<string | null>(null);
   const [labels, setLabels] = useState<Record<string, string>>({});
@@ -104,6 +121,9 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
     if (testOption && activeButton) {
       const steps = timelineSteps((buttonFlows[activeButton] ?? standard).slice(1));
       const step = steps[testIndex];
+      const formKey = step ? activeButton + "|" + step.id : "";
+      const fields = formFields[formKey];
+      const applicationForm = step && isApplicationStep(step.id);
       const copy = step && (stepCopies[activeButton + "|" + step.id] ?? step);
       return shell(<section className="mx-auto grid w-full max-w-xl gap-4 rounded-lg border border-sky-200 bg-white p-4">
         <button type="button" className="w-fit text-sm underline" onClick={() => setActiveButton(null)}>‹ サービスページに戻る</button>
@@ -115,10 +135,25 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
           {step.email && <p className="text-sm">✉ 模擬メール · 宛先：佐藤 花子</p>}
           <p className="whitespace-pre-wrap break-words text-sm">{sample(copy.body)}</p>
         </div>}
-        <div className="flex flex-wrap gap-3">
-          {testIndex > 0 && <button type="button" className="rounded border px-3 py-2 text-sm" onClick={() => setTestIndex(index => index - 1)}>前へ</button>}
-          {step && <button type="button" className="rounded bg-sky-800 px-3 py-2 text-sm text-white" onClick={() => setTestIndex(index => index + 1)}>{testIndex + 1 === steps.length ? "テストを完了する" : "次の工程へ"}</button>}
-        </div>
+        <form key={formKey} className="grid gap-3" onSubmit={event => {
+          event.preventDefault();
+          if (step) setTestIndex(index => index + 1);
+        }}>
+          {applicationForm && <>
+            <p className="text-sm text-neutral-600">サンプル情報で入力を試してください。</p>
+            {applicantFields.map(field => {
+              const rule = field.fixed ? "required" : fields?.[field.id] ?? "hidden";
+              return rule !== "hidden" && <label key={field.id} className="grid gap-1 text-sm">
+                {field.label}{rule === "required" ? "（必須）" : "（任意）"}
+                <input type={field.type} required={rule === "required"} autoComplete="off" className="rounded border px-3 py-2" />
+              </label>;
+            })}
+          </>}
+          <div className="flex flex-wrap gap-3">
+            {testIndex > 0 && <button type="button" className="rounded border px-3 py-2 text-sm" onClick={() => setTestIndex(index => index - 1)}>前へ</button>}
+            {step && <button type="submit" className="rounded bg-sky-800 px-3 py-2 text-sm text-white">{applicationForm ? "入力を確認して進む" : testIndex + 1 === steps.length ? "テストを完了する" : "次の工程へ"}</button>}
+          </div>
+        </form>
       </section>);
     }
     return shell(<article className="mx-auto grid w-full max-w-xl gap-5">
@@ -160,6 +195,20 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
                       <textarea className="rounded border p-2" rows={4} maxLength={4000} value={copy.body}
                         onChange={event => setStepCopies(old => ({...old,[copyKey]:{...copy,body:event.target.value}}))} />
                     </label>
+                    {isApplicationStep(entry.id) && <fieldset className="grid gap-2 rounded border p-3">
+                      <legend className="px-1 font-semibold">申込フォームの項目</legend>
+                      {applicantFields.map(field => <label key={field.id} className="flex flex-wrap items-center justify-between gap-2">
+                        {field.label}
+                        <select className="rounded border bg-white px-2 py-1" disabled={field.fixed}
+                          value={field.fixed ? "required" : formFields[copyKey]?.[field.id] ?? "hidden"}
+                          onChange={event => {
+                            const value = event.target.value as FieldMode;
+                            setFormFields(old => ({ ...old, [copyKey]: { ...old[copyKey], [field.id]: value } }));
+                          }}>
+                          <option value="required">必須</option><option value="optional">任意</option><option value="hidden">表示しない</option>
+                        </select>
+                      </label>)}
+                    </fieldset>}
                     {entry.email && <p className="text-xs text-neutral-600">差し込み項目：{"{%宛名}、{%サービス名}、{%手続きURL}"}</p>}
                     {!entry.email && (selectable.includes(entry.id) || routeSteps.includes(entry.id)) &&
                       <button type="button" className="w-fit rounded border px-2 py-1" onClick={() => setSteps(steps.filter(item => routeSteps.includes(entry.id) ? !routeSteps.includes(item) : item !== entry.id))}>この工程を削除</button>}
