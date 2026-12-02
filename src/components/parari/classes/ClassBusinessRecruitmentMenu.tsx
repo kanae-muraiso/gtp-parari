@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { classBusinessFrontPath, type recruitmentMenuItems } from "@/lib/classBusinessFront";
 
 export type DraftRecruitmentService = { id: string; title: string; open: () => void; steps?: string[] };
@@ -88,6 +88,19 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
   const [activeButton, setActiveButton] = useState<string | null>(null);
   const [labels, setLabels] = useState<Record<string, string>>({});
   const [buttonFlows, setButtonFlows] = useState<Record<string, string[]>>({});
+  const flowStorageKey = "class-recruitment-button-flows:" + schoolId;
+  useEffect(() => {
+    if (!preview) return;
+    try {
+      const saved: unknown = JSON.parse(localStorage.getItem(flowStorageKey) ?? "{}");
+      if (saved && typeof saved === "object" && !Array.isArray(saved)) {
+        setButtonFlows(Object.fromEntries(Object.entries(saved).filter(([, steps]) =>
+          Array.isArray(steps) && steps.length > 0 && steps.length <= 20 && steps.every(step => typeof step === "string"))));
+      }
+    } catch {
+      // The editor can still be used when browser storage is unavailable.
+    }
+  }, [preview, flowStorageKey]);
   const [compact, setCompact] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const service = preview ? items.find(item => item.key === selected) : undefined;
@@ -191,8 +204,30 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
           return canInsert(step, rest, index) ? [...rest.slice(0,index),step,...rest.slice(index)] : null;
         }
         function setSteps(next: string[]) {
-          setButtonFlows(current => ({...current, [buttonKey]:next}));
+          const updated = { ...buttonFlows, [buttonKey]: next };
+          setButtonFlows(updated);
+          try { localStorage.setItem(flowStorageKey, JSON.stringify(updated)); } catch {}
         }
+        function standardOrder(selected: string[]) {
+          const mandatory = direct.filter(step => !selectable.includes(step));
+          const index = mandatory.findIndex(step => /決済|確定|当日払い/.test(step));
+          const optional = selectable.filter(step => selected.includes(step));
+          if (index < 0) mandatory.push(...optional);
+          else mandatory.splice(index, 0, ...optional);
+          return selected.includes(routeSteps[1])
+            ? mandatory.flatMap(step => step === application ? [...routeSteps, step] : [step])
+            : mandatory;
+        }
+        const reusable = Object.entries(buttonFlows).flatMap(([sourceKey, sequence]) => {
+          if (sourceKey === buttonKey) return [];
+          const [serviceKey, href] = sourceKey.split("|", 2);
+          const source = items.find(item => item.key === serviceKey);
+          const sourceDraft = draftServices.find(item => item.id === serviceKey);
+          const title = source?.title ?? sourceDraft?.title;
+          if (!title) return [];
+          const option = source?.options.find(item => item.href === href);
+          return [{ sourceKey, sequence, title: option ? title + " · " + option.label : title }];
+        });
         return <li key={option.href}>
           <button type="button" className={row} aria-expanded={expanded} onClick={() => { setTestIndex(0); setActiveButton(expanded ? null : buttonKey); }}>{labels[buttonKey]?.trim() || option.label}</button>
           {expanded && <section className="grid gap-3 border-t bg-neutral-50 p-3">
@@ -207,31 +242,38 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
               })}
 
             </div>}
+            {editing && <details className="rounded-lg border bg-white p-3">
+              <summary className="cursor-pointer font-medium">必要な項目を選ぶ</summary>
+              <fieldset className="mt-3 grid gap-2 text-sm">
+                <legend className="sr-only">追加する項目</legend>
+                {[routeSteps[1], ...selectable].map(step => <label key={step} className="flex items-center gap-2">
+                  <input type="checkbox" checked={steps.includes(step)} onChange={event => {
+                    const selected = event.target.checked ? [...steps, step] : steps.filter(item => item !== step);
+                    setSteps(standardOrder(selected));
+                  }}/>
+                  {step}
+                </label>)}
+              </fieldset>
+              {reusable.length > 0 && <label className="mt-3 grid gap-1 text-sm">
+                別の申込の工程を使う
+                <select className="rounded border bg-white px-2 py-1" value="" onChange={event => {
+                  const source = reusable.find(item => item.sourceKey === event.target.value);
+                  if (source) setSteps(standardOrder(source.sequence));
+                }}>
+                  <option value="">申込を選ぶ</option>
+                  {reusable.map(item => <option key={item.sourceKey} value={item.sourceKey}>{item.title}</option>)}
+                </select>
+              </label>}
+            </details>}
             <ol className="grid gap-2 text-sm">{timelineSteps(steps).map((entry,index) => {
               const copyKey = buttonKey + "|" + entry.id;
               const copy = stepCopies[copyKey] ?? entry;
               const appearance = actors[entry.actor];
               const card = <><span className="block text-xs font-semibold">{appearance.label}</span><span className="block font-medium">{entry.email ? "✉ " : ""}{copy.title}</span></>;
               const cardClass = "block w-full rounded-lg border px-3 py-2 " + appearance.color;
-              const position = steps.indexOf(entry.id);
-              const insertions = editing && position > 0
-                ? [routeSteps[1], ...selectable].filter(step => !steps.includes(step) && canInsert(step, steps, position))
-                : [];
               const up = editing && selectable.includes(entry.id) ? moveStep(entry.id, -1) : null;
               const down = editing && selectable.includes(entry.id) ? moveStep(entry.id, 1) : null;
               return <li key={entry.id} className="grid gap-1">
-                {insertions.length > 0 && <label className="flex flex-wrap items-center gap-2 rounded border border-dashed border-sky-300 bg-white p-2">
-                  <span>「{entry.title}」の前に追加</span>
-                  <select className="rounded border px-2 py-1" value="" onChange={event => {
-                    const step = event.target.value;
-                    if (!step) return;
-                    const additions = step === routeSteps[1] ? routeSteps : [step];
-                    setSteps([...steps.slice(0, position), ...additions, ...steps.slice(position)]);
-                  }}>
-                    <option value="">工程を選ぶ</option>
-                    {insertions.map(step => <option key={step} value={step}>{step}</option>)}
-                  </select>
-                </label>}
                 {index > 0 && <span aria-hidden="true" className="pl-4 text-neutral-500">↓</span>}
                 {editing ? <details>
                   <summary className={"cursor-pointer " + cardClass}>{card}</summary>
