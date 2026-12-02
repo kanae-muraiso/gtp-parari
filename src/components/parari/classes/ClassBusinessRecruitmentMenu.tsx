@@ -66,11 +66,13 @@ export function ClassServiceRecruitment({ item, preview = false }: { item: MenuI
   </article>;
 }
 
-export default function ClassBusinessRecruitmentMenu({ name, introduction, schoolId, items, preview = false, draftServices = [], onIntroductionChange, onSave, saving = false, flowSteps = {}, bookingSettings, bookingSlots = [] }: {
+export default function ClassBusinessRecruitmentMenu({ name, introduction, schoolId, items, preview = false, initialServiceKey = null, initialService, draftServices = [], onIntroductionChange, onSave, saving = false, flowSteps = {}, bookingSettings, bookingSlots = [] }: {
   name: string;
   introduction: string;
   schoolId: string;
   items: MenuItem[];
+  initialServiceKey?: string | null;
+  initialService?: MenuItem;
   draftServices?: DraftRecruitmentService[];
   preview?: boolean;
   onIntroductionChange?: (value: string) => void;
@@ -102,8 +104,8 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
     }
   }, [preview, flowStorageKey]);
   const [compact, setCompact] = useState(false);
-  const [selected, setSelected] = useState<string | null>(null);
-  const service = preview ? items.find(item => item.key === selected) : undefined;
+  const [selected, setSelected] = useState<string | null>(initialServiceKey);
+  const service = preview ? items.find(item => item.key === selected) ?? (initialService?.key === selected ? initialService : undefined) : undefined;
   const draft = preview ? draftServices.find(item => item.id === selected) : undefined;
   const shell = (body: ReactNode) => <div className={compact ? "grid gap-3" : "grid gap-5"}>
     {preview && <div className="flex flex-wrap gap-2">
