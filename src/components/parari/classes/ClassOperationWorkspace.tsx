@@ -58,7 +58,20 @@ export default function ClassOperationWorkspace({schoolId,classes,roster,labels,
  const title=view==="admissions"?"入退会受付":view==="roster"?"名簿一覧":view==="contact"?"参加者への連絡":view==="schedule"?"開催予定":view==="events"?labels.event+"の受付":view==="workshops"?labels.workshop+"の受付":selected?.title;
  const menu=[["admissions","入退会受付","申込・退会の確認"],["roster","名簿一覧","在籍・参加者"],["accounting","会計記録","入金・売上"],["contact","参加者への連絡","個別・一斉連絡"]] as const;
  const recipientList=selected&&people?people:roster.filter(r=>r.status==="active");
+ const withinSession=(view==="contact"||view==="events"||view==="workshops")?selected:null;
  return <div className="grid min-w-0 gap-4">
+  <nav aria-label="現在の場所" className="text-sm text-neutral-700">
+   <ol className="flex flex-wrap items-center gap-x-2 gap-y-1">
+    {view==="home"?<li aria-current="page">運営</li>:<>
+     <li><button type="button" className="min-h-9 text-sky-800 hover:underline" onClick={home}>運営</button></li>
+     {withinSession&&<>
+      <li aria-hidden="true">›</li><li><button type="button" className="min-h-9 text-sky-800 hover:underline"
+       onClick={()=>{setView("session");setMessage("");}}>{withinSession.title}</button></li>
+     </>}
+     <li aria-hidden="true">›</li><li aria-current="page">{title}</li>
+    </>}
+   </ol>
+  </nav>
   {view==="home"?<>
    <section className="grid gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 sm:p-5">
     <h2 className="text-lg font-bold text-emerald-950">次の開催</h2>
@@ -67,7 +80,7 @@ export default function ClassOperationWorkspace({schoolId,classes,roster,labels,
    </section>
    <div className="grid grid-cols-2 gap-2">{menu.map(([id,label,desc])=><button key={id} className="flex min-h-24 flex-col items-center justify-center gap-1 rounded-xl border bg-white p-3 text-center" type="button" onClick={()=>{if(id==="accounting")onAccounting();else if(id==="contact")contact([]);else setView(id);}}><strong className="text-lg">{label}</strong><span className="text-sm text-neutral-600">{desc}</span></button>)}</div>
   </>:<>
-   <div className="flex flex-wrap items-center gap-3"><button type="button" className={btn} onClick={(view==="contact"||view==="events"||view==="workshops")&&selected?()=>{setView("session");setMessage("");}:home}>{(view==="contact"||view==="events"||view==="workshops")&&selected?"‹ 開催の運営に戻る":"‹ 運営に戻る"}</button><h2 className="flex-1 text-xl font-bold">{title}</h2></div>
+   <h2 className="text-xl font-bold">{title}</h2>
    {view==="schedule"&&<section className={panel}>
     <div className="flex flex-wrap gap-2"><button type="button" className={btn} aria-pressed={scheduleMode==="list"} onClick={()=>setScheduleMode("list")}>開催一覧</button><button type="button" className={btn} aria-pressed={scheduleMode==="calendar"} onClick={()=>setScheduleMode("calendar")}>カレンダー設定</button></div>
     {scheduleMode==="calendar"?<ClassCalendarPanel classes={classes} onSaved={()=>{setRefresh(v=>v+1);onRefresh();}}/>:<>{loading?<p>読み込み中…</p>:error?<p role="alert">{error}</p>:<>
