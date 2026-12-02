@@ -1,10 +1,10 @@
 import { notFound } from "next/navigation";
 import { supabaseAdmin as db } from "@/lib/billing/supabaseAdmin";
 import { classIdPattern } from "@/lib/classes";
-import { selectClassBusinessFrontLinks } from "@/lib/classBusinessFront";
+import { recruitmentMenuItems, selectClassBusinessFrontLinks } from "@/lib/classBusinessFront";
 import { classBusinessFrontLinks, readClassBusinessFront } from "@/lib/classBusinessFrontServer";
 import ClassBusinessFrontView from "@/components/parari/classes/ClassBusinessFrontView";
-import ClassBusinessRecruitmentMenu, { recruitmentMenuItems } from "@/components/parari/classes/ClassBusinessRecruitmentMenu";
+import ClassBusinessRecruitmentMenu from "@/components/parari/classes/ClassBusinessRecruitmentMenu";
 import { eligibleClassHomePage } from "@/lib/classHomePage";
 
 export const dynamic = "force-dynamic";
@@ -36,7 +36,7 @@ export default async function ClassBusinessPage({ params }: { params: Promise<{ 
   const selectedLinks = selectClassBusinessFrontLinks(published.entries, links);
   return <main className="min-h-screen bg-neutral-50 px-5 py-12 sm:py-20">
     {published.standardPage&&!publicPage
-      ? <ClassBusinessRecruitmentMenu name={school.name} items={recruitmentMenuItems(selectedLinks)} />
+      ? <ClassBusinessRecruitmentMenu name={school.name} introduction={published.introduction} schoolId={id} items={recruitmentMenuItems(selectedLinks, links)} />
       : <ClassBusinessFrontView name={school.name} introduction={published.introduction}
           links={selectedLinks} schoolId={id} homePage={publicPage} />}
   </main>;
