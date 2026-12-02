@@ -921,11 +921,10 @@ export default function ClassUnifiedWorkspace(){
         <h2 className="text-xl font-bold">事業全体の募集ページ</h2>
         <p className="break-all text-sm text-neutral-700">公開先URL　{typeof window==="undefined"?"/class-business/"+business:window.location.origin+"/class-business/"+business}</p>
         <ClassBusinessFrontPanel key={business+":front"} schoolId={business} name={school.name} simple
-          draftServices={[...designWorkshops,...designEvents].filter(event=>event.status==="draft").map(event=>({
-            id:event.id,title:event.title,open:()=>{
+          draftServices={flowTargets.filter(target=>target.kind!=="membership").map(target=>({
+            id:(target.kind==="course"?"product":"event")+":"+target.id,title:target.title,open:()=>{
               go("services");
-              setRecruitService({kind:designWorkshops.some(item=>item.id===event.id)?"workshop":"event",id:event.id});
-              setLegacyRecruit(true);
+              openLegacyFlow(target,"page");
             },
           }))}
           products={products} onOpenRecruitment={()=>go("services")} onOpenSchedule={()=>go("classes")} onSaved={refresh}/>
