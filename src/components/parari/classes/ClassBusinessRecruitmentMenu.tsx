@@ -175,6 +175,21 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
         const buttonKey = key + "|" + option.href;
         const expanded = activeButton === buttonKey;
         const steps = buttonFlows[buttonKey] ?? standard;
+        function canInsert(step: string, sequence: string[], index: number) {
+          if (index < 1 || index >= sequence.length) return false;
+          const before = sequence.slice(0, index);
+          const after = sequence.slice(index);
+          if (before.some(item => /決済|確定|当日払い/.test(item))) return false;
+          if (step === routeSteps[1]) return after.includes(application);
+          if (step === "運営者の確認" && after.includes("テスト")) return false;
+          if (step === "テスト" && before.includes("運営者の確認")) return false;
+          return !after.includes(routeSteps[0]) && !(before.includes(routeSteps[0]) && after.includes(routeSteps[1]));
+        }
+        function moveStep(step: string, direction: number) {
+          const index = steps.indexOf(step) + direction;
+          const rest = steps.filter(item => item !== step);
+          return canInsert(step, rest, index) ? [...rest.slice(0,index),step,...rest.slice(index)] : null;
+        }
         function setSteps(next: string[]) {
           setButtonFlows(current => ({...current, [buttonKey]:next}));
         }
@@ -198,7 +213,25 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
               const appearance = actors[entry.actor];
               const card = <><span className="block text-xs font-semibold">{appearance.label}</span><span className="block font-medium">{entry.email ? "✉ " : ""}{copy.title}</span></>;
               const cardClass = "block w-full rounded-lg border px-3 py-2 " + appearance.color;
+              const position = steps.indexOf(entry.id);
+              const insertions = editing && position > 0
+                ? [routeSteps[1], ...selectable].filter(step => !steps.includes(step) && canInsert(step, steps, position))
+                : [];
+              const up = editing && selectable.includes(entry.id) ? moveStep(entry.id, -1) : null;
+              const down = editing && selectable.includes(entry.id) ? moveStep(entry.id, 1) : null;
               return <li key={entry.id} className="grid gap-1">
+                {insertions.length > 0 && <label className="flex flex-wrap items-center gap-2 rounded border border-dashed border-sky-300 bg-white p-2">
+                  <span>「{entry.title}」の前に追加</span>
+                  <select className="rounded border px-2 py-1" value="" onChange={event => {
+                    const step = event.target.value;
+                    if (!step) return;
+                    const additions = step === routeSteps[1] ? routeSteps : [step];
+                    setSteps([...steps.slice(0, position), ...additions, ...steps.slice(position)]);
+                  }}>
+                    <option value="">工程を選ぶ</option>
+                    {insertions.map(step => <option key={step} value={step}>{step}</option>)}
+                  </select>
+                </label>}
                 {index > 0 && <span aria-hidden="true" className="pl-4 text-neutral-500">↓</span>}
                 {editing ? <details>
                   <summary className={"cursor-pointer " + cardClass}>{card}</summary>
@@ -230,28 +263,16 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
                       {bookingSettings}
                     </div>}
                     {entry.email && <p className="text-xs text-neutral-600">差し込み項目：{"{%宛名}、{%サービス名}、{%手続きURL}"}</p>}
+                    {(up || down) && <div className="flex flex-wrap gap-2">
+                      {up && <button type="button" className="rounded border px-2 py-1" onClick={() => setSteps(up)}>↑ ひとつ上へ</button>}
+                      {down && <button type="button" className="rounded border px-2 py-1" onClick={() => setSteps(down)}>↓ ひとつ下へ</button>}
+                    </div>}
                     {!entry.email && (selectable.includes(entry.id) || routeSteps.includes(entry.id)) &&
                       <button type="button" className="w-fit rounded border px-2 py-1" onClick={() => setSteps(steps.filter(item => routeSteps.includes(entry.id) ? !routeSteps.includes(item) : item !== entry.id))}>この工程を削除</button>}
                   </div>
                 </details> : <div className={cardClass}>{card}<p className="mt-1 whitespace-pre-wrap break-words">{sample(copy.body)}</p></div>}
               </li>;
             })}</ol>
-            {editing && <label className="grid gap-1 text-sm">工程を追加
-              <select className="rounded border bg-white px-2 py-1" value="" onChange={event => {
-                const step = event.target.value;
-                if (!step) return;
-                if (step === routeSteps[1]) {
-                  setSteps(steps.flatMap(item => item === application ? [...routeSteps,item] : [item]));
-                  return;
-                }
-                const insertAt = steps.findIndex(item => /決済|確定|当日払い/.test(item));
-                const index = insertAt < 0 ? steps.length : insertAt;
-                setSteps([...steps.slice(0,index),step,...steps.slice(index)]);
-              }}>
-                <option value="">工程を選ぶ</option>
-                {[routeSteps[1],...selectable].filter(step => !steps.includes(step)).map(step => <option key={step} value={step}>{step}</option>)}
-              </select>
-            </label>}
           </section>}
         </li>;
       })}</ul>
