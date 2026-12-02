@@ -37,21 +37,24 @@ type StepCopy = { title: string; body: string };
 function describeStep(step: string): { actor: keyof typeof actors; body: string; email?: string } {
   if (/募集ページ|入会案内/.test(step)) return { actor: "teacher", body: "募集案内を公開します。" };
   if (/説明会・体験/.test(step)) return { actor: "teacher", body: "予約した生徒・保護者に、説明会や体験を実施します。" };
+  if (step === "確認画面表示") return { actor: "parari", body: "申込が完了しました。日時・場所・持ち物など、参加に必要な案内をここで確認できます。", email: "参加のご案内" };
   if (/確認|許可|判定/.test(step)) return { actor: "teacher", body: "申込内容を確認し、次の手続きに進めるか判断します。", email: "手続きのご案内" };
   if (/確定/.test(step)) return { actor: "parari", body: "必要な工程が済んだら、受付を確定します。", email: "受付確定のご案内" };
   if (/申込/.test(step)) return { actor: "student", body: "申込フォームに氏名とメールアドレスを入力します。", email: "お申し込みを受け付けました" };
   if (/予約/.test(step)) return { actor: "student", body: "参加できる日時を選びます。", email: "ご予約の案内" };
-  if (/決済|払い/.test(step)) return { actor: "student", body: "料金と支払い方法を確認します。" };
+  if (/決済|支払い|払い/.test(step)) return { actor: "student", body: "料金と支払い方法を確認します。" };
   if (/規約/.test(step)) return { actor: "student", body: "規約を読み、同意して次へ進みます。" };
   if (/テスト/.test(step)) return { actor: "student", body: "案内に沿ってテストを受けます。" };
   return { actor: "student", body: "希望する開催枠を選びます。" };
 }
 
 function timelineSteps(steps: string[]) {
+  const hasFinalGuide = steps.includes("確認画面表示");
   return steps.flatMap(step => {
     const info = describeStep(step);
+    const email = hasFinalGuide && isApplicationStep(step) ? undefined : info.email;
     const entry = { id: step, actor: info.actor, title: step, body: info.body, email: false };
-    return info.email ? [entry, { id: step + ":email", actor: "parari" as const, title: info.email,
+    return email ? [entry, { id: step + ":email", actor: "parari" as const, title: email,
       body: "{%宛名} 様\n\n{%サービス名}の「" + step + "」についてお知らせします。\n詳細は手続きページをご確認ください。\n{%手続きURL}", email: true }] : [entry];
   });
 }
@@ -124,12 +127,13 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
   const back = <button type="button" className="w-fit text-sm underline" onClick={() => { setSelected(null); setActiveButton(null); }}>‹ 事業の募集ページに戻る</button>;
   if (draft || service) {
     const key = draft?.id ?? service?.key ?? "";
-    const standard = flowSteps[key] ?? ["募集ページ", "申込", "受付確定"];
+    const designed = flowSteps[key] ?? [];
     const options = service?.options ?? [{ href: key, label: "申し込む（未完成）" }];
     const routeSteps = ["説明会予約", "説明会・体験"];
     const selectable = ["テスト", "運営者の確認", "規約同意"];
-    const application = standard.find(step => ["参加申込","受講申込","入会申込","申込"].includes(step)) ?? "申込";
-    const direct = standard.filter(step => !routeSteps.includes(step));
+    const application = designed.find(step => ["参加申込","受講申込","入会申込","申込"].includes(step)) ?? "申込";
+    const direct = ["募集ページ", application, ...(designed.some(step => /決済|事前支払い/.test(step)) ? ["決済画面"] : []), "確認画面表示"];
+    const standard = direct;
     const briefing = direct.flatMap(step => step === application ? [...routeSteps, step] : [step]);
     const serviceTitle = draft?.title ?? service?.title ?? "";
     const sample = (value: string) => value.replace(/\{%([^}]+)\}/g, (token, field: string) =>
@@ -177,7 +181,7 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
           </>}
           <div className="flex flex-wrap gap-3">
             {testIndex > 0 && <button type="button" className="rounded border px-3 py-2 text-sm" onClick={() => setTestIndex(index => index - 1)}>前へ</button>}
-            {step && <button type="submit" className="rounded bg-sky-800 px-3 py-2 text-sm text-white">{applicationForm ? "入力を確認して進む" : testIndex + 1 === steps.length ? "テストを完了する" : "次の工程へ"}</button>}
+            {step && <button type="submit" className="rounded bg-sky-800 px-3 py-2 text-sm text-white">{applicationForm ? "申し込む" : step.id === "決済画面" ? "模擬決済を完了する" : testIndex + 1 === steps.length ? "テストを完了する" : "次の工程へ"}</button>}
           </div>
         </form>
       </section>);
@@ -194,7 +198,7 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
           if (index < 1 || index >= sequence.length) return false;
           const before = sequence.slice(0, index);
           const after = sequence.slice(index);
-          if (before.some(item => /決済|確定|当日払い/.test(item))) return false;
+          if (before.some(item => /決済|確定|確認画面表示|当日払い/.test(item))) return false;
           if (step === routeSteps[1]) return after.includes(application);
           if (step === "運営者の確認" && after.includes("テスト")) return false;
           if (step === "テスト" && before.includes("運営者の確認")) return false;
@@ -212,7 +216,7 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
         }
         function standardOrder(selected: string[]) {
           const mandatory = direct.filter(step => !selectable.includes(step));
-          const index = mandatory.findIndex(step => /決済|確定|当日払い/.test(step));
+          const index = mandatory.findIndex(step => /決済|確定|確認画面表示|当日払い/.test(step));
           const optional = selectable.filter(step => selected.includes(step));
           if (index < 0) mandatory.push(...optional);
           else mandatory.splice(index, 0, ...optional);
