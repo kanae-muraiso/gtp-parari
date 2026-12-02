@@ -6,7 +6,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useParticipationLeaveGuard } from "@/components/parari/navigation/ParticipationProvider";
 import { supabase } from "@/lib/supabaseClient";
-import { compressImageToJpeg } from "@/components/parari/panels/image/imageUploadUtils";
 import { PagePanelComposer } from "@/components/parari/mvp/PagePanelComposer";
 import WritingSsotSurface from "@/components/parari/writing/WritingSsotSurface";
 import { parseBlocks } from "@/lib/parari/ssot-v2/parseBlocks";
@@ -519,56 +518,6 @@ export default function WritingWorkPage() {
     }
   }
 
-  async function addImage(file: File) {
-    if (!file.type.startsWith("image/")) return;
-
-    try {
-      const { data: { user } } = await supabase.auth.getUser();
-
-      if (!user) {
-        throw new Error("ログインが必要です。");
-      }
-
-      const blob = await compressImageToJpeg(file, {
-        maxWidth: 1200,
-        maxHeight: 1200,
-        quality: 0.72,
-      });
-
-      const path = `${user.id}/quick/${Date.now()}-${crypto.randomUUID()}.jpg`;
-
-      const { error } = await supabase.storage
-        .from("parari-images")
-        .upload(path, blob, {
-          contentType: "image/jpeg",
-          upsert: false,
-        });
-
-      if (error) throw error;
-
-      const { data } = supabase.storage
-        .from("parari-images")
-        .getPublicUrl(path);
-
-      mainImageUrlRef.current = data.publicUrl;
-      setMainImageUrl(data.publicUrl);
-      scheduleSave(
-        updatePageMeta(
-          ssotRef.current,
-          titleRef.current,
-          data.publicUrl,
-        ),
-      );
-    } catch (error) {
-      setState("error");
-      setMessage(
-        error instanceof Error
-          ? error.message
-          : "画像を追加できませんでした。",
-      );
-    }
-  }
-
   const editingActive = editingPinned;
 
   const statusText = useMemo(
@@ -740,27 +689,7 @@ export default function WritingWorkPage() {
           </article>
         )}
 
-        {work && !editingActive ? (
-          <footer className="fixed bottom-5 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full border border-neutral-200 bg-white/95 px-3 py-2 shadow-sm backdrop-blur">
-            <label className="cursor-pointer rounded-full px-3 py-1.5 text-xs font-bold text-neutral-500 hover:bg-neutral-100">
-              画像
-              <input
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={(event) => {
-                  const file = event.target.files?.[0];
 
-                  if (file) {
-                    void addImage(file);
-                  }
-
-                  event.currentTarget.value = "";
-                }}
-              />
-            </label>
-          </footer>
-        ) : null}
       </div>
     </main>
   );
