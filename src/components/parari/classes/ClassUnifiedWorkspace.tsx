@@ -23,7 +23,7 @@ import ClassOperationWorkspace from "./ClassOperationWorkspace";
 import ClassServiceLabelSettings from "./ClassServiceLabelSettings";
 import ClassCourseRecruitmentPanel from "./ClassCourseRecruitmentPanel";
 import ClassRecruitmentFlowWorkspace,{ClassServiceQualification} from "./ClassRecruitmentFlowWorkspace";
-import type {FlowTarget,FlowStep,FlowDraft} from "@/lib/classRecruitmentFlowDesign";
+import {flowOrder, initialFlow, stepLabel, type FlowTarget, type FlowStep, type FlowDraft} from "@/lib/classRecruitmentFlowDesign";
 import {legacyBusinessModel,parseBusinessModel,visibleServiceKinds,type ClassBusinessModel,type ServiceKind} from "@/lib/classBusinessModel";
 import {defaultServiceLabels,readServiceLabels,defaultRoleLabels,readRoleLabels,type RoleLabels,type ServiceLabels} from "@/lib/classServiceLabels";
 import ClassBCheckoutPanel from "@/components/parari/billing/ClassBCheckoutPanel";
@@ -921,6 +921,11 @@ export default function ClassUnifiedWorkspace(){
         <h2 className="text-xl font-bold">事業全体の募集ページ</h2>
         <p className="break-all text-sm text-neutral-700">公開先URL　{typeof window==="undefined"?"/class-business/"+business:window.location.origin+"/class-business/"+business}</p>
         <ClassBusinessFrontPanel key={business+":front"} schoolId={business} name={school.name} simple
+          flowSteps={Object.fromEntries(flowTargets.filter(target=>target.kind!=="membership").map(target=>{
+            const key=(target.kind==="course"?"product":"event")+":"+target.id;
+            const draft=initialFlow(target);
+            return [key,flowOrder(target,draft,false).map(step=>stepLabel(step,target,draft))];
+          }))}
           draftServices={flowTargets.filter(target=>target.kind!=="membership").map(target=>({
             id:(target.kind==="course"?"product":"event")+":"+target.id,title:target.title,open:()=>{
               go("services");
