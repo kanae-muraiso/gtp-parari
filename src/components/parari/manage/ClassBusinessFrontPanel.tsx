@@ -89,7 +89,7 @@ export default function ClassBusinessFrontPanel({ schoolId, name, products, onOp
       <h3 id="class-front-settings" className="font-semibold">教室トップページ</h3>
       <span className="text-sm text-neutral-600">{settings.front.published ? "公開中" : "非公開"}</span>
     </div>
-    {simple&&<section aria-label="公開前のプレビュー" className="rounded-xl bg-neutral-50 p-4 sm:p-6">
+    {simple&&<section aria-label="公開ページの表示範囲" className="rounded-xl border-2 border-neutral-400 bg-neutral-50 p-4 sm:p-6">
       <ClassBusinessRecruitmentMenu name={name} introduction={content.introduction} schoolId={schoolId} items={menuItems} draftServices={pendingMenuItems} preview />
     </section>}
     <fieldset className="grid min-w-0 gap-4" disabled={busy}>
