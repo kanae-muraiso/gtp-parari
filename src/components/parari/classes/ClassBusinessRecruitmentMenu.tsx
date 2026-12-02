@@ -66,7 +66,7 @@ export function ClassServiceRecruitment({ item, preview = false }: { item: MenuI
   </article>;
 }
 
-export default function ClassBusinessRecruitmentMenu({ name, introduction, schoolId, items, preview = false, draftServices = [], onIntroductionChange, onSave, saving = false, flowSteps = {} }: {
+export default function ClassBusinessRecruitmentMenu({ name, introduction, schoolId, items, preview = false, draftServices = [], onIntroductionChange, onSave, saving = false, flowSteps = {}, bookingSettings, bookingSlots = [] }: {
   name: string;
   introduction: string;
   schoolId: string;
@@ -76,6 +76,8 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
   onIntroductionChange?: (value: string) => void;
   onSave?: () => void;
   saving?: boolean;
+  bookingSettings?: ReactNode;
+  bookingSlots?: { id: string; starts_at: string }[];
   flowSteps?: Record<string, string[]>;
 }) {
   const [mode, setMode] = useState<"test" | "flow" | "edit">("test");
@@ -123,6 +125,7 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
       const step = steps[testIndex];
       const formKey = step ? activeButton + "|" + step.id : "";
       const fields = formFields[formKey];
+      const bookingStep = step?.id === "説明会予約";
       const applicationForm = step && isApplicationStep(step.id);
       const copy = step && (stepCopies[activeButton + "|" + step.id] ?? step);
       return shell(<section className="mx-auto grid w-full max-w-xl gap-4 rounded-lg border border-sky-200 bg-white p-4">
@@ -139,6 +142,14 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
           event.preventDefault();
           if (step) setTestIndex(index => index + 1);
         }}>
+          {bookingStep && <label className="grid gap-1 text-sm">説明会の日時（日本時間）
+            <select required defaultValue="" className="rounded border bg-white px-3 py-2">
+              <option value="" disabled>日時を選ぶ</option>
+              {bookingSlots.length ? bookingSlots.map(slot => <option key={slot.id} value={slot.id}>
+                {new Date(slot.starts_at).toLocaleString("ja-JP", {timeZone:"Asia/Tokyo"})}
+              </option>) : <option value="sample">サンプル：土曜日 10:00（予約枠未設定）</option>}
+            </select>
+          </label>}
           {applicationForm && <>
             <p className="text-sm text-neutral-600">サンプル情報で入力を試してください。</p>
             {applicantFields.map(field => {
@@ -173,8 +184,13 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
             {labelEditor(buttonKey, option.label)}
             <h2 className="font-semibold">ボタンを押した後の流れ</h2>
             {editing && <div className="flex flex-wrap gap-2">
-              <button type="button" className="rounded border bg-white px-3 py-2 text-sm" onClick={() => setSteps(direct)}>そのまま申し込む</button>
-              <button type="button" className="rounded border bg-white px-3 py-2 text-sm" onClick={() => setSteps(briefing)}>体験・説明会を経て申し込む</button>
+              {([["そのまま申し込む", direct, false], ["体験・説明会を経て申し込む", briefing, true]] as const).map(([label, template, includesBriefing]) => {
+                const selected = steps.includes(routeSteps[0]) === includesBriefing;
+                return <button key={label} type="button" aria-pressed={selected}
+                  className={"rounded border px-3 py-2 text-sm font-medium " + (selected ? "border-sky-800 bg-sky-800 text-white" : "border-neutral-300 bg-white text-neutral-700")}
+                  onClick={() => setSteps(template)}>{label}</button>;
+              })}
+
             </div>}
             <ol className="grid gap-2 text-sm">{timelineSteps(steps).map((entry,index) => {
               const copyKey = buttonKey + "|" + entry.id;
@@ -209,6 +225,10 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
                         </select>
                       </label>)}
                     </fieldset>}
+                    {entry.id === "説明会予約" && bookingSettings && <div className="grid gap-2">
+                      <p className="text-sm text-neutral-600">事業で共通の説明会・体験の予約枠です。未設定の場合は「入会方法」で説明会・体験を選んで保存してください。</p>
+                      {bookingSettings}
+                    </div>}
                     {entry.email && <p className="text-xs text-neutral-600">差し込み項目：{"{%宛名}、{%サービス名}、{%手続きURL}"}</p>}
                     {!entry.email && (selectable.includes(entry.id) || routeSteps.includes(entry.id)) &&
                       <button type="button" className="w-fit rounded border px-2 py-1" onClick={() => setSteps(steps.filter(item => routeSteps.includes(entry.id) ? !routeSteps.includes(item) : item !== entry.id))}>この工程を削除</button>}
