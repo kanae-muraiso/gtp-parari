@@ -177,7 +177,19 @@ export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membersh
   if(await persist(t,{...d,order})){setMessage(preview?"このブラウザに設計案を保存しました。":"事業設定にフローを保存しました。");}
  }
  const primary="min-h-11 rounded-lg bg-emerald-800 px-4 py-2 text-base font-semibold text-white disabled:opacity-50";
+ const currentFlow = configuring ?? target;
+ function backToOverview(){
+  setSelection(null);setChecklist(null);setMessage("");setReturnService(null);
+ }
  return <section className="min-w-0 grid gap-4">
+  <nav aria-label="現在の場所" className="text-sm text-neutral-700">
+   <ol className="flex flex-wrap items-center gap-x-2 gap-y-1">
+    {currentFlow ? <>
+     <li><button type="button" className="min-h-9 text-sky-800 hover:underline" disabled={saving} onClick={backToOverview}>募集</button></li>
+     <li aria-hidden="true">›</li><li aria-current="page">{currentFlow.title}</li>
+    </> : <li aria-current="page">募集</li>}
+   </ol>
+  </nav>
   {!configuring&&!target&&<><section className="grid gap-3 rounded-xl border border-sky-200 bg-sky-50 p-4" aria-labelledby="recruitment-map-heading">
     <h2 id="recruitment-map-heading" className="text-xl font-bold">募集の構成図</h2>
     <p className="text-sm text-neutral-700">サービスの設計をもとに申込フローを用意しました。募集ページと申込の流れを確認できます。</p>
