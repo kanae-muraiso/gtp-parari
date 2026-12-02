@@ -135,12 +135,24 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
     const direct = ["募集ページ", application, ...(designed.some(step => /決済|事前支払い/.test(step)) ? ["決済画面"] : []), "確認画面表示"];
     const standard = direct;
     const briefing = direct.flatMap(step => step === application ? [...routeSteps, step] : [step]);
+    const previousDirect = designed.filter(step => !routeSteps.includes(step));
+    const previousBriefing = previousDirect.flatMap(step => step === application ? [...routeSteps, step] : [step]);
+    const matches = (saved: string[], template: string[]) =>
+      saved.length === template.length && saved.every((step, index) => step === template[index]);
+    function stepsFor(buttonKey: string) {
+      const saved = buttonFlows[buttonKey];
+      if (!saved || matches(saved, previousDirect) || matches(saved, ["募集ページ", "申込", "受付確定"])) return standard;
+      if (matches(saved, previousBriefing)) return briefing;
+      return saved;
+    }
+    const afterButton = (steps: string[]) => steps.filter(step => step !== "募集ページ" && step !== "入会案内");
+
     const serviceTitle = draft?.title ?? service?.title ?? "";
     const sample = (value: string) => value.replace(/\{%([^}]+)\}/g, (token, field: string) =>
       ({ 宛名: "佐藤 花子", サービス名: serviceTitle, 手続きURL: "https://example.com/class" } as Record<string, string>)[field] ?? token);
     const testOption = mode === "test" ? options.find(option => key + "|" + option.href === activeButton) : undefined;
     if (testOption && activeButton) {
-      const steps = timelineSteps((buttonFlows[activeButton] ?? standard).slice(1));
+      const steps = timelineSteps(afterButton(stepsFor(activeButton)));
       const step = steps[testIndex];
       const formKey = step ? activeButton + "|" + step.id : "";
       const fields = formFields[formKey];
@@ -193,7 +205,7 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
       <ul className={list}>{options.map(option => {
         const buttonKey = key + "|" + option.href;
         const expanded = activeButton === buttonKey;
-        const steps = buttonFlows[buttonKey] ?? standard;
+        const steps = stepsFor(buttonKey);
         function canInsert(step: string, sequence: string[], index: number) {
           if (index < 1 || index >= sequence.length) return false;
           const before = sequence.slice(0, index);
@@ -273,7 +285,7 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
               </label>}
               </div>
             </details>}
-            <ol className="grid gap-2 text-sm">{timelineSteps(steps).map((entry,index) => {
+            <ol className="grid gap-2 text-sm">{timelineSteps(afterButton(steps)).map((entry,index) => {
               const copyKey = buttonKey + "|" + entry.id;
               const copy = stepCopies[copyKey] ?? entry;
               const appearance = actors[entry.actor];
