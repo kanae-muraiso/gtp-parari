@@ -551,8 +551,15 @@ export default function ClassUnifiedWorkspace(){
             </>}
           </ol>
         </nav>}
-
-
+        {(tab==="homepage"||tab==="admission"||tab==="services"&&legacyRecruit)&&
+          <nav aria-label="現在の場所" className="text-sm text-neutral-700">
+            <ol className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <li><button type="button" className="min-h-9 text-sky-800 hover:underline" onClick={()=>go("services")}>募集</button></li>
+              <li aria-hidden="true">›</li>
+              <li aria-current="page">{tab==="homepage"?"事業の募集ページ":tab==="admission"?"既存の受付設定":
+                flowTargets.find(target=>target.kind===recruitService?.kind&&target.id===recruitService?.id)?.title??"個別サービスの募集設定"}</li>
+            </ol>
+          </nav>}
       </>}
       {school&&tab==="classes"&&<>
         {!editingDesign?<><section className="space-y-4 rounded-2xl border border-sky-100 bg-sky-50/70 p-4 sm:p-5" aria-label="事業の構成図">
