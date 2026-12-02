@@ -115,7 +115,7 @@ export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membersh
  }
  function openFlow(t:FlowTarget, step?:FlowStep){
   const d=drafts[rowKey(t)];
-  if(!d?.order?.length){openChecklist(t);return;}
+  if(t.kind==="membership"&&!d?.order?.length){openChecklist(t);return;}
   setChecklist(null);setSelection({id:rowKey(t),step});setMessage("");
  }
  async function persist(t:FlowTarget,d:FlowDraft){
@@ -127,6 +127,16 @@ export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membersh
    setDrafts(next);return true;
   }catch(cause){setMessage(cause instanceof Error?cause.message:"募集フローを保存できませんでした。");return false;}
   finally{setSaving(false);}
+ }
+ async function saveStandardFlow(){
+  if(!target||!draft||saving)return;
+  if(choosingIntakeFor===target.id&&!draft.config?.common?.mode){setMessage("使う入会手続きを選んでください。");return;}
+  const order=flowOrder(target,draft,false);
+  const issue=flowOrderIssue(target,order,false,true);
+  if(issue){setMessage(issue);return;}
+  if(await persist(target,{...draft,order})){
+   setMessage(preview?"標準の申込フローをこのブラウザに保存しました。":"申込フローを事業設定に保存しました。");
+  }
  }
  async function createIntake(){
   const title=intakeName.trim();
@@ -170,14 +180,18 @@ export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membersh
  return <section className="min-w-0 grid gap-4">
   {!configuring&&!target&&<><section className="grid gap-3 rounded-xl border border-sky-200 bg-sky-50 p-4" aria-labelledby="recruitment-map-heading">
     <h2 id="recruitment-map-heading" className="text-xl font-bold">募集の構成図</h2>
-    <p className="text-sm text-neutral-700">まず募集ページを{serviceTargets.length+1}つ作り{serviceTargets.length>0?`、各サービスの申込フローを${serviceTargets.length}つ仕上げます。`:"ます。"}</p>
+    <p className="text-sm text-neutral-700">サービスの設計をもとに申込フローを用意しました。募集ページと申込の流れを確認できます。</p>
     {overviewHeader}
     {serviceTargets.length>0&&<ul className="ml-3 grid gap-2 border-l border-sky-300 pl-3">
-     {serviceTargets.map(service=><li key={rowKey(service)} className="relative flex flex-wrap items-center gap-2 rounded-lg border border-sky-200 bg-white p-2 before:absolute before:-left-3 before:top-5 before:w-3 before:border-t before:border-sky-300">
+     {serviceTargets.map(service=>{
+      const serviceDraft=drafts[rowKey(service)]??initialFlow(service);
+      const summary=flowOrder(service,serviceDraft,false).map(step=>stepLabel(step,service,serviceDraft)).join(" → ");
+      return <li key={rowKey(service)} className="relative flex flex-wrap items-center gap-2 rounded-lg border border-sky-200 bg-white p-2 before:absolute before:-left-3 before:top-5 before:w-3 before:border-t before:border-sky-300">
       <span className="min-w-0 flex-1 break-words font-semibold">{service.title}の募集ページ</span>
       <button type="button" className={btn} onClick={()=>onOpenLegacy(service,"page")}>募集ページを開く</button>
       <button type="button" className={btn} disabled={!ready} onClick={()=>{setOverviewPanel("service");openFlow(service);}}>申込フローを開く</button>
-     </li>)}
+      <p className="w-full text-sm text-neutral-700">{summary}</p>
+     </li>;})}
     </ul>}
    </section>
    <h2 className="text-xl font-bold">申込方法を設計する</h2>
@@ -204,7 +218,7 @@ export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membersh
    const configured=!!d.order?.length;
    return <div key={rowKey(t)} className="min-w-0 grid gap-2 border-b border-emerald-200 pb-4 last:border-0 last:pb-0">
     <button type="button" className="min-h-11 text-left text-lg font-bold text-emerald-950" onClick={()=>openFlow(t)}>{t.title}　›</button>
-    <p className="text-sm text-neutral-600">{configured?`設定済み · ${order.length}工程`:"必要な工程を選んでください。"}</p>
+    <p className="text-sm text-neutral-600">{configured?`設定済み · ${order.length}工程`:t.kind==="membership"?"必要な工程を選んでください。":"標準の申込フローを用意しています。"}</p>
 
     {configured&&flowOrderIssue(t,order,false,true)&&<p className="text-sm text-red-800">{flowOrderIssue(t,order,false,true)}</p>}
    </div>;
@@ -218,7 +232,7 @@ export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membersh
     setReturnService(null);
     if(serviceSteps){openChecklist(service);setChecked(serviceSteps);}
     else if(drafts[rowKey(service)]?.order?.length){setChecklist(null);setSelection({id:rowKey(service)});setMessage("");}
-    else openChecklist(service);
+    else openFlow(service);
    }}>‹ {returnService.target.title}の申込設定に戻る</button>}
   {(target??configuring)&&(()=>{
    const service=(target??configuring)!;
@@ -327,7 +341,13 @@ export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membersh
   </section>}
   {target&&draft&&<section className="min-w-0 grid gap-4 rounded-2xl border border-neutral-200 bg-white p-4 sm:p-5" aria-label="選択中の募集工程">
    <div className="min-w-0 grid gap-2">
-    <div className="flex flex-wrap items-center justify-between gap-2"><p className="font-bold">募集フロー</p><button type="button" className={btn} onClick={()=>openChecklist(target)}>工程を再設定</button></div>
+    <div className="flex flex-wrap items-center justify-between gap-2">
+     <p className="font-bold">{draft.order?.length?"募集フロー":"標準の申込フロー"}</p>
+     <div className="flex flex-wrap gap-2">
+      {target.kind!=="membership"&&!draft.order?.length&&<button type="button" className={primary} disabled={saving||!ready} onClick={()=>void saveStandardFlow()}>この流れで保存</button>}
+      <button type="button" className={btn} onClick={()=>openChecklist(target)}>流れを変更する</button>
+     </div>
+    </div>
     <p className="text-sm text-neutral-600">上から順に進みます。工程を開くと設定を編集できます。</p>
     <ol className="grid gap-3" aria-label="募集案内から参加までの流れ">
      {flowOrder(target,draft,false).map((s,i,order)=>{
