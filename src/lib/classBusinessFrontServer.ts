@@ -21,7 +21,7 @@ export async function classBusinessFrontLinks(school: string, owner: string, sel
     db.from("school_recruitment").select("public_id,information,kind,route").eq("school_id", school).eq("enabled", true).maybeSingle(),
     db.from("school_recruitment_offers").select("id,name,information,route_override,class_ids").eq("school_id", school).eq("enabled", true).eq("link_only", false).order("name"),
     db.from("school_class_products").select("id,name,design").eq("school_id", school).order("name"),
-    db.from("applications").select("id,title,class_event").eq("class_event_school_id", school)
+    db.from("applications").select("id,title,description,class_event").eq("class_event_school_id", school)
       .eq("status", "open").is("archived_at", null).in("class_event->>audience", ["public", "mixed"])
       .or(`class_event->>startsAt.gte.${now},class_event->>lastStartsAt.gte.${now}`)
       .order("class_event->>startsAt").limit(100),
@@ -51,7 +51,7 @@ export async function classBusinessFrontLinks(school: string, owner: string, sel
         sellerDisclosureReady(await readSellerDisclosure(owner));
       for (const entry of candidates) {
         if (entry.information.trim() || shared) {
-          links.push({ key: "intake:" + entry.id, title: entry.title, label: entry.route === "direct" ? "入会申込" : source.kind + "予約", href: "/class-intake/" + entry.id });
+          links.push({ key: "intake:" + entry.id, title: entry.title, label: entry.route === "direct" ? "入会申込" : source.kind + "予約", href: "/class-intake/" + entry.id, recruitmentIntroduction: entry.information });
         }
       }
     }
@@ -80,7 +80,7 @@ export async function classBusinessFrontLinks(school: string, owner: string, sel
   }
   for (const event of events.data ?? []) {
     links.push({ key: "event:" + event.id, title: event.title, label: event.class_event.sessions ? "講習会" : "イベント",
-      href: "/class-event/" + event.id, format: "open", startsAt: event.class_event.startsAt });
+      href: "/class-event/" + event.id, recruitmentIntroduction: event.description ?? "", format: "open", startsAt: event.class_event.startsAt });
   }
   return links;
 }
