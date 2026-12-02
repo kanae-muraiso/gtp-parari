@@ -48,12 +48,28 @@ function describeStep(step: string): { actor: keyof typeof actors; body: string;
   return { actor: "student", body: "希望する開催枠を選びます。" };
 }
 
+const paymentOptions = [
+  { id: "onsite", label: "現地払い・無料" },
+  { id: "bank", label: "銀行振込" },
+  { id: "card", label: "クレジットカード決済" },
+] as const;
+type Payment = typeof paymentOptions[number]["id"];
+
 function timelineSteps(steps: string[]) {
   const hasFinalGuide = steps.includes("確認画面表示");
   return steps.flatMap(step => {
     const info = describeStep(step);
     const email = hasFinalGuide && isApplicationStep(step) ? undefined : info.email;
     const entry = { id: step, actor: info.actor, title: step, body: info.body, email: false };
+    if (step === "確認画面表示") return [
+      entry,
+      { id: step + ":email", actor: "parari" as const, title: "申込者へ参加案内メール",
+        body: "{%宛名} 様\n{%サービス名}のお申し込みを受け付けました。参加案内をご確認ください。\n{%手続きURL}", email: true },
+      { id: step + ":staff", actor: "parari" as const, title: "担当者へ申込通知メール",
+        body: "{%サービス名}にお申し込みがありました。管理画面で申込内容をご確認ください。", email: true },
+      { id: step + ":records", actor: "parari" as const, title: "名簿・支払台帳・予約状況へ記録",
+        body: "申込者を名簿に登録し、支払状況と予約状況に反映します。銀行振込と現地払いは入金確認まで未入金です。", email: false },
+    ];
     return email ? [entry, { id: step + ":email", actor: "parari" as const, title: email,
       body: "{%宛名} 様\n\n{%サービス名}の「" + step + "」についてお知らせします。\n詳細は手続きページをご確認ください。\n{%手続きURL}", email: true }] : [entry];
   });
@@ -87,6 +103,8 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
 }) {
   const [mode, setMode] = useState<"test" | "flow" | "edit">("test");
   const editing = mode === "edit";
+  const [acceptedPayments, setAcceptedPayments] = useState<Record<string, Payment[]>>({});
+  const [testPayment, setTestPayment] = useState<Payment | null>(null);
   const [testIndex, setTestIndex] = useState(0);
   const [formFields, setFormFields] = useState<Record<string, FieldModes>>({});
   const [stepCopies, setStepCopies] = useState<Record<string, StepCopy>>({});
@@ -115,7 +133,7 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
       {([["test", "見え方・動作テスト"], ["flow", "流れを見る"], ["edit", "編集"]] as const).map(([id, label]) =>
         <button key={id} type="button" aria-pressed={mode === id}
           className={"rounded border px-3 py-2 text-sm font-medium " + (mode === id ? "border-sky-800 bg-sky-800 text-white" : "border-neutral-300 bg-white text-neutral-700")}
-          onClick={() => { if (mode !== id) { setMode(id); setTestIndex(0); } }}>{label}</button>)}
+          onClick={() => { if (mode !== id) { setMode(id); setTestIndex(0); setTestPayment(null); } }}>{label}</button>)}
       {editing && <label className="flex items-center gap-2 px-2 text-sm"><input type="checkbox" checked={compact} onChange={e => setCompact(e.target.checked)} />余白を詰める</label>}
       {editing && !selected && onSave && <button type="button" disabled={saving} className="rounded border px-3 py-2 text-sm" onClick={onSave}>案内文を保存</button>}
     </div>}
@@ -145,6 +163,13 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
       if (matches(saved, previousBriefing)) return briefing;
       return saved;
     }
+    const defaultPayment: Payment = direct.includes("決済画面") ? "card" : "onsite";
+    const paymentsFor = (id: string) => acceptedPayments[id] ?? [defaultPayment];
+    function withPayment(steps: string[], includeCard: boolean) {
+      if (!steps.includes("確認画面表示")) return steps;
+      const withoutCard = steps.filter(step => step !== "決済画面");
+      return includeCard ? withoutCard.flatMap(step => step === "確認画面表示" ? ["決済画面", step] : [step]) : withoutCard;
+    }
     const afterButton = (steps: string[]) => steps.filter(step => step !== "募集ページ" && step !== "入会案内");
 
     const serviceTitle = draft?.title ?? service?.title ?? "";
@@ -152,7 +177,9 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
       ({ 宛名: "佐藤 花子", サービス名: serviceTitle, 手続きURL: "https://example.com/class" } as Record<string, string>)[field] ?? token);
     const testOption = mode === "test" ? options.find(option => key + "|" + option.href === activeButton) : undefined;
     if (testOption && activeButton) {
-      const steps = timelineSteps(afterButton(stepsFor(activeButton)));
+      const payments = paymentsFor(activeButton);
+      const chosenPayment = testPayment ?? payments[0];
+      const steps = timelineSteps(afterButton(withPayment(stepsFor(activeButton), chosenPayment === "card")));
       const step = steps[testIndex];
       const formKey = step ? activeButton + "|" + step.id : "";
       const fields = formFields[formKey];
@@ -166,11 +193,16 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
         {step && <p className="text-sm text-neutral-600">工程 {testIndex + 1} / {steps.length} · {draft?.title ?? service?.title}</p>}
         {step && copy && <div className={"grid gap-2 rounded-lg border p-3 " + actors[step.actor].color}>
           <p className="text-sm font-medium">{actors[step.actor].label}</p>
-          {step.email && <p className="text-sm">✉ 模擬メール · 宛先：佐藤 花子</p>}
+          {step.email && <p className="text-sm">✉ 模擬メール · 宛先：{step.id.endsWith(":staff") ? "担当者" : "佐藤 花子"}</p>}
           <p className="whitespace-pre-wrap break-words text-sm">{sample(copy.body)}</p>
+          {step.id === "確認画面表示" && chosenPayment === "bank" && <p className="text-sm">振込先・振込期限は参加案内に表示します。（動作テスト）</p>}
         </div>}
         <form key={formKey} className="grid gap-3" onSubmit={event => {
           event.preventDefault();
+          if (applicationForm) {
+            const payment = new FormData(event.currentTarget).get("payment");
+            if (payments.some(method => method === payment)) setTestPayment(payment as Payment);
+          }
           if (step) setTestIndex(index => index + 1);
         }}>
           {bookingStep && <label className="grid gap-1 text-sm">説明会の日時（日本時間）
@@ -182,6 +214,12 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
             </select>
           </label>}
           {applicationForm && <>
+            {payments.length > 1 && <label className="grid gap-1 text-sm">支払方法
+              <select name="payment" className="rounded border bg-white p-2" defaultValue={testPayment ?? ""} required>
+                <option value="" disabled>支払方法を選ぶ</option>
+                {paymentOptions.filter(option => payments.includes(option.id)).map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
+              </select>
+            </label>}
             <p className="text-sm text-neutral-600">サンプル情報で入力を試してください。</p>
             {applicantFields.map(field => {
               const rule = field.fixed ? "required" : fields?.[field.id] ?? "hidden";
@@ -206,6 +244,7 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
         const buttonKey = key + "|" + option.href;
         const expanded = activeButton === buttonKey;
         const steps = stepsFor(buttonKey);
+        const payments = paymentsFor(buttonKey);
         function canInsert(step: string, sequence: string[], index: number) {
           if (index < 1 || index >= sequence.length) return false;
           const before = sequence.slice(0, index);
@@ -247,9 +286,19 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
           return [{ sourceKey, sequence, title: option ? title + " · " + option.label : title }];
         });
         return <li key={option.href}>
-          <button type="button" className={row} aria-expanded={expanded} onClick={() => { setTestIndex(0); setActiveButton(expanded ? null : buttonKey); }}>{labels[buttonKey]?.trim() || option.label}</button>
+          <button type="button" className={row} aria-expanded={expanded} onClick={() => { setTestIndex(0); setTestPayment(null); setActiveButton(expanded ? null : buttonKey); }}>{labels[buttonKey]?.trim() || option.label}</button>
           {expanded && <section className="grid gap-3 border-t bg-neutral-50 p-3">
             {labelEditor(buttonKey, option.label)}
+            {editing && <fieldset className="grid gap-1 rounded border bg-white p-3 text-sm">
+              <legend className="px-1 font-medium">受け付ける支払方法</legend>
+              {paymentOptions.map(method => <label key={method.id} className="flex items-center gap-2">
+                <input type="checkbox" checked={payments.includes(method.id)}
+                  disabled={payments.length === 1 && payments.includes(method.id)}
+                  onChange={event => setAcceptedPayments(current => ({...current, [buttonKey]:event.target.checked ? [...payments, method.id] : payments.filter(id => id !== method.id)}))}/>
+                {method.label}
+              </label>)}
+            </fieldset>}
+            <p className="text-sm text-neutral-700">{paymentOptions.filter(method => payments.includes(method.id)).map(method => method.label).join("・")}</p>
             <h2 className="font-semibold">ボタンを押した後の流れ</h2>
             {editing && <div className="flex flex-wrap gap-2">
               {([["そのまま申し込む", direct, false], ["体験・説明会を経て申し込む", briefing, true]] as const).map(([label, template, includesBriefing]) => {
@@ -285,11 +334,11 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
               </label>}
               </div>
             </details>}
-            <ol className="grid gap-2 text-sm">{timelineSteps(afterButton(steps)).map((entry,index) => {
+            <ol className="grid gap-2 text-sm">{timelineSteps(afterButton(withPayment(steps, payments.includes("card")))).map((entry,index) => {
               const copyKey = buttonKey + "|" + entry.id;
               const copy = stepCopies[copyKey] ?? entry;
               const appearance = actors[entry.actor];
-              const card = <><span className="block text-xs font-semibold">{appearance.label}</span><span className="block font-medium">{entry.email ? "✉ " : ""}{copy.title}</span></>;
+              const card = <><span className="block text-xs font-semibold">{appearance.label}</span><span className="block font-medium">{entry.email ? "✉ " : ""}{copy.title}{entry.id==="決済画面"&&payments.some(method=>method!=="card")?"（カード払いの場合のみ）":""}</span></>;
               const cardClass = "block w-full rounded-lg border px-3 py-2 " + appearance.color;
               const up = editing && selectable.includes(entry.id) ? moveStep(entry.id, -1) : null;
               const down = editing && selectable.includes(entry.id) ? moveStep(entry.id, 1) : null;
