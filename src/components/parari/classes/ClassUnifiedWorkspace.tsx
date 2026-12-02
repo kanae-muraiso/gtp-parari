@@ -921,6 +921,13 @@ export default function ClassUnifiedWorkspace(){
         <h2 className="text-xl font-bold">事業全体の募集ページ</h2>
         <p className="break-all text-sm text-neutral-700">公開先URL　{typeof window==="undefined"?"/class-business/"+business:window.location.origin+"/class-business/"+business}</p>
         <ClassBusinessFrontPanel key={business+":front"} schoolId={business} name={school.name} simple
+          draftServices={[...designWorkshops,...designEvents].filter(event=>event.status==="draft").map(event=>({
+            id:event.id,title:event.title,open:()=>{
+              go("services");
+              setRecruitService({kind:designWorkshops.some(item=>item.id===event.id)?"workshop":"event",id:event.id});
+              setLegacyRecruit(true);
+            },
+          }))}
           products={products} onOpenRecruitment={()=>go("services")} onOpenSchedule={()=>go("classes")} onSaved={refresh}/>
         <details className="rounded-xl border p-3">
           <summary className="min-h-11 cursor-pointer py-2 font-bold">写真やレイアウトを編集する</summary>
