@@ -55,7 +55,7 @@ function flowNotification(step: FlowStep, draft: FlowDraft) {
 
 type Publication = { id: string; title: string; path?: string; status: string };
 
-export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membership,onOpenLegacy,onOpenDesign,getPublication,overviewHeader,preview,initialDraftsJson,onSaveDrafts}:{schoolId:string;targets:FlowTarget[];membership:boolean;onOpenLegacy:(target:FlowTarget,step:FlowStep)=>void;onOpenDesign:(target:FlowTarget)=>void;getPublication:(target:FlowTarget)=>Publication[];overviewHeader?:ReactNode;preview:boolean;initialDraftsJson:string;onSaveDrafts:(drafts:Record<string,FlowDraft>)=>Promise<void>}){
+export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membership,onOpenLegacy,onOpenServicePage,onOpenDesign,getPublication,overviewHeader,preview,initialDraftsJson,onSaveDrafts}:{schoolId:string;targets:FlowTarget[];membership:boolean;onOpenLegacy:(target:FlowTarget,step:FlowStep)=>void;onOpenServicePage:(target:FlowTarget)=>void;onOpenDesign:(target:FlowTarget)=>void;getPublication:(target:FlowTarget)=>Publication[];overviewHeader?:ReactNode;preview:boolean;initialDraftsJson:string;onSaveDrafts:(drafts:Record<string,FlowDraft>)=>Promise<void>}){
  const [drafts,setDrafts]=useState<Record<string,FlowDraft>>({});
  const [selection,setSelection]=useState<{id:string;step?:FlowStep}|null>(null);
  const [checklist,setChecklist]=useState<string|null>(null);
@@ -200,7 +200,7 @@ export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membersh
       const summary=flowOrder(service,serviceDraft,false).map(step=>stepLabel(step,service,serviceDraft)).join(" → ");
       return <li key={rowKey(service)} className="relative flex flex-wrap items-center gap-2 rounded-lg border border-sky-200 bg-white p-2 before:absolute before:-left-3 before:top-5 before:w-3 before:border-t before:border-sky-300">
       <span className="min-w-0 flex-1 break-words font-semibold">{service.title}の募集ページ</span>
-      <button type="button" className={btn} onClick={()=>onOpenLegacy(service,"page")}>募集ページを開く</button>
+      <button type="button" className={btn} onClick={()=>onOpenServicePage(service)}>募集ページを開く</button>
       <button type="button" className={btn} disabled={!ready} onClick={()=>{setOverviewPanel("service");openFlow(service);}}>申込フローを開く</button>
       <p className="w-full text-sm text-neutral-700">{summary}</p>
      </li>;})}
