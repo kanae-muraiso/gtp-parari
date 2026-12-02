@@ -110,7 +110,7 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
       {([["test", "見え方・動作テスト"], ["flow", "流れを見る"], ["edit", "編集"]] as const).map(([id, label]) =>
         <button key={id} type="button" aria-pressed={mode === id}
           className={"rounded border px-3 py-2 text-sm font-medium " + (mode === id ? "border-sky-800 bg-sky-800 text-white" : "border-neutral-300 bg-white text-neutral-700")}
-          onClick={() => { setMode(id); setActiveButton(null); setTestIndex(0); }}>{label}</button>)}
+          onClick={() => { if (mode !== id) { setMode(id); setTestIndex(0); } }}>{label}</button>)}
       {editing && <label className="flex items-center gap-2 px-2 text-sm"><input type="checkbox" checked={compact} onChange={e => setCompact(e.target.checked)} />余白を詰める</label>}
       {editing && !selected && onSave && <button type="button" disabled={saving} className="rounded border px-3 py-2 text-sm" onClick={onSave}>案内文を保存</button>}
     </div>}
