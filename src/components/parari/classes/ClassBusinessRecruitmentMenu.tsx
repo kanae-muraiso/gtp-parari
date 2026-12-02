@@ -33,50 +33,78 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
   flowSteps?: Record<string, string[]>;
 }) {
   const [editing, setEditing] = useState(false);
-  const [showFlow, setShowFlow] = useState(false);
+  const [activeButton, setActiveButton] = useState<string | null>(null);
   const [labels, setLabels] = useState<Record<string, string>>({});
-  const [optionalSteps, setOptionalSteps] = useState<Record<string, string[]>>({});
+  const [buttonFlows, setButtonFlows] = useState<Record<string, string[]>>({});
   const [compact, setCompact] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const service = preview ? items.find(item => item.key === selected) : undefined;
   const draft = preview ? draftServices.find(item => item.id === selected) : undefined;
   const shell = (body: ReactNode) => <div className={compact ? "grid gap-3" : "grid gap-5"}>
     {preview && <div className="flex flex-wrap gap-2 border-b border-neutral-200 pb-3">
-      <button type="button" aria-pressed={!editing} className="rounded border px-3 py-2 text-sm" onClick={() => { setEditing(false); setShowFlow(false); }}>見え方</button>
+      <button type="button" aria-pressed={!editing} className="rounded border px-3 py-2 text-sm" onClick={() => { setEditing(false); setActiveButton(null); }}>見え方</button>
       <button type="button" aria-pressed={editing} className="rounded border px-3 py-2 text-sm" onClick={() => setEditing(true)}>編集</button>
       {editing && <label className="flex items-center gap-2 px-2 text-sm"><input type="checkbox" checked={compact} onChange={e => setCompact(e.target.checked)} />余白を詰める</label>}
-      {editing && onSave && <button type="button" disabled={saving} className="rounded border px-3 py-2 text-sm" onClick={onSave}>案内文を保存</button>}
+      {editing && !selected && onSave && <button type="button" disabled={saving} className="rounded border px-3 py-2 text-sm" onClick={onSave}>案内文を保存</button>}
     </div>}
     {body}
   </div>;
   const labelEditor = (key: string, fallback: string) => editing && <label className="grid gap-1 px-3 pb-3 text-sm">
     ボタンの文言<input className="rounded border px-2 py-1" maxLength={120} value={labels[key] ?? fallback} onChange={e => setLabels(old => ({ ...old, [key]: e.target.value }))} />
   </label>;
-  const back = <button type="button" className="w-fit text-sm underline" onClick={() => { setSelected(null); setShowFlow(false); }}>‹ 事業の募集ページに戻る</button>;
+  const back = <button type="button" className="w-fit text-sm underline" onClick={() => { setSelected(null); setActiveButton(null); }}>‹ 事業の募集ページに戻る</button>;
   if (draft || service) {
     const key = draft?.id ?? service?.key ?? "";
-    const steps = flowSteps[key] ?? ["募集ページ", "申込", "受付確定"];
-    const extras = optionalSteps[key] ?? [];
-    const composedSteps = [...steps.slice(0, -1), ...extras.filter(step => !steps.includes(step)), ...steps.slice(-1)];
+    const standard = flowSteps[key] ?? ["募集ページ", "申込", "受付確定"];
     const options = service?.options ?? [{ href: key, label: "申し込む（未完成）" }];
+    const routeSteps = ["説明会予約", "説明会・体験"];
+    const selectable = ["テスト", "運営者の確認", "規約同意"];
+    const application = standard.find(step => ["参加申込","受講申込","入会申込","申込"].includes(step)) ?? "申込";
+    const direct = standard.filter(step => !routeSteps.includes(step));
+    const briefing = direct.flatMap(step => step === application ? [...routeSteps, step] : [step]);
     return shell(<article className="mx-auto grid w-full max-w-xl gap-5">
       {back}
       <h1 className="break-words text-3xl font-bold">{draft?.title ?? service?.title}</h1>
       {service?.introduction && <p className="whitespace-pre-wrap break-words">{service.introduction}</p>}
-      <ul className={list}>{options.map(option => <li key={option.href}>
-        <button type="button" className={row} onClick={() => setShowFlow(value => !value)}>{labels[option.href]?.trim() || option.label}</button>
-        {labelEditor(option.href, option.label)}
-      </li>)}</ul>
-      {showFlow && <section className="grid gap-2 rounded-lg border bg-white p-3">
-        <h2 className="font-semibold">申込フロー</h2>
-        <p className="text-sm">{composedSteps.join(" → ")}</p>
-        {editing && <fieldset className="grid gap-2 text-sm"><legend className="font-medium">追加する工程（試作）</legend>
-          {["説明会", "テスト", "規約同意"].map(step => <label key={step} className="flex items-center gap-2">
-            <input type="checkbox" checked={steps.includes(step) || extras.includes(step)} disabled={steps.includes(step)} onChange={event => setOptionalSteps(old => ({ ...old, [key]: event.target.checked ? [...extras, step] : extras.filter(item => item !== step) }))} />{step}
-          </label>)}
-        </fieldset>}
-        {draft && <p className="text-sm">受付を始めるには、このサービスの募集設定が必要です。</p>}
-      </section>}
+      <ul className={list}>{options.map(option => {
+        const buttonKey = key + "|" + option.href;
+        const expanded = activeButton === buttonKey;
+        const steps = buttonFlows[buttonKey] ?? standard;
+        function setSteps(next: string[]) {
+          setButtonFlows(current => ({...current, [buttonKey]:next}));
+        }
+        return <li key={option.href}>
+          <button type="button" className={row} aria-expanded={expanded} onClick={() => setActiveButton(expanded ? null : buttonKey)}>{labels[buttonKey]?.trim() || option.label}</button>
+          {expanded && <section className="grid gap-3 border-t bg-neutral-50 p-3">
+            {labelEditor(buttonKey, option.label)}
+            <h2 className="font-semibold">ボタンを押した後の流れ</h2>
+            {editing && <div className="flex flex-wrap gap-2">
+              <button type="button" className="rounded border bg-white px-3 py-2 text-sm" onClick={() => setSteps(direct)}>そのまま申し込む</button>
+              <button type="button" className="rounded border bg-white px-3 py-2 text-sm" onClick={() => setSteps(briefing)}>体験・説明会を経て申し込む</button>
+            </div>}
+            <ol className="grid gap-1 text-sm">{steps.map((step,index) => <li key={step} className="flex items-center justify-between gap-2">
+              <span>{index + 1}. {step}</span>
+              {editing && (selectable.includes(step) || routeSteps.includes(step)) && <button type="button" className="rounded border px-2 py-1" aria-label={step + "を削除"} onClick={() => setSteps(steps.filter(item => routeSteps.includes(step) ? !routeSteps.includes(item) : item !== step))}>削除</button>}
+            </li>)}</ol>
+            {editing && <label className="grid gap-1 text-sm">工程を追加
+              <select className="rounded border bg-white px-2 py-1" value="" onChange={event => {
+                const step = event.target.value;
+                if (!step) return;
+                if (step === routeSteps[1]) {
+                  setSteps(steps.flatMap(item => item === application ? [...routeSteps,item] : [item]));
+                  return;
+                }
+                const insertAt = steps.findIndex(item => /決済|確定|当日払い/.test(item));
+                const index = insertAt < 0 ? steps.length : insertAt;
+                setSteps([...steps.slice(0,index),step,...steps.slice(index)]);
+              }}>
+                <option value="">工程を選ぶ</option>
+                {[routeSteps[1],...selectable].filter(step => !steps.includes(step)).map(step => <option key={step} value={step}>{step}</option>)}
+              </select>
+            </label>}
+          </section>}
+        </li>;
+      })}</ul>
     </article>);
   }
   return shell(<article className="mx-auto grid w-full max-w-xl gap-5">
