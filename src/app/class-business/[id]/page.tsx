@@ -4,7 +4,8 @@ import { classIdPattern } from "@/lib/classes";
 import { selectClassBusinessFrontLinks } from "@/lib/classBusinessFront";
 import { classBusinessFrontLinks, readClassBusinessFront } from "@/lib/classBusinessFrontServer";
 import ClassBusinessFrontView from "@/components/parari/classes/ClassBusinessFrontView";
-import { eligibleClassHomePage, starterClassHomeSsot } from "@/lib/classHomePage";
+import ClassBusinessRecruitmentMenu, { recruitmentMenuItems } from "@/components/parari/classes/ClassBusinessRecruitmentMenu";
+import { eligibleClassHomePage } from "@/lib/classHomePage";
 
 export const dynamic = "force-dynamic";
 
@@ -32,12 +33,11 @@ export default async function ClassBusinessPage({ params }: { params: Promise<{ 
     eligibleClassHomePage(page.data.content, id) &&
     (page.data.visibility === "public" || (page.data.visibility == null && page.data.is_public === true))
       ? { id: page.data.id, title: page.data.title, content: page.data.content } : null;
-  const standardPage = published.standardPage ? {
-    id, title: school.name,
-    content: starterClassHomeSsot(school.name, id, published.introduction || school.name + "のサービスをご案内します。"),
-  } : null;
+  const selectedLinks = selectClassBusinessFrontLinks(published.entries, links);
   return <main className="min-h-screen bg-neutral-50 px-5 py-12 sm:py-20">
-    <ClassBusinessFrontView name={school.name} introduction={published.introduction}
-      links={selectClassBusinessFrontLinks(published.entries, links)} schoolId={id} homePage={publicPage??standardPage} />
+    {published.standardPage&&!publicPage
+      ? <ClassBusinessRecruitmentMenu name={school.name} items={recruitmentMenuItems(selectedLinks)} />
+      : <ClassBusinessFrontView name={school.name} introduction={published.introduction}
+          links={selectedLinks} schoolId={id} homePage={publicPage} />}
   </main>;
 }
