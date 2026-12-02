@@ -66,6 +66,7 @@ export default function ClassUnifiedWorkspace(){
   const [business,setBusiness]=useState("");
   const [model,setModel]=useState<ClassBusinessModel>(legacyBusinessModel);
   const [settingsFocus,setSettingsFocus]=useState<"business"|"names"|"contract"|"payment"|null>(null);
+  const [recruitPageKey,setRecruitPageKey]=useState<string|null>(null);
   const [recruitService,setRecruitService]=useState<{kind:ServiceKind;id:string}|null>(null);
   const [legacyRecruit,setLegacyRecruit]=useState(false);
   const preview=process.env.NEXT_PUBLIC_VERCEL_ENV==="preview";
@@ -442,8 +443,12 @@ export default function ClassUnifiedWorkspace(){
     });
     setDetails(current=>current?{...current,draft:{...current.draft,wizard,revision:saved.revision}}:current);
   }
-  const businessPageEntry=<button type="button" className="flex min-h-14 w-full items-center gap-3 rounded-xl border border-neutral-200 bg-white p-3 text-left" onClick={()=>go("homepage")}><span className="flex-1"><span className="block text-lg font-bold">事業の募集ページ</span><span className="block text-sm text-neutral-600">事業紹介とサービス一覧</span></span><span className="shrink-0 text-sm font-medium">募集ページを開く ›</span></button>;
+  const businessPageEntry=<div className="flex flex-wrap items-center gap-2 rounded-lg border border-sky-200 bg-white p-2">
+    <div className="min-w-0 flex-1"><h3 className="font-semibold">事業の募集ページ</h3><p className="text-sm text-neutral-600">事業紹介とサービス一覧</p></div>
+    <button type="button" className="min-h-11 rounded-lg border border-neutral-300 bg-white px-3 py-2 text-base font-medium" onClick={()=>go("homepage")}>募集ページを開く</button>
+  </div>;
   function go(next:Tab){
+    setRecruitPageKey(null);
     initialTabLoaded.current=true;
     if(next==="improve")next="homepage";
     resetDesign();setShowCreateBusiness(false);setRecruitService(null);setLegacyRecruit(false);setSettingsFocus(null);
@@ -870,7 +875,10 @@ export default function ClassUnifiedWorkspace(){
       </section>}
 
       {school&&tab==="services"&&<section className={panel+" grid gap-3"}>
-        {!legacyRecruit?<><ClassRecruitmentFlowWorkspace key={business} schoolId={business} targets={flowTargets} membership={model.membership} preview={preview} initialDraftsJson={typeof details?.draft.wizard.classRecruitmentFlows==="string"?details.draft.wizard.classRecruitmentFlows:""} onSaveDrafts={saveRecruitmentFlows} onOpenLegacy={openLegacyFlow} onOpenDesign={openFlowDesign} getPublication={target=>{
+        {!legacyRecruit?<><ClassRecruitmentFlowWorkspace key={business} schoolId={business} targets={flowTargets} membership={model.membership} preview={preview} initialDraftsJson={typeof details?.draft.wizard.classRecruitmentFlows==="string"?details.draft.wizard.classRecruitmentFlows:""} onSaveDrafts={saveRecruitmentFlows} onOpenLegacy={openLegacyFlow} onOpenServicePage={target=>{
+          go("homepage");
+          setRecruitPageKey((target.kind==="course"?"product":"event")+":"+target.id);
+        }} onOpenDesign={openFlowDesign} getPublication={target=>{
           if(target.kind==="course"){
             const ids=new Set(slots.filter(slot=>slot.product_id===target.id).map(slot=>slot.id));
             return (recruitment?.offers??[]).filter(offer=>offer.class_ids.length&&offer.class_ids.every(id=>ids.has(id)))
@@ -927,7 +935,7 @@ export default function ClassUnifiedWorkspace(){
         <button type="button" className={button} onClick={()=>go("services")}>‹ 募集の構成図に戻る</button>
         <h2 className="text-xl font-bold">事業全体の募集ページ</h2>
         <p className="break-all text-sm text-neutral-700">公開先URL　{typeof window==="undefined"?"/class-business/"+business:window.location.origin+"/class-business/"+business}</p>
-        <ClassBusinessFrontPanel key={business+":front"} schoolId={business} name={school.name} simple
+        <ClassBusinessFrontPanel key={business+":front"} schoolId={business} name={school.name} simple initialServiceKey={recruitPageKey}
           bookingSlots={recruitment?.available}
           bookingSettings={<ClassRecruitmentPanel view="settings" classes={slots} hidePublication
             onOpenSettings={()=>{}} onSaved={refresh}/>}
