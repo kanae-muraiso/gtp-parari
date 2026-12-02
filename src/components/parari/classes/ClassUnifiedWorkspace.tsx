@@ -921,6 +921,9 @@ export default function ClassUnifiedWorkspace(){
         <h2 className="text-xl font-bold">事業全体の募集ページ</h2>
         <p className="break-all text-sm text-neutral-700">公開先URL　{typeof window==="undefined"?"/class-business/"+business:window.location.origin+"/class-business/"+business}</p>
         <ClassBusinessFrontPanel key={business+":front"} schoolId={business} name={school.name} simple
+          bookingSlots={recruitment?.available}
+          bookingSettings={<ClassRecruitmentPanel view="settings" classes={slots} hidePublication
+            onOpenSettings={()=>{}} onSaved={refresh}/>}
           flowSteps={Object.fromEntries(flowTargets.filter(target=>target.kind!=="membership").map(target=>{
             const key=(target.kind==="course"?"product":"event")+":"+target.id;
             const draft=initialFlow(target);
