@@ -10,6 +10,36 @@ type MenuItem = ReturnType<typeof recruitmentMenuItems>[number];
 const row = "flex min-h-14 w-full items-center justify-between gap-4 px-4 py-3 text-left text-base font-medium text-neutral-900 hover:bg-neutral-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px]";
 const list = "divide-y divide-neutral-200 rounded-2xl border border-neutral-200 bg-white";
 
+const actors = {
+  teacher: { label: "先生・運営者", color: "border-blue-200 bg-blue-50 text-blue-950" },
+  student: { label: "生徒・保護者", color: "border-emerald-200 bg-emerald-50 text-emerald-950" },
+  parari: { label: "PARARIの自動処理", color: "border-violet-200 bg-violet-50 text-violet-950" },
+};
+
+type StepCopy = { title: string; body: string };
+
+function describeStep(step: string): { actor: keyof typeof actors; body: string; email?: string } {
+  if (/募集ページ|入会案内/.test(step)) return { actor: "teacher", body: "募集案内を公開します。" };
+  if (/説明会・体験/.test(step)) return { actor: "teacher", body: "予約した生徒・保護者に、説明会や体験を実施します。" };
+  if (/確認|許可|判定/.test(step)) return { actor: "teacher", body: "申込内容を確認し、次の手続きに進めるか判断します。", email: "手続きのご案内" };
+  if (/確定/.test(step)) return { actor: "parari", body: "必要な工程が済んだら、受付を確定します。", email: "受付確定のご案内" };
+  if (/申込/.test(step)) return { actor: "student", body: "申込フォームに氏名とメールアドレスを入力します。", email: "お申し込みを受け付けました" };
+  if (/予約/.test(step)) return { actor: "student", body: "参加できる日時を選びます。", email: "ご予約の案内" };
+  if (/決済|払い/.test(step)) return { actor: "student", body: "料金と支払い方法を確認します。" };
+  if (/規約/.test(step)) return { actor: "student", body: "規約を読み、同意して次へ進みます。" };
+  if (/テスト/.test(step)) return { actor: "student", body: "案内に沿ってテストを受けます。" };
+  return { actor: "student", body: "希望する開催枠を選びます。" };
+}
+
+function timelineSteps(steps: string[]) {
+  return steps.flatMap(step => {
+    const info = describeStep(step);
+    const entry = { id: step, actor: info.actor, title: step, body: info.body, email: false };
+    return info.email ? [entry, { id: step + ":email", actor: "parari" as const, title: info.email,
+      body: "{%宛名} 様\n\n{%サービス名}の「" + step + "」についてお知らせします。\n詳細は手続きページをご確認ください。\n{%手続きURL}", email: true }] : [entry];
+  });
+}
+
 export function ClassServiceRecruitment({ item, preview = false }: { item: MenuItem; preview?: boolean }) {
   return <article className="mx-auto grid w-full max-w-xl gap-5">
     <h1 className="break-words text-3xl font-bold tracking-tight text-neutral-950">{item.title}の募集</h1>
@@ -35,6 +65,7 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
   const [mode, setMode] = useState<"test" | "flow" | "edit">("test");
   const editing = mode === "edit";
   const [testIndex, setTestIndex] = useState(0);
+  const [stepCopies, setStepCopies] = useState<Record<string, StepCopy>>({});
   const [activeButton, setActiveButton] = useState<string | null>(null);
   const [labels, setLabels] = useState<Record<string, string>>({});
   const [buttonFlows, setButtonFlows] = useState<Record<string, string[]>>({});
@@ -66,15 +97,24 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
     const application = standard.find(step => ["参加申込","受講申込","入会申込","申込"].includes(step)) ?? "申込";
     const direct = standard.filter(step => !routeSteps.includes(step));
     const briefing = direct.flatMap(step => step === application ? [...routeSteps, step] : [step]);
+    const serviceTitle = draft?.title ?? service?.title ?? "";
+    const sample = (value: string) => value.replace(/\{%([^}]+)\}/g, (token, field: string) =>
+      ({ 宛名: "佐藤 花子", サービス名: serviceTitle, 手続きURL: "https://example.com/class" } as Record<string, string>)[field] ?? token);
     const testOption = mode === "test" ? options.find(option => key + "|" + option.href === activeButton) : undefined;
     if (testOption && activeButton) {
-      const steps = (buttonFlows[activeButton] ?? standard).slice(1);
+      const steps = timelineSteps((buttonFlows[activeButton] ?? standard).slice(1));
       const step = steps[testIndex];
+      const copy = step && (stepCopies[activeButton + "|" + step.id] ?? step);
       return shell(<section className="mx-auto grid w-full max-w-xl gap-4 rounded-lg border border-sky-200 bg-white p-4">
         <button type="button" className="w-fit text-sm underline" onClick={() => setActiveButton(null)}>‹ サービスページに戻る</button>
         <p className="text-xs font-medium text-sky-900">動作テスト · 実際の申込や決済は行いません</p>
-        <h2 className="text-2xl font-bold">{step ?? "動作テスト完了"}</h2>
+        <h2 className="text-2xl font-bold">{copy ? sample(copy.title) : "動作テスト完了"}</h2>
         {step && <p className="text-sm text-neutral-600">工程 {testIndex + 1} / {steps.length} · {draft?.title ?? service?.title}</p>}
+        {step && copy && <div className={"grid gap-2 rounded-lg border p-3 " + actors[step.actor].color}>
+          <p className="text-sm font-medium">{actors[step.actor].label}</p>
+          {step.email && <p className="text-sm">✉ 模擬メール · 宛先：佐藤 花子</p>}
+          <p className="whitespace-pre-wrap break-words text-sm">{sample(copy.body)}</p>
+        </div>}
         <div className="flex flex-wrap gap-3">
           {testIndex > 0 && <button type="button" className="rounded border px-3 py-2 text-sm" onClick={() => setTestIndex(index => index - 1)}>前へ</button>}
           {step && <button type="button" className="rounded bg-sky-800 px-3 py-2 text-sm text-white" onClick={() => setTestIndex(index => index + 1)}>{testIndex + 1 === steps.length ? "テストを完了する" : "次の工程へ"}</button>}
@@ -101,10 +141,32 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
               <button type="button" className="rounded border bg-white px-3 py-2 text-sm" onClick={() => setSteps(direct)}>そのまま申し込む</button>
               <button type="button" className="rounded border bg-white px-3 py-2 text-sm" onClick={() => setSteps(briefing)}>体験・説明会を経て申し込む</button>
             </div>}
-            <ol className="grid gap-2 text-sm">{steps.map((step,index) => <li key={step} className="flex items-center justify-between gap-2">
-              <span className="min-w-0 flex-1 rounded border bg-white px-3 py-2">{index > 0 && <span aria-hidden="true" className="mr-2 text-neutral-500">↓</span>}{step}</span>
-              {editing && (selectable.includes(step) || routeSteps.includes(step)) && <button type="button" className="rounded border px-2 py-1" aria-label={step + "を削除"} onClick={() => setSteps(steps.filter(item => routeSteps.includes(step) ? !routeSteps.includes(item) : item !== step))}>削除</button>}
-            </li>)}</ol>
+            <ol className="grid gap-2 text-sm">{timelineSteps(steps).map((entry,index) => {
+              const copyKey = buttonKey + "|" + entry.id;
+              const copy = stepCopies[copyKey] ?? entry;
+              const appearance = actors[entry.actor];
+              const card = <><span className="block text-xs font-semibold">{appearance.label}</span><span className="block font-medium">{entry.email ? "✉ " : ""}{copy.title}</span></>;
+              const cardClass = "block w-full rounded-lg border px-3 py-2 " + appearance.color;
+              return <li key={entry.id} className="grid gap-1">
+                {index > 0 && <span aria-hidden="true" className="pl-4 text-neutral-500">↓</span>}
+                {editing ? <details>
+                  <summary className={"cursor-pointer " + cardClass}>{card}</summary>
+                  <div className="grid gap-2 rounded-b-lg border bg-white p-3">
+                    <label className="grid gap-1">{entry.email ? "メールの件名" : "表示する見出し"}
+                      <input className="rounded border p-2" maxLength={120} value={copy.title}
+                        onChange={event => setStepCopies(old => ({...old,[copyKey]:{...copy,title:event.target.value}}))} />
+                    </label>
+                    <label className="grid gap-1">{entry.email ? "メール本文" : "表示する案内文"}
+                      <textarea className="rounded border p-2" rows={4} maxLength={4000} value={copy.body}
+                        onChange={event => setStepCopies(old => ({...old,[copyKey]:{...copy,body:event.target.value}}))} />
+                    </label>
+                    {entry.email && <p className="text-xs text-neutral-600">差し込み項目：{"{%宛名}、{%サービス名}、{%手続きURL}"}</p>}
+                    {!entry.email && (selectable.includes(entry.id) || routeSteps.includes(entry.id)) &&
+                      <button type="button" className="w-fit rounded border px-2 py-1" onClick={() => setSteps(steps.filter(item => routeSteps.includes(entry.id) ? !routeSteps.includes(item) : item !== entry.id))}>この工程を削除</button>}
+                  </div>
+                </details> : <div className={cardClass}>{card}<p className="mt-1 whitespace-pre-wrap break-words">{sample(copy.body)}</p></div>}
+              </li>;
+            })}</ol>
             {editing && <label className="grid gap-1 text-sm">工程を追加
               <select className="rounded border bg-white px-2 py-1" value="" onChange={event => {
                 const step = event.target.value;
