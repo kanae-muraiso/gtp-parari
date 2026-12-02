@@ -242,8 +242,9 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
               })}
 
             </div>}
-            {editing && <details className="rounded-lg border bg-white p-3">
-              <summary className="cursor-pointer font-medium">必要な項目を選ぶ</summary>
+            {editing && <details className="rounded border bg-white">
+              <summary className="cursor-pointer px-3 py-2 text-sm font-medium">必要な項目を選ぶ</summary>
+              <div className="px-3 pb-3">
               <fieldset className="mt-3 grid gap-2 text-sm">
                 <legend className="sr-only">追加する項目</legend>
                 {[routeSteps[1], ...selectable].map(step => <label key={step} className="flex items-center gap-2">
@@ -264,6 +265,7 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
                   {reusable.map(item => <option key={item.sourceKey} value={item.sourceKey}>{item.title}</option>)}
                 </select>
               </label>}
+              </div>
             </details>}
             <ol className="grid gap-2 text-sm">{timelineSteps(steps).map((entry,index) => {
               const copyKey = buttonKey + "|" + entry.id;
