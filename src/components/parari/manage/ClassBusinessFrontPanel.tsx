@@ -15,11 +15,12 @@ export type FrontSettings = { front: ClassBusinessFront; links: ClassBusinessFro
 type FrontAction = "saveFront" | "publishFront" | "unpublishFront";
 const button = "w-fit rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm disabled:opacity-50";
 
-export default function ClassBusinessFrontPanel({ schoolId, name, products, onOpenRecruitment, onOpenSchedule, guided = false, onSaved, onSaveError, publicationBlockers = [], availableLinks, simple = false, draftServices = [], flowSteps, bookingSettings, bookingSlots }: {
+export default function ClassBusinessFrontPanel({ schoolId, name, products, onOpenRecruitment, onOpenSchedule, guided = false, onSaved, onSaveError, publicationBlockers = [], availableLinks, simple = false, initialServiceKey, draftServices = [], flowSteps, bookingSettings, bookingSlots }: {
   bookingSettings?: ReactNode;
   bookingSlots?: { id: string; starts_at: string }[];
   flowSteps?: Record<string, string[]>;
   draftServices?: { id: string; title: string; open: () => void }[];
+  initialServiceKey?: string | null;
   simple?: boolean; guided?: boolean; onSaved?: () => void; onSaveError?: () => void; publicationBlockers?: string[]; availableLinks?: ClassBusinessFrontLink[];
   schoolId: string; name: string; products: { id: string; name: string }[]; onOpenRecruitment: () => void; onOpenSchedule: () => void;
 }) {
@@ -82,7 +83,8 @@ export default function ClassBusinessFrontPanel({ schoolId, name, products, onOp
   const href = classBusinessFrontPath(schoolId);
   const chosen = selectClassBusinessFrontLinks(content.entries, links);
   const menuItems = simple ? recruitmentMenuItems(chosen, links) : [];
-  const readyMenuKeys = new Set(simple ? recruitmentMenuItems(links, links).map(item => item.key) : []);
+  const readyMenuItems = simple ? recruitmentMenuItems(links, links) : [];
+  const readyMenuKeys = new Set(readyMenuItems.map(item => item.key));
   const pendingMenuItems = draftServices.filter(service => !readyMenuKeys.has(service.id));
   const visibleKeys = new Set(chosen.map(link => link.key));
   const publicationIssues = guided ? [...publicationBlockers, ...classFrontPublishIssues(content, links)] : [];
@@ -93,7 +95,7 @@ export default function ClassBusinessFrontPanel({ schoolId, name, products, onOp
       <span className="text-sm text-neutral-600">{settings.front.published ? "公開中" : "非公開"}</span>
     </div>
     {simple&&
-      <ClassBusinessRecruitmentMenu name={name} introduction={content.introduction} schoolId={schoolId} items={menuItems} draftServices={pendingMenuItems} flowSteps={flowSteps} bookingSettings={bookingSettings} bookingSlots={bookingSlots} onIntroductionChange={introduction=>setContent(current=>({...current,introduction}))} onSave={()=>void save("saveFront")} saving={busy} preview />}
+      <ClassBusinessRecruitmentMenu name={name} introduction={content.introduction} schoolId={schoolId} items={menuItems} initialServiceKey={initialServiceKey} initialService={readyMenuItems.find(item=>item.key===initialServiceKey)} draftServices={pendingMenuItems} flowSteps={flowSteps} bookingSettings={bookingSettings} bookingSlots={bookingSlots} onIntroductionChange={introduction=>setContent(current=>({...current,introduction}))} onSave={()=>void save("saveFront")} saving={busy} preview />}
     <fieldset className="grid min-w-0 gap-4" disabled={busy}>
       {simple&&<details>
         <summary className="cursor-pointer font-medium">掲載サービスを変更する</summary>
