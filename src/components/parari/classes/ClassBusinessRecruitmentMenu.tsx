@@ -35,6 +35,7 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
   const [editing, setEditing] = useState(false);
   const [showFlow, setShowFlow] = useState(false);
   const [labels, setLabels] = useState<Record<string, string>>({});
+  const [optionalSteps, setOptionalSteps] = useState<Record<string, string[]>>({});
   const [compact, setCompact] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const service = preview ? items.find(item => item.key === selected) : undefined;
@@ -54,7 +55,9 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
   const back = <button type="button" className="w-fit text-sm underline" onClick={() => { setSelected(null); setShowFlow(false); }}>‹ 事業の募集ページに戻る</button>;
   if (draft || service) {
     const key = draft?.id ?? service?.key ?? "";
-    const steps = flowSteps[key] ?? [];
+    const steps = flowSteps[key] ?? ["募集ページ", "申込", "受付確定"];
+    const extras = optionalSteps[key] ?? [];
+    const composedSteps = [...steps.slice(0, -1), ...extras.filter(step => !steps.includes(step)), ...steps.slice(-1)];
     const options = service?.options ?? [{ href: key, label: "申し込む（未完成）" }];
     return shell(<article className="mx-auto grid w-full max-w-xl gap-5">
       {back}
@@ -66,7 +69,12 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
       </li>)}</ul>
       {showFlow && <section className="grid gap-2 rounded-lg border bg-white p-3">
         <h2 className="font-semibold">申込フロー</h2>
-        <p className="text-sm">{steps.length ? steps.join(" → ") : "募集ページ → 申込 → 受付確定"}</p>
+        <p className="text-sm">{composedSteps.join(" → ")}</p>
+        {editing && <fieldset className="grid gap-2 text-sm"><legend className="font-medium">追加する工程（試作）</legend>
+          {["説明会", "テスト", "規約同意"].map(step => <label key={step} className="flex items-center gap-2">
+            <input type="checkbox" checked={steps.includes(step) || extras.includes(step)} disabled={steps.includes(step)} onChange={event => setOptionalSteps(old => ({ ...old, [key]: event.target.checked ? [...extras, step] : extras.filter(item => item !== step) }))} />{step}
+          </label>)}
+        </fieldset>}
         {draft && <p className="text-sm">受付を始めるには、このサービスの募集設定が必要です。</p>}
       </section>}
     </article>);
