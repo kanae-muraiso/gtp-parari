@@ -26,6 +26,7 @@ export type ClassBusinessFrontLink = {
   href?: string;
   format?: ClassParticipationFormat;
   startsAt?: string;
+  recruitmentIntroduction?: string;
   course?: { id: string; description: string; walkIn: boolean; explanation: string; slots: ClassIntakeTarget[]; intakes?: { title: string; label: string; href: string }[] };
 };
 
@@ -61,3 +62,19 @@ export function selectClassBusinessFrontLinks(entries: string[], links: ClassBus
     return link ? [link] : [];
   });
 }
+
+export function recruitmentMenuItems(links: ClassBusinessFrontLink[], available: ClassBusinessFrontLink[] = links) {
+  const publicIntakes = new Set(available.filter(link => link.key.startsWith("intake:")).map(link => link.href));
+  const courseIntakes = new Set(links.flatMap(link => link.course?.intakes?.filter(intake => publicIntakes.has(intake.href)).map(intake => intake.href) ?? []));
+  return links.flatMap(link => {
+    const intakes = link.course?.intakes?.filter(intake => publicIntakes.has(intake.href)) ?? [];
+    const options = intakes.map(intake => ({ href: intake.href, label: intakes.length === 1 ? intake.label : intake.title + "の申込" }));
+    if (link.href && !courseIntakes.has(link.href)) {
+      options.unshift({ href: link.href, label: link.course?.walkIn ? "開催日程を見る" : "申し込む" });
+    }
+    return options.length ? [{
+      key: link.key, title: link.title, introduction: link.course?.description || link.recruitmentIntroduction || "", options,
+    }] : [];
+  });
+}
+
