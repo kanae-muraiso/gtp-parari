@@ -79,6 +79,8 @@ export default function ClassBusinessFrontPanel({ schoolId, name, products, onOp
   const href = classBusinessFrontPath(schoolId);
   const chosen = selectClassBusinessFrontLinks(content.entries, links);
   const menuItems = simple ? recruitmentMenuItems(chosen, links) : [];
+  const readyMenuKeys = new Set(simple ? recruitmentMenuItems(links, links).map(item => item.key) : []);
+  const pendingMenuItems = draftServices.filter(service => !readyMenuKeys.has(service.id));
   const visibleKeys = new Set(chosen.map(link => link.key));
   const publicationIssues = guided ? [...publicationBlockers, ...classFrontPublishIssues(content, links)] : [];
   const unavailable = content.entries.filter(key => !visibleKeys.has(key));
@@ -88,15 +90,7 @@ export default function ClassBusinessFrontPanel({ schoolId, name, products, onOp
       <span className="text-sm text-neutral-600">{settings.front.published ? "公開中" : "非公開"}</span>
     </div>
     {simple&&<section aria-label="公開前のプレビュー" className="rounded-xl bg-neutral-50 p-4 sm:p-6">
-      <ClassBusinessRecruitmentMenu name={name} introduction={content.introduction} schoolId={schoolId} items={menuItems} preview />
-    </section>}
-    {simple&&draftServices.length>0&&<section className="grid gap-2 rounded-lg border border-sky-200 bg-sky-50 p-3">
-      <h4 className="font-semibold">準備中のサービス</h4>
-      <p className="text-sm text-neutral-700">下書きのまま募集を準備できます。事業の募集ページに掲載できるのは、各サービスの受付を公開してからです。</p>
-      <ul className="grid gap-2">{draftServices.map(service=><li key={service.id} className="flex flex-wrap items-center justify-between gap-2">
-        <span>{service.title} <span className="text-sm text-neutral-600">（下書き）</span></span>
-        <button type="button" className={button} disabled={busy} onClick={service.open}>募集を準備する</button>
-      </li>)}</ul>
+      <ClassBusinessRecruitmentMenu name={name} introduction={content.introduction} schoolId={schoolId} items={menuItems} draftServices={pendingMenuItems} preview />
     </section>}
     <fieldset className="grid min-w-0 gap-4" disabled={busy}>
       {simple&&<details>
@@ -111,7 +105,7 @@ export default function ClassBusinessFrontPanel({ schoolId, name, products, onOp
           <button type="button" className={button} onClick={() => void save("saveFront")}>下書きを保存</button>
         </div>
       </details>}
-      {simple&&!menuItems.length&&<div className="grid gap-2 text-sm">
+      {simple&&!menuItems.length&&!pendingMenuItems.length&&<div className="grid gap-2 text-sm">
         <p>掲載できるサービスを用意すると、ここに募集ページへのリンクが表示されます。</p>
         <button type="button" className={button} onClick={onOpenRecruitment}>サービスの募集設定を開く</button>
       </div>}
