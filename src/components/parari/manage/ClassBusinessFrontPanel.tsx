@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import ClassBusinessFrontView from "@/components/parari/classes/ClassBusinessFrontView";
-import { starterClassHomeSsot } from "@/lib/classHomePage";
+import ClassBusinessRecruitmentMenu, { recruitmentMenuItems } from "@/components/parari/classes/ClassBusinessRecruitmentMenu";
 import { classFrontPublishIssues } from "@/lib/classSetup";
 import { classRequest } from "@/lib/classRequests";
 import {
@@ -78,6 +78,7 @@ export default function ClassBusinessFrontPanel({ schoolId, name, products, onOp
   const links = availableLinks ?? settings.links;
   const href = classBusinessFrontPath(schoolId);
   const chosen = selectClassBusinessFrontLinks(content.entries, links);
+  const menuItems = simple ? recruitmentMenuItems(chosen) : [];
   const visibleKeys = new Set(chosen.map(link => link.key));
   const publicationIssues = guided ? [...publicationBlockers, ...classFrontPublishIssues(content, links)] : [];
   const unavailable = content.entries.filter(key => !visibleKeys.has(key));
@@ -87,8 +88,7 @@ export default function ClassBusinessFrontPanel({ schoolId, name, products, onOp
       <span className="text-sm text-neutral-600">{settings.front.published ? "公開中" : "非公開"}</span>
     </div>
     {simple&&<section aria-label="公開前のプレビュー" className="rounded-xl bg-neutral-50 p-4 sm:p-6">
-      <ClassBusinessFrontView name={name} introduction={content.introduction} links={chosen}
-        homePage={{ id: schoolId, title: name, content: starterClassHomeSsot(name, schoolId, content.introduction || name + "のサービスをご案内します。") }} />
+      <ClassBusinessRecruitmentMenu name={name} items={menuItems} />
     </section>}
     {simple&&draftServices.length>0&&<section className="grid gap-2 rounded-lg border border-sky-200 bg-sky-50 p-3">
       <h4 className="font-semibold">準備中のサービス</h4>
@@ -100,12 +100,8 @@ export default function ClassBusinessFrontPanel({ schoolId, name, products, onOp
     </section>}
     <fieldset className="grid min-w-0 gap-4" disabled={busy}>
       {simple&&<details>
-        <summary className="cursor-pointer font-medium">紹介文・掲載サービスを変更する</summary>
+        <summary className="cursor-pointer font-medium">掲載サービスを変更する</summary>
         <div className="mt-3 grid gap-4">
-          <label className="grid gap-1 text-sm">紹介文（任意）
-            <textarea rows={4} maxLength={3000} className="w-full rounded-lg border border-neutral-300 px-3 py-2" value={content.introduction}
-              onChange={event => setContent({ ...content, introduction: event.target.value })} />
-          </label>
           <fieldset className="grid gap-2 text-sm"><legend>掲載項目</legend>
             {links.map(link => <label key={link.key} className="flex items-start gap-2">
               <input type="checkbox" checked={content.entries.includes(link.key)} onChange={event => setContent({ ...content, entries: event.target.checked ? [...content.entries, link.key] : content.entries.filter(key => key !== link.key) })} />
@@ -115,8 +111,8 @@ export default function ClassBusinessFrontPanel({ schoolId, name, products, onOp
           <button type="button" className={button} onClick={() => void save("saveFront")}>下書きを保存</button>
         </div>
       </details>}
-      {simple&&!chosen.length&&<div className="grid gap-2 text-sm">
-        <p>掲載できるサービスを用意すると、ここに申込や日程の案内が表示されます。</p>
+      {simple&&!menuItems.length&&<div className="grid gap-2 text-sm">
+        <p>掲載できるサービスを用意すると、ここに募集ページへのリンクが表示されます。</p>
         <button type="button" className={button} onClick={onOpenRecruitment}>サービスの募集設定を開く</button>
       </div>}
       {!simple&&<>
@@ -175,7 +171,7 @@ export default function ClassBusinessFrontPanel({ schoolId, name, products, onOp
         </button>
         <button type="button" data-setup-save className={button} onClick={() => void save("saveFront")}>下書きを保存</button></>}
         <button type="button" className="w-fit rounded-lg bg-neutral-900 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
-          disabled={publicationIssues.length > 0 || simple&&!chosen.length} onClick={() => void save("publishFront")}>{settings.front.published ? "トップページの変更を公開する" : "教室トップページを公開する"}</button>
+          disabled={publicationIssues.length > 0 || simple&&!menuItems.length} onClick={() => void save("publishFront")}>{settings.front.published ? "トップページの変更を公開する" : "教室トップページを公開する"}</button>
         {settings.front.published && <button type="button" className={button} onClick={() => void save("unpublishFront")}>非公開にする</button>}
       </div>
     </fieldset>
