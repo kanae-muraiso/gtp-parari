@@ -106,7 +106,7 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
   const service = preview ? items.find(item => item.key === selected) : undefined;
   const draft = preview ? draftServices.find(item => item.id === selected) : undefined;
   const shell = (body: ReactNode) => <div className={compact ? "grid gap-3" : "grid gap-5"}>
-    {preview && <div className="flex flex-wrap gap-2 border-b border-neutral-200 pb-3">
+    {preview && <div className="flex flex-wrap gap-2">
       {([["test", "見え方・動作テスト"], ["flow", "流れを見る"], ["edit", "編集"]] as const).map(([id, label]) =>
         <button key={id} type="button" aria-pressed={mode === id}
           className={"rounded border px-3 py-2 text-sm font-medium " + (mode === id ? "border-sky-800 bg-sky-800 text-white" : "border-neutral-300 bg-white text-neutral-700")}
@@ -114,7 +114,7 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
       {editing && <label className="flex items-center gap-2 px-2 text-sm"><input type="checkbox" checked={compact} onChange={e => setCompact(e.target.checked)} />余白を詰める</label>}
       {editing && !selected && onSave && <button type="button" disabled={saving} className="rounded border px-3 py-2 text-sm" onClick={onSave}>案内文を保存</button>}
     </div>}
-    {body}
+    {preview ? <section aria-label="公開ページの表示範囲" className="rounded-xl border-2 border-neutral-400 bg-neutral-50 p-4 sm:p-6">{body}</section> : body}
   </div>;
   const labelEditor = (key: string, fallback: string) => editing && <label className="grid gap-1 px-3 pb-3 text-sm">
     ボタンの文言<input className="rounded border px-2 py-1" maxLength={120} value={labels[key] ?? fallback} onChange={e => setLabels(old => ({ ...old, [key]: e.target.value }))} />
