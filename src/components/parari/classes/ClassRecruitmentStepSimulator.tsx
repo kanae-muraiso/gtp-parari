@@ -115,7 +115,6 @@ export default function ClassRecruitmentStepSimulator({ step, target, draft, res
       <p className="font-semibold">{config.title || target.title} · {stepLabelText(step)}</p>
       {(config.body || draft.notes[step]) && <p className="whitespace-pre-wrap">{config.body || draft.notes[step]}</p>}
       {(step === "payment" || step === "onsite") && <p>料金：{target.priceText || "未設定"} · {config.method || "支払い方法未設定"}</p>}
-      {(step === "booking" || step === "testBooking") && <p>{config.date || "候補日未設定"} {config.time || ""} · {config.location || ""}</p>}
       {defaultMail && <div className="rounded-lg border border-violet-200 bg-violet-50 p-3"><p className="font-semibold">{render(subject)}</p><p className="whitespace-pre-wrap">{render(body)}</p></div>}
       <button type="button" className={button} onClick={() => complete(stepLabelText(step) + "の内容を確認しました。")}>この工程を確認する（シミュレーション）</button>
     </div>}
