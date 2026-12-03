@@ -54,6 +54,12 @@ const paymentOptions = [
   { id: "card", label: "クレジットカード決済" },
 ] as const;
 type Payment = typeof paymentOptions[number]["id"];
+const briefingNames = ["説明会", "体験", "体験入学", "見学"] as const;
+type BriefingName = typeof briefingNames[number];
+
+function briefingText(value: string, name: BriefingName) {
+  return value.replace(/説明会・体験|体験・説明会|説明会/g, () => name);
+}
 
 function timelineSteps(steps: string[]) {
   const hasFinalGuide = steps.includes("確認画面表示");
@@ -67,7 +73,7 @@ function timelineSteps(steps: string[]) {
         body: "{%宛名} 様\n{%サービス名}のお申し込みを受け付けました。参加案内をご確認ください。\n{%手続きURL}", email: true },
       { id: step + ":staff", actor: "parari" as const, title: "担当者へ申込通知メール",
         body: "{%サービス名}にお申し込みがありました。管理画面で申込内容をご確認ください。", email: true },
-      { id: step + ":records", actor: "parari" as const, title: "名簿・支払台帳・予約状況へ記録",
+      { id: step + ":records", actor: "parari" as const, title: "運営パネルに反映",
         body: "申込者を名簿に登録し、支払状況と予約状況に反映します。銀行振込と現地払いは入金確認まで未入金です。", email: false },
     ];
     return email ? [entry, { id: step + ":email", actor: "parari" as const, title: email,
@@ -103,6 +109,7 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
 }) {
   const [mode, setMode] = useState<"flow" | "test">("flow");
   const editing = preview && mode === "flow";
+  const [briefingNamesByButton, setBriefingNamesByButton] = useState<Record<string, BriefingName>>({});
   const [acceptedPayments, setAcceptedPayments] = useState<Record<string, Payment[]>>({});
   const [testPayment, setTestPayment] = useState<Payment | null>(null);
   const [testIndex, setTestIndex] = useState(0);
@@ -163,8 +170,8 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
       if (matches(saved, previousBriefing)) return briefing;
       return saved;
     }
-    const defaultPayment: Payment = direct.includes("決済画面") ? "card" : "onsite";
-    const paymentsFor = (id: string) => acceptedPayments[id] ?? [defaultPayment];
+    const defaultPayments: Payment[] = direct.includes("決済画面") ? [] : ["onsite"];
+    const paymentsFor = (id: string) => acceptedPayments[id] ?? defaultPayments;
     function withPayment(steps: string[], includeCard: boolean) {
       if (!steps.includes("確認画面表示")) return steps;
       const withoutCard = steps.filter(step => step !== "決済画面");
@@ -178,6 +185,7 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
     const testOption = mode === "test" ? options.find(option => key + "|" + option.href === activeButton) : undefined;
     if (testOption && activeButton) {
       const payments = paymentsFor(activeButton);
+      const briefingName = briefingNamesByButton[activeButton] ?? "説明会";
       const chosenPayment = testPayment ?? payments[0];
       const steps = timelineSteps(afterButton(withPayment(stepsFor(activeButton), chosenPayment === "card")));
       const step = steps[testIndex];
@@ -189,12 +197,12 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
       return shell(<section className="mx-auto grid w-full max-w-xl gap-4 rounded-lg border border-sky-200 bg-white p-4">
         <button type="button" className="w-fit text-sm underline" onClick={() => setActiveButton(null)}>‹ サービスページに戻る</button>
         <p className="text-xs font-medium text-sky-900">動作テスト · 実際の申込や決済は行いません</p>
-        <h2 className="text-2xl font-bold">{copy ? sample(copy.title) : "動作テスト完了"}</h2>
+        <h2 className="text-2xl font-bold">{copy ? sample(briefingText(copy.title, briefingName)) : "動作テスト完了"}</h2>
         {step && <p className="text-sm text-neutral-600">工程 {testIndex + 1} / {steps.length} · {draft?.title ?? service?.title}</p>}
         {step && copy && <div className={"grid gap-2 rounded-lg border p-3 " + actors[step.actor].color}>
           <p className="text-sm font-medium">{actors[step.actor].label}</p>
           {step.email && <p className="text-sm">✉ 模擬メール · 宛先：{step.id.endsWith(":staff") ? "担当者" : "佐藤 花子"}</p>}
-          <p className="whitespace-pre-wrap break-words text-sm">{sample(copy.body)}</p>
+          <p className="whitespace-pre-wrap break-words text-sm">{sample(briefingText(copy.body, briefingName))}</p>
           {step.id === "確認画面表示" && chosenPayment === "bank" && <p className="text-sm">振込先・振込期限は参加案内に表示します。（動作テスト）</p>}
         </div>}
         <form key={formKey} className="grid gap-3" onSubmit={event => {
@@ -205,7 +213,7 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
           }
           if (step) setTestIndex(index => index + 1);
         }}>
-          {bookingStep && <label className="grid gap-1 text-sm">説明会の日時（日本時間）
+          {bookingStep && <label className="grid gap-1 text-sm">{briefingName}の日時（日本時間）
             <select required defaultValue="" className="rounded border bg-white px-3 py-2">
               <option value="" disabled>日時を選ぶ</option>
               {bookingSlots.length ? bookingSlots.map(slot => <option key={slot.id} value={slot.id}>
@@ -214,6 +222,7 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
             </select>
           </label>}
           {applicationForm && <>
+            {!payments.length && <p role="status" className="text-sm text-amber-900">先に「流れを見る・編集」で支払方法を選んでください。</p>}
             {payments.length > 1 && <label className="grid gap-1 text-sm">支払方法
               <select name="payment" className="rounded border bg-white p-2" defaultValue={testPayment ?? ""} required>
                 <option value="" disabled>支払方法を選ぶ</option>
@@ -231,7 +240,7 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
           </>}
           <div className="flex flex-wrap gap-3">
             {testIndex > 0 && <button type="button" className="rounded border px-3 py-2 text-sm" onClick={() => setTestIndex(index => index - 1)}>前へ</button>}
-            {step && <button type="submit" className="rounded bg-sky-800 px-3 py-2 text-sm text-white">{applicationForm ? "申し込む" : step.id === "決済画面" ? "模擬決済を完了する" : testIndex + 1 === steps.length ? "テストを完了する" : "次の工程へ"}</button>}
+            {step && <button type="submit" disabled={Boolean(applicationForm && !payments.length)} className="rounded bg-sky-800 px-3 py-2 text-sm text-white disabled:opacity-50">{applicationForm ? "申し込む" : step.id === "決済画面" ? "模擬決済を完了する" : testIndex + 1 === steps.length ? "テストを完了する" : "次の工程へ"}</button>}
           </div>
         </form>
       </section>);
@@ -245,6 +254,7 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
         const expanded = activeButton === buttonKey;
         const steps = stepsFor(buttonKey);
         const payments = paymentsFor(buttonKey);
+        const briefingName = briefingNamesByButton[buttonKey] ?? "説明会";
         function canInsert(step: string, sequence: string[], index: number) {
           if (index < 1 || index >= sequence.length) return false;
           const before = sequence.slice(0, index);
@@ -298,21 +308,32 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
               })}
 
             </div>}
-            <p className="text-sm text-neutral-700">{paymentOptions.filter(method => payments.includes(method.id)).map(method => method.label).join("・")}</p>
-            {editing && <details className="rounded border bg-white">
-              <summary className="cursor-pointer px-3 py-2 text-sm font-medium">ボタン文言・支払方法</summary>
-              <div className="px-3 pb-3">
-            {labelEditor(buttonKey, option.label)}
-            {editing && <fieldset className="grid gap-1 rounded border bg-white p-3 text-sm">
+            {editing && steps.includes(routeSteps[0]) && <label className="grid gap-1 text-sm">
+              予約する内容の名称
+              <select className="rounded border bg-white p-2" value={briefingName} onChange={event => {
+                const value = event.target.value as BriefingName;
+                setBriefingNamesByButton(current => ({...current,[buttonKey]:value}));
+              }}>
+                {briefingNames.map(name => <option key={name}>{name}</option>)}
+              </select>
+            </label>}
+            <fieldset className="grid gap-2 rounded border bg-white p-3 text-sm">
               <legend className="px-1 font-medium">受け付ける支払方法</legend>
-              {paymentOptions.map(method => <label key={method.id} className="flex items-center gap-2">
-                <input type="checkbox" checked={payments.includes(method.id)}
-                  disabled={payments.length === 1 && payments.includes(method.id)}
-                  onChange={event => setAcceptedPayments(current => ({...current, [buttonKey]:event.target.checked ? [...payments, method.id] : payments.filter(id => id !== method.id)}))}/>
-                {method.label}
-              </label>)}
-            </fieldset>}
+              <div className="flex flex-wrap gap-2">
+                {paymentOptions.map(method => {
+                  const checked = payments.includes(method.id);
+                  return <button key={method.id} type="button" aria-pressed={checked}
+                    className={"rounded border px-3 py-2 " + (checked ? "border-sky-800 bg-sky-800 text-white" : "border-neutral-300 bg-white")}
+                    onClick={() => setAcceptedPayments(current => ({...current,[buttonKey]:checked ? payments.filter(id => id !== method.id) : [...payments,method.id]}))}>
+                    {method.label}
+                  </button>;
+                })}
               </div>
+              {!payments.length && <p className="text-amber-900">受け付ける方法を選んでください。</p>}
+            </fieldset>
+            {editing && <details className="rounded border bg-white">
+              <summary className="cursor-pointer px-3 py-2 text-sm font-medium">ボタンの文言</summary>
+              {labelEditor(buttonKey, option.label)}
             </details>}
             {editing && <details className="rounded border bg-white">
               <summary className="cursor-pointer px-3 py-2 text-sm font-medium">必要な項目を選ぶ</summary>
@@ -343,21 +364,22 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
               const copyKey = buttonKey + "|" + entry.id;
               const copy = stepCopies[copyKey] ?? entry;
               const appearance = actors[entry.actor];
-              const card = <><span className="block text-xs font-semibold">{appearance.label}</span><span className="block font-medium">{entry.email ? "✉ " : ""}{copy.title}{entry.id==="決済画面"&&payments.some(method=>method!=="card")?"（カード払いの場合のみ）":""}</span></>;
+              const card = <><span className="block text-xs font-semibold">{appearance.label}</span><span className="block font-medium">{entry.email ? "✉ " : ""}{briefingText(copy.title, briefingName)}{entry.id==="決済画面"&&payments.some(method=>method!=="card")?"（カード払いの場合のみ）":""}</span></>;
+              const records = entry.id.endsWith(":records");
               const cardClass = "block w-full rounded-lg border px-3 py-2 " + appearance.color;
               const up = editing && selectable.includes(entry.id) ? moveStep(entry.id, -1) : null;
               const down = editing && selectable.includes(entry.id) ? moveStep(entry.id, 1) : null;
               return <li key={entry.id} className="grid gap-1">
                 {index > 0 && <span aria-hidden="true" className="pl-4 text-neutral-500">↓</span>}
-                {editing ? <details>
+                {editing && !records ? <details>
                   <summary className={"cursor-pointer " + cardClass}>{card}</summary>
                   <div className="grid gap-2 rounded-b-lg border bg-white p-3">
                     <label className="grid gap-1">{entry.email ? "メールの件名" : "表示する見出し"}
-                      <input className="rounded border p-2" maxLength={120} value={copy.title}
+                      <input className="rounded border p-2" maxLength={120} value={briefingText(copy.title, briefingName)}
                         onChange={event => setStepCopies(old => ({...old,[copyKey]:{...copy,title:event.target.value}}))} />
                     </label>
                     <label className="grid gap-1">{entry.email ? "メール本文" : "表示する案内文"}
-                      <textarea className="rounded border p-2" rows={4} maxLength={4000} value={copy.body}
+                      <textarea className="rounded border p-2" rows={4} maxLength={4000} value={briefingText(copy.body, briefingName)}
                         onChange={event => setStepCopies(old => ({...old,[copyKey]:{...copy,body:event.target.value}}))} />
                     </label>
                     {isApplicationStep(entry.id) && <fieldset className="grid gap-2 rounded border p-3">
