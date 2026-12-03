@@ -10,6 +10,7 @@ type GuestApplicationEmailInput = {
   cancellationToken: string;
   entryStatus: string;
   schedule?: string[];
+  participationGuide?: string;
 };
 
 type GuestApplicationEmailResult =
@@ -86,6 +87,7 @@ export async function sendGuestApplicationConfirmationEmail(
     `「${input.applicationTitle}」への${acceptedMessage}`,
     "",
     ...(input.schedule?.length ? ["開催日程", ...input.schedule, ""] : []),
+    ...(input.participationGuide ? ["参加案内", input.participationGuide, ""] : []),
     "申込内容・現在の状況は、次の専用ページから確認できます。",
     "申込の取り下げ・キャンセルが可能な場合も、このページから手続きできます。",
     statusUrl,
@@ -104,6 +106,7 @@ export async function sendGuestApplicationConfirmationEmail(
       <h1 style="font-size: 20px; margin: 24px 0 12px;">${safeTitle}</h1>
       <p>お申し込みについて、${safeAcceptedMessage}</p>
       ${input.schedule?.length ? `<p>開催日程</p><ul>${input.schedule.map(line => `<li>${escapeHtml(line)}</li>`).join("")}</ul>` : ""}
+      ${input.participationGuide ? `<p><strong>参加案内</strong></p><p style="white-space:pre-wrap">${escapeHtml(input.participationGuide)}</p>` : ""}
       <p style="margin-top: 24px;">申込内容・現在の状況は、次の専用ページから確認できます。申込の取り下げ・キャンセルが可能な場合も、このページから手続きできます。</p>
       <p style="margin: 24px 0;">
         <a href="${safeStatusUrl}" style="display: inline-block; border-radius: 9999px; background: #171717; color: #ffffff; padding: 12px 20px; text-decoration: none; font-weight: 700;">申込内容・状況を確認する</a>
