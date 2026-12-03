@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent, type ReactNode, useId } from "react";
+import { ClassScheduleFields, ClassScheduleStaff } from "./ClassScheduleFields";
 import { classRequest } from "@/lib/classRequests";
 import { supabase } from "@/lib/supabaseClient";
 import Link from "next/link";
@@ -279,7 +280,7 @@ function EventForm({ kind, event, classes, busy, onSave,labels,initialDate,staff
 
   const [endsAt, setEndsAt] = useState(() => defaults?.endsAt ? localDate(defaults.endsAt) : "");
 
-  return <form className="grid gap-4 text-base" onSubmit={submit}>
+  return <form className="grid gap-4 text-base" onSubmit={submit} onChange={onDraftChange}>
     {facilities?.length ? <datalist id={facilityListId}>{facilities.map(name=><option key={name} value={name}/>)}</datalist> : null}
     <div id="event-content" className="grid gap-3 scroll-mt-24">
     <label className="grid gap-1">{labels[kind]}名<input className={input} name="title" required maxLength={120} defaultValue={event?.title} /></label>
@@ -288,22 +289,16 @@ function EventForm({ kind, event, classes, busy, onSave,labels,initialDate,staff
       <textarea className={input} rows={4} name="participationGuide" maxLength={4000} defaultValue={event?.class_event.participationGuide ?? ""} />
       <span className="text-sm text-neutral-600">持ち物や当日の流れなどを追記できます。無料の直接申込では、日時・会場と一緒に申込後の画面とメールに表示します。</span>
     </label>
-    {staff && <label className="grid gap-1">担当者<select className={input} name="staffId" defaultValue={defaults?.staffId ?? ""}>
-      <option value="">未指定</option>
-      {defaults?.staffId&&!staff.some(person=>person.id===defaults.staffId)&&<option value={defaults.staffId}>登録から外れた担当者</option>}
-      {staff.map(person=><option key={person.id} value={person.id}>{person.name}</option>)}
-    </select></label>}
-    {workshop ? <fieldset className="grid gap-3">
-      <legend className="font-semibold">開催日程（日本時間）</legend>
+    <ClassScheduleFields cadence={workshop ? "日付を追加して開催" : "１回開催"}>
+    {workshop && <ClassScheduleStaff staff={staff} value={defaults?.staffId} />}
+    {workshop ? <div className="grid gap-3">
       {rows.map((row, index) => <div key={row.key} className="grid gap-2 rounded-lg border p-3">
         <div className="flex items-center justify-between gap-2">
           <strong>第{index + 1}回</strong>
           {rows.length > 1 && <button type="button" className={button} aria-label={`第${index + 1}回を削除`}
             onClick={() => {onDraftChange?.();setRows(current => current.filter(item => item.key !== row.key));}}>削除</button>}
         </div>
-        {renderDatePicker && <details className="rounded-lg border border-neutral-200 p-3">
-          <summary className="cursor-pointer font-semibold">第{index + 1}回のカレンダーを開く</summary>
-          {renderDatePicker(row.startsAt.slice(0,10),date=>setRows(current=>current.map(item=>
+        {renderDatePicker && renderDatePicker(row.startsAt.slice(0,10),date=>setRows(current=>current.map(item=>
             item.key===row.key ? {...item,startsAt:date+"T"+(item.startsAt.slice(11)||"10:00")} : item)),
             (date,start,end)=>{
               const minutes=(time:string)=>Number(time.slice(0,2))*60+Number(time.slice(3));
@@ -311,7 +306,6 @@ function EventForm({ kind, event, classes, busy, onSave,labels,initialDate,staff
                 ...item, startsAt:date+"T"+start, durationMinutes:minutes(end)-minutes(start),
               } : item));
             },row.durationMinutes,row.startsAt.slice(11,16))}
-        </details>}
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="grid gap-1">日時<input className={input} type="datetime-local" name={"start-" + row.key}
             required value={row.startsAt} onChange={e=>setRows(current=>current.map(item=>
@@ -328,15 +322,18 @@ function EventForm({ kind, event, classes, busy, onSave,labels,initialDate,staff
       </div>)}
       {rows.length < maxWorkshopSessions && <button type="button" className={button}
         onClick={() => {onDraftChange?.();setRows(current => [...current, { key: crypto.randomUUID(), startsAt: "", location: "" }]);}}>開催回を追加</button>}
-    </fieldset> : <div className="grid gap-3 sm:grid-cols-2">
+    </div> : <div className="grid gap-3 sm:grid-cols-2">
       {renderDatePicker && <div className="sm:col-span-2">{renderDatePicker(startsAt.slice(0,10),date=>
         {setStartsAt(date+"T"+(startsAt.slice(11)||"10:00"));if(endsAt)setEndsAt(eventEndDate(date,endsAt.slice(11),endsAt.slice(0,10)>startsAt.slice(0,10)));},(date,start,end)=>{
           setStartsAt(date+"T"+start);setEndsAt(eventEndDate(date,end));
         })}</div>}
       <label className="grid gap-1">開催日時（日本時間）<input className={input} type="datetime-local" name="startsAt" required value={startsAt} onChange={e=>setStartsAt(e.target.value)} /></label>
       <label className="grid gap-1">終了日時（日本時間）<input className={input} type="datetime-local" name="endsAt" value={endsAt} onChange={e=>setEndsAt(e.target.value)} /></label>
+      <ClassScheduleStaff staff={staff} value={defaults?.staffId} />
       <label className="grid gap-1">場所<input className={input} name="location" required maxLength={200} list={facilities?.length ? facilityListId : undefined} defaultValue={defaults?.location ?? defaultFacility} /></label>
     </div>}
+      <label className="grid gap-1">{workshop ? labels.workshop+"全体の定員" : "定員"}{payment === "parari" ? "（空欄で制限なし）" : "（最大50人）"}<input className={input} type="number" min={1} max={payment === "parari" ? 2147483647 : 50} required={payment !== "parari"} name="capacity" defaultValue={event ? event.definition.capacity ?? "" : 50} /></label>
+    </ClassScheduleFields>
     </div>
     <div id="event-registration" className="grid gap-3 scroll-mt-24">
     <label className="grid gap-1">対象<select className={input} value={audience} onChange={e => setAudience(e.target.value as typeof audience)}>
@@ -354,7 +351,6 @@ function EventForm({ kind, event, classes, busy, onSave,labels,initialDate,staff
       if (!e.target.checked && (payment === "payment_link" || payment === "parari")) setPayment("none");
     }} />申込を受け付ける</label>}
     <div className="grid gap-3 sm:grid-cols-2">
-      <label className="grid gap-1">{workshop ? labels.workshop+"全体の定員" : "定員"}{payment === "parari" ? "（空欄で制限なし）" : "（最大50人）"}<input className={input} type="number" min={1} max={payment === "parari" ? 2147483647 : 50} required={payment !== "parari"} name="capacity" defaultValue={event ? event.definition.capacity ?? "" : 50} /></label>
       {registration && <label className="grid gap-1">申込締切（空欄なら{workshop ? "初回" : ""}開始時刻）<input className={input} type="datetime-local" name="deadline" defaultValue={defaults && defaults.startsAt !== defaults.deadline ? localDate(defaults.deadline) : ""} /></label>}
     </div>
     </div>

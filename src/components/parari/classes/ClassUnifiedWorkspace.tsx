@@ -397,6 +397,11 @@ export default function ClassUnifiedWorkspace(){
   const breadcrumbService=editingDesign&&editLessons!=="staff" ? referenceKind :
     serviceView!=="overview" ? serviceView : null;
   const breadcrumbServiceLabel=categoryLabels.find(([kind])=>kind===breadcrumbService)?.[1];
+  const scheduleDesignPath = eventDesign
+    ? [referenceEvents.find(event => event.id === eventDesign.id)?.title ?? "新規作成"]
+    : activeProduct && (newSlot || activeSlot)
+      ? [activeProduct.name, activeSlot?.name ?? serviceLabels.class + "の追加"]
+      : [];
   const designStageLabel=designStage==="calendar"?"カレンダー":designStage==="staff"?"スタッフ・施設の準備":
     designStage==="services"?"サービス設計":designStage==="settings"?"設定":null;
   const settingsLabel=settingEntries.find(([id])=>id===settingsFocus)?.[1];
@@ -551,7 +556,11 @@ export default function ClassUnifiedWorkspace(){
                   onClick={()=>leaveDesign(()=>navigateDesignPath("services"))}>サービス設計</button> :
                 <span aria-current="page">{designStageLabel??"サービス設計"}</span>}</li>
               {(designStage==="services"||editingDesign)&&breadcrumbServiceLabel&&<>
-                <li aria-hidden="true">›</li><li aria-current="page">{breadcrumbServiceLabel}</li>
+                <li aria-hidden="true">›</li><li aria-current={scheduleDesignPath.length ? undefined : "page"}>{breadcrumbServiceLabel}</li>
+                {scheduleDesignPath.map((name, index) => <li key={index} className="flex items-center gap-2"
+                  aria-current={index === scheduleDesignPath.length - 1 ? "page" : undefined}>
+                  <span aria-hidden="true">›</span>{name}
+                </li>)}
               </>}
             </>}
           </ol>
@@ -842,7 +851,7 @@ export default function ClassUnifiedWorkspace(){
           </div>
         </>:newSlot&&activeProduct&&newSlot.productId===activeProduct.id?<>
           <p className="text-sm text-neutral-600">曜日・時刻・場所を設定して保存します。費用・定員はこのコースの設定を引き継ぎます。</p>
-          <ClassSlotSettingsPanel onDraftChange={()=>setDesignDirty(true)} facilities={facilities} staff={designStaff} renderTimetable={(select,duration,rowId)=>renderClassTimetable(select,duration,classWeeklyBlocks(slots.filter(slot=>slot.id!==rowId)),calendarHours)} key={newSlot.id} startId={newSlot.id} productId={newSlot.productId}
+          <ClassSlotSettingsPanel courseName={activeProduct.name} capacity={activeProduct.design.capacity} onDraftChange={()=>setDesignDirty(true)} facilities={facilities} staff={designStaff} renderTimetable={(select,duration,rowId)=>renderClassTimetable(select,duration,classWeeklyBlocks(slots.filter(slot=>slot.id!==rowId)),calendarHours)} key={newSlot.id} startId={newSlot.id} productId={newSlot.productId}
             additionalSlots={[]} slotDefaults={newClassDefaults}
             basicFee={activeProduct.design.walkInFee??activeProduct.design.monthlyFee}
             walkIn={activeProduct.design.walkInFee!=null} busy={busy}
@@ -860,7 +869,7 @@ export default function ClassUnifiedWorkspace(){
 
         </>:selected?.kind==="class"&&activeSlot&&activeProduct?<>
           <p className="text-sm text-neutral-600">{classSchedule(activeSlot)} · {activeSlot.location||"オンライン"}</p>
-          <ClassSlotSettingsPanel onDraftChange={()=>setDesignDirty(true)} facilities={facilities} staff={designStaff} renderTimetable={(select,duration,rowId)=>renderClassTimetable(select,duration,classWeeklyBlocks(slots.filter(slot=>slot.id!==rowId)),calendarHours)} key={activeSlot.id+":"+editorKey} item={activeSlot} additionalSlots={childSlots} startId={activeSlot.id}
+          <ClassSlotSettingsPanel courseName={activeProduct.name} capacity={activeProduct.design.capacity} onDraftChange={()=>setDesignDirty(true)} facilities={facilities} staff={designStaff} renderTimetable={(select,duration,rowId)=>renderClassTimetable(select,duration,classWeeklyBlocks(slots.filter(slot=>slot.id!==rowId)),calendarHours)} key={activeSlot.id+":"+editorKey} item={activeSlot} additionalSlots={childSlots} startId={activeSlot.id}
             productId={activeProduct.id} slotDefaults={activeProduct.design.slotDefaults}
             basicFee={activeProduct.design.monthlyFee} walkIn={activeProduct.design.walkInFee!=null} busy={busy}
             save={async rows=>{const saved=await saveSlotRows(rows);if(saved)setDesignDirty(false);return saved;}}/>

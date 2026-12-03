@@ -5,6 +5,7 @@ import { classCalendarToday } from "@/lib/classCalendar";
 import { hasDuplicateClassDateRules, matchesClassDateRule, type ClassDateRule, type ClassScheduleRules } from "@/lib/classRecurrence";
 import { defaultClassSlotSettings, type ClassSlotDefaults } from "@/lib/classProduct";
 import type { SchoolClass } from "@/lib/classes";
+import { ClassScheduleFields, ClassScheduleStaff } from "./ClassScheduleFields";
 import { ClassDateRuleFields } from "./ClassDateRuleFields";
 
 type SlotRow = {
@@ -55,8 +56,10 @@ function newRow(id: string, productId: string | undefined, defaults: ClassSlotDe
     rules: { rules: [originalRule("weekly", today)], overrides: [] } };
 }
 
-export default function ClassSlotSettingsPanel({ item, additionalSlots, startId, productId, slotDefaults, basicFee, walkIn, busy, save, onDraftChange, onSaveError, renderTimetable, staff, facilities }: {
+export default function ClassSlotSettingsPanel({ item, additionalSlots, startId, productId, slotDefaults, basicFee, walkIn, busy, save, onDraftChange, onSaveError, renderTimetable, staff, facilities, courseName, capacity }: {
   facilities?: string[];
+  courseName?: string;
+  capacity?: number;
   staff?: {id:string;name:string}[];
   renderTimetable?: (select: (weekday: number, start: string, duration: number) => void, duration: number, rowId: string) => ReactNode;
   onDraftChange?: () => void;
@@ -124,6 +127,7 @@ export default function ClassSlotSettingsPanel({ item, additionalSlots, startId,
     });
   }}>
     <fieldset disabled={busy} className="grid min-w-0 gap-4">
+      {courseName && <p className="text-sm text-neutral-600">所属コース　{courseName}</p>}
       <label className="grid w-full max-w-sm gap-1">クラス名
         <input className={field} required maxLength={120} value={rows[0].name} onChange={e => patch(rows[0].id, { name: e.target.value })} />
       </label>
@@ -138,21 +142,7 @@ export default function ClassSlotSettingsPanel({ item, additionalSlots, startId,
         const customized = row.duration !== standard.duration || row.delivery !== standard.delivery ||
           (row.delivery !== "online" && row.location !== standard.location) ||
           row.feeOverride !== "" || row.rules.overrides.length > 0;
-        return <div key={row.id} className="grid min-w-0 gap-3 border-t border-neutral-200 pt-3">
-          {staff && <label className="grid max-w-xs gap-1">担当者
-            <select className={field} value={row.rules.staffId ?? ""} onChange={e=>patch(row.id,{rules:{...row.rules,staffId:e.target.value||undefined}})}>
-              <option value="">未指定</option>
-              {row.rules.staffId&&!staff.some(person=>person.id===row.rules.staffId)&&<option value={row.rules.staffId}>登録から外れた担当者</option>}
-              {staff.map(person=><option key={person.id} value={person.id}>{person.name}</option>)}
-            </select>
-          </label>}
-          {!!facilities?.length && row.delivery!=="online" && <label className="grid max-w-sm gap-1">施設
-            <select className={field} value={row.location} onChange={e=>patch(row.id,{location:e.target.value})}>
-              <option value="">指定なし</option>
-              {row.location&&!facilities.includes(row.location)&&<option value={row.location}>{row.location}</option>}
-              {facilities.map(name=><option key={name}>{name}</option>)}
-            </select>
-          </label>}
+        return <ClassScheduleFields key={row.id} cadence={usesTimetable ? "毎週開催" : "繰り返し開催"}>
           {usesTimetable && <label className="grid max-w-xs gap-1">タイムテーブルの枠の長さ（分）
             <input className={field} type="number" min={5} max={480} required value={row.duration}
               onChange={e => patch(row.id, { duration: e.target.value })}/>
@@ -186,6 +176,20 @@ export default function ClassSlotSettingsPanel({ item, additionalSlots, startId,
               setRows(current => current.filter(value => value.id !== row.id));
             }}>追加を取り消す</button>}
           </div>)}
+          <ClassScheduleStaff staff={staff} value={row.rules.staffId}
+            onChange={staffId => patch(row.id, { rules: { ...row.rules, staffId: staffId || undefined } })} />
+          {!!facilities?.length && row.delivery!=="online" && <label className="grid max-w-sm gap-1">施設
+            <select className={field} value={row.location} onChange={e=>patch(row.id,{location:e.target.value})}>
+              <option value="">指定なし</option>
+              {row.location&&!facilities.includes(row.location)&&<option value={row.location}>{row.location}</option>}
+              {facilities.map(name=><option key={name}>{name}</option>)}
+            </select>
+          </label>}
+          {row.delivery !== "online" && !facilities?.length && <label className="grid max-w-sm gap-1">場所
+            <input className={field} maxLength={200} required={row.delivery === "hybrid"}
+              value={row.location} onChange={event => patch(row.id, { location: event.target.value })} />
+          </label>}
+          {capacity !== undefined && <p>各回の定員　{capacity}人 <span className="text-neutral-600">（コースの設定）</span></p>}
           {row.delivery !== "onsite" && <label className="grid gap-1">授業の参加リンク
             <input className={field} type="url" required maxLength={2000} value={row.meetingUrl} onChange={e => patch(row.id, { meetingUrl: e.target.value })} />
           </label>}
@@ -217,10 +221,10 @@ export default function ClassSlotSettingsPanel({ item, additionalSlots, startId,
                   <option value="onsite">対面</option><option value="online">オンライン</option><option value="hybrid">対面とオンライン</option>
                 </select>
               </label>
-              <label className="grid gap-1">会場
+              {!!facilities?.length && <label className="grid gap-1">会場を直接入力
                 <input className={field} maxLength={200} required={row.delivery === "hybrid"} disabled={row.delivery === "online"}
                   value={row.location} onChange={e => patch(row.id, { location: e.target.value })} />
-              </label>
+              </label>}
               <label className="grid gap-1">{walkIn ? "参加費（円）" : "月謝（円）"}
                 <input className={field} type="number" min={0} max={1000000} placeholder={basicFee === undefined ? "コースの基本料金" : String(basicFee)} value={row.feeOverride}
                   onChange={e => patch(row.id, { feeOverride: e.target.value })} />
@@ -249,7 +253,7 @@ export default function ClassSlotSettingsPanel({ item, additionalSlots, startId,
               </div>
             </details>}
           </details>
-        </div>;
+        </ClassScheduleFields>;
       })}
       {productId && rows.length < 40 && <button type="button" className={secondary} onClick={addFrequency}>＋ 時間枠を追加（最大40枠）</button>}
       {!productId && <p className="text-xs text-neutral-600">頻度ごとに日時や料金を設定するには、コースに登録したクラスを開いてください。</p>}
