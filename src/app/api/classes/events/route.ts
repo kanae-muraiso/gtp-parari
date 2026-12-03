@@ -50,7 +50,8 @@ async function eventList(school: string, publishedOnly: boolean, kind?: string |
 
 function publicEvent(event: ClassEvent) {
   const { id, title, description, status, class_event, definition, payment_method, payment_amount } = event;
-  return { id, title, description, status, class_event: { ...class_event, classIds: [] }, definition,
+  const { participationGuide: _privateGuide, ...publicSettings } = class_event;
+  return { id, title, description, status, class_event: { ...publicSettings, classIds: [] }, definition,
     payment_method, payment_amount, payment_url: null };
 }
 
@@ -87,7 +88,7 @@ export async function GET(request: NextRequest) {
         if (!user) return fail("このイベントを開くにはログインが必要です。", 401);
         if (!await isClassEventMember(school.id, event.class_event.classIds, user)) return missing();
       }
-      const entry = user ? await db.from("application_entries").select("id,payment_status").eq("application_id", id)
+      const entry = user ? await db.from("application_entries").select("id,status,payment_status,application_snapshot").eq("application_id", id)
         .eq("user_id", user).in("status", ["submitted", "confirmed"]).limit(1).maybeSingle() : null;
       if (entry?.error) throw entry.error;
       const binding=await db.from("class_event_pages").select("work_id").eq("event_id",id).maybeSingle();
@@ -102,6 +103,8 @@ export async function GET(request: NextRequest) {
           authoredPage={id:work.data.id,content:work.data.content};
       }
       return send({ ok: true, event: publicEvent(event), authoredPage, schoolName: school.name, registered: Boolean(entry?.data),
+        participationGuide: entry?.data?.status === "confirmed" && event.payment_method === "none"
+          ? entry.data.application_snapshot?.class_event?.participationGuide ?? null : null,
         paymentUrl: entry?.data?.payment_status === "unpaid" ? event.payment_url : null,
         squareEntryId: event.payment_method === "parari" && entry?.data?.payment_status === "unpaid" ? entry.data.id : null,
         canRegister: event.status === "open" && !owner && event.class_event.registration && Date.parse(event.class_event.deadline) > Date.now() });
@@ -297,6 +300,7 @@ export async function POST(request: NextRequest) {
     if (body.action !== "save" || (event && event.status !== "draft")) return fail("下書きで内容を設定できます。", 409);
     const title = clean(body.title, 120);
     const description = clean(body.description, 4000);
+    const participationGuide = body.participationGuide === undefined ? event?.class_event.participationGuide : clean(body.participationGuide, 4000);
     const kind = body.kind ?? "event";
     if ((kind !== "event" && kind !== "workshop") || (event && kind !== classEventKind(event.class_event))) {
       return fail("開催の種類を確認してください。");
@@ -351,6 +355,7 @@ export async function POST(request: NextRequest) {
     if (staffId && !/^(owner|[a-f0-9-]{36})$/i.test(staffId)) return fail("担当者を確認してください。");
     const settings: ClassEventSettings = { startsAt, location, audience, classIds, registration, deadline,
       ...(staffId ? { staffId } : {}),
+      ...(participationGuide ? { participationGuide } : {}),
       ...(endsAt ? { endsAt } : {}),
       ...(sessions ? { sessions, lastStartsAt: sessions.at(-1)?.startsAt } : {}) };
     const payload = { owner_user_id: user, origin: "manual", application_type: "EVENT", status: "draft", acceptance_mode: "instant",
