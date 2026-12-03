@@ -47,6 +47,39 @@ const flowActions: Record<FlowStep, { actor: keyof typeof flowActors; action: st
  onsite: { actor: "student", action: "当日に料金を支払う" },
 };
 
+type FlowChannel="web"|"email"|"operator"|"session"|"system";
+const channelView:Record<FlowChannel,{label:string;color:string}>={
+ web:{label:"Web画面 · 生徒・保護者",color:"border-emerald-300 bg-emerald-50 text-emerald-950"},
+ email:{label:"メール · 生徒・保護者",color:"border-amber-300 bg-amber-50 text-amber-950"},
+ operator:{label:"運営画面 · 先生・運営者",color:"border-blue-300 bg-blue-50 text-blue-950"},
+ session:{label:"対面・オンライン",color:"border-orange-300 bg-orange-50 text-orange-950"},
+ system:{label:"PARARI自動処理",color:"border-violet-300 bg-violet-50 text-violet-950"},
+};
+function flowChannels(step:FlowStep,draft:FlowDraft):FlowChannel[]{
+ const base:Record<FlowStep,FlowChannel[]>={
+  page:["web"],common:["web"],eligibility:["system"],booking:["web","email"],briefing:["session"],
+  application:["web"],testBooking:["web"],test:["session"],result:["operator"],approval:["operator"],
+  terms:["web"],class:["web"],payment:["web"],confirmation:["system"],onsite:["session"],
+ };
+ const result=[...base[step]];
+ if(draft.config?.[step]?.notify!==false&&["result","approval","confirmation"].includes(step))result.push("email");
+ return result;
+}
+const materialLocations:Partial<Record<FlowStep,string>>={
+ page:"募集ページに掲載する案内・資料",
+ booking:"予約画面に載せる事前案内・持ち物",
+ briefing:"説明会・体験で使う資料",
+ application:"申込フォームに添える説明・提出書類",
+ testBooking:"テスト予約時に見せる事前案内",
+ test:"テスト中に参照する資料",
+ result:"結果通知に添える説明・資料",
+ approval:"承認後に案内する必要書類",
+ terms:"申込中に規約を読み、同意するWeb画面",
+ class:"開催枠選択時に見せる案内",
+ payment:"支払い画面・振込案内",
+ confirmation:"受付確定メールに入れる参加案内・初回日・持ち物",
+ onsite:"当日受付で見せる案内",
+};
 function flowNotification(step: FlowStep, draft: FlowDraft) {
  if (draft.config?.[step]?.notify === false) return null;
  if (step === "approval") return "承認後の手続き案内を生徒・保護者へ送る";
@@ -399,13 +432,18 @@ export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membersh
      </div>
     </div>
     <p className="text-sm text-neutral-600">上から順に進みます。工程を開くと設定を編集できます。</p>
-    <ol className="grid gap-3" aria-label="募集案内から参加までの流れ">
+    <div className="grid gap-2 rounded-xl border border-neutral-200 bg-white p-3"><p className="font-semibold">画面・案内の色分け</p><div className="flex flex-wrap gap-2">{(["web","email","operator","session","system"] as FlowChannel[]).map(channel=><span key={channel} className={"rounded-full border px-2 py-1 text-xs font-medium "+channelView[channel].color}>{channelView[channel].label}</span>)}</div></div>
+   <ol className="grid gap-3" aria-label="募集案内から参加までの流れ">
      {flowOrder(target,draft,false).map((s,i,order)=>{
       const {actor,action}=flowActions[s];
       const appearance=flowActors[actor];
       const expanded=selection?.id===rowKey(target)&&selection?.step===s;
       const simulationResult=simulationResults[rowKey(target)+":"+s];
       const notification=flowNotification(s,draft);
+      const channels=flowChannels(s,draft);
+      const materialLocation=materialLocations[s];
+      const stepConfig=draft.config?.[s]??{};
+      const materialSummary=s==="terms"?(draft.terms.trim()?"規約本文を設定済み":"規約本文が未入力"):stepConfig.resourceTitle|| (stepConfig.resourceUrl?"資料リンクを設定済み":"まだ資料・案内を設定していません");
       return <li key={s} className="grid gap-2">
        {i>0&&<span aria-hidden="true" className="pl-4 text-neutral-500">↓</span>}
        <div className={"rounded-xl border-2 "+appearance.color+(expanded?" ring-2 ring-sky-700 ring-offset-2":"")}>
@@ -415,17 +453,22 @@ export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membersh
          onDragOver={e=>{if(drag?.row===rowKey(target)){e.preventDefault();e.dataTransfer.dropEffect="move";}}}
          onDrop={e=>{e.preventDefault();if(!saving&&drag?.row===rowKey(target))void reorder(target,drag.step,s);setDrag(null);}}
          onClick={()=>{setSelection({id:rowKey(target),step:s});setStepMode("simulate");}}
-         className="flex w-full items-center justify-between gap-3 p-3 text-left">
+         className="flex w-full cursor-grab items-center justify-between gap-3 p-3 text-left active:cursor-grabbing">
          <span className="grid gap-1">
           <span className="text-xs font-medium">{appearance.label}</span>
+          <span className="flex flex-wrap gap-1">{channels.map(channel=><span key={channel} className={"rounded-full border px-2 py-0.5 text-xs font-medium "+channelView[channel].color}>{channelView[channel].label}</span>)}</span>
           <span className="font-semibold">{stepLabel(s,target,draft)}</span>
           <span className="text-sm">{action}</span>
            {s==="payment"&&<span className="text-sm font-medium">支払方法：{draft.config?.payment?.method==="transfer"?"銀行振込":draft.config?.payment?.method==="parari"?"クレジットカード決済":"未設定"}</span>}
            {s==="onsite"&&<span className="text-sm font-medium">支払方法：現地払い</span>}
            {simulationResult&&<span className="text-sm font-semibold text-emerald-800">動作確認済み · {simulationResult.applicantName||simulationResult.className||simulationResult.summary}</span>}
          </span>
-         <span className="shrink-0 text-sm">{expanded?(stepMode==="simulate"?"動作確認中":"編集中"):"動作確認"}</span>
+         <span className="grid shrink-0 justify-items-end gap-1 text-sm"><span aria-hidden="true" className="text-lg leading-none">⠿</span><span className="text-xs">ドラッグで移動</span><span>{expanded?(stepMode==="simulate"?"動作確認中":"編集中"):"動作確認"}</span></span>
         </button>
+        {materialLocation&&<div className="mx-3 mb-3 grid gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+         <div><p className="font-semibold">案内・資料の差し込み場所：{materialLocation}</p><p>{materialSummary}</p></div>
+         <button type="button" className="min-h-10 rounded-lg border border-amber-300 bg-white px-3 py-2 font-medium" onClick={()=>{setSelection({id:rowKey(target),step:s});setStepMode("edit");}}>ここに入れる案内を編集</button>
+        </div>}
         {expanded&&<div id="class-flow-step-editor" className="grid gap-3 rounded-b-xl border-t border-neutral-200 bg-white p-3 text-neutral-950 sm:p-4">
          <div className="flex flex-wrap gap-2">
           <button type="button" className={btn+" disabled:opacity-30"} disabled={saving||i===0} onClick={()=>void reorder(target,s,order[i-1])}>↑ 上へ</button>
@@ -447,9 +490,10 @@ export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membersh
    </>}
         </div>}
        </div>
-       {notification&&<div className={"ml-4 rounded-lg border p-3 text-sm "+flowActors.parari.color}>
-        <p className="font-semibold">PARARIの自動処理（設計案）</p>
-        <p>✉ {notification}</p>
+       {notification&&<div className="ml-4 grid gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+        <p className="font-semibold">メール · 生徒・保護者に届く案内</p>
+        <p>PARARIから送る設計です：{notification}</p>
+        <button type="button" className="min-h-10 w-fit rounded-lg border border-amber-300 bg-white px-3 py-2 font-medium" onClick={()=>{setSelection({id:rowKey(target),step:s});setStepMode("edit");}}>メール文面を編集</button>
        </div>}
       </li>;
      })}
