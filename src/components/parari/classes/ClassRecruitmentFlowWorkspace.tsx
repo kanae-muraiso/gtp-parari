@@ -3,6 +3,7 @@ import {useEffect,useState,type ReactNode} from "react";
 import ClassSalesPanel from "./ClassSalesPanel";
 const emptySalesAnswers:string[]=[];
 import ClassRecruitmentStepEditor from "./ClassRecruitmentStepEditor";
+import ClassRecruitmentStepSimulator, { type ClassRecruitmentSimulationResult } from "./ClassRecruitmentStepSimulator";
 import ClassRecruitmentMailPreview, { type RecruitmentMailPreviewData } from "./ClassRecruitmentMailPreview";
 import {availableFlowSteps,flowOrder,flowOrderIssue,flowKey,initialFlow,moveFlowStep,parseFlowDraft,requiredFlowSteps,stepConfigIssue,stepLabel,type FlowTarget,type FlowDraft,type FlowStep} from "@/lib/classRecruitmentFlowDesign";
 const field="min-h-11 w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-base";
@@ -59,6 +60,8 @@ type Publication = { id: string; title: string; path?: string; status: string };
 export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membership,onOpenLegacy,onOpenServicePage,onOpenDesign,getPublication,overviewHeader,preview,initialDraftsJson,onSaveDrafts,bookingSettings,mailPreview}:{bookingSettings?:ReactNode;mailPreview?:RecruitmentMailPreviewData;schoolId:string;targets:FlowTarget[];membership:boolean;onOpenLegacy:(target:FlowTarget,step:FlowStep)=>void;onOpenServicePage:(target:FlowTarget)=>void;onOpenDesign:(target:FlowTarget)=>void;getPublication:(target:FlowTarget)=>Publication[];overviewHeader?:ReactNode;preview:boolean;initialDraftsJson:string;onSaveDrafts:(drafts:Record<string,FlowDraft>)=>Promise<void>}){
  const [drafts,setDrafts]=useState<Record<string,FlowDraft>>({});
  const [selection,setSelection]=useState<{id:string;step?:FlowStep}|null>(null);
+ const [stepMode,setStepMode]=useState<"simulate"|"edit">("simulate");
+ const [simulationResults,setSimulationResults]=useState<Record<string,ClassRecruitmentSimulationResult>>({});
  const [checklist,setChecklist]=useState<string|null>(null);
  const [checked,setChecked]=useState<FlowStep[]>([]);
  const [message,setMessage]=useState("");
@@ -117,7 +120,7 @@ export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membersh
  function openFlow(t:FlowTarget, step?:FlowStep){
   const d=drafts[rowKey(t)];
   if(t.kind==="membership"&&!d?.order?.length){openChecklist(t);return;}
-  setChecklist(null);setSelection({id:rowKey(t),step});setMessage("");
+  setChecklist(null);setSelection({id:rowKey(t),step});setStepMode("simulate");setMessage("");
  }
  async function persist(t:FlowTarget,d:FlowDraft){
   const next={...drafts,[rowKey(t)]:d};
@@ -158,7 +161,9 @@ export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membersh
  }
  function update(patch:Partial<FlowDraft>){
   if(!target||!draft)return;
-  setDrafts(old=>({...old,[rowKey(target)]:{...draft,...patch}}));setMessage("未保存の変更があります。");
+  setDrafts(old=>({...old,[rowKey(target)]:{...draft,...patch}}));
+  setSimulationResults(old=>{const next={...old};delete next[rowKey(target)+":"+step];return next;});
+  setMessage("未保存の変更があります。");
  }
  async function save(){
   if(!target||!draft)return;
@@ -321,7 +326,7 @@ export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membersh
      if(["page","booking","application","testBooking","terms","class","payment"].includes(s))entries.push({title:stepLabel(s,target,draft),kind:"ページ"});
      if(flowNotification(s,draft))entries.push({title:stepLabel(s,target,draft)+"の案内",kind:"メール"});
      return entries.map(entry=><li key={s+":"+entry.kind}>
-      <button type="button" className={btn+" text-left"} onClick={()=>setSelection({id:rowKey(target),step:s})}>{entry.kind} · {entry.title} を編集</button>
+      <button type="button" className={btn+" text-left"} onClick={()=>{setSelection({id:rowKey(target),step:s});setStepMode("simulate");}}>{entry.kind} · {entry.title} を動作確認</button>
      </li>);
     })}
    </ul>
@@ -366,42 +371,46 @@ export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membersh
      {flowOrder(target,draft,false).map((s,i,order)=>{
       const {actor,action}=flowActions[s];
       const appearance=flowActors[actor];
-      const expanded=selection?.step===s;
+      const expanded=selection?.id===rowKey(target)&&selection?.step===s;
+      const simulationResult=simulationResults[rowKey(target)+":"+s];
       const notification=flowNotification(s,draft);
       return <li key={s} className="grid gap-2">
        {i>0&&<span aria-hidden="true" className="pl-4 text-neutral-500">↓</span>}
-       <div className={"rounded-xl border "+appearance.color}>
+       <div className={"rounded-xl border-2 "+appearance.color+(expanded?" ring-2 ring-sky-700 ring-offset-2":"")}>
         <button type="button" draggable={!saving} aria-expanded={expanded} aria-controls={expanded?"class-flow-step-editor":undefined} disabled={saving}
          onDragStart={e=>{e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",s);setDrag({row:rowKey(target),step:s});}}
          onDragEnd={()=>setDrag(null)}
          onDragOver={e=>{if(drag?.row===rowKey(target)){e.preventDefault();e.dataTransfer.dropEffect="move";}}}
          onDrop={e=>{e.preventDefault();if(!saving&&drag?.row===rowKey(target))void reorder(target,drag.step,s);setDrag(null);}}
-         onClick={()=>{setSelection({id:rowKey(target),step:expanded?undefined:s});}}
+         onClick={()=>{setSelection({id:rowKey(target),step:s});setStepMode("simulate");}}
          className="flex w-full items-center justify-between gap-3 p-3 text-left">
          <span className="grid gap-1">
           <span className="text-xs font-medium">{appearance.label}</span>
           <span className="font-semibold">{stepLabel(s,target,draft)}</span>
           <span className="text-sm">{action}</span>
+           {simulationResult&&<span className="text-sm font-semibold text-emerald-800">動作確認済み · {simulationResult.applicantName||simulationResult.className||simulationResult.summary}</span>}
          </span>
-         <span className="shrink-0 text-sm">{expanded?"閉じる":"編集"}</span>
+         <span className="shrink-0 text-sm">{expanded?(stepMode==="simulate"?"動作確認中":"編集中"):"動作確認"}</span>
         </button>
         {expanded&&<div id="class-flow-step-editor" className="grid gap-3 rounded-b-xl border-t border-neutral-200 bg-white p-3 text-neutral-950 sm:p-4">
          <div className="flex flex-wrap gap-2">
           <button type="button" className={btn+" disabled:opacity-30"} disabled={saving||i===0} onClick={()=>void reorder(target,s,order[i-1])}>↑ 上へ</button>
           <button type="button" className={btn+" disabled:opacity-30"} disabled={saving||i===order.length-1} onClick={()=>void reorder(target,s,order[i+1])}>↓ 下へ</button>
          </div>
-   {target.kind!=="membership"&&step==="page"&&<div className="grid gap-2 text-base"><p>参加資格：{draft.audience==="members_only"?"事業への入会者限定":"一般の方も参加可能"}</p>{target.priceText&&<p>設計で決めた料金：{target.priceText}</p>}<button type="button" className={btn+" w-fit"} onClick={()=>onOpenDesign(target)}>設計で変更する</button></div>}
-   {step==="booking"&&<>
+   {stepMode==="edit"&&target.kind!=="membership"&&step==="page"&&<div className="grid gap-2 text-base"><p>参加資格：{draft.audience==="members_only"?"事業への入会者限定":"一般の方も参加可能"}</p>{target.priceText&&<p>設計で決めた料金：{target.priceText}</p>}<button type="button" className={btn+" w-fit"} onClick={()=>onOpenDesign(target)}>設計で変更する</button></div>}
+   {stepMode==="edit"&&step==="booking"&&<>
      {bookingSettings}
      <ClassRecruitmentMailPreview data={mailPreview} serviceKey={(target.kind==="course"?"product":"event")+":"+target.id} kind="booking"/>
    </>}
-   {step==="confirmation"&&target.kind!=="membership"&&<ClassRecruitmentMailPreview data={mailPreview}
+   {stepMode==="edit"&&step==="confirmation"&&target.kind!=="membership"&&<ClassRecruitmentMailPreview data={mailPreview}
      serviceKey={(target.kind==="course"?"product":"event")+":"+target.id} kind="confirmation"/>}
-   <ClassRecruitmentStepEditor key={rowKey(target)+":"+step} step={step} target={target} draft={draft} onChange={update} onCommon={()=>openChecklist(shared)}/>
-   {step!=="common"&&<div className="flex flex-wrap gap-2"><button type="button" className={primary} disabled={saving} onClick={()=>void save()}>{saving?"保存中…":"保存"}</button></div>}
-   {step==="page"&&<details className="rounded-lg border p-3"><summary className="min-h-11 cursor-pointer py-2 text-base font-medium">募集内容を改善する（16項目）</summary><ClassSalesPanel key={rowKey(target)+":sales"} schoolId={schoolId} answers={emptySalesAnswers} revision={0} onSaved={()=>{}} draftKey={"class-page-sales:"+schoolId+":"+rowKey(target)} pageTitle={target.title}/></details>}
-   {!preview&&target.kind==="course"&&step==="page"&&<button type="button" className={btn+" w-fit"} onClick={()=>onOpenLegacy(target,step)}>実際の受付設定を開く</button>}
-   {step!=="common"&&(target.kind!=="membership"||target.id===schoolId)&&(preview||target.kind!=="course"||step!=="page")&&<details className="text-sm text-neutral-600"><summary className="min-h-11 cursor-pointer py-2">{step==="page"?"既存ページの編集・公開設定":"移行前の設定を確認する"}</summary><button type="button" className={btn} onClick={()=>onOpenLegacy(target,step)}>既存の設定を開く</button></details>}
+   {stepMode==="simulate"?<ClassRecruitmentStepSimulator key={rowKey(target)+":"+step+":sim"} step={step} target={target} draft={draft} result={simulationResults[rowKey(target)+":"+step]} onComplete={result=>setSimulationResults(old=>({...old,[rowKey(target)+":"+step]:result}))} onReset={()=>setSimulationResults(old=>{const next={...old};delete next[rowKey(target)+":"+step];return next;})} onNavigate={nextStep=>{setSelection({id:rowKey(target),step:nextStep});setStepMode("simulate");}}/>:<>
+    <ClassRecruitmentStepEditor key={rowKey(target)+":"+step+":edit"} step={step} target={target} draft={draft} onChange={update} onCommon={()=>openChecklist(shared)}/>
+    {step!=="common"&&<div className="flex flex-wrap gap-2"><button type="button" className={primary} disabled={saving} onClick={()=>void save()}>{saving?"保存中…":"変更を保存して動作確認へ戻る"}</button></div>}
+    {step==="page"&&<details className="rounded-lg border p-3"><summary className="min-h-11 cursor-pointer py-2 text-base font-medium">募集内容を改善する（16項目）</summary><ClassSalesPanel key={rowKey(target)+":sales"} schoolId={schoolId} answers={emptySalesAnswers} revision={0} onSaved={()=>{}} draftKey={"class-page-sales:"+schoolId+":"+rowKey(target)} pageTitle={target.title}/></details>}
+    {!preview&&target.kind==="course"&&step==="page"&&<button type="button" className={btn+" w-fit"} onClick={()=>onOpenLegacy(target,step)}>実際の受付設定を開く</button>}
+    {step!=="common"&&(target.kind!=="membership"||target.id===schoolId)&&(preview||target.kind!=="course"||step!=="page")&&<details className="text-sm text-neutral-600"><summary className="min-h-11 cursor-pointer py-2">{step==="page"?"既存ページの編集・公開設定":"移行前の設定を確認する"}</summary><button type="button" className={btn} onClick={()=>onOpenLegacy(target,step)}>既存の設定を開く</button></details>}
+   </>}
         </div>}
        </div>
        {notification&&<div className={"ml-4 rounded-lg border p-3 text-sm "+flowActors.parari.color}>
