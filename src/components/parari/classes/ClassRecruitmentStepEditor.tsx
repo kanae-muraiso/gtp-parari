@@ -30,7 +30,7 @@ export default function ClassRecruitmentStepEditor({step,target,draft,onChange,o
    "宛名":values.guardianName||values.name||"",
    "生徒名":values.name||"",
    "保護者名":values.guardianName||values.name||"",
-   "サービス名":target.title,
+   "サービス名":className&&className!==target.title?target.title+" / "+className:target.title,
    "手続きURL":"シミュレーションのため発行なし",
   };
   return Object.prototype.hasOwnProperty.call(replacements,key)?replacements[key]:token;
