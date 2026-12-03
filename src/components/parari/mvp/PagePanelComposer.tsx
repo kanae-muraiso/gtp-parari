@@ -519,6 +519,8 @@ const waitForNextPaint = () =>
 
     const hasBookInfo = renderBlocks.some((block) => isBookInfoBlock(block));
     const firstBlockIsBookInfo = isBookInfoBlock(renderBlocks[0]);
+    const canInsertLeadingPageInfo =
+      mode === "page" && !bookPage && !hasBookInfo && !renderBlocks.some(isPageInfoBlock);
     
     const insertPanelAt = async (
       insertIndex: number,
@@ -526,8 +528,11 @@ const waitForNextPaint = () =>
     ) => {
       preserveWindowScrollForNextRender();
 
+      // Adding missing PAGEINFO at index 0 is not a PAGE split.
+      const addingLeadingPageInfo =
+        tag === "PAGE" && insertIndex === 0 && canInsertLeadingPageInfo;
       const insertBookStructure =
-        tag === "CHAPTER" ? onInsertBookChapter : tag === "PAGE" ? onSplitPageToBook : undefined;
+        tag === "CHAPTER" ? onInsertBookChapter : tag === "PAGE" && !addingLeadingPageInfo ? onSplitPageToBook : undefined;
 
       if (mode === "page" && insertBookStructure) {
         const baseBlocks =
@@ -894,6 +899,16 @@ const waitForNextPaint = () =>
                 ＋
               </button>
             </div>
+          ) : null}
+          {!hideLeadingInsertSlot && canInsertLeadingPageInfo ? (
+            <PanelInsertSlot
+              placement="leading"
+              items={visibleContentInsertItems}
+              structureItems={[{ tag: "PAGE", label: "PAGEINFO" }]}
+              onSelect={(tag) => {
+                void runLockedMutation(() => insertPanelAt(0, tag));
+              }}
+            />
           ) : null}
           {!hideLeadingInsertSlot &&
           mode === "card" &&
