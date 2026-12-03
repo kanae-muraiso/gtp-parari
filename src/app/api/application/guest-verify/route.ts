@@ -36,6 +36,7 @@ type EntryView = {
   status: string;
   title: string;
   schedule: string[];
+  participationGuide?: string;
 };
 
 function verificationResultUrl(
@@ -95,6 +96,8 @@ function readEntryView(
     cancellationToken,
     status,
     title,
+    participationGuide: snapshot?.payment_method === "none" && status === "confirmed" && snapshot.class_event && typeof snapshot.class_event === "object"
+      ? (snapshot.class_event as ClassEventSettings).participationGuide : undefined,
     schedule: snapshot?.class_event && typeof snapshot.class_event === "object"
       ? classEventScheduleText(snapshot.class_event as ClassEventSettings) : [],
   };
@@ -179,6 +182,7 @@ async function finalizeVerifiedEntry(
     cancellationToken: entryView.cancellationToken,
     entryStatus: entryView.status,
     schedule: entryView.schedule,
+    participationGuide: entryView.participationGuide,
   });
 
   return entryView;
