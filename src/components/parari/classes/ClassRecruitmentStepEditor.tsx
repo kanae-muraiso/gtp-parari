@@ -1,10 +1,14 @@
 "use client";
+import {useState} from "react";
 import {applicationFields} from "@/lib/classBriefingWorkflow";
 import {flowFieldIds,formRules,type StepConfig,type FlowStep,type FlowDraft,type FlowTarget,type FieldRule} from "@/lib/classRecruitmentFlowDesign";
 const field="min-h-11 w-full min-w-0 rounded-lg border border-neutral-300 bg-white px-3 py-2 text-base";
 type Props={step:FlowStep;target:FlowTarget;draft:FlowDraft;onChange:(patch:Partial<FlowDraft>)=>void;onCommon:()=>void};
 export default function ClassRecruitmentStepEditor({step,target,draft,onChange,onCommon}:Props){
  const c=draft.config?.[step]??{};
+ const [simulationValues,setSimulationValues]=useState<Record<string,string>>({});
+ const [simulationClass,setSimulationClass]=useState("");
+ const [simulationResult,setSimulationResult]=useState<{values:Record<string,string>;className:string}|null>(null);
  const set=(patch:StepConfig)=>onChange({config:{...draft.config,[step]:{...c,...patch}}});
  const text=(key:"title"|"subject"|"location"|"url",label:string,placeholder="")=><label className="grid gap-1 text-base">{label}<input className={field} value={c[key]??""} placeholder={placeholder} maxLength={key==="url"?2000:300} onChange={e=>set({[key]:e.target.value})}/></label>;
  const area=(label:string)=><label className="grid gap-1 text-base">{label}<textarea className={field} rows={3} maxLength={4000} value={c.body??draft.notes[step]??""} onChange={e=>set({body:e.target.value})}/></label>;
@@ -19,8 +23,18 @@ export default function ClassRecruitmentStepEditor({step,target,draft,onChange,o
  const emailStep=step==="result"||step==="approval"||step==="confirmation"?step:null;
  const defaultEmail=emailStep?emailDefaults[emailStep]:null;
  const emailBody=c.body??draft.notes[step]??"";
- const samples:Record<string,string>={"宛名":"佐藤 花子","生徒名":"佐藤 太郎","保護者名":"佐藤 花子","サービス名":target.title,"手続きURL":"https://example.com/class"};
- const sample=(value:string)=>value.replace(/\{%([^}]+)\}/g,(token,key:string)=>samples[key]??token);
+ const templateVariables=["宛名","生徒名","保護者名","サービス名","手続きURL"];
+ const simulationClasses=target.classNames?.length?target.classNames:[target.title];
+ const renderSimulationTemplate=(value:string,values:Record<string,string>,className:string)=>value.replace(/\{%([^}]+)\}/g,(token,key:string)=>{
+  const replacements:Record<string,string>={
+   "宛名":values.guardianName||values.name||"",
+   "生徒名":values.name||"",
+   "保護者名":values.guardianName||values.name||"",
+   "サービス名":className&&className!==target.title?target.title+" / "+className:target.title,
+   "手続きURL":"シミュレーションのため発行なし",
+  };
+  return Object.prototype.hasOwnProperty.call(replacements,key)?replacements[key]:token;
+ });
  const email=defaultEmail&&c.notify!==false&&<div className="grid gap-3 rounded-lg border border-violet-200 bg-violet-50 p-3">
   <h4 className="font-semibold">案内メール（設計案）</h4>
   <label className="grid gap-1">文面<select className={field} value={c.method==="email_custom"||c.method!=="email_standard"&&Boolean(c.body||c.subject)?"custom":"standard"} onChange={e=>{
@@ -32,12 +46,13 @@ export default function ClassRecruitmentStepEditor({step,target,draft,onChange,o
    <label className="grid gap-1">本文に差し込み項目を追加<select className={field} value="" onChange={e=>{
     const token=e.target.value;
     if(token&&emailBody.length+token.length<=4000)set({body:emailBody+token});
-   }}><option value="">差し込み項目を選ぶ</option>{Object.keys(samples).map(key=><option key={key} value={"{%"+key+"}"}>{key}</option>)}</select></label>
+   }}><option value="">差し込み項目を選ぶ</option>{templateVariables.map(key=><option key={key} value={"{%"+key+"}"}>{key}</option>)}</select></label>
   </>}
   <details className="rounded-lg border bg-white p-3">
-   <summary className="cursor-pointer font-medium">受信者向けプレビュー</summary>
-   <p className="mt-2 font-semibold">{sample(c.method==="email_standard"?defaultEmail[0]:c.subject??defaultEmail[0])}</p>
-   <p className="whitespace-pre-wrap break-words">{sample(c.method==="email_standard"?defaultEmail[1]:c.body??draft.notes[step]??defaultEmail[1])}</p>
+   <summary className="cursor-pointer font-medium">メールの差し込み項目</summary>
+   <p className="mt-2 font-semibold">{c.method==="email_standard"?defaultEmail[0]:c.subject??defaultEmail[0]}</p>
+   <p className="whitespace-pre-wrap break-words">{c.method==="email_standard"?defaultEmail[1]:c.body??draft.notes[step]??defaultEmail[1]}</p>
+   <p className="mt-2 text-sm text-neutral-600">申込者名はここでは仮置きしません。申込シミュレーションで実際に入力してから、入力値を反映したメール文面を確認できます。</p>
   </details>
  </div>;
  const applicant=target.audience??c.audience??"adult";
@@ -48,7 +63,25 @@ export default function ClassRecruitmentStepEditor({step,target,draft,onChange,o
    const fixed=key==="name"||key==="email"||applicant==="minor"&&key.startsWith("guardian");
    return <label key={key} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-center gap-2 border-b border-neutral-100 py-1 text-base"><span>{applicationFields[key]}</span><select aria-label={applicationFields[key]+"の入力設定"} className={field} value={rules[key]} disabled={fixed} onChange={e=>set({rules:{...rules,[key]:e.target.value as FieldRule}})}><option value="required">必須</option><option value="optional">任意</option><option value="hidden">表示しない</option></select></label>;
   })}</div>
-  <details className="rounded-lg border p-3"><summary className="min-h-11 cursor-pointer py-2 font-medium">申込者に見えるフォームを確認</summary><div className="grid gap-3 pt-2">{flowFieldIds.filter(key=>rules[key]!=="hidden").map(key=><label key={key} className="grid gap-1 text-base">{applicationFields[key]}{rules[key]==="required"?"（必須）":""}<input className={field} disabled placeholder="入力欄"/></label>)}<p className="text-sm text-neutral-600">確認用のフォームです。個人情報は収集・送信しません。</p></div></details>
+  <details className="rounded-lg border border-emerald-200 bg-emerald-50/60 p-3" open>
+   <summary className="min-h-11 cursor-pointer py-2 font-semibold">申込フォームを操作して、完了画面までシミュレーション</summary>
+   <div className="grid gap-3 pt-3">
+    <p className="text-sm text-neutral-700">入力した内容だけを使って画面を切り替えます。申込記録の保存、メール送信、決済は行いません。</p>
+    {simulationResult? <section className="grid gap-3 rounded-lg border border-emerald-300 bg-white p-4" aria-live="polite">
+     <div><p className="text-sm font-semibold text-emerald-800">申込完了画面（シミュレーション）</p><h4 className="mt-1 text-xl font-bold">{simulationResult.values.name||simulationResult.values.guardianName||"申込者"} 様、お申し込みを受け付けました。</h4></div>
+     <dl className="grid gap-2 text-base sm:grid-cols-2"><div><dt className="font-semibold">お申し込み</dt><dd>{target.title}</dd></div><div><dt className="font-semibold">希望するクラス</dt><dd>{simulationResult.className}</dd></div>{target.priceText&&<div><dt className="font-semibold">料金</dt><dd>{target.priceText}</dd></div>}<div><dt className="font-semibold">申込者</dt><dd>{simulationResult.values.name||"未入力"}</dd></div>{simulationResult.values.email&&<div><dt className="font-semibold">メールアドレス</dt><dd>{simulationResult.values.email}</dd></div>}{simulationResult.values.guardianName&&<div><dt className="font-semibold">保護者</dt><dd>{simulationResult.values.guardianName}</dd></div>}</dl>
+     {draft.config?.confirmation?.notify!==false&&<div className="grid gap-2 rounded-lg border border-violet-200 bg-violet-50 p-3"><h5 className="font-semibold">受付メールの内容（送信しません）</h5><p className="font-semibold">宛先：{simulationResult.values.guardianEmail||simulationResult.values.email||"入力されたメールアドレス"}</p><p className="font-semibold">{renderSimulationTemplate(draft.config?.confirmation?.method==="email_standard"?emailDefaults.confirmation[0]:draft.config?.confirmation?.subject??emailDefaults.confirmation[0],simulationResult.values,simulationResult.className)}</p><p className="whitespace-pre-wrap break-words">{renderSimulationTemplate(draft.config?.confirmation?.method==="email_standard"?emailDefaults.confirmation[1]:draft.config?.confirmation?.body??draft.notes.confirmation??emailDefaults.confirmation[1],simulationResult.values,simulationResult.className)}</p></div>}
+     <div className="flex flex-wrap gap-2"><button type="button" className={field+" w-fit"} onClick={()=>setSimulationResult(null)}>入力内容を修正する</button><button type="button" className={field+" w-fit"} onClick={()=>{setSimulationResult(null);setSimulationValues({});setSimulationClass("");}}>入力を消して最初から試す</button></div>
+     <p className="text-sm text-neutral-600">この結果はこの画面だけのシミュレーションです。申込記録やメールは作成していません。</p>
+    </section> : <form className="grid gap-3" onSubmit={event=>{event.preventDefault();setSimulationResult({values:{...simulationValues},className:simulationClass});}}>
+     <label className="grid gap-1 text-base">申し込むクラス（必須）<select className={field} required value={simulationClass} onChange={event=>setSimulationClass(event.target.value)}><option value="">クラスを選んでください</option>{simulationClasses.map((name,index)=><option key={name+index} value={name}>{name}</option>)}</select></label>
+     {flowFieldIds.filter(key=>rules[key]!=="hidden"&&(applicant==="minor"||!key.startsWith("guardian"))).map(key=><label key={key} className="grid gap-1 text-base">{applicationFields[key]}{rules[key]==="required"?"（必須）":"（任意）"}<input className={field} type={key==="email"||key==="guardianEmail"?"email":key==="phone"||key==="guardianPhone"?"tel":"text"} required={rules[key]==="required"} maxLength={300} value={simulationValues[key]??""} onChange={event=>{setSimulationValues(values=>({...values,[key]:event.target.value}));setSimulationResult(null);}} /></label>)}
+     {(c.body??draft.notes[step])&&<p className="whitespace-pre-wrap rounded-lg bg-white p-3 text-base">{c.body??draft.notes[step]}</p>}
+     <button type="submit" className="min-h-11 w-fit rounded-lg bg-emerald-800 px-4 py-2 text-base font-semibold text-white">申込ボタンを押して結果を確認</button>
+     <p className="text-sm text-neutral-600">氏名・連絡先などを入力できます。送信先・データ保存先はなく、実申込は発生しません。</p>
+    </form>}
+   </div>
+  </details>
  </div>;
  const reservation=<>
   {select("mode","予約方法",[["manual","運営者と個別調整"],["scheduled","候補日時を指定"]],"manual")}
