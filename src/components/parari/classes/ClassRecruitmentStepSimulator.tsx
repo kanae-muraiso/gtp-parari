@@ -40,13 +40,14 @@ export default function ClassRecruitmentStepSimulator({ step, target, draft, res
   const rules = formRules(config, audience);
   const classes = target.classNames?.length ? target.classNames : [target.title];
   const label = step === "application" ? "申込" : step === "booking" ? "説明会予約" : step === "testBooking" ? "テスト申込" : step;
+  const renderValues = result?.values ?? values;
   const complete = (summary: string, extra: Partial<ClassRecruitmentSimulationResult> = {}) =>
     onComplete({ summary, ...extra });
   const render = (template: string) => template.replace(/\{%([^}]+)\}/g, (_token, key: string) => {
     const map: Record<string, string> = {
-      "宛名": values.guardianName || values.name || "",
-      "生徒名": values.name || "",
-      "保護者名": values.guardianName || "",
+      "宛名": renderValues.guardianName || renderValues.name || "",
+      "生徒名": renderValues.name || "",
+      "保護者名": renderValues.guardianName || "",
       "サービス名": target.title + (className && className !== target.title ? " / " + className : ""),
       "手続きURL": "（シミュレーションのため発行なし）",
     };
@@ -85,6 +86,7 @@ export default function ClassRecruitmentStepSimulator({ step, target, draft, res
       const name = values.name || values.guardianName || "申込者";
       complete(name + " 様のお申し込みを受け付けました。", { applicantName: name, className: className || target.title, values: { ...values } });
     }}>
+      {(step === "booking" || step === "testBooking") && <p className="rounded-lg bg-white p-3">予約日時：{config.date || "未設定"} {config.time || ""}　場所：{config.location || "未設定"}</p>}
       {step === "application" || target.kind === "course" ? <label className="grid gap-1 text-base">申し込むクラス（必須）
         <select className={control} required value={className} onChange={event => setClassName(event.target.value)}><option value="">クラスを選んでください</option>{classes.map((name, index) => <option key={name + index} value={name}>{name}</option>)}</select>
       </label> : null}
