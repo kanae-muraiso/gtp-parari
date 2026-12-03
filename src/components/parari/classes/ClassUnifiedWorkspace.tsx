@@ -420,11 +420,11 @@ export default function ClassUnifiedWorkspace(){
       if(s.kind==="course"){
         const p=products.find(p=>p.id===s.id);
         const fee=p?.design.walkInFee??p?.design.monthlyFee??0;
-        return {...s,audience:p?.design.audience,paid:fee>0,priceText:(p?.design.walkInFee!=null?"1回 ":"月額 ")+money(fee),defaultPayment:fee<=0?"free":p?.design.walkInFee!=null?"onsite":"recurring",classNames:slots.filter(c=>c.product_id===s.id).map(c=>c.name)};
+        return {...s,participationGuide:p?.design.walkInFee==null?p?.design.participationGuide:undefined,audience:p?.design.audience,paid:fee>0,priceText:(p?.design.walkInFee!=null?"1回 ":"月額 ")+money(fee),defaultPayment:fee<=0?"free":p?.design.walkInFee!=null?"onsite":"recurring",classNames:slots.filter(c=>c.product_id===s.id).map(c=>c.name)};
       }
       const event=(s.kind==="event"?designEvents:designWorkshops).find(e=>e.id===s.id);
       const fee=event?.payment_amount??0;
-      return {...s,paid:fee>0,priceText:fee>0?money(fee):"無料",defaultPayment:fee<=0?"free":event?.payment_method==="on_site"?"onsite":"before"};
+      return {...s,participationGuide:event?.payment_method==="none"?event.class_event.participationGuide:undefined,paid:fee>0,priceText:fee>0?money(fee):"無料",defaultPayment:fee<=0?"free":event?.payment_method==="on_site"?"onsite":"before"};
     })
   ];
   function openFlowDesign(target:FlowTarget){
@@ -948,6 +948,8 @@ export default function ClassUnifiedWorkspace(){
           bookingSlots={recruitment?.available}
           bookingSettings={<ClassRecruitmentPanel view="settings" classes={slots} hidePublication
             onOpenSettings={()=>{}} onSaved={refresh}/>}
+          participationGuides={Object.fromEntries(flowTargets.flatMap(target => target.participationGuide
+            ? [[(target.kind==="course"?"product":"event")+":"+target.id, target.participationGuide]] : []))}
           flowSteps={Object.fromEntries(flowTargets.filter(target=>target.kind!=="membership").map(target=>{
             const key=(target.kind==="course"?"product":"event")+":"+target.id;
             const draft=initialFlow(target);

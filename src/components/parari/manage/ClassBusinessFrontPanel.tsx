@@ -15,8 +15,9 @@ export type FrontSettings = { front: ClassBusinessFront; links: ClassBusinessFro
 type FrontAction = "saveFront" | "publishFront" | "unpublishFront";
 const button = "w-fit rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm disabled:opacity-50";
 
-export default function ClassBusinessFrontPanel({ schoolId, name, products, onOpenRecruitment, onOpenSchedule, guided = false, onSaved, onSaveError, publicationBlockers = [], availableLinks, simple = false, initialServiceKey, draftServices = [], flowSteps, bookingSettings, bookingSlots }: {
+export default function ClassBusinessFrontPanel({ schoolId, name, products, onOpenRecruitment, onOpenSchedule, guided = false, onSaved, onSaveError, publicationBlockers = [], availableLinks, simple = false, initialServiceKey, draftServices = [], flowSteps, bookingSettings, bookingSlots, participationGuides }: {
   bookingSettings?: ReactNode;
+  participationGuides?: Record<string, string>;
   bookingSlots?: { id: string; starts_at: string }[];
   flowSteps?: Record<string, string[]>;
   draftServices?: { id: string; title: string; open: () => void }[];
@@ -95,7 +96,7 @@ export default function ClassBusinessFrontPanel({ schoolId, name, products, onOp
       <span className="text-sm text-neutral-600">{settings.front.published ? "公開中" : "非公開"}</span>
     </div>
     {simple&&
-      <ClassBusinessRecruitmentMenu name={name} introduction={content.introduction} schoolId={schoolId} items={menuItems} initialServiceKey={initialServiceKey} initialService={readyMenuItems.find(item=>item.key===initialServiceKey)} draftServices={pendingMenuItems} flowSteps={flowSteps} bookingSettings={bookingSettings} bookingSlots={bookingSlots} onIntroductionChange={introduction=>setContent(current=>({...current,introduction}))} onSave={()=>void save("saveFront")} saving={busy} preview />}
+      <ClassBusinessRecruitmentMenu name={name} introduction={content.introduction} schoolId={schoolId} items={menuItems} initialServiceKey={initialServiceKey} initialService={readyMenuItems.find(item=>item.key===initialServiceKey)} draftServices={pendingMenuItems} flowSteps={flowSteps} participationGuides={participationGuides} bookingSettings={bookingSettings} bookingSlots={bookingSlots} onIntroductionChange={introduction=>setContent(current=>({...current,introduction}))} onSave={()=>void save("saveFront")} saving={busy} preview />}
     <fieldset className="grid min-w-0 gap-4" disabled={busy}>
       {simple&&<details>
         <summary className="cursor-pointer font-medium">掲載サービスを変更する</summary>
