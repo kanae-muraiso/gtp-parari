@@ -173,7 +173,7 @@ export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membersh
   const configIssue=stepConfigIssue(step,draft.config?.[step]??{});
   if(configIssue){setMessage(configIssue);return;}
   if(step==="terms"&&!draft.terms.trim()){setMessage("同意する規約を入力してください。");return;}
-  if(await persist(target,draft))setMessage(preview?"このブラウザに設計案を保存しました。":"事業設定にフローを保存しました。");
+  if(await persist(target,draft)){setStepMode("simulate");setMessage(preview?"このブラウザに設計案を保存しました。":"事業設定にフローを保存しました。");}
  }
  async function reorder(t:FlowTarget,from:FlowStep,to:FlowStep){
   const d=drafts[rowKey(t)]??initialFlow(t);
