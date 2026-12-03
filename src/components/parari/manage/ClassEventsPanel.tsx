@@ -284,6 +284,10 @@ function EventForm({ kind, event, classes, busy, onSave,labels,initialDate,staff
     <div id="event-content" className="grid gap-3 scroll-mt-24">
     <label className="grid gap-1">{labels[kind]}名<input className={input} name="title" required maxLength={120} defaultValue={event?.title} /></label>
     <label className="grid gap-1">案内文<textarea className={input} rows={3} name="description" maxLength={4000} defaultValue={event?.description ?? ""} /></label>
+    <label className="grid gap-1">参加案内（任意）
+      <textarea className={input} rows={4} name="participationGuide" maxLength={4000} defaultValue={event?.class_event.participationGuide ?? ""} />
+      <span className="text-sm text-neutral-600">持ち物や当日の流れなどを追記できます。無料の直接申込では、日時・会場と一緒に申込後の画面とメールに表示します。</span>
+    </label>
     {staff && <label className="grid gap-1">担当者<select className={input} name="staffId" defaultValue={defaults?.staffId ?? ""}>
       <option value="">未指定</option>
       {defaults?.staffId&&!staff.some(person=>person.id===defaults.staffId)&&<option value={defaults.staffId}>登録から外れた担当者</option>}
