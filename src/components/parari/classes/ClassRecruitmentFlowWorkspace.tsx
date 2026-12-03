@@ -443,7 +443,7 @@ export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membersh
       const channels=flowChannels(s,draft);
       const materialLocation=materialLocations[s];
       const stepConfig=draft.config?.[s]??{};
-      const materialSummary=s==="terms"?(draft.terms.trim()?"規約本文を設定済み":"規約本文が未入力"):stepConfig.resourceTitle|| (stepConfig.resourceUrl?"資料リンクを設定済み":"まだ資料・案内を設定していません");
+      const materialSummary=s==="terms"?(draft.terms.trim()?"規約本文を設定済み":"規約本文が未入力"):stepConfig.resourceTitle||(stepConfig.resourceUrl?"資料リンクを設定済み":stepConfig.body||draft.notes[s]?"案内文を設定済み":"まだ資料・案内を設定していません");
       return <li key={s} className="grid gap-2">
        {i>0&&<span aria-hidden="true" className="pl-4 text-neutral-500">↓</span>}
        <div className={"rounded-xl border-2 "+appearance.color+(expanded?" ring-2 ring-sky-700 ring-offset-2":"")}>
