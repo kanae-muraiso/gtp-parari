@@ -8,7 +8,7 @@ export default function ClassRecruitmentStepEditor({step,target,draft,onChange,o
  const set=(patch:StepConfig)=>onChange({config:{...draft.config,[step]:{...c,...patch}}});
  const text=(key:"title"|"subject"|"resourceTitle"|"resourceUrl"|"location"|"url",label:string,placeholder="")=><label className="grid gap-1 text-base">{label}<input className={field} value={c[key]??""} placeholder={placeholder} maxLength={key==="url"||key==="resourceUrl"?2000:300} onChange={e=>set({[key]:e.target.value})}/></label>;
  const area=(label:string)=><label className="grid gap-1 text-base">{label}<textarea className={field} rows={3} maxLength={4000} value={c.body??draft.notes[step]??""} onChange={e=>set({body:e.target.value})}/></label>;
- const resourceLabels:Partial<Record<FlowStep,string>>={page:"募集ページに載せる資料・参加案内",booking:"予約時に見せる事前案内・持ち物",testBooking:"テスト予約時の事前案内",briefing:"説明会・体験で使う資料",application:"申込時の補足案内・提出書類",test:"テスト中に参照する資料",result:"結果と一緒に送る資料",approval:"承認後に案内する資料・必要書類",class:"開催枠の案内",payment:"支払い方法・振込案内",confirmation:"受付確定後に送る参加案内・持ち物",onsite:"当日に見せる案内"};
+ const resourceLabels:Partial<Record<FlowStep,string>>={page:"募集ページに載せる資料・参加案内",terms:"規約全文・補足資料",booking:"予約時に見せる事前案内・持ち物",testBooking:"テスト予約時の事前案内",briefing:"説明会・体験で使う資料",application:"申込時の補足案内・提出書類",test:"テスト中に参照する資料",result:"結果と一緒に送る資料",approval:"承認後に案内する資料・必要書類",class:"開催枠の案内",payment:"支払い方法・振込案内",confirmation:"受付確定後に送る参加案内・持ち物",onsite:"当日に見せる案内"};
  const resourceLabel=resourceLabels[step];
  const resource=resourceLabel&&<section className="grid gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3"><h4 className="font-semibold">案内・資料の差し込み場所</h4><p className="text-sm text-neutral-700">{resourceLabel}を、この工程の画面または案内に表示します。</p>{text("resourceTitle","資料名・案内の見出し")}{text("resourceUrl","資料のURL（任意）","https://")}</section>;
  const select=(key:"mode"|"method",label:string,options:[string,string][],fallback:string)=><label className="grid gap-1 text-base">{label}<select className={field} value={c[key]??fallback} onChange={e=>set({[key]:e.target.value})}>{options.map(([id,title])=><option key={id} value={id}>{title}</option>)}</select></label>;
@@ -84,7 +84,7 @@ export default function ClassRecruitmentStepEditor({step,target,draft,onChange,o
   {notify}{email}
  </>;
  if(step==="approval")return <><p className="text-base">運営者が申込内容を確認し、承認・保留・不承認を記録します。</p>{select("mode","確認方法",[["review","申込内容を確認"],["interview","面談して確認"]],"review")}{notify}{email}</>;
- if(step==="terms")return <><label className="grid gap-1 text-base">同意する規約<textarea className={field} rows={5} maxLength={8000} value={draft.terms} onChange={e=>onChange({terms:e.target.value})}/></label><p className="text-base">申込者の同意を必須にします。</p></>;
+ if(step==="terms")return <><label className="grid gap-1 text-base">申込者に読んでもらう規約本文<textarea className={field} rows={5} maxLength={8000} value={draft.terms} onChange={e=>onChange({terms:e.target.value})}/></label><p className="text-base">この規約は申込中のWeb画面に表示し、申込者が同意してから次へ進む設計です。</p>{resource}</>;
  if(step==="class")return <>{select("mode","開催枠の選択方法",[["choose","申込者が選択"],["assigned","運営者が指定"]],"choose")}<div className="grid gap-1"><strong>設計済みの開催枠</strong>{target.classNames?.map((name,i)=><p key={i}>{name}</p>)}{!target.classNames?.length&&<p>開催枠を設計で追加してください。</p>}</div>{area("選択時の案内（任意）")}{resource}</>;
  if(step==="payment"||step==="onsite")return <>
   <p className="text-base font-medium">設計済みの料金：{target.priceText??"未設定"}</p>
