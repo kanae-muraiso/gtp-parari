@@ -60,7 +60,7 @@ export default function ClassEventPage() {
       if (!token && data.email_delivery === "failed") throw new Error("確認メールを送れませんでした。時間をおいてお試しください。");
       if (token && typeof data.checkout_url === "string") { window.location.assign(data.checkout_url); return; }
       if (token) {
-        setMessage("お申し込みを受け付けました。");
+        if (view?.event.payment_method !== "none") setMessage("お申し込みを受け付けました。");
         setRefresh(value => value + 1);
       } else {
         setWaitingForEmail(true);
@@ -83,12 +83,14 @@ export default function ClassEventPage() {
     finally { setBusy(false); }
   }
   const event = view?.event;
+  const freeConfirmation = Boolean(view?.registered && event?.payment_method === "none");
   return <main className="min-h-screen bg-neutral-100 px-4 py-8">
     <article className="mx-auto grid max-w-xl gap-4 rounded-2xl border border-neutral-200 bg-white p-6">
       {event && view ? <>
         <header className="grid gap-1">
           <p className="text-sm text-neutral-600">{view.schoolName}</p>
-          <h1 className="text-2xl font-bold">{event.title}</h1>
+          <h1 className="text-2xl font-bold">{freeConfirmation ? "お申し込みを受け付けました" : event.title}</h1>
+          {freeConfirmation && <p className="font-semibold">{event.title}</p>}
         </header>
         <ClassEventSchedule settings={event.class_event} />
         {view.authoredPage ? <section aria-label="主催者からのご案内" className="rounded-xl border p-4">
@@ -97,7 +99,7 @@ export default function ClassEventPage() {
         <p>{event.payment_amount ? `${event.class_event.sessions ? "受講料（全日程）" : "参加費"} ${event.payment_amount.toLocaleString("ja-JP")}円${event.payment_method === "on_site" ? "（当日払い）" : ""}` : event.class_event.sessions ? "受講料無料" : "参加費無料"}</p>
         {event.class_event.sessions && <p className="text-sm">一度のお申し込みで全日程に参加できます。</p>}
         {view.registered ? <>
-          <p className="font-medium">申込受付済み</p>
+          {!freeConfirmation && <p className="font-medium">申込受付済み</p>}
           {view.squareEntryId && <button className={button} disabled={busy} onClick={()=>void pay()}>Squareで参加費を支払う</button>}
           {view.paymentUrl && <a className={button} href={view.paymentUrl} rel="noreferrer">参加費を支払う</a>}
         </> : event.status === "closed" ? <p>受付は終了しました。</p> :
