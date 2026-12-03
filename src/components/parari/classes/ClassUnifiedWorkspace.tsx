@@ -487,8 +487,8 @@ export default function ClassUnifiedWorkspace(){
     setDetails(current=>current?{...current,draft:{...current.draft,wizard,revision:saved.revision}}:current);
   }
   const businessPageEntry=<div className="flex flex-wrap items-center gap-2 rounded-lg border border-sky-200 bg-white p-2">
-    <div className="min-w-0 flex-1"><h3 className="font-semibold">事業の募集ページ</h3><p className="text-sm text-neutral-600">事業紹介とサービス一覧</p></div>
-    <button type="button" className="min-h-11 rounded-lg border border-neutral-300 bg-white px-3 py-2 text-base font-medium" onClick={()=>go("homepage")}>募集ページを開く</button>
+    <div className="min-w-0 flex-1"><h3 className="font-semibold">事業紹介ページ</h3><p className="text-sm text-neutral-600">事業全体の紹介とサービス一覧。個別サービスの申込手順は「募集設計」で設定します。</p></div>
+    <button type="button" className="min-h-11 rounded-lg border border-neutral-300 bg-white px-3 py-2 text-base font-medium" onClick={()=>go("homepage")}>事業紹介ページを開く</button>
   </div>;
   function go(next:Tab){
     setRecruitPageKey(null);
@@ -610,9 +610,9 @@ export default function ClassUnifiedWorkspace(){
               <li aria-hidden="true">›</li>
               {tab === "homepage" && recruitPageKey ? <>
                 <li><button type="button" className="min-h-9 text-sky-800 hover:underline"
-                  onClick={() => selectRecruitmentPage(null)}>事業の募集ページ</button></li>
+                  onClick={() => selectRecruitmentPage(null)}>事業紹介ページ</button></li>
                 <li aria-hidden="true">›</li><li aria-current="page">{recruitmentPageTitle ?? "サービスの募集ページ"}</li>
-              </> : <li aria-current="page">{tab==="homepage"?"事業の募集ページ":tab==="admission"?"既存の受付設定":
+              </> : <li aria-current="page">{tab==="homepage"?"事業紹介ページ":tab==="admission"?"既存の受付設定":
                 flowTargets.find(target=>target.kind===recruitService?.kind&&target.id===recruitService?.id)?.title??"個別サービスの募集設定"}</li>}
             </ol>
           </nav>}
@@ -981,7 +981,7 @@ export default function ClassUnifiedWorkspace(){
 
       {school&&tab==="homepage"&&<section className={panel+" space-y-5"}>
         <button type="button" className={button} onClick={()=>go("services")}>‹ 募集の構成図に戻る</button>
-        <h2 className="text-xl font-bold">事業全体の募集ページ</h2>
+        <h2 className="text-xl font-bold">事業紹介ページ</h2>
         <p className="break-all text-sm text-neutral-700">公開先URL　{typeof window==="undefined"?"/class-business/"+business:window.location.origin+"/class-business/"+business}</p>
         <ClassBusinessFrontPanel key={business+":front"} schoolId={business} name={school.name} simple selectedServiceKey={recruitPageKey} onSelectService={selectRecruitmentPage}
           bookingSlots={recruitment?.available}
