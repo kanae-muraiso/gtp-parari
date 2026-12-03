@@ -72,7 +72,7 @@ export function moveFlowStep(order:FlowStep[],from:FlowStep,to:FlowStep):FlowSte
 
 /** Structured draft fields. No applicant responses or payment credentials are stored. */
 export type FieldRule="required"|"optional"|"hidden";
-export type StepConfig={mode?:string;audience?:"adult"|"minor";rules?:Partial<Record<ApplicationField,FieldRule>>;title?:string;subject?:string;body?:string;location?:string;date?:string;time?:string;duration?:number;maxScore?:number;passScore?:number;notify?:boolean;consent?:boolean;method?:string;url?:string;capacity?:number};
+export type StepConfig={mode?:string;audience?:"adult"|"minor";rules?:Partial<Record<ApplicationField,FieldRule>>;title?:string;subject?:string;body?:string;resourceTitle?:string;resourceUrl?:string;location?:string;date?:string;time?:string;duration?:number;maxScore?:number;passScore?:number;notify?:boolean;consent?:boolean;method?:string;url?:string;capacity?:number};
 export const flowFieldIds:ApplicationField[]=["name","email","phone","address","school","guardianName","guardianEmail","guardianPhone","guardianAddress"];
 export function formRules(config:StepConfig,audience:"adult"|"minor"){
  const rules={} as Record<ApplicationField,FieldRule>;
@@ -89,8 +89,8 @@ export function parseStepConfigs(raw:unknown):FlowDraft["config"]{
   const value=(raw as Record<string,unknown>)[step];
   if(!value||typeof value!=="object")continue;
   const v=value as Record<string,unknown>,c:StepConfig={};
-  for(const key of ["mode","title","subject","body","location","date","time","method","url"] as const){
-   if(typeof v[key]==="string")c[key]=v[key].slice(0,key==="body"?4000:key==="url"?2000:300);
+  for(const key of ["mode","title","subject","body","resourceTitle","resourceUrl","location","date","time","method","url"] as const){
+   if(typeof v[key]==="string")c[key]=v[key].slice(0,key==="body"?4000:key==="url"||key==="resourceUrl"?2000:300);
   }
   if(v.audience==="adult"||v.audience==="minor")c.audience=v.audience;
   for(const key of ["duration","maxScore","passScore","capacity"] as const)if(typeof v[key]==="number"&&Number.isFinite(v[key])&&Number.isInteger(v[key])&&v[key]>=0&&v[key]<=1000000)c[key]=v[key];
@@ -104,6 +104,7 @@ export function parseStepConfigs(raw:unknown):FlowDraft["config"]{
  return result;
 }
 export function stepConfigIssue(step:FlowStep,c:StepConfig):string|null{
+ if(c.resourceUrl){try{const u=new URL(c.resourceUrl);if(u.protocol!=="https:"||u.username||u.password)return "資料URLはHTTPSで入力してください。";}catch{return "資料URLはHTTPSで入力してください。";}}
  if(step==="result"&&c.mode==="score"&&(!Number.isInteger(c.maxScore)||!Number.isInteger(c.passScore)||c.maxScore!<1||c.passScore!<0||c.passScore!>c.maxScore!))return "満点と合格点を確認してください。";
  if(step==="booking"||step==="testBooking"){
   if(c.mode==="scheduled"&&(!c.date||!/^\d{4}-\d{2}-\d{2}$/.test(c.date)||!c.time||!/^([01]\d|2[0-3]):[0-5]\d$/.test(c.time)))return "予約日時を入力してください。";
