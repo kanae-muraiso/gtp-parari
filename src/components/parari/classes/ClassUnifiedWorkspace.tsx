@@ -427,6 +427,14 @@ export default function ClassUnifiedWorkspace(){
       return {...s,participationGuide:event?.payment_method==="none"?event.class_event.participationGuide:undefined,paid:fee>0,priceText:fee>0?money(fee):"無料",defaultPayment:fee<=0?"free":event?.payment_method==="on_site"?"onsite":"before"};
     })
   ];
+  const recruitmentPageTitle = flowTargets.find(target => recruitmentPageKey(target) === recruitPageKey)?.title;
+  function recruitmentPageKey(target: FlowTarget) {
+    return (target.kind === "course" ? "product" : "event") + ":" + target.id;
+  }
+  function selectRecruitmentPage(key: string | null) {
+    setRecruitPageKey(key);
+    window.scrollTo(0, 0);
+  }
   function openFlowDesign(target:FlowTarget){
     if(target.kind==="membership"){go("services");return;}
     go("classes");
@@ -570,8 +578,12 @@ export default function ClassUnifiedWorkspace(){
             <ol className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <li><button type="button" className="min-h-9 text-sky-800 hover:underline" onClick={()=>go("services")}>募集</button></li>
               <li aria-hidden="true">›</li>
-              <li aria-current="page">{tab==="homepage"?"事業の募集ページ":tab==="admission"?"既存の受付設定":
-                flowTargets.find(target=>target.kind===recruitService?.kind&&target.id===recruitService?.id)?.title??"個別サービスの募集設定"}</li>
+              {tab === "homepage" && recruitPageKey ? <>
+                <li><button type="button" className="min-h-9 text-sky-800 hover:underline"
+                  onClick={() => selectRecruitmentPage(null)}>事業の募集ページ</button></li>
+                <li aria-hidden="true">›</li><li aria-current="page">{recruitmentPageTitle ?? "サービスの募集ページ"}</li>
+              </> : <li aria-current="page">{tab==="homepage"?"事業の募集ページ":tab==="admission"?"既存の受付設定":
+                flowTargets.find(target=>target.kind===recruitService?.kind&&target.id===recruitService?.id)?.title??"個別サービスの募集設定"}</li>}
             </ol>
           </nav>}
       </>}
@@ -886,7 +898,7 @@ export default function ClassUnifiedWorkspace(){
       {school&&tab==="services"&&<section className={panel+" grid gap-3"}>
         {!legacyRecruit?<><ClassRecruitmentFlowWorkspace key={business} schoolId={business} targets={flowTargets} membership={model.membership} preview={preview} initialDraftsJson={typeof details?.draft.wizard.classRecruitmentFlows==="string"?details.draft.wizard.classRecruitmentFlows:""} onSaveDrafts={saveRecruitmentFlows} onOpenLegacy={openLegacyFlow} onOpenServicePage={target=>{
           go("homepage");
-          setRecruitPageKey((target.kind==="course"?"product":"event")+":"+target.id);
+          selectRecruitmentPage(recruitmentPageKey(target));
         }} onOpenDesign={openFlowDesign} getPublication={target=>{
           if(target.kind==="course"){
             const ids=new Set(slots.filter(slot=>slot.product_id===target.id).map(slot=>slot.id));
@@ -944,19 +956,19 @@ export default function ClassUnifiedWorkspace(){
         <button type="button" className={button} onClick={()=>go("services")}>‹ 募集の構成図に戻る</button>
         <h2 className="text-xl font-bold">事業全体の募集ページ</h2>
         <p className="break-all text-sm text-neutral-700">公開先URL　{typeof window==="undefined"?"/class-business/"+business:window.location.origin+"/class-business/"+business}</p>
-        <ClassBusinessFrontPanel key={business+":front"} schoolId={business} name={school.name} simple initialServiceKey={recruitPageKey}
+        <ClassBusinessFrontPanel key={business+":front"} schoolId={business} name={school.name} simple selectedServiceKey={recruitPageKey} onSelectService={selectRecruitmentPage}
           bookingSlots={recruitment?.available}
           bookingSettings={<ClassRecruitmentPanel view="settings" classes={slots} hidePublication
             onOpenSettings={()=>{}} onSaved={refresh}/>}
           participationGuides={Object.fromEntries(flowTargets.flatMap(target => target.participationGuide
-            ? [[(target.kind==="course"?"product":"event")+":"+target.id, target.participationGuide]] : []))}
+            ? [[recruitmentPageKey(target), target.participationGuide]] : []))}
           flowSteps={Object.fromEntries(flowTargets.filter(target=>target.kind!=="membership").map(target=>{
-            const key=(target.kind==="course"?"product":"event")+":"+target.id;
+            const key=recruitmentPageKey(target);
             const draft=initialFlow(target);
             return [key,flowOrder(target,draft,false).map(step=>stepLabel(step,target,draft))];
           }))}
           draftServices={flowTargets.filter(target=>target.kind!=="membership").map(target=>({
-            id:(target.kind==="course"?"product":"event")+":"+target.id,title:target.title,open:()=>{
+            id:recruitmentPageKey(target),title:target.title,open:()=>{
               go("services");
               openLegacyFlow(target,"page");
             },

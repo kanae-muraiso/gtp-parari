@@ -102,13 +102,14 @@ function includesParticipationGuide(step: string) {
   return step === "確認画面表示" || step === "確認画面表示:email";
 }
 
-export default function ClassBusinessRecruitmentMenu({ name, introduction, schoolId, items, preview = false, initialServiceKey = null, initialService, draftServices = [], onIntroductionChange, onSave, saving = false, flowSteps = {}, bookingSettings, bookingSlots = [], participationGuides = {} }: {
+export default function ClassBusinessRecruitmentMenu({ name, introduction, schoolId, items, preview = false, selectedServiceKey = null, onSelectService, serviceItems = items, draftServices = [], onIntroductionChange, onSave, saving = false, flowSteps = {}, bookingSettings, bookingSlots = [], participationGuides = {} }: {
   name: string;
   introduction: string;
   schoolId: string;
   items: MenuItem[];
-  initialServiceKey?: string | null;
-  initialService?: MenuItem;
+  selectedServiceKey?: string | null;
+  onSelectService?: (key: string | null) => void;
+  serviceItems?: MenuItem[];
   draftServices?: DraftRecruitmentService[];
   preview?: boolean;
   onIntroductionChange?: (value: string) => void;
@@ -144,9 +145,15 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
     }
   }, [preview, flowStorageKey]);
   const [compact, setCompact] = useState(false);
-  const [selected, setSelected] = useState<string | null>(initialServiceKey);
-  const service = preview ? items.find(item => item.key === selected) ?? (initialService?.key === selected ? initialService : undefined) : undefined;
-  const draft = preview ? draftServices.find(item => item.id === selected) : undefined;
+  const service = preview ? serviceItems.find(item => item.key === selectedServiceKey) : undefined;
+  const draft = preview ? draftServices.find(item => item.id === selectedServiceKey) : undefined;
+  function selectService(key: string | null) {
+    setActiveButton(null);
+    setTestIndex(0);
+    setTestPayment(null);
+    setMode("flow");
+    onSelectService?.(key);
+  }
   const shell = (body: ReactNode) => <div className={compact ? "grid gap-3" : "grid gap-5"}>
     {preview && <div className="flex flex-wrap gap-2">
       {([["flow", "流れを見る・編集"], ["test", "動作テスト"]] as const).map(([id, label]) =>
@@ -154,14 +161,14 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
           className={"rounded border px-3 py-2 text-sm font-medium " + (mode === id ? "border-sky-800 bg-sky-800 text-white" : "border-neutral-300 bg-white text-neutral-700")}
           onClick={() => { if (mode !== id) { setMode(id); setTestIndex(0); setTestPayment(null); } }}>{label}</button>)}
       {editing && <label className="flex items-center gap-2 px-2 text-sm"><input type="checkbox" checked={compact} onChange={e => setCompact(e.target.checked)} />余白を詰める</label>}
-      {editing && !selected && onSave && <button type="button" disabled={saving} className="rounded border px-3 py-2 text-sm" onClick={onSave}>案内文を保存</button>}
+      {editing && !selectedServiceKey && onSave && <button type="button" disabled={saving} className="rounded border px-3 py-2 text-sm" onClick={onSave}>案内文を保存</button>}
     </div>}
     {preview ? <section aria-label="公開ページの表示範囲" className="rounded-xl border-2 border-neutral-400 bg-neutral-50 p-4 sm:p-6">{body}</section> : body}
   </div>;
   const labelEditor = (key: string, fallback: string) => editing && <label className="grid gap-1 px-3 pb-3 text-sm">
     ボタンの文言<input className="rounded border px-2 py-1" maxLength={120} value={labels[key] ?? fallback} onChange={e => setLabels(old => ({ ...old, [key]: e.target.value }))} />
   </label>;
-  const back = <button type="button" className="w-fit text-sm underline" onClick={() => { setSelected(null); setActiveButton(null); }}>‹ 事業の募集ページに戻る</button>;
+  const back = <button type="button" className="w-fit text-sm underline" onClick={() => selectService(null)}>‹ 事業の募集ページに戻る</button>;
   if (draft || service) {
     const key = draft?.id ?? service?.key ?? "";
     const designed = flowSteps[key] ?? [];
@@ -302,7 +309,7 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
         const reusable = Object.entries(buttonFlows).flatMap(([sourceKey, sequence]) => {
           if (sourceKey === buttonKey) return [];
           const [serviceKey, href] = sourceKey.split("|", 2);
-          const source = items.find(item => item.key === serviceKey);
+          const source = serviceItems.find(item => item.key === serviceKey);
           const sourceDraft = draftServices.find(item => item.id === serviceKey);
           const title = source?.title ?? sourceDraft?.title;
           if (!title) return [];
@@ -437,12 +444,12 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
     {(items.length > 0 || preview && draftServices.length > 0) && <ul aria-label="募集メニュー" className={list}>
       {items.map(item => <li key={item.key}>
         {preview
-          ? <button type="button" className={row} onClick={() => setSelected(item.key)}>{labels[item.key]?.trim() || item.title + "の申込"} <span aria-hidden="true">›</span></button>
+          ? <button type="button" className={row} onClick={() => selectService(item.key)}>{labels[item.key]?.trim() || item.title + "の申込"} <span aria-hidden="true">›</span></button>
           : <Link href={classBusinessFrontPath(schoolId) + "/" + encodeURIComponent(item.key)} className={row}>{item.title}の申込 <span aria-hidden="true">›</span></Link>}
         {labelEditor(item.key, item.title + "の申込")}
       </li>)}
       {preview && draftServices.map(item => <li key={item.id}>
-        <button type="button" className={row} onClick={() => setSelected(item.id)}>{labels[item.id]?.trim() || item.title + "（下書き）を申し込む"} <span aria-hidden="true">›</span></button>
+        <button type="button" className={row} onClick={() => selectService(item.id)}>{labels[item.id]?.trim() || item.title + "（下書き）を申し込む"} <span aria-hidden="true">›</span></button>
         {labelEditor(item.id, item.title + "（下書き）を申し込む")}
       </li>)}
     </ul>}

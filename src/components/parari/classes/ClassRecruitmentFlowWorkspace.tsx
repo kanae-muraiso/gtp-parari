@@ -187,7 +187,7 @@ export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membersh
     {currentFlow ? <>
      <li><button type="button" className="min-h-9 text-sky-800 hover:underline" disabled={saving} onClick={backToOverview}>募集</button></li>
      <li aria-hidden="true">›</li><li aria-current="page">{currentFlow.title}</li>
-    </> : <li aria-current="page">募集</li>}
+    </> : <><li>募集</li><li aria-hidden="true">›</li><li aria-current="page">募集の構成図</li></>}
    </ol>
   </nav>
   {!configuring&&!target&&<><section className="grid gap-3 rounded-xl border border-sky-200 bg-sky-50 p-4" aria-labelledby="recruitment-map-heading">

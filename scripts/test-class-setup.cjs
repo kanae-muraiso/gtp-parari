@@ -251,6 +251,26 @@ async function main() {
   await act(async()=>document.querySelector("form").dispatchEvent(new window.Event("submit",{bubbles:true,cancelable:true})));
   assert.equal(lastBody.design.audience,"adult");
   assert.equal(lastBody.design.participationGuide,"筆記用具を持参してください。");
+  const RecruitmentMenu = load("src/components/parari/classes/ClassBusinessRecruitmentMenu.tsx", {
+    "next/link": stub, "@/lib/classBusinessFront": frontDomain,
+  }).default;
+  const recruitmentItem = { key: "event:sample", title: "春のイベント", introduction: "当日の案内",
+    options: [{ href: "/class-event/sample", label: "申し込む" }] };
+  const menuProps = { preview: true, schoolId: "school", name: "英語教室", introduction: "",
+    items: [recruitmentItem], serviceItems: [recruitmentItem] };
+  function RecruitmentMenuFixture({ direct }) {
+    const [key, setKey] = React.useState(direct ? recruitmentItem.key : null);
+    return React.createElement(RecruitmentMenu, { ...menuProps, selectedServiceKey: key, onSelectService: setKey });
+  }
+  await act(async () => root.render(React.createElement(RecruitmentMenuFixture, { key: "direct", direct: true })));
+  const directView = document.body.textContent;
+  assert.match(directView, /春のイベント.*当日の案内/);
+  assert.deepEqual(Array.from(document.querySelectorAll("button[aria-pressed]"), button => button.textContent),
+    ["流れを見る・編集", "動作テスト"]);
+  await act(async () => root.render(React.createElement(RecruitmentMenuFixture, { key: "via-list", direct: false })));
+  const serviceButton = document.querySelector('ul[aria-label="募集メニュー"] button');
+  await act(async () => serviceButton.click());
+  assert.equal(document.body.textContent, directView);
   const Blueprint=load("src/components/parari/manage/ClassAdmissionBlueprint.tsx",{
     "@/lib/classRequests":{classRequest:async()=>({briefingDesign:null})},
     "@/components/parari/classes/ClassBookingCalendar":{__esModule:true,default:stub,bookingDate:String,bookingTime:String},
