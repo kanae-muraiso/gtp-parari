@@ -85,7 +85,7 @@ export default function ClassRecruitmentStepEditor({step,target,draft,onChange,o
  if(step==="class")return <>{select("mode","開催枠の選択方法",[["choose","申込者が選択"],["assigned","運営者が指定"]],"choose")}<div className="grid gap-1"><strong>設計済みの開催枠</strong>{target.classNames?.map((name,i)=><p key={i}>{name}</p>)}{!target.classNames?.length&&<p>開催枠を設計で追加してください。</p>}</div>{area("選択時の案内（任意）")}</>;
  if(step==="payment"||step==="onsite")return <>
   <p className="text-base font-medium">設計済みの料金：{target.priceText??"未設定"}</p>
-  {step==="payment"?select("method","決済方法",[["parari","PARARI内決済（接続予定）"],["external","外部決済URL"],["transfer","銀行振込"]],"parari"):select("method","当日の支払方法",[["cash","現金"],["card","カード等の現地決済"]],"cash")}
+  {step==="payment"?select("method","決済方法",[["parari","クレジットカード決済（PARARI内・接続予定）"],["external","外部決済URL"],["transfer","銀行振込"]],"parari"):select("method","当日の支払方法",[["cash","現金"],["card","カード等の現地決済"]],"cash")}
   {step==="payment"&&c.method==="external"&&text("url","決済ページURL","https://")}
   {area("支払い案内（任意）")}
  </>;
