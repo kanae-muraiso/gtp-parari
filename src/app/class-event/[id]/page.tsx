@@ -8,7 +8,7 @@ import ClassEventSchedule from "@/components/parari/manage/ClassEventSchedule";
 import ClassHomePageContent from "@/components/parari/classes/ClassHomePageContent";
 import { classEventDate, type ClassEvent } from "@/lib/classEvents";
 
-type View = { event: ClassEvent; schoolName: string; canRegister: boolean; registered: boolean; paymentUrl: string | null; squareEntryId?: string | null; authoredPage?: {id:string;content:string}|null };
+type View = { event: ClassEvent; schoolName: string; canRegister: boolean; registered: boolean; participationGuide?: string | null; paymentUrl: string | null; squareEntryId?: string | null; authoredPage?: {id:string;content:string}|null };
 const field = "rounded-lg border border-neutral-300 px-3 py-2";
 const button = "w-fit rounded-lg bg-neutral-900 px-4 py-2 text-sm font-bold text-white disabled:opacity-50";
 
@@ -100,6 +100,7 @@ export default function ClassEventPage() {
         {event.class_event.sessions && <p className="text-sm">一度のお申し込みで全日程に参加できます。</p>}
         {view.registered ? <>
           {!freeConfirmation && <p className="font-medium">申込受付済み</p>}
+          {view.participationGuide && <section className="grid gap-2 rounded-lg border p-3"><h2 className="font-semibold">参加案内</h2><p className="whitespace-pre-wrap break-words">{view.participationGuide}</p></section>}
           {view.squareEntryId && <button className={button} disabled={busy} onClick={()=>void pay()}>Squareで参加費を支払う</button>}
           {view.paymentUrl && <a className={button} href={view.paymentUrl} rel="noreferrer">参加費を支払う</a>}
         </> : event.status === "closed" ? <p>受付は終了しました。</p> :
