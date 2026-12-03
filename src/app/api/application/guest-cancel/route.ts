@@ -72,6 +72,8 @@ export async function GET(request: NextRequest) {
         typeof snapshot?.payment_method === "string"
           ? snapshot.payment_method
           : "none",
+      participation_guide: result.entry.status === "confirmed" && snapshot?.payment_method === "none" && snapshot.class_event && typeof snapshot.class_event === "object"
+        ? (snapshot.class_event as ClassEventSettings).participationGuide ?? null : null,
       class_event_schedule: snapshot?.class_event && typeof snapshot.class_event === "object" && snapshot.payment_method === "none"
         ? classEventScheduleText(snapshot.class_event as ClassEventSettings) : [],
       class_event_payment_url:
