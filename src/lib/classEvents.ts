@@ -5,6 +5,7 @@ export type ClassEventSettings = ClassEventSession & {
   lastStartsAt?: string;
   endsAt?: string;
   staffId?: string;
+  participationGuide?: string;
   audience: "members" | "public" | "mixed";
   classIds: string[];
   registration: boolean;
