@@ -3,6 +3,7 @@ import {useEffect,useState,type ReactNode} from "react";
 import ClassSalesPanel from "./ClassSalesPanel";
 const emptySalesAnswers:string[]=[];
 import ClassRecruitmentStepEditor from "./ClassRecruitmentStepEditor";
+import ClassRecruitmentMailPreview, { type RecruitmentMailPreviewData } from "./ClassRecruitmentMailPreview";
 import {availableFlowSteps,flowOrder,flowOrderIssue,flowKey,initialFlow,moveFlowStep,parseFlowDraft,requiredFlowSteps,stepConfigIssue,stepLabel,type FlowTarget,type FlowDraft,type FlowStep} from "@/lib/classRecruitmentFlowDesign";
 const field="min-h-11 w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-base";
 const btn="min-h-11 rounded-lg border border-neutral-300 bg-white px-3 py-2 text-base font-medium";
@@ -55,7 +56,7 @@ function flowNotification(step: FlowStep, draft: FlowDraft) {
 
 type Publication = { id: string; title: string; path?: string; status: string };
 
-export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membership,onOpenLegacy,onOpenServicePage,onOpenDesign,getPublication,overviewHeader,preview,initialDraftsJson,onSaveDrafts,bookingSettings}:{bookingSettings?:ReactNode;schoolId:string;targets:FlowTarget[];membership:boolean;onOpenLegacy:(target:FlowTarget,step:FlowStep)=>void;onOpenServicePage:(target:FlowTarget)=>void;onOpenDesign:(target:FlowTarget)=>void;getPublication:(target:FlowTarget)=>Publication[];overviewHeader?:ReactNode;preview:boolean;initialDraftsJson:string;onSaveDrafts:(drafts:Record<string,FlowDraft>)=>Promise<void>}){
+export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membership,onOpenLegacy,onOpenServicePage,onOpenDesign,getPublication,overviewHeader,preview,initialDraftsJson,onSaveDrafts,bookingSettings,mailPreview}:{bookingSettings?:ReactNode;mailPreview?:RecruitmentMailPreviewData;schoolId:string;targets:FlowTarget[];membership:boolean;onOpenLegacy:(target:FlowTarget,step:FlowStep)=>void;onOpenServicePage:(target:FlowTarget)=>void;onOpenDesign:(target:FlowTarget)=>void;getPublication:(target:FlowTarget)=>Publication[];overviewHeader?:ReactNode;preview:boolean;initialDraftsJson:string;onSaveDrafts:(drafts:Record<string,FlowDraft>)=>Promise<void>}){
  const [drafts,setDrafts]=useState<Record<string,FlowDraft>>({});
  const [selection,setSelection]=useState<{id:string;step?:FlowStep}|null>(null);
  const [checklist,setChecklist]=useState<string|null>(null);
@@ -390,13 +391,12 @@ export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membersh
           <button type="button" className={btn+" disabled:opacity-30"} disabled={saving||i===order.length-1} onClick={()=>void reorder(target,s,order[i+1])}>↓ 下へ</button>
          </div>
    {target.kind!=="membership"&&step==="page"&&<div className="grid gap-2 text-base"><p>参加資格：{draft.audience==="members_only"?"事業への入会者限定":"一般の方も参加可能"}</p>{target.priceText&&<p>設計で決めた料金：{target.priceText}</p>}<button type="button" className={btn+" w-fit"} onClick={()=>onOpenDesign(target)}>設計で変更する</button></div>}
-   {step==="booking"&&bookingSettings}
-   {step==="confirmation"&&target.kind!=="membership"&&<section className="grid gap-2 rounded-lg border border-neutral-200 bg-neutral-50 p-3">
-     <h4 className="font-semibold">受付完了メールの参加案内</h4>
-     <ul className="grid gap-1">{target.participationSchedule?.map((line,index)=><li key={index}>{line}</li>)}</ul>
-     <p className="whitespace-pre-wrap break-words">{target.participationGuide||"参加案内は未設定です。"}</p>
-     <button type="button" className={btn+" w-fit"} onClick={()=>onOpenDesign(target)}>設計で変更する</button>
-   </section>}
+   {step==="booking"&&<>
+     {bookingSettings}
+     <ClassRecruitmentMailPreview data={mailPreview} serviceKey={(target.kind==="course"?"product":"event")+":"+target.id} kind="booking"/>
+   </>}
+   {step==="confirmation"&&target.kind!=="membership"&&<ClassRecruitmentMailPreview data={mailPreview}
+     serviceKey={(target.kind==="course"?"product":"event")+":"+target.id} kind="confirmation"/>}
    <ClassRecruitmentStepEditor key={rowKey(target)+":"+step} step={step} target={target} draft={draft} onChange={update} onCommon={()=>openChecklist(shared)}/>
    {step!=="common"&&<div className="flex flex-wrap gap-2"><button type="button" className={primary} disabled={saving} onClick={()=>void save()}>{saving?"保存中…":"保存"}</button></div>}
    {step==="page"&&<details className="rounded-lg border p-3"><summary className="min-h-11 cursor-pointer py-2 text-base font-medium">募集内容を改善する（16項目）</summary><ClassSalesPanel key={rowKey(target)+":sales"} schoolId={schoolId} answers={emptySalesAnswers} revision={0} onSaved={()=>{}} draftKey={"class-page-sales:"+schoolId+":"+rowKey(target)} pageTitle={target.title}/></details>}

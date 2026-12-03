@@ -251,14 +251,27 @@ async function main() {
   await act(async()=>document.querySelector("form").dispatchEvent(new window.Event("submit",{bubbles:true,cancelable:true})));
   assert.equal(lastBody.design.audience,"adult");
   assert.equal(lastBody.design.participationGuide,"筆記用具を持参してください。");
+  const events = load("src/lib/classEvents.ts");
+  const mailContent = load("src/lib/classRecruitmentMailContent.ts", {
+    "./classEvents": events, "./classBriefingWorkflow": load("src/lib/classBriefingWorkflow.ts"),
+  });
+  const MailPreview = load("src/components/parari/classes/ClassRecruitmentMailPreview.tsx", {
+    "@/lib/classRecruitmentMailContent": mailContent, "@/lib/classEvents": events,
+  }).default;
   const RecruitmentMenu = load("src/components/parari/classes/ClassBusinessRecruitmentMenu.tsx", {
     "next/link": stub, "@/lib/classBusinessFront": frontDomain,
+    "./ClassRecruitmentMailPreview": { default: MailPreview, __esModule: true },
   }).default;
   const recruitmentItem = { key: "event:sample", title: "春のイベント", introduction: "当日の案内",
     options: [{ href: "/class-event/sample", label: "申し込む" }] };
   const menuProps = { preview: true, schoolId: "school", name: "英語教室", introduction: "",
     items: [recruitmentItem], serviceItems: [recruitmentItem],
     bookingSettings: React.createElement("button", null, "予約枠を追加"),
+    mailPreview: { school: "英語教室", schoolId: "school", origin: "https://preview.parari.app", services: {
+      [recruitmentItem.key]: { title: recruitmentItem.title, eventId: "sample", free: true,
+        event: { startsAt: "2026-12-20T14:00:00+09:00", location: "A教室", audience: "public",
+          participationGuide: "筆記用具を持参してください。" } },
+    }},
     participationGuides: { [recruitmentItem.key]: "筆記用具を持参してください。" },
     participationSchedules: { [recruitmentItem.key]: ["12月20日 14:00 · A教室"] } };
   function RecruitmentMenuFixture({ direct }) {
@@ -281,7 +294,14 @@ async function main() {
   const emailDetails = Array.from(document.querySelectorAll("details")).find(item =>
     item.querySelector("summary")?.textContent.includes("受付完了メール"));
   assert.match(bookingDetails?.textContent ?? "", /予約枠を追加/);
-  assert.match(emailDetails?.textContent ?? "", /12月20日 14:00 · A教室/);
+  assert.match(emailDetails?.textContent ?? "", /A教室/);
+  const eventMail = mailContent.memberEventMailContent({
+    ...menuProps.mailPreview.services[recruitmentItem.key], applicationId: "sample",
+    confirmedWithoutPayment: true, origin: menuProps.mailPreview.origin,
+  });
+  assert.ok(emailDetails.textContent.includes(eventMail.text));
+  assert.ok(emailDetails.textContent.includes(eventMail.subject));
+  assert.doesNotMatch(emailDetails.textContent, /example\.com|\{%宛名\}/);
   assert.match(emailDetails?.textContent ?? "", /筆記用具を持参してください。/);
   const Blueprint=load("src/components/parari/manage/ClassAdmissionBlueprint.tsx",{
     "@/lib/classRequests":{classRequest:async()=>({briefingDesign:null})},
@@ -322,6 +342,8 @@ async function main() {
   assert.equal(document.querySelector('input[name="guardianAddress"]'),null);
   let rpcArgs, rpcCalls=0;
   const deliveries=[];
+  const intakeMails=[];
+  const bookingStartsAt=new Date(Date.now()+2*86400000).toISOString();
   let route="direct", intakeAudience="minor";
   let intakeTargets=[];
   const intakeDb={from(table) {
@@ -329,15 +351,16 @@ async function main() {
       : table === "school_admission_settings" ? {} : table === "school_classes" ? intakeTargets : table === "school_recruitment_slots" ? {location:"会場",duration_minutes:30,channel:"onsite"} : [];
     const chain = new Proxy({}, {get(_,key) { if(key==="then") return resolve => resolve({data:result,error:null}); return () => chain; }});
     return chain;
-  }, async rpc(name,args) {rpcArgs=args;rpcCalls++;assert.equal(name,"submit_school_intake_profile");return {data:[{case_id:"test-case",starts_at:new Date(Date.now()+2*86400000).toISOString(),school_name:"事業",kind:"説明会"}],error:null};}};
+  }, async rpc(name,args) {rpcArgs=args;rpcCalls++;assert.equal(name,"submit_school_intake_profile");return {data:[{case_id:"test-case",starts_at:bookingStartsAt,school_name:"事業",kind:"説明会"}],error:null};}};
   const api = load("src/app/api/classes/intake/route.ts", {
+    "@/lib/classRecruitmentMailContent":mailContent,
     "@/lib/classIntakeCalendarServer":{readClassIntakeCalendar:async()=>({today:"2026-11-18",months:[]})}, "@/lib/classIntakeTargets":{classIntakeTarget:(slot,product)=>({id:slot.id,audience:product?.audience})},
     "@/lib/parari/sales/sellerDisclosure":{readSellerDisclosure:async()=>null,sellerDisclosureReady:()=>false},
     "next/server":{NextResponse:{json:(body,{status})=>({body,status})}},
     "@/lib/billing/supabaseAdmin":{supabaseAdmin:intakeDb},
     "@/lib/classIntakeSource":{readClassIntakeSource:async()=>({recruitment:{school_id:"school",public_id:"public",kind:"説明会",route,audience:intakeAudience,information:"案内",payment_mode:"onsite",arrival_text:"初日の案内"},offer:null})},
     "@/lib/classes":{classIdPattern:/^[a-z-]+$/,classMeetingUrl:()=>null},
-    "@/lib/classRegistrationMail":{classRegistrationMail:async()=>{deliveries.push([profile.guardianEmail,profile.email]);return true;}},
+    "@/lib/classRegistrationMail":{classRegistrationMail:async(_school,_id,_origin,subject,text)=>{intakeMails.push({subject,text});deliveries.push([profile.guardianEmail,profile.email]);return true;}},
     "@/lib/classAdmissionMail":{classDateTime:String,classNotice:async(to)=>{deliveries.push(to);return true;}},
     "@/lib/classBriefingWorkflow":workflow,
   });
@@ -352,6 +375,9 @@ async function main() {
   route="briefing";
   assert.equal((await post({...profile,slot:"test-slot",agree:true,information:"案内"})).status,200);
   assert.equal(deliveries.length,3);
+  assert.deepEqual(intakeMails[1], mailContent.briefingMailContent({
+    school:"事業", kind:"説明会", startsAt:bookingStartsAt, location:"会場", duration:30, channel:"onsite",
+  }));
   deliveries.forEach(to=>assert.deepEqual(to,[profile.guardianEmail,profile.email]));
   route="direct";intakeAudience="adult";
   intakeTargets=[{id:"child-slot",product:{id:"child",name:"子ども英語",design:{audience:"minor"}}}];

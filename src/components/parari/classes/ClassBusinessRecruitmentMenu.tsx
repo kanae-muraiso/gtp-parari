@@ -1,5 +1,6 @@
 "use client";
 
+import ClassRecruitmentMailPreview, { type RecruitmentMailPreviewData } from "./ClassRecruitmentMailPreview";
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { classBusinessFrontPath, type recruitmentMenuItems } from "@/lib/classBusinessFront";
@@ -107,7 +108,7 @@ function includesParticipationGuide(step: string) {
   return isConfirmationStep(step.replace(/:email$/, ""));
 }
 
-export default function ClassBusinessRecruitmentMenu({ name, introduction, schoolId, items, preview = false, selectedServiceKey = null, onSelectService, serviceItems = items, draftServices = [], onIntroductionChange, onSave, saving = false, flowSteps = {}, bookingSettings, bookingSlots = [], participationGuides = {}, participationSchedules = {} }: {
+export default function ClassBusinessRecruitmentMenu({ name, introduction, schoolId, items, preview = false, selectedServiceKey = null, onSelectService, serviceItems = items, draftServices = [], onIntroductionChange, onSave, saving = false, flowSteps = {}, bookingSettings, bookingSlots = [], mailPreview, participationGuides = {}, participationSchedules = {} }: {
   name: string;
   introduction: string;
   schoolId: string;
@@ -121,6 +122,7 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
   onSave?: () => void;
   saving?: boolean;
   bookingSettings?: ReactNode;
+  mailPreview?: RecruitmentMailPreviewData;
   participationGuides?: Record<string, string>;
   participationSchedules?: Record<string, string[]>;
   bookingSlots?: { id: string; starts_at: string }[];
@@ -131,6 +133,8 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
   const [briefingNamesByButton, setBriefingNamesByButton] = useState<Record<string, BriefingName>>({});
   const [acceptedPayments, setAcceptedPayments] = useState<Record<string, Payment[]>>({});
   const [testPayment, setTestPayment] = useState<Payment | null>(null);
+  const [testApplicant,setTestApplicant]=useState("");
+  const [testBooking,setTestBooking]=useState("");
   const [testIndex, setTestIndex] = useState(0);
   const [formFields, setFormFields] = useState<Record<string, FieldModes>>({});
   const [stepCopies, setStepCopies] = useState<Record<string, StepCopy>>({});
@@ -154,6 +158,8 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
   const service = preview ? serviceItems.find(item => item.key === selectedServiceKey) : undefined;
   const draft = preview ? draftServices.find(item => item.id === selectedServiceKey) : undefined;
   function selectService(key: string | null) {
+    setTestApplicant("");
+    setTestBooking("");
     setActiveButton(null);
     setTestIndex(0);
     setTestPayment(null);
@@ -209,6 +215,8 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
     const serviceTitle = draft?.title ?? service?.title ?? "";
     const sample = (value: string) => value.replace(/\{%([^}]+)\}/g, (token, field: string) =>
       ({ 宛名: "佐藤 花子", サービス名: serviceTitle, 手続きURL: "https://example.com/class" } as Record<string, string>)[field] ?? token);
+    const mailKind = (id: string) => id === "説明会予約:email" ? "booking" as const
+      : id.endsWith(":email") && includesParticipationGuide(id) ? "confirmation" as const : null;
     const testOption = mode === "test" ? options.find(option => key + "|" + option.href === activeButton) : undefined;
     if (testOption && activeButton) {
       const payments = paymentsFor(activeButton);
@@ -226,7 +234,9 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
         <p className="text-xs font-medium text-sky-900">動作テスト · 実際の申込や決済は行いません</p>
         <h2 className="text-2xl font-bold">{copy ? sample(briefingText(copy.title, briefingName)) : "動作テスト完了"}</h2>
         {step && <p className="text-sm text-neutral-600">工程 {testIndex + 1} / {steps.length} · {draft?.title ?? service?.title}</p>}
-        {step && copy && <div className={"grid gap-2 rounded-lg border p-3 " + actors[step.actor].color}>
+        {step && mailKind(step.id) && <ClassRecruitmentMailPreview data={mailPreview} serviceKey={key}
+          kind={mailKind(step.id)!} applicantName={testApplicant} bookingId={testBooking} />}
+        {step && copy && !mailKind(step.id) && <div className={"grid gap-2 rounded-lg border p-3 " + actors[step.actor].color}>
           <p className="text-sm font-medium">{actors[step.actor].label}</p>
           {step.email && <p className="text-sm">✉ 模擬メール · 宛先：{step.id.endsWith(":staff") ? "担当者" : "佐藤 花子"}</p>}
           <p className="whitespace-pre-wrap break-words text-sm">{sample(briefingText(copy.body, briefingName))}</p>
@@ -235,20 +245,32 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
         </div>}
         <form key={formKey} className="grid gap-3" onSubmit={event => {
           event.preventDefault();
+          const values = new FormData(event.currentTarget);
+          if (bookingStep) {
+            setTestBooking(String(values.get("slot") || ""));
+            setTestApplicant(String(values.get("name") || "").trim());
+          }
           if (applicationForm) {
-            const payment = new FormData(event.currentTarget).get("payment");
+            setTestApplicant(String(values.get("name") || "").trim());
+            const payment = values.get("payment");
             if (payments.some(method => method === payment)) setTestPayment(payment as Payment);
           }
           if (step) setTestIndex(index => index + 1);
         }}>
-          {bookingStep && <label className="grid gap-1 text-sm">{briefingName}の日時（日本時間）
-            <select required defaultValue="" className="rounded border bg-white px-3 py-2">
+          {bookingStep && <>
+            <label className="grid gap-1 text-sm">予約者の氏名
+              <input name="name" required defaultValue={testApplicant} className="rounded border px-3 py-2" />
+            </label>
+            <label className="grid gap-1 text-sm">{briefingName}の日時（日本時間）
+            <select name="slot" required defaultValue="" className="rounded border bg-white px-3 py-2">
               <option value="" disabled>日時を選ぶ</option>
               {bookingSlots.length ? bookingSlots.map(slot => <option key={slot.id} value={slot.id}>
                 {new Date(slot.starts_at).toLocaleString("ja-JP", {timeZone:"Asia/Tokyo"})}
-              </option>) : <option value="sample">サンプル：土曜日 10:00（予約枠未設定）</option>}
+              </option>) : null}
             </select>
-          </label>}
+          </label>
+          {!bookingSlots.length && <p role="status" className="text-sm">説明会予約の工程で、先に予約枠を設定してください。</p>}
+          </>}
           {applicationForm && <>
             {!payments.length && <p role="status" className="text-sm text-amber-900">先に「流れを見る・編集」で支払方法を選んでください。</p>}
             {payments.length > 1 && <label className="grid gap-1 text-sm">支払方法
@@ -262,13 +284,13 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
               const rule = field.fixed ? "required" : fields?.[field.id] ?? "hidden";
               return rule !== "hidden" && <label key={field.id} className="grid gap-1 text-sm">
                 {field.label}{rule === "required" ? "（必須）" : "（任意）"}
-                <input type={field.type} required={rule === "required"} autoComplete="off" className="rounded border px-3 py-2" />
+                <input name={field.id} type={field.type} defaultValue={field.id==="name"?testApplicant:undefined} required={rule === "required"} autoComplete="off" className="rounded border px-3 py-2" />
               </label>;
             })}
           </>}
           <div className="flex flex-wrap gap-3">
             {testIndex > 0 && <button type="button" className="rounded border px-3 py-2 text-sm" onClick={() => setTestIndex(index => index - 1)}>前へ</button>}
-            {step && <button type="submit" disabled={Boolean(applicationForm && !payments.length)} className="rounded bg-sky-800 px-3 py-2 text-sm text-white disabled:opacity-50">{applicationForm ? "申し込む" : step.id === "決済画面" ? "模擬決済を完了する" : testIndex + 1 === steps.length ? "テストを完了する" : "次の工程へ"}</button>}
+            {step && <button type="submit" disabled={Boolean(applicationForm && !payments.length || bookingStep && !bookingSlots.length)} className="rounded bg-sky-800 px-3 py-2 text-sm text-white disabled:opacity-50">{applicationForm ? "申し込む" : step.id === "決済画面" ? "模擬決済を完了する" : testIndex + 1 === steps.length ? "テストを完了する" : "次の工程へ"}</button>}
           </div>
         </form>
       </section>);
@@ -334,7 +356,7 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
           return [{ sourceKey, sequence, title: option ? title + " · " + option.label : title }];
         });
         return <li key={option.href}>
-          <button type="button" className={row} aria-expanded={expanded} onClick={() => { setTestIndex(0); setTestPayment(null); setActiveButton(expanded ? null : buttonKey); }}>{labels[buttonKey]?.trim() || option.label}</button>
+          <button type="button" className={row} aria-expanded={expanded} onClick={() => { setTestIndex(0); setTestPayment(null); setTestApplicant(""); setTestBooking(""); setActiveButton(expanded ? null : buttonKey); }}>{labels[buttonKey]?.trim() || option.label}</button>
           {expanded && <section className="grid gap-3 border-t bg-neutral-50 p-3">
             <h2 className="font-semibold">ボタンを押した後の流れ</h2>
             {editing && <div className="flex flex-wrap gap-2">
@@ -412,6 +434,8 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
                 {editing && !records ? <details>
                   <summary className={"cursor-pointer " + cardClass}>{card}</summary>
                   <div className="grid gap-2 rounded-b-lg border bg-white p-3">
+                    {mailKind(entry.id) ? <ClassRecruitmentMailPreview data={mailPreview} serviceKey={key}
+                      kind={mailKind(entry.id)!} /> : <>
                     <label className="grid gap-1">{entry.email ? "メールの件名" : "表示する見出し"}
                       <input className="rounded border p-2" maxLength={120} value={briefingText(copy.title, briefingName)}
                         onChange={event => setStepCopies(old => ({...old,[copyKey]:{...copy,title:event.target.value}}))} />
@@ -420,6 +444,7 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
                       <textarea className="rounded border p-2" rows={4} maxLength={4000} value={briefingText(copy.body, briefingName)}
                         onChange={event => setStepCopies(old => ({...old,[copyKey]:{...copy,body:event.target.value}}))} />
                     </label>
+                    </>}
                     {isApplicationStep(entry.id) && <fieldset className="grid gap-2 rounded border p-3">
                       <legend className="px-1 font-semibold">申込フォームの項目</legend>
                       {applicantFields.map(field => <label key={field.id} className="flex flex-wrap items-center justify-between gap-2">
@@ -434,12 +459,12 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
                         </select>
                       </label>)}
                     </fieldset>}
-                    {includesParticipationGuide(entry.id) && <ParticipationGuidePreview guide={participationGuide} schedule={participationSchedule} />}
+                    {!entry.email && includesParticipationGuide(entry.id) && <ParticipationGuidePreview guide={participationGuide} schedule={participationSchedule} />}
                     {entry.id === "説明会予約" && bookingSettings && <div className="grid gap-2">
                       <p className="text-sm text-neutral-600">この事業の説明会・体験で使う予約枠です。</p>
                       {bookingSettings}
                     </div>}
-                    {entry.email && <p className="text-xs text-neutral-600">差し込み項目：{"{%宛名}、{%サービス名}、{%手続きURL}"}</p>}
+                    {entry.email && !mailKind(entry.id) && <p className="text-xs text-neutral-600">差し込み項目：{"{%宛名}、{%サービス名}、{%手続きURL}"}</p>}
                     {(up || down) && <div className="flex flex-wrap gap-2">
                       {up && <button type="button" className="rounded border px-2 py-1" onClick={() => setSteps(up)}>↑ ひとつ上へ</button>}
                       {down && <button type="button" className="rounded border px-2 py-1" onClick={() => setSteps(down)}>↓ ひとつ下へ</button>}

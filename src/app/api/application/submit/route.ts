@@ -1,4 +1,5 @@
-import { classEventScheduleText, classEventKind, classEventLabels, type ClassEventSettings } from "@/lib/classEvents";
+import { memberEventMailContent } from "@/lib/classRecruitmentMailContent";
+import { type ClassEventSettings } from "@/lib/classEvents";
 import { classAdmissionMail } from "@/lib/classAdmissionMail";
 // src/app/api/application/submit/route.ts
 // 2026-09-17 JST
@@ -180,12 +181,12 @@ export async function POST(
     }
 
     if (snapshot?.class_event && typeof snapshot.class_event === "object" && user.email && typeof entry?.id === "string") {
-      const event = snapshot.class_event as ClassEventSettings;
-      await classAdmissionMail(user.email, classEventLabels[classEventKind(event)] + "申込受付 · " + String(snapshot.title ?? ""),
-        [...classEventScheduleText(event),
-          ...(snapshot.payment_method === "none" && entry.status === "confirmed" && event.participationGuide ? ["", "参加案内", event.participationGuide, ""] : []),
-          new URL("/class-event/" + applicationId.trim(), request.nextUrl.origin).href].join("\n"),
-        "class-event-registration-" + entry.id);
+      const mail = memberEventMailContent({
+        event: snapshot.class_event as ClassEventSettings, origin: request.nextUrl.origin,
+        applicationId: applicationId.trim(), title: String(snapshot.title ?? ""),
+        confirmedWithoutPayment: snapshot.payment_method === "none" && entry.status === "confirmed",
+      });
+      await classAdmissionMail(user.email, mail.subject, mail.text, "class-event-registration-" + entry.id);
     }
 
     return NextResponse.json({

@@ -1,3 +1,4 @@
+import { guestEventMailContent } from "@/lib/classRecruitmentMailContent";
 import { Resend } from "resend";
 
 const CANCELLATION_TOKEN_RE = /^[0-9a-f]{32}$/;
@@ -76,26 +77,7 @@ export async function sendGuestApplicationConfirmationEmail(
     `/c/${cancellationToken}`,
     getAppUrl(),
   ).toString();
-  const acceptedMessage =
-    input.entryStatus === "confirmed"
-      ? "お申し込みが確定しました。"
-      : "お申し込みを受け付けました。現在、主催者の確認待ちです。";
-  const subject = `【PARARI】${input.applicationTitle} 申込受付のお知らせ`;
-  const text = [
-    `${input.applicantName} 様`,
-    "",
-    `「${input.applicationTitle}」への${acceptedMessage}`,
-    "",
-    ...(input.schedule?.length ? ["開催日程", ...input.schedule, ""] : []),
-    ...(input.participationGuide ? ["参加案内", input.participationGuide, ""] : []),
-    "申込内容・現在の状況は、次の専用ページから確認できます。",
-    "申込の取り下げ・キャンセルが可能な場合も、このページから手続きできます。",
-    statusUrl,
-    "",
-    "このURLは申込者専用です。第三者へ共有しないでください。",
-    "",
-    "PARARI",
-  ].join("\n");
+  const { subject, text, acceptedMessage } = guestEventMailContent({ ...input, statusUrl });
   const safeName = escapeHtml(input.applicantName);
   const safeTitle = escapeHtml(input.applicationTitle);
   const safeAcceptedMessage = escapeHtml(acceptedMessage);

@@ -1,3 +1,4 @@
+import { briefingMailContent } from "@/lib/classRecruitmentMailContent";
 import { readClassIntakeCalendar } from "@/lib/classIntakeCalendarServer";
 import { classIntakeTarget } from "@/lib/classIntakeTargets";
 import { readSellerDisclosure, sellerDisclosureReady } from "@/lib/parari/sales/sellerDisclosure";
@@ -5,11 +6,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin as db } from "@/lib/billing/supabaseAdmin";
 import { readClassIntakeSource } from "@/lib/classIntakeSource";
 import { classIdPattern, classMeetingUrl } from "@/lib/classes";
-import { classDateTime, classNotice } from "@/lib/classAdmissionMail";
+import { classNotice } from "@/lib/classAdmissionMail";
 
 import { classRegistrationMail } from "@/lib/classRegistrationMail";
 
-import { parseBriefingDesign, parseIntakeProfile, renderBriefingMail } from "@/lib/classBriefingWorkflow";
+import { parseBriefingDesign, parseIntakeProfile } from "@/lib/classBriefingWorkflow";
 
 const reply = (body: object, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
 const fail = (message: string, status = 400) => reply({ ok: false, message }, status);
@@ -111,21 +112,17 @@ async function handle(request: NextRequest) {
       const booking = data[0];
       const recipients = profile.recipients;
       const slot = await db.from("school_recruitment_slots").select("meeting_url,location,duration_minutes,channel").eq("id", input.slot).maybeSingle();
-      const meeting = classMeetingUrl(slot.data?.meeting_url);
-      const text = `${booking.school_name}の${booking.kind}の日時は、${classDateTime(booking.starts_at)}（日本時間）です。` + [
-        slot.data?.channel === "phone" ? "予約日時に、教室からお電話します。" : "",
-        slot.data?.location ? "集合場所 " + slot.data.location : "",
-        slot.data?.duration_minutes ? "所要時間 " + slot.data.duration_minutes + "分" : "",
-        meeting ? "オンライン参加リンク " + meeting : "", options.confirmation_text,
-      ].filter(Boolean).map(line => "\n" + line).join("");
-      const mailValues = { school: school.data.name, when: classDateTime(booking.starts_at), where: slot.data?.location ?? "" };
-      const confirmationMail = renderBriefingMail(design, "briefing", { subject: booking.kind + "の予約確認", body: "" }, mailValues);
-      const reminderMail = renderBriefingMail(design, "reminder", { subject: booking.kind + "の前日のお知らせ", body: "" }, mailValues);
-      const withDetails = (body: string) => [body, text].filter(Boolean).join("\n\n");
-      const confirmation = await classRegistrationMail(schoolId, booking.case_id, request.nextUrl.origin, confirmationMail.subject, withDetails(confirmationMail.body), `class-booking-${booking.case_id}`);
+      const mailInput = {
+        school: booking.school_name, kind: booking.kind, startsAt: booking.starts_at, design,
+        location: slot.data?.location, duration: slot.data?.duration_minutes, channel: slot.data?.channel,
+        meetingUrl: classMeetingUrl(slot.data?.meeting_url), confirmationText: options.confirmation_text,
+      };
+      const confirmationMail = briefingMailContent(mailInput);
+      const reminderMail = briefingMailContent(mailInput, true);
+      const confirmation = await classRegistrationMail(schoolId, booking.case_id, request.nextUrl.origin, confirmationMail.subject, confirmationMail.text, `class-booking-${booking.case_id}`);
       const remind = Date.parse(booking.starts_at) - 86400000;
       const reminder = remind > Date.now() && remind < Date.now() + 29 * 86400000
-        ? await classNotice(recipients, reminderMail.subject, withDetails(reminderMail.body), `class-reminder-${booking.case_id}`, new Date(remind).toISOString()) : null;
+        ? await classNotice(recipients, reminderMail.subject, reminderMail.text, `class-reminder-${booking.case_id}`, new Date(remind).toISOString()) : null;
       return reply({ ok: true, confirmation, reminder });
     }
     const now = Date.now();

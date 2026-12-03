@@ -1,4 +1,5 @@
 import "server-only";
+import { enrollmentMailContent } from "./classRecruitmentMailContent";
 import { supabaseAdmin as db } from "@/lib/billing/supabaseAdmin";
 import { classRegistrationMail } from "@/lib/classRegistrationMail";
 import { classBusinessFrontPath } from "@/lib/classBusinessFront";
@@ -50,18 +51,15 @@ export async function sendClassEnrollmentNotice(school: string, caseId: string, 
     const guides = (guideProducts?.data ?? []).flatMap(product => {
       const guide = product.design.participationGuide;
       return product.design.walkInFee == null && typeof guide === "string" && guide
-        ? ["\n参加案内（" + product.name + "）", guide + "\n"] : [];
+        ? [{ name: product.name, body: guide }] : [];
     });
-    const body = [
-      "入会が確定しました。", "参加開始日 " + entry.starts_on,
-      lesson ? lesson.name : null,
-      lesson && scheduled?.data && !needsBooking ? "初回 " + entry.starts_on + " " + lesson.starts_at.slice(0, 5) + "（日本時間）" : null,
-      lesson ? "会場 " + (lesson.delivery === "online" ? "オンライン（受講者ページから参加）" : override?.location || lesson.location || "教室にご確認ください") : null,
-      needsBooking ? "受講者ページで参加する回を予約してください。" : lesson ? "所属クラスは回ごとの予約が不要です。初回の予定は受講者ページで確認できます。" : "参加するクラスと初回の予定は受講者ページでご確認ください。",
-      ...guides,
-      "受講者ページ " + new URL("/my/classes/" + school, origin).href,
-    ].filter(Boolean).join("\n");
-    return await classRegistrationMail(school, caseId, origin, schoolInfo.data.name + "の入会確定・初回のご案内", body, "class-enrolled-" + caseId + (resend ? "-" + crypto.randomUUID() : ""));
+    const mail = enrollmentMailContent({
+      school: schoolInfo.data.name, schoolId: school, origin, startsOn: entry.starts_on, needsBooking, guides,
+      initialTime: scheduled?.data ? lesson?.starts_at.slice(0, 5) : null,
+      lesson: lesson ? { name: lesson.name, location: lesson.delivery === "online"
+        ? "オンライン（受講者ページから参加）" : override?.location || lesson.location } : undefined,
+    });
+    return await classRegistrationMail(school, caseId, origin, mail.subject, mail.text, "class-enrolled-" + caseId + (resend ? "-" + crypto.randomUUID() : ""));
   } catch {
     console.error("[class enrollment notice] delivery failed");
     return false;

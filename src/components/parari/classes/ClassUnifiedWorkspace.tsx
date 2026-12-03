@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent, type FormEvent } from "react";
 import Link from "next/link";
 import { classRequest } from "@/lib/classRequests";
-import { classSchedule, compareClassWeeklySchedule, type ClassManagement, type SchoolClass } from "@/lib/classes";
+import { classMeetingUrl, classSchedule, compareClassWeeklySchedule, type ClassManagement, type SchoolClass } from "@/lib/classes";
 import { supabase } from "@/lib/supabaseClient";
 import ClassHomePageContent from "./ClassHomePageContent";
 import { starterClassHomeSsot } from "@/lib/classHomePage";
@@ -14,6 +14,8 @@ import ClassProductPanel from "@/components/parari/manage/ClassProductPanel";
 import ClassSlotSettingsPanel from "@/components/parari/manage/ClassSlotSettingsPanel";
 import ClassCalendarPanel from "@/components/parari/manage/ClassCalendarPanel";
 import ClassRecruitmentPanel, { type ClassRecruitmentData } from "@/components/parari/manage/ClassRecruitmentPanel";
+import type { RecruitmentMailPreviewData } from "./ClassRecruitmentMailPreview";
+import { parseBriefingDesign, type BriefingDesign } from "@/lib/classBriefingWorkflow";
 import ClassAdmissionBlueprint from "@/components/parari/manage/ClassAdmissionBlueprint";
 import ClassAdmissionsPanel from "@/components/parari/manage/ClassAdmissionsPanel";
 import ClassBusinessFrontPanel from "@/components/parari/manage/ClassBusinessFrontPanel";
@@ -71,6 +73,7 @@ export default function ClassUnifiedWorkspace(){
   const [legacyRecruit,setLegacyRecruit]=useState(false);
   const preview=process.env.NEXT_PUBLIC_VERCEL_ENV==="preview";
   const [serviceLabels,setServiceLabels]=useState<ServiceLabels>(defaultServiceLabels);
+  const [briefingMailDesign,setBriefingMailDesign]=useState<{schoolId:string;design:BriefingDesign|null}|null>(null);
   const [roleLabels,setRoleLabels]=useState<RoleLabels>(defaultRoleLabels);
   const [labelsLoaded,setLabelsLoaded]=useState(false);
   const [schoolName,setSchoolName]=useState("");
@@ -196,11 +199,11 @@ export default function ClassUnifiedWorkspace(){
     if(!business)return;
     const controller=new AbortController();
     setLabelsLoaded(false);
-    void classRequest<{settings:{labels:unknown}}>("/admissions?settings=1",undefined,controller.signal).then(data=>{
-      if(!controller.signal.aborted){let raw=data.settings.labels;if(preview)try{const local=sessionStorage.getItem("class-labels:"+business);if(local)raw={...(raw as Record<string,unknown>),...JSON.parse(local)};}catch{}setServiceLabels(readServiceLabels(raw));setRoleLabels(readRoleLabels(raw));setLabelsLoaded(true);}
+    void classRequest<{settings:{labels:unknown};briefingDesign?:unknown}>("/admissions?settings=1",undefined,controller.signal).then(data=>{
+      if(!controller.signal.aborted){setBriefingMailDesign({schoolId:business,design:parseBriefingDesign(data.briefingDesign)});let raw=data.settings.labels;if(preview)try{const local=sessionStorage.getItem("class-labels:"+business);if(local)raw={...(raw as Record<string,unknown>),...JSON.parse(local)};}catch{}setServiceLabels(readServiceLabels(raw));setRoleLabels(readRoleLabels(raw));setLabelsLoaded(true);}
     }).catch(()=>{if(!controller.signal.aborted)setLabelsLoaded(false);});
     return ()=>controller.abort();
-  },[business]);
+  },[business,refreshKey]);
   useEffect(()=>{
     if(!business)return;
     const controller=new AbortController();
@@ -433,6 +436,27 @@ export default function ClassUnifiedWorkspace(){
   ];
   const bookingSettings = <ClassRecruitmentPanel view="settings" classes={slots} focusBooking hidePublication
     onOpenSettings={()=>{}} onSaved={refresh}/>;
+  const mailPreview:RecruitmentMailPreviewData|undefined=school ? {
+    school:school.name,schoolId:business,origin:typeof window==="undefined"?"https://www.parari.app":window.location.origin,
+    booking:recruitment?.recruitment&&briefingMailDesign?.schoolId===business ? {
+      kind:recruitment.recruitment.kind, confirmationText:recruitment.recruitment.confirmation_text,
+      design:briefingMailDesign.design, slots:recruitment.available.map(slot=>{
+        const saved=recruitment.slots.find(item=>item.id===slot.id);
+        return {id:slot.id,startsAt:slot.starts_at,channel:saved ? slot.channel : undefined,location:saved?.location,
+          duration:saved?.duration_minutes,meetingUrl:classMeetingUrl(saved?.meeting_url)};
+      }),
+    } : undefined,
+    services:Object.fromEntries(flowTargets.filter(target=>target.kind!=="membership").map(target=>{
+      const event=(target.kind==="workshop"?designWorkshops:designEvents).find(item=>item.id===target.id);
+      const product=products.find(item=>item.id===target.id);
+      const candidates=slots.filter(slot=>slot.product_id===target.id);
+      return [recruitmentPageKey(target),{title:target.title,audience:target.audience,guide:target.participationGuide,
+        event:event?.class_event,eventId:event?.id,free:event?.payment_method==="none",
+        needsBooking:product?.design.booking==="flexible",
+        lessons:candidates.map(lesson=>({name:lesson.name,startsAt:lesson.starts_at.slice(0,5),
+          location:lesson.delivery==="online"?"オンライン（受講者ページから参加）":lesson.location}))}];
+    })),
+  } : undefined;
   const recruitmentPageTitle = flowTargets.find(target => recruitmentPageKey(target) === recruitPageKey)?.title;
   function recruitmentPageKey(target: FlowTarget) {
     return (target.kind === "course" ? "product" : "event") + ":" + target.id;
@@ -902,7 +926,7 @@ export default function ClassUnifiedWorkspace(){
       </section>}
 
       {school&&tab==="services"&&<section className={panel+" grid gap-3"}>
-        {!legacyRecruit?<><ClassRecruitmentFlowWorkspace key={business} schoolId={business} targets={flowTargets} membership={model.membership} preview={preview} initialDraftsJson={typeof details?.draft.wizard.classRecruitmentFlows==="string"?details.draft.wizard.classRecruitmentFlows:""} onSaveDrafts={saveRecruitmentFlows} bookingSettings={bookingSettings} onOpenLegacy={openLegacyFlow} onOpenServicePage={target=>{
+        {!legacyRecruit?<><ClassRecruitmentFlowWorkspace key={business} schoolId={business} targets={flowTargets} membership={model.membership} preview={preview} initialDraftsJson={typeof details?.draft.wizard.classRecruitmentFlows==="string"?details.draft.wizard.classRecruitmentFlows:""} onSaveDrafts={saveRecruitmentFlows} bookingSettings={bookingSettings} mailPreview={mailPreview} onOpenLegacy={openLegacyFlow} onOpenServicePage={target=>{
           go("homepage");
           selectRecruitmentPage(recruitmentPageKey(target));
         }} onOpenDesign={openFlowDesign} getPublication={target=>{
@@ -965,6 +989,7 @@ export default function ClassUnifiedWorkspace(){
         <ClassBusinessFrontPanel key={business+":front"} schoolId={business} name={school.name} simple selectedServiceKey={recruitPageKey} onSelectService={selectRecruitmentPage}
           bookingSlots={recruitment?.available}
           bookingSettings={bookingSettings}
+          mailPreview={mailPreview}
           participationSchedules={Object.fromEntries(flowTargets.map(target =>
             [recruitmentPageKey(target), target.participationSchedule ?? []]))}
           participationGuides={Object.fromEntries(flowTargets.flatMap(target => target.participationGuide

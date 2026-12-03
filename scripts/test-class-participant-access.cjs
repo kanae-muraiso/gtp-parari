@@ -42,6 +42,10 @@ const db={auth:{getUser:async token=>({data:{user:users[token]??null},error:null
 const recurrence=load('src/lib/classRecurrence.ts');
 const classes=load('src/lib/classes.ts',{'./classRecurrence':recurrence});
 const calendar=load('src/lib/classCalendar.ts',{'./classes':classes,'./classRecurrence':recurrence,'@/lib/classes':classes});
+const mailContent=load('src/lib/classRecruitmentMailContent.ts',{
+  './classBriefingWorkflow':load('src/lib/classBriefingWorkflow.ts'),
+  './classEvents':load('src/lib/classEvents.ts'),
+});
 const common={'@/lib/billing/supabaseAdmin':{supabaseAdmin:db},'@/lib/classes':classes,'@/lib/classCalendar':calendar,'@/lib/classRecurrence':recurrence,'@/lib/classProduct':load('src/lib/classProduct.ts'),'@/lib/classCalendarAccess':{classParticipantMembers:async(user,s)=>s===school?(members[user]??[]):[]},'@/lib/classBusinessScope':{classBusinessId:async()=>null,canManageClassStudio:async()=>false},'@/lib/classFeatureAccess':{classFeatureAccess:async()=>({canManage:false,canCreateEvents:false,plan:'a'})}};
 const portal=load('src/app/api/classes/route.ts',common);
 const registration=load('src/app/api/classes/registration/route.ts',{...common,'@/lib/classEnrollmentNotice':{classApplicationReturn:async()=>'/class-intake/test',sendClassEnrollmentNotice:async()=>true}});
@@ -53,6 +57,7 @@ async function main(){
   const messages=[];
   const enrollmentNotice=load('src/lib/classEnrollmentNotice.ts',{
     ...common,'server-only':{},
+    './classRecruitmentMailContent':mailContent,
     '@/lib/classBusinessFront':{classBusinessFrontPath:school=>'/class-business/'+school},
     '@/lib/classIntakeSource':{readClassIntakeSource:async key=>key===id(9)?{recruitment:{school_id:school}}:null},
     '@/lib/classRegistrationMail':{classRegistrationMail:async (...args)=>{messages.push(args);return true;}},
@@ -104,7 +109,7 @@ async function main(){
   assert.equal((await attendance.GET(req(absentUrl,'stranger'))).status,404);
   // Separate private account links go only to the corresponding verified recipients.
   const sent=[];
-  const mail=load('src/lib/classRegistrationMail.ts',{'server-only':{},'@/lib/billing/supabaseAdmin':{supabaseAdmin:db},'@/lib/classAdmissionMail':{classNotice:async(to,subject,body,key)=>{sent.push({to,body,key});return true;}}});
+  const mail=load('src/lib/classRegistrationMail.ts',{'server-only':{},'./classRecruitmentMailContent':mailContent,'@/lib/billing/supabaseAdmin':{supabaseAdmin:db},'@/lib/classAdmissionMail':{classNotice:async(to,subject,body,key)=>{sent.push({to,body,key});return true;}}});
   await mail.classRegistrationMail(school,id(8),'https://www.parari.app','案内','本文','key');
   assert.equal(sent.length,2);assert.deepEqual(sent[0].to,[users.parent.email]);assert.deepEqual(sent[1].to,[users.child.email]);
   assert.ok(sent[0].body.includes('#'+primary));assert.ok(!sent[0].body.includes('#'+child));assert.ok(sent[1].body.includes('#'+child));assert.ok(!sent[1].body.includes('#'+primary));
