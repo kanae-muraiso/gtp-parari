@@ -14,6 +14,7 @@ type CancellationInfo = {
   entry_status: string;
   payment_status: string;
   payment_method: string;
+  class_event_schedule: string[];
   class_event_payment_url: string | null;
   pass_code: string | null;
   can_cancel: boolean;
@@ -129,6 +130,7 @@ export default function GuestApplicationCancellationPage() {
             result.payment_status ?? "not_required",
           payment_method:
             result.payment_method ?? "none",
+          class_event_schedule: result.class_event_schedule ?? [],
           class_event_payment_url: result.class_event_payment_url ?? null,
           pass_code:
             typeof result.pass_code === "string"
@@ -343,6 +345,12 @@ export default function GuestApplicationCancellationPage() {
                 </p>
               ) : null}
             </div>
+
+            {info.entry_status === "confirmed" && info.class_event_schedule.length > 0 && <section className="mt-6 grid gap-2">
+              <h2 className="text-base font-bold">当日のご案内</h2>
+              <ul className="grid gap-1 text-sm text-neutral-700">{info.class_event_schedule.map(line => <li key={line}>{line}</li>)}</ul>
+              <p className="text-sm text-neutral-700">参加費無料</p>
+            </section>}
 
             {info.class_event_payment_url && !completed && <a className="mt-6 block w-fit rounded-full bg-neutral-950 px-5 py-3 text-sm font-bold text-white"
               href={info.class_event_payment_url} rel="noreferrer">参加費を支払う</a>}
