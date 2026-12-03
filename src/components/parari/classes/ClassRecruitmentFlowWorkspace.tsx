@@ -420,6 +420,8 @@ export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membersh
           <span className="text-xs font-medium">{appearance.label}</span>
           <span className="font-semibold">{stepLabel(s,target,draft)}</span>
           <span className="text-sm">{action}</span>
+           {s==="payment"&&<span className="text-sm font-medium">支払方法：{draft.config?.payment?.method==="transfer"?"銀行振込":draft.config?.payment?.method==="parari"?"クレジットカード決済":"未設定"}</span>}
+           {s==="onsite"&&<span className="text-sm font-medium">支払方法：現地払い</span>
            {simulationResult&&<span className="text-sm font-semibold text-emerald-800">動作確認済み · {simulationResult.applicantName||simulationResult.className||simulationResult.summary}</span>}
          </span>
          <span className="shrink-0 text-sm">{expanded?(stepMode==="simulate"?"動作確認中":"編集中"):"動作確認"}</span>
