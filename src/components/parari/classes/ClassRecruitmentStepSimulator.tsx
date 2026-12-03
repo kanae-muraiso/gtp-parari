@@ -114,7 +114,7 @@ export default function ClassRecruitmentStepSimulator({ step, target, draft, res
     </div> : <div className="grid gap-3 rounded-lg border bg-white p-4">
       <p className="font-semibold">{config.title || target.title} · {stepLabelText(step)}</p>
       {(config.body || draft.notes[step]) && <p className="whitespace-pre-wrap">{config.body || draft.notes[step]}</p>}
-      {(step === "payment" || step === "onsite") && <p>料金：{target.priceText || "未設定"} · {config.method || "支払い方法未設定"}</p>}
+      {(step === "payment" || step === "onsite") && <p>料金：{target.priceText || "未設定"} · {config.method === "transfer" ? "銀行振込" : config.method === "parari" ? "クレジットカード（PARARI内決済・接続予定）" : config.method === "cash" ? "現金で現地払い" : config.method === "card" ? "カードで現地払い" : config.method || "支払い方法未設定"}</p>}
       {defaultMail && <div className="rounded-lg border border-violet-200 bg-violet-50 p-3"><p className="font-semibold">{render(subject)}</p><p className="whitespace-pre-wrap">{render(body)}</p></div>}
       <button type="button" className={button} onClick={() => complete(stepLabelText(step) + "の内容を確認しました。")}>この工程を確認する（シミュレーション）</button>
     </div>}
