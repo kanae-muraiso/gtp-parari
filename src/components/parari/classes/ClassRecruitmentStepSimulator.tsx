@@ -35,6 +35,9 @@ export default function ClassRecruitmentStepSimulator({ step, target, draft, res
   const [className, setClassName] = useState("");
   const [agreed, setAgreed] = useState(false);
   const config = draft.config?.[step] ?? {};
+  let resourceHref: string | null = null;
+  try { const url = new URL(config.resourceUrl ?? ""); if (url.protocol === "https:" && !url.username && !url.password) resourceHref = url.href; } catch {}
+  const resourceLink = resourceHref && <a className="w-fit text-sky-800 underline" href={resourceHref} target="_blank" rel="noreferrer">{config.resourceTitle || "案内・資料を開く"}</a>;
   const mailConfig = step === "application" ? draft.config?.confirmation ?? {} : config;
   const audience = target.audience ?? config.audience ?? "adult";
   const rules = formRules(config, audience);
@@ -62,6 +65,7 @@ export default function ClassRecruitmentStepSimulator({ step, target, draft, res
     <div>
       <h4 className="text-lg font-bold">{label}の動作確認</h4>
       <p className="text-sm text-neutral-700">入力内容を使って画面表示を確認します。受付記録の保存、メール送信、決済は行いません。</p>
+      {resourceLink}
     </div>
     {result ? <div className="grid gap-3 rounded-lg border border-emerald-300 bg-white p-4" aria-live="polite">
       <div><p className="font-semibold text-emerald-800">シミュレーション結果</p><h5 className="text-xl font-bold">{result.summary}</h5></div>
