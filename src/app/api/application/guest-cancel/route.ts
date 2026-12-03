@@ -15,6 +15,8 @@ import {
   isApplicationPassEnabledFromDefinition,
 } from "@/features/application/domain/pass";
 
+import { classEventScheduleText, type ClassEventSettings } from "@/lib/classEvents";
+
 const TOKEN_RE = /^[0-9a-f]{32}$/;
 const PASS_CODE_RE = /^[0-9a-f]{16}$/;
 
@@ -70,6 +72,8 @@ export async function GET(request: NextRequest) {
         typeof snapshot?.payment_method === "string"
           ? snapshot.payment_method
           : "none",
+      class_event_schedule: snapshot?.class_event && typeof snapshot.class_event === "object" && snapshot.payment_method === "none"
+        ? classEventScheduleText(snapshot.class_event as ClassEventSettings) : [],
       class_event_payment_url:
         snapshot?.class_event && snapshot.payment_method === "payment_link" &&
         result.entry.payment_status === "unpaid" && ["submitted", "confirmed"].includes(result.entry.status) &&
