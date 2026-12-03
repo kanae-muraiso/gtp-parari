@@ -162,7 +162,8 @@ export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membersh
   if(!membership&&d.audience==="members_only"){setMessage("設計で参加資格を見直してください。");return;}
   const selected=new Set(checked.filter(s=>!["payment","onsite"].includes(s)));
   let paymentStep:FlowStep|null=null;
-  if(t.paid===true){paymentStep=paymentChoice==="local_or_free"?"onsite":"payment";selected.add(paymentStep);}
+  if(t.paid===true&&paymentChoice==="local_or_free"){paymentStep="onsite";selected.add(paymentStep);}
+  else if(t.paid!==false&&paymentChoice!=="local_or_free"){paymentStep="payment";selected.add(paymentStep);}
   const order=availableFlowSteps(t,false).filter(s=>selected.has(s));
   const issue=flowOrderIssue(t,order,false,true);
   if(issue){setMessage(issue);return;}
