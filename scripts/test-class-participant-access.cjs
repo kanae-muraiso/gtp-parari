@@ -113,6 +113,43 @@ async function main(){
   await mail.classRegistrationMail(school,id(8),'https://www.parari.app','案内','本文','key');
   assert.equal(sent.length,2);assert.deepEqual(sent[0].to,[users.parent.email]);assert.deepEqual(sent[1].to,[users.child.email]);
   assert.ok(sent[0].body.includes('#'+primary));assert.ok(!sent[0].body.includes('#'+child));assert.ok(sent[1].body.includes('#'+child));assert.ok(!sent[1].body.includes('#'+primary));
+  // Exercise the actual sender through its delivery boundary with a synthetic inbox.
+  const outbox=[];
+  const savedResendKey=process.env.RESEND_API_KEY;
+  process.env.RESEND_API_KEY="isolated-test-key";
+  try {
+    const delivery=load('src/lib/classAdmissionMail.ts',{'server-only':{},resend:{
+      Resend:class { emails={send:async message=>{outbox.push(message);return {error:null};}}; },
+    }});
+    const registrationMail=load('src/lib/classRegistrationMail.ts',{
+      'server-only':{}, './classRecruitmentMailContent':mailContent,
+      '@/lib/billing/supabaseAdmin':{supabaseAdmin:db}, '@/lib/classAdmissionMail':delivery,
+    });
+    const origin='https://preview.parari.app';
+    const booking=mailContent.briefingMailContent({
+      school:'教室',kind:'説明会',startsAt:day+'T18:00:00+09:00',location:'本校',duration:30,
+    });
+    assert.equal(await registrationMail.classRegistrationMail(school,id(8),origin,booking.subject,booking.text,'booking'),true);
+    assert.equal(outbox[0].subject,booking.subject);
+    assert.equal(outbox[0].text,mailContent.registrationMailText(booking.text,origin,'minor',primary));
+    const finalMail=mailContent.enrollmentMailContent({
+      school:'教室',schoolId:school,origin,startsOn:day,initialTime:'18:00',
+      lesson:{name:'子1クラス',location:'本校'},needsBooking:false,
+      guides:[{name:'中学英語',body:'筆記用具を持参してください。'}],
+    });
+    assert.equal(await registrationMail.classRegistrationMail(school,id(8),origin,finalMail.subject,finalMail.text,'enrollment'),true);
+    assert.equal(outbox[2].subject,finalMail.subject);
+    assert.match(outbox[2].text,/筆記用具を持参してください。/);
+    for (const [index, recipient] of [[0,'parent'],[1,'child'],[2,'parent'],[3,'child']]) {
+      const match=outbox[index].text.match(/https:\/\/preview\.parari\.app\/class-registration#([^\s]+)/);
+      assert.ok(match,'配送する本文に個別リンクが含まれる');
+      assert.equal((await registration.GET(req('/api/classes/registration',recipient,null,match[1]))).status,200);
+      assert.equal((await registration.GET(req('/api/classes/registration','stranger',null,match[1]))).status,404);
+    }
+  } finally {
+    if(savedResendKey===undefined) delete process.env.RESEND_API_KEY;
+    else process.env.RESEND_API_KEY=savedResendKey;
+  }
   console.log('PASS: ordinary learner/guardian access, verified identity links, child isolation, calendar scope, first-day limits, reservation authorization and private mail links.');
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});
