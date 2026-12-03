@@ -76,21 +76,21 @@ export default function ClassRecruitmentStepEditor({step,target,draft,onChange,o
  if(step==="briefing"||step==="test")return <>
   {select("method","実施方法",[["onsite","対面"],["online","オンライン"],["hybrid","対面・オンライン"]],"onsite")}
   {text("location","実施場所・接続案内")}{number("duration","所要時間（分）",1,480)}
-  {area(step==="test"?"テストの内容・実施方法":"説明会・体験の内容")}
+  {area(step==="test"?"テストの内容・実施方法":"説明会・体験の内容")}{resource}
  </>;
  if(step==="result")return <>
   {select("mode","合否の判定方法",[["manual","運営者が合否を記録"],["score","点数を基準に判定"]],"manual")}
   {c.mode==="score"&&<div className="grid grid-cols-2 gap-2">{number("maxScore","満点",1,1000000)}{number("passScore","合格点",0,c.maxScore??1000000)}</div>}
-  {notify}{email}
+  {notify}{email}{resource}
  </>;
- if(step==="approval")return <><p className="text-base">運営者が申込内容を確認し、承認・保留・不承認を記録します。</p>{select("mode","確認方法",[["review","申込内容を確認"],["interview","面談して確認"]],"review")}{notify}{email}</>;
+ if(step==="approval")return <><p className="text-base">運営者が申込内容を確認し、承認・保留・不承認を記録します。</p>{select("mode","確認方法",[["review","申込内容を確認"],["interview","面談して確認"]],"review")}{notify}{email}{resource}</>;
  if(step==="terms")return <><label className="grid gap-1 text-base">申込者に読んでもらう規約本文<textarea className={field} rows={5} maxLength={8000} value={draft.terms} onChange={e=>onChange({terms:e.target.value})}/></label><p className="text-base">この規約は申込中のWeb画面に表示し、申込者が同意してから次へ進む設計です。</p>{resource}</>;
  if(step==="class")return <>{select("mode","開催枠の選択方法",[["choose","申込者が選択"],["assigned","運営者が指定"]],"choose")}<div className="grid gap-1"><strong>設計済みの開催枠</strong>{target.classNames?.map((name,i)=><p key={i}>{name}</p>)}{!target.classNames?.length&&<p>開催枠を設計で追加してください。</p>}</div>{area("選択時の案内（任意）")}{resource}</>;
  if(step==="payment"||step==="onsite")return <>
   <p className="text-base font-medium">設計済みの料金：{target.priceText??"未設定"}</p>
   {step==="payment"?select("method","決済方法",[["parari","クレジットカード決済（PARARI内・接続予定）"],["external","外部決済URL"],["transfer","銀行振込"]],"parari"):select("method","当日の支払方法",[["cash","現金"],["card","カード等の現地決済"]],"cash")}
   {step==="payment"&&c.method==="external"&&text("url","決済ページURL","https://")}
-  {area("支払い案内（任意）")}
+  {area("支払い案内・振込先の説明（任意）")}{resource}
  </>;
  if(step==="confirmation")return <><p className="text-base">選択した必要手続きがすべて完了した時点で確定する設計です。</p>{notify}{email}{resource}</>;
  return <p>参加資格は設計画面から引き継ぎます。</p>;
