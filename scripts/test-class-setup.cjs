@@ -231,10 +231,16 @@ async function main() {
     booking:"fixed",extraFee:null,makeup:"none",makeupExpiry:"next_month"};
   assert.equal(productDomain.parseClassProduct(productDesign,new Set(),true).audience,"minor");
   assert.equal(productDomain.parseClassProduct({...productDesign,audience:"invalid"},new Set(),true),null);
+  const parseProduct = participationGuide => productDomain.parseClassProduct({ ...productDesign, participationGuide }, new Set(), true);
+  assert.equal(parseProduct("  筆記用具を持参してください。\n開始10分前に集合。  ").participationGuide,
+    "筆記用具を持参してください。\n開始10分前に集合。");
+  assert.equal(parseProduct("  ").participationGuide, undefined);
+  assert.equal(parseProduct("あ".repeat(productDomain.maxClassParticipationGuideLength + 1)), null);
   const ProductEditor=load("src/components/parari/manage/ClassProductPanel.tsx",{
+    "@/lib/classes":{compareClassWeeklySchedule:()=>0},
     "@/lib/classServiceLabels":load("src/lib/classServiceLabels.ts"),
     "@/lib/classRequests":{classRequest:async(url,body)=>{if(body){lastBody=body;return {design:body.design};}
-      return {design:null,products:[{id:"english",name:"英語",design:productDesign}]};}},
+      return {design:null,products:[{id:"english",name:"英語",design:parseProduct("筆記用具を持参してください。")}]};}},
     "@/lib/classProduct":productDomain,"@/lib/classBusinessFront":{classParticipationFormat:()=>"fixed"},
   }).default;
   await act(async()=>root.render(React.createElement(ProductEditor,{classes:[],initialProduct:"english",allowProductSelection:false})));
@@ -244,6 +250,7 @@ async function main() {
   await act(async()=>{productAudience.value="adult";productAudience.dispatchEvent(new window.Event("change",{bubbles:true}));});
   await act(async()=>document.querySelector("form").dispatchEvent(new window.Event("submit",{bubbles:true,cancelable:true})));
   assert.equal(lastBody.design.audience,"adult");
+  assert.equal(lastBody.design.participationGuide,"筆記用具を持参してください。");
   const Blueprint=load("src/components/parari/manage/ClassAdmissionBlueprint.tsx",{
     "@/lib/classRequests":{classRequest:async()=>({briefingDesign:null})},
     "@/components/parari/classes/ClassBookingCalendar":{__esModule:true,default:stub,bookingDate:String,bookingTime:String},

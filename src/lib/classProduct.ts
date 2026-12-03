@@ -10,7 +10,10 @@ export const defaultClassSlotSettings: ClassSlotDefaults = { duration: 60, deliv
 
 export type ClassAudience = "adult" | "minor";
 
+export const maxClassParticipationGuideLength = 4000;
+
 export type ClassProduct = {
+  participationGuide?: string;
   audience?: ClassAudience;
   classIds: string[];
   walkInFee?: number | null;
@@ -33,6 +36,7 @@ export function parseClassProduct(value: unknown, allowed: Set<string>, allowEmp
   const integer = (n: number, min: number, max: number) => Number.isInteger(n) && n >= min && n <= max;
   if ((p.audience !== undefined && p.audience !== "adult" && p.audience !== "minor") || !Array.isArray(p.classIds) || (!allowEmpty && !p.classIds.length) || p.classIds.some(id => !allowed.has(id)) ||
       typeof p.description !== "string" || p.description.length > 1000 ||
+      (p.participationGuide !== undefined && (typeof p.participationGuide !== "string" || p.participationGuide.length > maxClassParticipationGuideLength)) ||
       (p.walkInFee != null && !integer(p.walkInFee, 0, 1000000)) ||
       !integer(p.capacity, 1, 1000) || !integer(p.monthlyFee, 0, 1000000) || !integer(p.monthlyVisits, 1, 100) ||
       !["fixed", "multiple", "flexible"].includes(p.booking) ||
@@ -45,6 +49,7 @@ export function parseClassProduct(value: unknown, allowed: Set<string>, allowEmp
     typeof slotDefaults.location !== "string" || slotDefaults.location.length > 200 ||
     (slotDefaults.delivery === "hybrid" && !slotDefaults.location.trim()))) return null;
   return { ...(p.audience ? { audience: p.audience } : {}), classIds: [...new Set(p.classIds)], description: p.description.trim(), capacity: p.capacity,
+    ...(p.participationGuide?.trim() ? { participationGuide: p.participationGuide.trim() } : {}),
     monthlyFee: p.monthlyFee, monthlyVisits: p.monthlyVisits, booking: p.booking, extraFee: p.extraFee,
     makeup: p.makeup, makeupExpiry: p.makeupExpiry, walkInFee: p.walkInFee ?? null,
     ...(slotDefaults ? { slotDefaults: { duration: slotDefaults.duration, delivery: slotDefaults.delivery,

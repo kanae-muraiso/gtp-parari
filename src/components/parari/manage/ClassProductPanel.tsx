@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { classRequest } from "@/lib/classRequests";
-import { defaultClassSlotSettings, describeClassProduct, type ClassSlotDefaults, type ClassProduct, type NamedClassProduct } from "@/lib/classProduct";
+import { defaultClassSlotSettings, describeClassProduct, maxClassParticipationGuideLength, type ClassSlotDefaults, type ClassProduct, type NamedClassProduct } from "@/lib/classProduct";
 import { classParticipationFormat } from "@/lib/classBusinessFront";
 import { compareClassWeeklySchedule, type SchoolClass } from "@/lib/classes";
 import {defaultServiceLabels,type ServiceLabels} from "@/lib/classServiceLabels";
@@ -56,7 +56,7 @@ export default function ClassProductPanel({ classes, initialProduct, initialClas
   }
   const available = classes.filter(item => !item.product_id || item.product_id === productId).sort(compareClassWeeklySchedule);
   const selected = available.filter(item => product.classIds.includes(item.id));
-  return <form className={panel} onSubmit={async event => {
+  return <form className={panel} onChange={onDraftChange} onSubmit={async event => {
     event.preventDefault();
     setBusy(true);
     setError("");
@@ -89,6 +89,11 @@ export default function ClassProductPanel({ classes, initialProduct, initialClas
       </select></label>
       <p className="text-sm text-neutral-600">申込書はこの設定を引き継ぎます。未成年向けは保護者の氏名・メール・電話・住所が必須になり、連絡は本人と保護者の両方に届きます。</p>
       <label>内容<textarea className={field} rows={3} maxLength={1000} value={product.description} onChange={event => patch("description", event.target.value)} /></label>
+      {product.walkInFee == null && <label className="grid gap-1">参加案内（任意）
+        <textarea className={field} rows={4} maxLength={maxClassParticipationGuideLength}
+          value={product.participationGuide ?? ""} onChange={event => patch("participationGuide", event.target.value)} />
+        <span className="text-sm text-neutral-600">持ち物や初日の流れなどを、入会後の受講者ページと入会確定メールで案内できます。</span>
+      </label>}
       </fieldset>
       <fieldset className="grid gap-3 border-b border-neutral-200 pb-4"><legend className="mb-2 font-bold text-lg">開催・通い方</legend>
       <fieldset className="grid gap-2"><legend className="mb-1 text-sm font-medium">同じ内容を教える{labels.class}</legend>

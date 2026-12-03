@@ -16,10 +16,12 @@ import { useParticipations } from "@/components/parari/navigation/ParticipationP
 import { classRequest, ClassRequestError } from "@/lib/classRequests";
 import { classMeetingUrl, classSchedule, type ClassSchool, type ClassVisits } from "@/lib/classes";
 
+type ParticipationGuide = { id: string; name: string; body: string };
+
 export default function MyClassSchoolPage() {
   const { id } = useParams<{ id: string }>();
   const { userId } = useParticipations();
-  const [result, setResult] = useState<{ id: string; userId: string | null; requestedMember: string; school?: ClassSchool; members?: ClassParticipantMember[]; memberId?: string | null; startsOn?: string | null; calendarOnly?: boolean; visits?: ClassVisits | null; status?: number; error?: string } | null>(null);
+  const [result, setResult] = useState<{ id: string; userId: string | null; requestedMember: string; school?: ClassSchool; members?: ClassParticipantMember[]; memberId?: string | null; startsOn?: string | null; calendarOnly?: boolean; visits?: ClassVisits | null; participationGuides?: ParticipationGuide[]; status?: number; error?: string } | null>(null);
 
   const [memberId, setMemberId] = useState("");
   useEffect(() => { setMemberId(""); }, [id, userId]);
@@ -28,9 +30,9 @@ export default function MyClassSchoolPage() {
   const [notice, setNotice] = useState("");
   useEffect(() => {
     const controller = new AbortController();
-    void classRequest<{ school: ClassSchool; userId: string; visits: ClassVisits | null; calendarOnly?: boolean; members: ClassParticipantMember[]; memberId: string | null; startsOn: string | null }>(`?school=${encodeURIComponent(id)}${memberId ? "&member=" + memberId : ""}`, undefined, controller.signal)
-      .then(({ school, userId: owner, visits, calendarOnly, members, memberId: selectedMemberId, startsOn }) => {
-        if (!controller.signal.aborted) setResult({ id, requestedMember: memberId, userId: owner, school, visits, calendarOnly, members, memberId: selectedMemberId, startsOn });
+    void classRequest<{ school: ClassSchool; userId: string; visits: ClassVisits | null; participationGuides: ParticipationGuide[]; calendarOnly?: boolean; members: ClassParticipantMember[]; memberId: string | null; startsOn: string | null }>(`?school=${encodeURIComponent(id)}${memberId ? "&member=" + memberId : ""}`, undefined, controller.signal)
+      .then(({ school, userId: owner, visits, participationGuides, calendarOnly, members, memberId: selectedMemberId, startsOn }) => {
+        if (!controller.signal.aborted) setResult({ id, requestedMember: memberId, userId: owner, school, visits, participationGuides, calendarOnly, members, memberId: selectedMemberId, startsOn });
       }).catch((cause: unknown) => {
         if (controller.signal.aborted) return;
         setResult({ id, requestedMember: memberId, userId, status: cause instanceof ClassRequestError ? cause.status : 500,
@@ -101,6 +103,13 @@ export default function MyClassSchoolPage() {
           <a className="underline" href="#class-calendar">カレンダー</a>
           <a className="underline" href="#class-absence">欠席連絡</a>
         </nav>
+      </section>}
+      {!!current?.participationGuides?.length && <section className="grid gap-3 rounded-xl border p-4" aria-labelledby="participation-guides">
+        <h2 className="font-bold" id="participation-guides">参加案内</h2>
+        {current.participationGuides.map(guide => <div key={guide.id} className="grid gap-1">
+          <h3 className="font-semibold">{guide.name}</h3>
+          <p className="whitespace-pre-wrap break-words">{guide.body}</p>
+        </div>)}
       </section>}
       {current?.school && userId && <div id="class-calendar"><LearnerClassCalendar key={id + userId + current.memberId} schoolId={id} memberId={current.memberId} refresh={refresh} /></div>}
       <section className="grid gap-4 rounded-2xl border border-neutral-200 bg-white p-5">

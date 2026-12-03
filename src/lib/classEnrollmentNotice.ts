@@ -39,12 +39,26 @@ export async function sendClassEnrollmentNotice(school: string, caseId: string, 
     const scheduled = lesson ? await db.rpc("school_class_runs_on", { p_class: lesson.id, p_first: lesson.starts_on, p_cadence: lesson.cadence, p_day: entry.starts_on }) : null;
     if (scheduled?.error) throw scheduled.error;
     const override = lesson?.schedule_rules?.overrides?.findLast((item: { rule: Parameters<typeof matchesClassDateRule>[0]; location?: string }) => matchesClassDateRule(item.rule, entry.starts_on));
+    const classIds = [...new Set([entry.requested_class_id, ...assignment.data.map(row => row.class_id)]
+      .filter((id): id is string => Boolean(id)))];
+    const guideClasses = classIds.length ? await db.from("school_classes").select("product_id")
+      .eq("school_id", school).in("id", classIds) : null;
+    const productIds = [...new Set((guideClasses?.data ?? []).flatMap(row => row.product_id ? [row.product_id] : []))];
+    const guideProducts = productIds.length ? await db.from("school_class_products").select("name,design")
+      .eq("school_id", school).in("id", productIds).order("name") : null;
+    if (guideClasses?.error || guideProducts?.error) throw guideClasses?.error ?? guideProducts?.error;
+    const guides = (guideProducts?.data ?? []).flatMap(product => {
+      const guide = product.design.participationGuide;
+      return product.design.walkInFee == null && typeof guide === "string" && guide
+        ? ["\n参加案内（" + product.name + "）", guide + "\n"] : [];
+    });
     const body = [
       "入会が確定しました。", "参加開始日 " + entry.starts_on,
       lesson ? lesson.name : null,
       lesson && scheduled?.data && !needsBooking ? "初回 " + entry.starts_on + " " + lesson.starts_at.slice(0, 5) + "（日本時間）" : null,
       lesson ? "会場 " + (lesson.delivery === "online" ? "オンライン（受講者ページから参加）" : override?.location || lesson.location || "教室にご確認ください") : null,
       needsBooking ? "受講者ページで参加する回を予約してください。" : lesson ? "所属クラスは回ごとの予約が不要です。初回の予定は受講者ページで確認できます。" : "参加するクラスと初回の予定は受講者ページでご確認ください。",
+      ...guides,
       "受講者ページ " + new URL("/my/classes/" + school, origin).href,
     ].filter(Boolean).join("\n");
     return await classRegistrationMail(school, caseId, origin, schoolInfo.data.name + "の入会確定・初回のご案内", body, "class-enrolled-" + caseId + (resend ? "-" + crypto.randomUUID() : ""));

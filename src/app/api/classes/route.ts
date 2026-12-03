@@ -123,6 +123,11 @@ export async function GET(request: NextRequest) {
     if (member.error || products.error) throw member.error ?? products.error;
     const groups = new Map((products.data as NamedClassProduct[]).map(product => [product.id, product]));
     visible.classes = visible.classes.map(item => ({ ...item, productName: groups.get(item.product_id ?? "")?.name }));
+    const participationGuides = member.data ? [...new Set(visible.classes.map(item => item.product_id))].flatMap(productId => {
+      const product = groups.get(productId ?? "");
+      const body = product?.design.participationGuide;
+      return product && typeof body === "string" && body && product.design.walkInFee == null ? [{ id: product.id, name: product.name, body }] : [];
+    }) : [];
     let visits = null;
     if (member.data) {
       const today = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
@@ -163,7 +168,7 @@ export async function GET(request: NextRequest) {
       visits = { flexible, classIds: Object.keys(allowances), monthlyVisits: Object.values(allowances)[0] ?? 0,
         allowances, calendarDays, contractFee: member.data.contract_fee_yen, booked: booked.data, makeups, makeupClasses };
     }
-    return reply({ ok: true, userId: user.id, school: visible, visits, members, memberId: selected?.id ?? null, startsOn: selected?.startsOn ?? null });
+    return reply({ ok: true, userId: user.id, school: visible, visits, participationGuides, members, memberId: selected?.id ?? null, startsOn: selected?.startsOn ?? null });
   } catch (error) {
     console.error("[classes] load failed", error);
     return fail("教室を取得できませんでした。", 500);
