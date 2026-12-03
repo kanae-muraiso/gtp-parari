@@ -48,12 +48,12 @@ const flowActions: Record<FlowStep, { actor: keyof typeof flowActors; action: st
 };
 
 type FlowChannel="web"|"email"|"operator"|"session"|"system";
-const channelView:Record<FlowChannel,{label:string;color:string}>={
- web:{label:"Web画面 · 生徒・保護者",color:"border-emerald-300 bg-emerald-50 text-emerald-950"},
- email:{label:"メール · 生徒・保護者",color:"border-amber-300 bg-amber-50 text-amber-950"},
- operator:{label:"運営画面 · 先生・運営者",color:"border-blue-300 bg-blue-50 text-blue-950"},
- session:{label:"対面・オンライン",color:"border-orange-300 bg-orange-50 text-orange-950"},
- system:{label:"PARARI自動処理",color:"border-violet-300 bg-violet-50 text-violet-950"},
+const channelView:Record<FlowChannel,{label:string;color:string;rail:string}>={
+ web:{label:"Web画面 · 生徒・保護者",color:"border-emerald-800 bg-emerald-700 text-white",rail:"border-l-emerald-700"},
+ email:{label:"メール · 生徒・保護者",color:"border-amber-800 bg-amber-700 text-white",rail:"border-l-amber-700"},
+ operator:{label:"運営画面 · 先生・運営者",color:"border-blue-800 bg-blue-700 text-white",rail:"border-l-blue-700"},
+ session:{label:"対面・オンライン",color:"border-orange-800 bg-orange-700 text-white",rail:"border-l-orange-700"},
+ system:{label:"PARARI自動処理",color:"border-violet-800 bg-violet-700 text-white",rail:"border-l-violet-700"},
 };
 function flowChannels(step:FlowStep,draft:FlowDraft):FlowChannel[]{
  const base:Record<FlowStep,FlowChannel[]>={
@@ -441,12 +441,13 @@ export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membersh
       const simulationResult=simulationResults[rowKey(target)+":"+s];
       const notification=flowNotification(s,draft);
       const channels=flowChannels(s,draft);
+       const primaryChannel=channels[0];
       const materialLocation=materialLocations[s];
       const stepConfig=draft.config?.[s]??{};
       const materialSummary=s==="terms"?(draft.terms.trim()?"規約本文を設定済み":"規約本文が未入力"):stepConfig.resourceTitle||(stepConfig.resourceUrl?"資料リンクを設定済み":stepConfig.body||draft.notes[s]?"案内文を設定済み":"まだ資料・案内を設定していません");
       return <li key={s} className="grid gap-2">
        {i>0&&<span aria-hidden="true" className="pl-4 text-neutral-500">↓</span>}
-       <div className={"rounded-xl border-2 "+appearance.color+(expanded?" ring-2 ring-sky-700 ring-offset-2":"")}>
+       <div className={"rounded-xl border-2 border-l-8 "+appearance.color+" "+channelView[primaryChannel].rail+(expanded?" ring-2 ring-sky-700 ring-offset-2":"")}>
         <button type="button" draggable={!saving} aria-expanded={expanded} aria-controls={expanded?"class-flow-step-editor":undefined} disabled={saving}
          onDragStart={e=>{e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",s);setDrag({row:rowKey(target),step:s});}}
          onDragEnd={()=>setDrag(null)}
@@ -490,7 +491,7 @@ export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membersh
    </>}
         </div>}
        </div>
-       {notification&&<div className="ml-4 grid gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+       {notification&&<div className="ml-4 grid gap-2 rounded-lg border border-l-8 border-amber-700 border-l-amber-700 bg-amber-50 p-3 text-sm text-amber-950">
         <p className="font-semibold">メール · 生徒・保護者に届く案内</p>
         <p>PARARIから送る設計です：{notification}</p>
         <button type="button" className="min-h-10 w-fit rounded-lg border border-amber-300 bg-white px-3 py-2 font-medium" onClick={()=>{setSelection({id:rowKey(target),step:s});setStepMode("edit");}}>メール文面を編集</button>
