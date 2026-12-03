@@ -6,7 +6,7 @@ export type FlowDraft={
  audience:"everyone"|"members_only";route:"direct"|"briefing";confirmation:"automatic"|"review";
  terms:string;payment:"free"|"before"|"onsite"|"recurring";test:boolean;notes:Partial<Record<FlowStep,string>>;order?:FlowStep[];config?:Partial<Record<FlowStep,StepConfig>>;
 };
-export type FlowTarget={kind:FlowKind;id:string;title:string;priceText?:string;paid?:boolean;defaultPayment?:FlowDraft["payment"];classNames?:string[];participationGuide?:string;audience?:"adult"|"minor"};
+export type FlowTarget={kind:FlowKind;id:string;title:string;priceText?:string;paid?:boolean;defaultPayment?:FlowDraft["payment"];classNames?:string[];participationGuide?:string;participationSchedule?:string[];audience?:"adult"|"minor"};
 export const flowSteps:FlowStep[]=["page","common","eligibility","booking","briefing","application","testBooking","test","result","approval","terms","class","payment","confirmation","onsite"];
 export const flowKey=(school:string,target:Pick<FlowTarget,"kind"|"id">)=>"class-intake-design:"+school+":"+target.kind+":"+target.id;
 export function initialFlow(target:FlowTarget):FlowDraft{

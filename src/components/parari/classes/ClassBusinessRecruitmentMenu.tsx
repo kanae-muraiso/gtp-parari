@@ -62,14 +62,14 @@ function briefingText(value: string, name: BriefingName) {
 }
 
 function timelineSteps(steps: string[]) {
-  const hasFinalGuide = steps.includes("確認画面表示");
+  const hasFinalGuide = steps.some(isConfirmationStep);
   return steps.flatMap(step => {
     const info = describeStep(step);
     const email = hasFinalGuide && isApplicationStep(step) ? undefined : info.email;
     const entry = { id: step, actor: info.actor, title: step, body: info.body, email: false };
-    if (step === "確認画面表示") return [
+    if (isConfirmationStep(step)) return [
       entry,
-      { id: step + ":email", actor: "parari" as const, title: "申込者へ参加案内メール",
+      { id: step + ":email", actor: "parari" as const, title: "受付完了メール（参加案内）",
         body: "{%宛名} 様\n{%サービス名}のお申し込みを受け付けました。参加案内をご確認ください。\n{%手続きURL}", email: true },
       { id: step + ":staff", actor: "parari" as const, title: "担当者へ申込通知メール",
         body: "{%サービス名}にお申し込みがありました。管理画面で申込内容をご確認ください。", email: true },
@@ -91,18 +91,23 @@ export function ClassServiceRecruitment({ item, preview = false }: { item: MenuI
   </article>;
 }
 
-function ParticipationGuidePreview({ guide }: { guide: string }) {
+function ParticipationGuidePreview({ guide, schedule }: { guide?: string; schedule: string[] }) {
   return <section className="grid gap-1 rounded-lg border border-neutral-200 bg-white p-3 text-sm">
     <h3 className="font-semibold">参加案内（設計の保存内容）</h3>
-    <p className="whitespace-pre-wrap break-words">{guide}</p>
+    {schedule.length > 0 && <ul className="grid gap-1">{schedule.map((line, index) => <li key={index}>{line}</li>)}</ul>}
+    <p className="whitespace-pre-wrap break-words">{guide || "参加案内は未設定です。サービス設計で登録できます。"}</p>
   </section>;
 }
 
-function includesParticipationGuide(step: string) {
-  return step === "確認画面表示" || step === "確認画面表示:email";
+function isConfirmationStep(step: string) {
+  return ["確認画面表示", "受付確定", "受講確定", "参加確定", "入会確定"].includes(step);
 }
 
-export default function ClassBusinessRecruitmentMenu({ name, introduction, schoolId, items, preview = false, selectedServiceKey = null, onSelectService, serviceItems = items, draftServices = [], onIntroductionChange, onSave, saving = false, flowSteps = {}, bookingSettings, bookingSlots = [], participationGuides = {} }: {
+function includesParticipationGuide(step: string) {
+  return isConfirmationStep(step.replace(/:email$/, ""));
+}
+
+export default function ClassBusinessRecruitmentMenu({ name, introduction, schoolId, items, preview = false, selectedServiceKey = null, onSelectService, serviceItems = items, draftServices = [], onIntroductionChange, onSave, saving = false, flowSteps = {}, bookingSettings, bookingSlots = [], participationGuides = {}, participationSchedules = {} }: {
   name: string;
   introduction: string;
   schoolId: string;
@@ -117,6 +122,7 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
   saving?: boolean;
   bookingSettings?: ReactNode;
   participationGuides?: Record<string, string>;
+  participationSchedules?: Record<string, string[]>;
   bookingSlots?: { id: string; starts_at: string }[];
   flowSteps?: Record<string, string[]>;
 }) {
@@ -198,6 +204,7 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
     }
     const afterButton = (steps: string[]) => steps.filter(step => step !== "募集ページ" && step !== "入会案内");
 
+    const participationSchedule = preview ? participationSchedules[key] ?? [] : [];
     const participationGuide = preview ? participationGuides[key] : undefined;
     const serviceTitle = draft?.title ?? service?.title ?? "";
     const sample = (value: string) => value.replace(/\{%([^}]+)\}/g, (token, field: string) =>
@@ -223,7 +230,7 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
           <p className="text-sm font-medium">{actors[step.actor].label}</p>
           {step.email && <p className="text-sm">✉ 模擬メール · 宛先：{step.id.endsWith(":staff") ? "担当者" : "佐藤 花子"}</p>}
           <p className="whitespace-pre-wrap break-words text-sm">{sample(briefingText(copy.body, briefingName))}</p>
-          {participationGuide && includesParticipationGuide(step.id) && <ParticipationGuidePreview guide={participationGuide} />}
+          {includesParticipationGuide(step.id) && <ParticipationGuidePreview guide={participationGuide} schedule={participationSchedule} />}
           {step.id === "確認画面表示" && chosenPayment === "bank" && <p className="text-sm">振込先・振込期限は参加案内に表示します。（動作テスト）</p>}
         </div>}
         <form key={formKey} className="grid gap-3" onSubmit={event => {
@@ -427,9 +434,9 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
                         </select>
                       </label>)}
                     </fieldset>}
-                    {participationGuide && includesParticipationGuide(entry.id) && <ParticipationGuidePreview guide={participationGuide} />}
+                    {includesParticipationGuide(entry.id) && <ParticipationGuidePreview guide={participationGuide} schedule={participationSchedule} />}
                     {entry.id === "説明会予約" && bookingSettings && <div className="grid gap-2">
-                      <p className="text-sm text-neutral-600">事業で共通の説明会・体験の予約枠です。未設定の場合は「入会方法」で説明会・体験を選んで保存してください。</p>
+                      <p className="text-sm text-neutral-600">この事業の説明会・体験で使う予約枠です。</p>
                       {bookingSettings}
                     </div>}
                     {entry.email && <p className="text-xs text-neutral-600">差し込み項目：{"{%宛名}、{%サービス名}、{%手続きURL}"}</p>}
@@ -440,7 +447,7 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
                     {!entry.email && (selectable.includes(entry.id) || routeSteps.includes(entry.id)) &&
                       <button type="button" className="w-fit rounded border px-2 py-1" onClick={() => setSteps(steps.filter(item => routeSteps.includes(entry.id) ? !routeSteps.includes(item) : item !== entry.id))}>この工程を削除</button>}
                   </div>
-                </details> : <div className={cardClass}>{card}<p className="mt-1 whitespace-pre-wrap break-words">{sample(copy.body)}</p>{participationGuide && includesParticipationGuide(entry.id) && <ParticipationGuidePreview guide={participationGuide} />}</div>}
+                </details> : <div className={cardClass}>{card}<p className="mt-1 whitespace-pre-wrap break-words">{sample(copy.body)}</p>{includesParticipationGuide(entry.id) && <ParticipationGuidePreview guide={participationGuide} schedule={participationSchedule} />}</div>}
               </li>;
             })}</ol>
           </section>}

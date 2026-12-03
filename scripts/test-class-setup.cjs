@@ -257,7 +257,10 @@ async function main() {
   const recruitmentItem = { key: "event:sample", title: "春のイベント", introduction: "当日の案内",
     options: [{ href: "/class-event/sample", label: "申し込む" }] };
   const menuProps = { preview: true, schoolId: "school", name: "英語教室", introduction: "",
-    items: [recruitmentItem], serviceItems: [recruitmentItem] };
+    items: [recruitmentItem], serviceItems: [recruitmentItem],
+    bookingSettings: React.createElement("button", null, "予約枠を追加"),
+    participationGuides: { [recruitmentItem.key]: "筆記用具を持参してください。" },
+    participationSchedules: { [recruitmentItem.key]: ["12月20日 14:00 · A教室"] } };
   function RecruitmentMenuFixture({ direct }) {
     const [key, setKey] = React.useState(direct ? recruitmentItem.key : null);
     return React.createElement(RecruitmentMenu, { ...menuProps, selectedServiceKey: key, onSelectService: setKey });
@@ -271,6 +274,15 @@ async function main() {
   const serviceButton = document.querySelector('ul[aria-label="募集メニュー"] button');
   await act(async () => serviceButton.click());
   assert.equal(document.body.textContent, directView);
+  await click("申し込む");
+  await click("体験・説明会を経て申し込む");
+  const bookingDetails = Array.from(document.querySelectorAll("details")).find(item =>
+    item.querySelector("summary")?.textContent.includes("説明会予約"));
+  const emailDetails = Array.from(document.querySelectorAll("details")).find(item =>
+    item.querySelector("summary")?.textContent.includes("受付完了メール"));
+  assert.match(bookingDetails?.textContent ?? "", /予約枠を追加/);
+  assert.match(emailDetails?.textContent ?? "", /12月20日 14:00 · A教室/);
+  assert.match(emailDetails?.textContent ?? "", /筆記用具を持参してください。/);
   const Blueprint=load("src/components/parari/manage/ClassAdmissionBlueprint.tsx",{
     "@/lib/classRequests":{classRequest:async()=>({briefingDesign:null})},
     "@/components/parari/classes/ClassBookingCalendar":{__esModule:true,default:stub,bookingDate:String,bookingTime:String},

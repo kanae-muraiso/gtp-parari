@@ -420,13 +420,19 @@ export default function ClassUnifiedWorkspace(){
       if(s.kind==="course"){
         const p=products.find(p=>p.id===s.id);
         const fee=p?.design.walkInFee??p?.design.monthlyFee??0;
-        return {...s,participationGuide:p?.design.walkInFee==null?p?.design.participationGuide:undefined,audience:p?.design.audience,paid:fee>0,priceText:(p?.design.walkInFee!=null?"1回 ":"月額 ")+money(fee),defaultPayment:fee<=0?"free":p?.design.walkInFee!=null?"onsite":"recurring",classNames:slots.filter(c=>c.product_id===s.id).map(c=>c.name)};
+        const participationSchedule=slots.filter(slot=>slot.product_id===s.id).sort(compareClassWeeklySchedule).map(slot=>
+          [slot.name, classSchedule(slot), slot.delivery==="online"?"オンライン":slot.location].filter(Boolean).join(" · "));
+        return {...s,participationSchedule,participationGuide:p?.design.walkInFee==null?p?.design.participationGuide:undefined,audience:p?.design.audience,paid:fee>0,priceText:(p?.design.walkInFee!=null?"1回 ":"月額 ")+money(fee),defaultPayment:fee<=0?"free":p?.design.walkInFee!=null?"onsite":"recurring",classNames:slots.filter(c=>c.product_id===s.id).map(c=>c.name)};
       }
       const event=(s.kind==="event"?designEvents:designWorkshops).find(e=>e.id===s.id);
       const fee=event?.payment_amount??0;
-      return {...s,participationGuide:event?.payment_method==="none"?event.class_event.participationGuide:undefined,paid:fee>0,priceText:fee>0?money(fee):"無料",defaultPayment:fee<=0?"free":event?.payment_method==="on_site"?"onsite":"before"};
+      const participationSchedule=event ? (event.class_event.sessions ?? [event.class_event]).map(session=>
+        [classEventDate(session.startsAt),session.location].filter(Boolean).join(" · ")) : [];
+      return {...s,participationSchedule,participationGuide:event?.payment_method==="none"?event.class_event.participationGuide:undefined,paid:fee>0,priceText:fee>0?money(fee):"無料",defaultPayment:fee<=0?"free":event?.payment_method==="on_site"?"onsite":"before"};
     })
   ];
+  const bookingSettings = <ClassRecruitmentPanel view="settings" classes={slots} focusBooking hidePublication
+    onOpenSettings={()=>{}} onSaved={refresh}/>;
   const recruitmentPageTitle = flowTargets.find(target => recruitmentPageKey(target) === recruitPageKey)?.title;
   function recruitmentPageKey(target: FlowTarget) {
     return (target.kind === "course" ? "product" : "event") + ":" + target.id;
@@ -896,7 +902,7 @@ export default function ClassUnifiedWorkspace(){
       </section>}
 
       {school&&tab==="services"&&<section className={panel+" grid gap-3"}>
-        {!legacyRecruit?<><ClassRecruitmentFlowWorkspace key={business} schoolId={business} targets={flowTargets} membership={model.membership} preview={preview} initialDraftsJson={typeof details?.draft.wizard.classRecruitmentFlows==="string"?details.draft.wizard.classRecruitmentFlows:""} onSaveDrafts={saveRecruitmentFlows} onOpenLegacy={openLegacyFlow} onOpenServicePage={target=>{
+        {!legacyRecruit?<><ClassRecruitmentFlowWorkspace key={business} schoolId={business} targets={flowTargets} membership={model.membership} preview={preview} initialDraftsJson={typeof details?.draft.wizard.classRecruitmentFlows==="string"?details.draft.wizard.classRecruitmentFlows:""} onSaveDrafts={saveRecruitmentFlows} bookingSettings={bookingSettings} onOpenLegacy={openLegacyFlow} onOpenServicePage={target=>{
           go("homepage");
           selectRecruitmentPage(recruitmentPageKey(target));
         }} onOpenDesign={openFlowDesign} getPublication={target=>{
@@ -958,8 +964,9 @@ export default function ClassUnifiedWorkspace(){
         <p className="break-all text-sm text-neutral-700">公開先URL　{typeof window==="undefined"?"/class-business/"+business:window.location.origin+"/class-business/"+business}</p>
         <ClassBusinessFrontPanel key={business+":front"} schoolId={business} name={school.name} simple selectedServiceKey={recruitPageKey} onSelectService={selectRecruitmentPage}
           bookingSlots={recruitment?.available}
-          bookingSettings={<ClassRecruitmentPanel view="settings" classes={slots} hidePublication
-            onOpenSettings={()=>{}} onSaved={refresh}/>}
+          bookingSettings={bookingSettings}
+          participationSchedules={Object.fromEntries(flowTargets.map(target =>
+            [recruitmentPageKey(target), target.participationSchedule ?? []]))}
           participationGuides={Object.fromEntries(flowTargets.flatMap(target => target.participationGuide
             ? [[recruitmentPageKey(target), target.participationGuide]] : []))}
           flowSteps={Object.fromEntries(flowTargets.filter(target=>target.kind!=="membership").map(target=>{

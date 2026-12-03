@@ -16,7 +16,8 @@ export type ClassRecruitmentData = { school: string; sharedDisclosure?: boolean;
 const field = "block w-full rounded border p-2";
 const button = "w-fit rounded bg-neutral-900 px-3 py-2 text-sm text-white disabled:opacity-50";
 
-export default function ClassRecruitmentPanel({ view, onOpenSettings, classes, products, publicationOnly = false, hidePublication = false, onSaved, onSaveError, onDraftChange, onOfferDraftChange, onOfferSaved, onOfferSaveError }: {
+export default function ClassRecruitmentPanel({ view, onOpenSettings, classes, products, publicationOnly = false, hidePublication = false, focusBooking = false, onSaved, onSaveError, onDraftChange, onOfferDraftChange, onOfferSaved, onOfferSaveError }: {
+  focusBooking?: boolean;
   onOfferDraftChange?: () => void; onOfferSaved?: () => void; onOfferSaveError?: () => void; publicationOnly?: boolean; hidePublication?: boolean; onSaved?: (action: string) => void; onSaveError?: () => void; onDraftChange?: () => void; view: "settings" | "preview"; onOpenSettings: () => void; classes: SchoolClass[]; products?: ClassManagement["products"] }) {
   const [data, setData] = useState<ClassRecruitmentData | null>(null);
   const [route, setRoute] = useState("direct");
@@ -84,7 +85,7 @@ export default function ClassRecruitmentPanel({ view, onOpenSettings, classes, p
   const recruitment = data?.recruitment;
   const previewOffer = data?.offers?.find(offer => offer.id === previewOfferId);
   const isDirect = (previewOffer?.route_override ?? recruitment?.route) === "direct";
-  const needsBriefing = route === "briefing" || Boolean(data?.offers?.some(offer => offer.route_override === "briefing"));
+  const needsBriefing = focusBooking || route === "briefing" || Boolean(data?.offers?.some(offer => offer.route_override === "briefing"));
   const slots = data?.available.map(slot => {
     const manual = data.slots.find(entry => entry.id === slot.id);
     return { ...slot, meeting_url: manual?.meeting_url ?? null,
@@ -228,13 +229,13 @@ export default function ClassRecruitmentPanel({ view, onOpenSettings, classes, p
         </>}
         {publicationOnly && <button type="button" className="w-fit text-sm underline" onClick={onOpenSettings}>入会方法を編集する</button>}
       </div>}
-    {!publicationOnly && needsBriefing && <details className="rounded-lg border p-4" open={Boolean(recruitment && !slots.length) || undefined}>
+    {!publicationOnly && needsBriefing && <details className="rounded-lg border p-4" open={focusBooking || Boolean(recruitment && !slots.length) || undefined}>
       <summary className="cursor-pointer font-semibold">予約枠を設定</summary>
       <div className="mt-3 grid gap-3">
       {recruitment && <ClassAvailabilityPanel initial={recruitment.office_hours} duration={recruitment.office_duration}
         location={recruitment.office_location ?? ""} busy={busy} save={save} revision={data} classes={classes} slots={slots} blocks={data.blocks ?? []} bookingWeeks={recruitment.booking_weeks}
         manualSlots={data.slots.filter(slot => !slot.generated && !slot.closed)} />}
-      <details className="grid gap-2"><summary className="cursor-pointer text-sm">予約枠を手動で追加</summary>
+      <details className="grid gap-2" open={focusBooking || undefined}><summary className="cursor-pointer text-sm">予約枠を手動で追加</summary>
       <form className="grid gap-2" onSubmit={async event => {
         event.preventDefault();
         const form = event.currentTarget;
