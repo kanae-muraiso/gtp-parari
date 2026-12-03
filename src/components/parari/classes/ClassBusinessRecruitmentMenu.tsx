@@ -270,6 +270,16 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
       {back}
       <h1 className="break-words text-3xl font-bold">{draft?.title ?? service?.title}</h1>
       {service?.introduction && <p className="whitespace-pre-wrap break-words">{service.introduction}</p>}
+      <section className="grid gap-2 rounded-lg border border-neutral-200 bg-white p-3 text-sm">
+        <h2 className="font-semibold">実際の受付を確認する</h2>
+        {service ? <>
+          <p>公開済みの受付設定で開きます。ここで編集したフローの設計案は別途反映が必要です。</p>
+          {service.options.map(option => <Link key={option.href} href={option.href} target="_blank"
+            rel="noreferrer" className="w-fit rounded border px-3 py-2 font-medium">
+            {option.label}の公開ページを開く（別タブ）
+          </Link>)}
+        </> : <p>公開済みの受付がありません。公開すると実際の申込ページを確認できます。</p>}
+      </section>
       <ul className={list}>{options.map(option => {
         const buttonKey = key + "|" + option.href;
         const expanded = activeButton === buttonKey;
