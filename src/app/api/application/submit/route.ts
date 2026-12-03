@@ -183,6 +183,7 @@ export async function POST(
       const event = snapshot.class_event as ClassEventSettings;
       await classAdmissionMail(user.email, classEventLabels[classEventKind(event)] + "申込受付 · " + String(snapshot.title ?? ""),
         [...classEventScheduleText(event),
+          ...(snapshot.payment_method === "none" && entry.status === "confirmed" && event.participationGuide ? ["", "参加案内", event.participationGuide, ""] : []),
           new URL("/class-event/" + applicationId.trim(), request.nextUrl.origin).href].join("\n"),
         "class-event-registration-" + entry.id);
     }
