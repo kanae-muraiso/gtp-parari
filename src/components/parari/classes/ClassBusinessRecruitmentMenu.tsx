@@ -101,8 +101,8 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
   bookingSlots?: { id: string; starts_at: string }[];
   flowSteps?: Record<string, string[]>;
 }) {
-  const [mode, setMode] = useState<"test" | "flow" | "edit">("test");
-  const editing = mode === "edit";
+  const [mode, setMode] = useState<"flow" | "test">("flow");
+  const editing = preview && mode === "flow";
   const [acceptedPayments, setAcceptedPayments] = useState<Record<string, Payment[]>>({});
   const [testPayment, setTestPayment] = useState<Payment | null>(null);
   const [testIndex, setTestIndex] = useState(0);
@@ -130,7 +130,7 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
   const draft = preview ? draftServices.find(item => item.id === selected) : undefined;
   const shell = (body: ReactNode) => <div className={compact ? "grid gap-3" : "grid gap-5"}>
     {preview && <div className="flex flex-wrap gap-2">
-      {([["test", "見え方・動作テスト"], ["flow", "流れを見る"], ["edit", "編集"]] as const).map(([id, label]) =>
+      {([["flow", "流れを見る・編集"], ["test", "動作テスト"]] as const).map(([id, label]) =>
         <button key={id} type="button" aria-pressed={mode === id}
           className={"rounded border px-3 py-2 text-sm font-medium " + (mode === id ? "border-sky-800 bg-sky-800 text-white" : "border-neutral-300 bg-white text-neutral-700")}
           onClick={() => { if (mode !== id) { setMode(id); setTestIndex(0); setTestPayment(null); } }}>{label}</button>)}
@@ -288,17 +288,6 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
         return <li key={option.href}>
           <button type="button" className={row} aria-expanded={expanded} onClick={() => { setTestIndex(0); setTestPayment(null); setActiveButton(expanded ? null : buttonKey); }}>{labels[buttonKey]?.trim() || option.label}</button>
           {expanded && <section className="grid gap-3 border-t bg-neutral-50 p-3">
-            {labelEditor(buttonKey, option.label)}
-            {editing && <fieldset className="grid gap-1 rounded border bg-white p-3 text-sm">
-              <legend className="px-1 font-medium">受け付ける支払方法</legend>
-              {paymentOptions.map(method => <label key={method.id} className="flex items-center gap-2">
-                <input type="checkbox" checked={payments.includes(method.id)}
-                  disabled={payments.length === 1 && payments.includes(method.id)}
-                  onChange={event => setAcceptedPayments(current => ({...current, [buttonKey]:event.target.checked ? [...payments, method.id] : payments.filter(id => id !== method.id)}))}/>
-                {method.label}
-              </label>)}
-            </fieldset>}
-            <p className="text-sm text-neutral-700">{paymentOptions.filter(method => payments.includes(method.id)).map(method => method.label).join("・")}</p>
             <h2 className="font-semibold">ボタンを押した後の流れ</h2>
             {editing && <div className="flex flex-wrap gap-2">
               {([["そのまま申し込む", direct, false], ["体験・説明会を経て申し込む", briefing, true]] as const).map(([label, template, includesBriefing]) => {
@@ -309,6 +298,22 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
               })}
 
             </div>}
+            <p className="text-sm text-neutral-700">{paymentOptions.filter(method => payments.includes(method.id)).map(method => method.label).join("・")}</p>
+            {editing && <details className="rounded border bg-white">
+              <summary className="cursor-pointer px-3 py-2 text-sm font-medium">ボタン文言・支払方法</summary>
+              <div className="px-3 pb-3">
+            {labelEditor(buttonKey, option.label)}
+            {editing && <fieldset className="grid gap-1 rounded border bg-white p-3 text-sm">
+              <legend className="px-1 font-medium">受け付ける支払方法</legend>
+              {paymentOptions.map(method => <label key={method.id} className="flex items-center gap-2">
+                <input type="checkbox" checked={payments.includes(method.id)}
+                  disabled={payments.length === 1 && payments.includes(method.id)}
+                  onChange={event => setAcceptedPayments(current => ({...current, [buttonKey]:event.target.checked ? [...payments, method.id] : payments.filter(id => id !== method.id)}))}/>
+                {method.label}
+              </label>)}
+            </fieldset>}
+              </div>
+            </details>}
             {editing && <details className="rounded border bg-white">
               <summary className="cursor-pointer px-3 py-2 text-sm font-medium">必要な項目を選ぶ</summary>
               <div className="px-3 pb-3">
