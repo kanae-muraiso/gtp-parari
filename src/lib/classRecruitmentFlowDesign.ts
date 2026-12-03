@@ -105,6 +105,7 @@ export function parseStepConfigs(raw:unknown):FlowDraft["config"]{
 }
 export function stepConfigIssue(step:FlowStep,c:StepConfig):string|null{
  if(c.resourceUrl){try{const u=new URL(c.resourceUrl);if(u.protocol!=="https:"||u.username||u.password)return "資料URLはHTTPSで入力してください。";}catch{return "資料URLはHTTPSで入力してください。";}}
+ if(c.resourceUrl){try{const u=new URL(c.resourceUrl);if(u.protocol!=="https:"||u.username||u.password)return "資料URLはHTTPSで入力してください。";}catch{return "資料URLはHTTPSで入力してください。";}}
  if(step==="result"&&c.mode==="score"&&(!Number.isInteger(c.maxScore)||!Number.isInteger(c.passScore)||c.maxScore!<1||c.passScore!<0||c.passScore!>c.maxScore!))return "満点と合格点を確認してください。";
  if(step==="booking"||step==="testBooking"){
   if(c.mode==="scheduled"&&(!c.date||!/^\d{4}-\d{2}-\d{2}$/.test(c.date)||!c.time||!/^([01]\d|2[0-3]):[0-5]\d$/.test(c.time)))return "予約日時を入力してください。";
