@@ -64,6 +64,7 @@ export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membersh
  const [simulationResults,setSimulationResults]=useState<Record<string,ClassRecruitmentSimulationResult>>({});
  const [checklist,setChecklist]=useState<string|null>(null);
  const [checked,setChecked]=useState<FlowStep[]>([]);
+ const [paymentChoice,setPaymentChoice]=useState<"local_or_free"|"transfer"|"card">("local_or_free");
  const [message,setMessage]=useState("");
  const [ready,setReady]=useState(false);
  const [saving,setSaving]=useState(false);
@@ -115,7 +116,12 @@ export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membersh
  const configuring=visibleTargets.find(t=>rowKey(t)===checklist);
  function openChecklist(t:FlowTarget){
   const d=drafts[rowKey(t)]??initialFlow(t);
-  setChecklist(rowKey(t));const current=flowOrder(t,d,false);const required=requiredFlowSteps(t);setChecked(required.every(s=>current.includes(s))?current:availableFlowSteps(t,false).filter(s=>current.includes(s)||required.includes(s)));setSelection(null);setMessage("");
+  const current=flowOrder(t,d,false);
+  const required=requiredFlowSteps(t);
+  setChecked(required.every(s=>current.includes(s))?current:availableFlowSteps(t,false).filter(s=>current.includes(s)||required.includes(s)));
+  const method=d.config?.payment?.method;
+  setPaymentChoice(current.includes("payment")?(method==="transfer"?"transfer":"card"):"local_or_free");
+  setChecklist(rowKey(t));setSelection(null);setMessage("");
  }
  function openFlow(t:FlowTarget, step?:FlowStep){
   const d=drafts[rowKey(t)];
@@ -154,10 +160,16 @@ export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membersh
   const t=configuring,d=drafts[rowKey(t)]??initialFlow(t);
   if(t.kind!=="membership"&&choosingIntakeFor===t.id&&!d.config?.common?.mode){setMessage("使う入会手続きを選んでください。");return;}
   if(!membership&&d.audience==="members_only"){setMessage("設計で参加資格を見直してください。");return;}
-  const issue=flowOrderIssue(t,checked,false,true);
+  const selected=new Set(checked.filter(s=>!["payment","onsite"].includes(s)));
+  let paymentStep:FlowStep|null=null;
+  if(t.paid===true){paymentStep=paymentChoice==="local_or_free"?"onsite":"payment";selected.add(paymentStep);}
+  const order=availableFlowSteps(t,false).filter(s=>selected.has(s));
+  const issue=flowOrderIssue(t,order,false,true);
   if(issue){setMessage(issue);return;}
-  const next:FlowDraft={...d,order:[...checked],route:checked.includes("briefing")?"briefing":"direct",test:checked.includes("test"),confirmation:checked.includes("approval")?"review":"automatic",payment:checked.includes("onsite")?"onsite":checked.includes("payment")?(t.defaultPayment==="recurring"?"recurring":"before"):"free"};
-  if(await persist(t,next)){setChecklist(null);setSelection({id:rowKey(t),step:undefined});setMessage(preview?"このブラウザに設計案を保存しました。":"事業設定にフローを保存しました。");}
+  const payment=paymentStep==="onsite"?"onsite":paymentStep==="payment"?(paymentChoice==="transfer"?"before":t.defaultPayment==="recurring"?"recurring":"before"):"free";
+  const paymentConfig=paymentStep==="payment"?{...d.config?.payment,method:paymentChoice==="transfer"?"transfer":"parari"}:d.config?.payment;
+  const next:FlowDraft={...d,order,route:order.includes("briefing")?"briefing":"direct",test:order.includes("test"),confirmation:order.includes("approval")?"review":"automatic",payment,config:{...d.config,...(paymentConfig?{payment:paymentConfig}:{})}};
+  if(await persist(t,next)){setChecklist(null);setSelection({id:rowKey(t),step:undefined});setStepMode("simulate");setMessage(preview?"このブラウザに設計案を保存しました。":"事業設定にフローを保存しました。");}
  }
  function update(patch:Partial<FlowDraft>){
   if(!target||!draft)return;
@@ -332,30 +344,49 @@ export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membersh
    </ul>
   </details>}
   {configuring&&<section className="grid gap-3 rounded-xl border border-neutral-200 bg-white p-4">
-   <h3 className="text-lg font-bold">必要な工程を選ぶ</h3>
-   {configuring.paid===true&&<fieldset className="grid gap-2 rounded-xl border border-sky-200 bg-sky-50 p-3">
-    <legend className="px-1 font-bold">お支払い方法を選ぶ（必須）</legend>
-    <p className="text-sm text-neutral-700">このサービスは有料です。料金をいつ受け取るか選んでください。</p>
-    {(["payment","onsite"] as const).map(payment=><label key={payment} className="flex min-h-11 items-center gap-3">
-     <input type="radio" name="recruitment-payment" checked={checked.includes(payment)&&!(checked.includes("payment")&&checked.includes("onsite"))} onChange={()=>{
-      const next:FlowStep[]=checked.filter(item=>item!=="payment"&&item!=="onsite");
-      const confirmationIndex=next.indexOf("confirmation");
-      if(payment==="payment"&&confirmationIndex>=0)next.splice(confirmationIndex,0,payment);
-      else next.push(payment);
-      setChecked(next);
-      setMessage("");
-     }}/>
-     <span>{payment==="onsite"?"当日、会場で受け取る":configuring.defaultPayment==="recurring"?"月謝として支払ってもらう":"参加前に支払ってもらう"}</span>
-    </label>)}
-    {checked.includes("payment")===checked.includes("onsite")&&<p className="text-sm font-medium text-sky-950">どちらか選ぶと、フロー図を作成できます。</p>}
-   </fieldset>}
-   <p className="text-sm text-neutral-600">説明会やテストなど、この募集に必要な工程にチェックを入れてください。</p>
-   {availableFlowSteps(configuring,false).filter(s=>configuring.paid!==true||s!=="payment"&&s!=="onsite").map(s=>{
-    const required=requiredFlowSteps(configuring).includes(s);
-    const d=drafts[rowKey(configuring)]??initialFlow(configuring);
-    return <label key={s} className="flex min-h-11 items-center gap-3 border-b border-neutral-100 px-1 text-base"><input className="h-5 w-5" type="checkbox" checked={checked.includes(s)} disabled={required} onChange={e=>{const next=e.target.checked?[...checked,s]:checked.filter(x=>x!==s);if(e.target.checked){const available=availableFlowSteps(configuring,false);const position=checked.findIndex(x=>available.indexOf(x)>available.indexOf(s));if(position>=0){next.pop();next.splice(position,0,s);}}setChecked(next);setMessage("");}}/>{stepLabel(s,configuring,d)}{required&&<span className="ml-auto text-sm text-neutral-500">必須</span>}</label>;
-   })}
-   <div className="flex flex-wrap gap-2"><button type="button" className={primary} disabled={saving||!ready||configuring.paid===true&&checked.includes("payment")===checked.includes("onsite")} onClick={()=>void saveChecklist()}>{saving?"保存中…":"工程を保存してフロー図を作る"}</button></div>
+   <h3 className="text-lg font-bold">最初に申込フローを選びます</h3>
+    <fieldset className="grid gap-2 rounded-xl border border-sky-200 bg-sky-50 p-3">
+     <legend className="px-1 font-bold">① 申込の経路</legend>
+     <label className="flex min-h-11 items-center gap-3"><input type="radio" name="recruitment-route" checked={!checked.includes("briefing")} onChange={()=>{
+      const selected=new Set(checked);selected.delete("booking");selected.delete("briefing");
+      setChecked(availableFlowSteps(configuring,false).filter(s=>selected.has(s)));setMessage("");
+     }}/><span>直接申し込む</span></label>
+     <label className="flex min-h-11 items-center gap-3"><input type="radio" name="recruitment-route" checked={checked.includes("briefing")} onChange={()=>{
+      const selected=new Set(checked);selected.add("booking");selected.add("briefing");
+      setChecked(availableFlowSteps(configuring,false).filter(s=>selected.has(s)));setMessage("");
+     }}/><span>体験・説明会を経て申し込む</span></label>
+    </fieldset>
+    <fieldset className="grid gap-2 rounded-xl border border-sky-200 bg-sky-50 p-3">
+     <legend className="px-1 font-bold">② 決済方法</legend>
+     <p className="text-sm text-neutral-700">{configuring.paid===true?"料金の受け取り方法を選んでください。":"このサービスは無料設定です。銀行振込・クレジットカード決済を使う場合は、先にサービス設計で料金を設定してください。"}</p>
+     {([
+      ["local_or_free","現地払い／無料",true],
+      ["transfer","銀行振込",configuring.paid!==false],
+      ["card","クレジットカード決済",configuring.paid!==false],
+     ] as const).map(([value,label,enabled])=><label key={value} className={"flex min-h-11 items-center gap-3"+(enabled?"":" text-neutral-400")}>
+      <input type="radio" name="recruitment-payment-choice" disabled={!enabled} checked={paymentChoice===value} onChange={()=>{setPaymentChoice(value);setMessage("");}}/>
+      <span>{label}{value==="local_or_free"&&configuring.paid===true?"（当日、会場で受取）":value==="card"?"（PARARI内決済）":""}</span>
+     </label>)}
+    </fieldset>
+    <fieldset className="grid gap-2 rounded-xl border border-neutral-200 p-3">
+     <legend className="px-1 font-bold">③ 追加する工程</legend>
+     <p className="text-sm text-neutral-700">必要なものだけ選んでください。</p>
+     <label className="flex min-h-11 items-center gap-3 border-b border-neutral-100 px-1 text-base">
+      <input className="h-5 w-5" type="checkbox" checked={checked.includes("test")} onChange={event=>{
+       const selected=new Set(checked);
+       if(event.target.checked){selected.add("testBooking");selected.add("test");}
+       else{selected.delete("testBooking");selected.delete("test");selected.delete("result");}
+       setChecked(availableFlowSteps(configuring,false).filter(s=>selected.has(s)));setMessage("");
+      }}/>
+      テスト
+     </label>
+     {availableFlowSteps(configuring,false).filter(s=>!["page","booking","briefing","application","testBooking","test","payment","onsite","confirmation"].includes(s)).map(s=>{
+      const required=requiredFlowSteps(configuring).includes(s);
+      const d=drafts[rowKey(configuring)]??initialFlow(configuring);
+      return <label key={s} className="flex min-h-11 items-center gap-3 border-b border-neutral-100 px-1 text-base"><input className="h-5 w-5" type="checkbox" checked={checked.includes(s)} disabled={required} onChange={e=>{const next=e.target.checked?[...checked,s]:checked.filter(x=>x!==s);if(e.target.checked){const available=availableFlowSteps(configuring,false);const position=checked.findIndex(x=>available.indexOf(x)>available.indexOf(s));if(position>=0){next.pop();next.splice(position,0,s);}}setChecked(next);setMessage("");}}/>{stepLabel(s,configuring,d)}{required&&<span className="ml-auto text-sm text-neutral-500">必須</span>}</label>;
+     })}
+    </fieldset>
+    <div className="flex flex-wrap gap-2"><button type="button" className={primary} disabled={saving||!ready} onClick={()=>void saveChecklist()}>{saving?"保存中…":"フロー図を作成・更新する"}</button></div>
   </section>}
   {target&&draft&&<section className="min-w-0 grid gap-4 rounded-2xl border border-neutral-200 bg-white p-4 sm:p-5" aria-label="選択中の募集工程">
    <div className="min-w-0 grid gap-2">
