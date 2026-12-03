@@ -35,6 +35,7 @@ export default function ClassRecruitmentStepSimulator({ step, target, draft, res
   const [className, setClassName] = useState("");
   const [agreed, setAgreed] = useState(false);
   const config = draft.config?.[step] ?? {};
+  const mailConfig = step === "application" ? draft.config?.confirmation ?? {} : config;
   const audience = target.audience ?? config.audience ?? "adult";
   const rules = formRules(config, audience);
   const classes = target.classNames?.length ? target.classNames : [target.title];
@@ -51,9 +52,10 @@ export default function ClassRecruitmentStepSimulator({ step, target, draft, res
     };
     return map[key] ?? _token;
   });
-  const defaultMail = step === "result" || step === "approval" || step === "confirmation" ? emailDefaults[step] : null;
-  const subject = config.method === "email_standard" || !config.subject ? defaultMail?.[0] ?? "" : config.subject;
-  const body = config.method === "email_standard" || !config.body ? defaultMail?.[1] ?? config.body ?? draft.notes[step] ?? "" : config.body;
+  const mailStep = step === "application" ? "confirmation" : step;
+  const defaultMail = mailStep === "result" || mailStep === "approval" || mailStep === "confirmation" ? emailDefaults[mailStep] : null;
+  const subject = mailConfig.method === "email_standard" || !mailConfig.subject ? defaultMail?.[0] ?? "" : mailConfig.subject;
+  const body = mailConfig.method === "email_standard" || !mailConfig.body ? defaultMail?.[1] ?? mailConfig.body ?? draft.notes[mailStep] ?? "" : mailConfig.body;
 
   return <section className="grid gap-4 rounded-xl border border-sky-200 bg-sky-50/50 p-4" aria-label="募集工程の動作確認">
     <div>
@@ -68,7 +70,7 @@ export default function ClassRecruitmentStepSimulator({ step, target, draft, res
         {target.priceText && <div><dt className="font-semibold">料金</dt><dd>{target.priceText}</dd></div>}
         {Object.entries(result.values ?? {}).map(([key, value]) => <div key={key}><dt className="font-semibold">{applicationFields[key as keyof typeof applicationFields] ?? key}</dt><dd>{value}</dd></div>)}
       </dl>}
-      {(step === "application" || defaultMail) && config.notify !== false && <div className="grid gap-2 rounded-lg border border-violet-200 bg-violet-50 p-3">
+      {(step === "application" || defaultMail) && mailConfig.notify !== false && <div className="grid gap-2 rounded-lg border border-violet-200 bg-violet-50 p-3">
         <h6 className="font-semibold">案内メールの表示（送信しません）</h6>
         <p>宛先：{result.values?.guardianEmail || result.values?.email || "（メールアドレス未入力）"}</p>
         <p className="font-semibold">{render(subject || "受付確定のご案内")}</p>
