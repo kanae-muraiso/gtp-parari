@@ -120,7 +120,7 @@ function TargetSummary({ item }: { item: ClassIntakeTarget }) {
     <span className="text-sm">{item.schedule}{item.location ? " · " + item.location : ""}</span>
     {item.fee !== null && <span className="text-sm">月謝 {item.fee.toLocaleString("ja-JP")}円</span>}
     {item.paymentMethod && <span className="text-sm">支払方法 {paymentMethodLabels[item.paymentMethod]}</span>}
-    {item.paymentMethod === "bank_transfer" && <span className="text-sm">振込先と期限は申込後に教室からご案内します。着金確認後に入会が確定します。</span>}
+    {item.paymentMethod === "bank_transfer" && <span className="whitespace-pre-wrap text-sm">{item.paymentInstructions || "振込先と期限は教室からの案内をご確認ください。"} 入金確認後に入会が確定します。</span>}
     {item.paymentMethod === "onsite" && <span className="text-sm">教室で受領確認後に入会が確定します。</span>}
     {item.paymentMethod === "credit_card" && <span className="text-sm">この申込画面ではカード決済できません。支払方法は教室から別途ご案内します。</span>}
     {item.booking === "flexible" && item.monthlyVisits !== undefined &&

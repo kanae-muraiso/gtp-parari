@@ -6,7 +6,7 @@ import { useEffect, useState, type FormEvent } from "react";
 
 type Followup = { interview?: boolean; design: Pick<BriefingDesign, "rules" | "schoolLabel" | "audience" | "firstDay">; firstDays: string[]; startTime: string; arrival: string; prefill: Partial<Record<ApplicationField, string>> };
 type Invitation = { returnHref?: string | null; school: string; terms: string; label: string; startsOn: string | null; deadline: string | null; expiresAt?: string;
-  payment: "free" | "advance" | "onsite"; revision: number; agreed: boolean; applicationText?: string; paymentUrl?: string | null; arrival?: string | null; followup?: Followup; confirmation?: boolean };
+  payment: "free" | "advance" | "onsite"; revision: number; agreed: boolean; applicationText?: string; paymentUrl?: string | null; arrival?: string | null; paymentNotice?: string | null; followup?: Followup; confirmation?: boolean };
 
 export default function ClassAdmissionPage() {
   const [invitation, setInvitation] = useState<Invitation | null>(null);
@@ -44,7 +44,7 @@ export default function ClassAdmissionPage() {
       const result = await request({ agree: true, terms: invitation.terms, revision: invitation.revision,
         fields: Object.fromEntries(form), firstDay: form.get("firstDay") });
       if (invitation.followup) {
-        setInvitation({ ...invitation, startsOn: result.startsOn, paymentUrl: result.paymentUrl, arrival: result.arrival });
+        setInvitation({ ...invitation, startsOn: result.startsOn, paymentUrl: result.paymentUrl, arrival: result.arrival, paymentNotice: result.paymentNotice });
         setConfirmation(result.confirmation !== false);
       }
       setDone(true);
@@ -61,8 +61,9 @@ export default function ClassAdmissionPage() {
       <h1 className="text-xl font-bold">{invitation.school}の{invitation.label}手続き</h1>
       <p>{invitation.startsOn && <>開始予定日 {invitation.startsOn} ／ </>}回答期限 {invitation.expiresAt ? new Date(invitation.expiresAt).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo" }) + "（日本時間）" : invitation.deadline}</p>
       {!invitation.followup &&
-      <p>{invitation.payment === "advance" ? "事前払い。支払い方法は教室にご確認ください。" : invitation.payment === "onsite" ? "当日払い" : "初回費用なし"}</p>}
+      !invitation.paymentNotice && <p>{invitation.payment === "advance" ? "事前払い。支払い方法は教室にご確認ください。" : invitation.payment === "onsite" ? "当日払い" : "初回費用なし"}</p>}
       {invitation.applicationText && <p className="whitespace-pre-wrap">{invitation.applicationText}</p>}
+      {invitation.paymentNotice && <p className="whitespace-pre-wrap rounded-lg bg-blue-50 p-3">{invitation.paymentNotice}</p>}
       {invitation.terms && <p className="whitespace-pre-wrap rounded-xl border p-4">{invitation.terms}</p>}
       {done || invitation.agreed ? <p role="status">{invitation.followup
         ? invitation.followup.interview ? "入会申込を受け付けました。初回日程は教室からの案内をお待ちください。" : `お申し込みを受け付けました。初日は ${invitation.startsOn} ${invitation.followup.startTime} です。${confirmation ? "" : "メールを送信できなかったため、日時をお控えください。"}`

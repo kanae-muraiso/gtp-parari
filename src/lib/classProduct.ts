@@ -19,6 +19,7 @@ export type ClassProduct = {
   termsRequired?: boolean;
   termsText?: string;
   paymentMethods?: Array<"onsite" | "bank_transfer" | "credit_card">;
+  paymentInstructions?: string;
   participationGuide?: string;
   audience?: ClassAudience;
   classIds: string[];
@@ -45,6 +46,7 @@ export function parseClassProduct(value: unknown, allowed: Set<string>, allowEmp
       (p.testPolicy !== undefined && !["none","required","optional"].includes(p.testPolicy)) ||
       (p.termsRequired !== undefined && typeof p.termsRequired !== "boolean") ||
       (p.termsText !== undefined && (typeof p.termsText !== "string" || p.termsText.length > 8000)) ||
+      (p.paymentInstructions !== undefined && (typeof p.paymentInstructions !== "string" || p.paymentInstructions.length > 2000)) ||
       (p.paymentMethods !== undefined && (!Array.isArray(p.paymentMethods) || p.paymentMethods.length > 3 || p.paymentMethods.some(method => !["onsite","bank_transfer","credit_card"].includes(method)))) ||
       (p.audience !== undefined && p.audience !== "adult" && p.audience !== "minor") || !Array.isArray(p.classIds) || (!allowEmpty && !p.classIds.length) || p.classIds.some(id => !allowed.has(id)) ||
       typeof p.description !== "string" || p.description.length > 1000 ||
@@ -56,6 +58,7 @@ export function parseClassProduct(value: unknown, allowed: Set<string>, allowEmp
       !["none", "approval", "notice"].includes(p.makeup) ||
       !["same_month", "next_month", "second_month"].includes(p.makeupExpiry)) return null;
   if (p.termsRequired === true && !p.termsText?.trim()) return null;
+  if (p.paymentMethods?.includes("bank_transfer") && !p.paymentInstructions?.trim()) return null;
   if ((p.walkInFee ?? p.monthlyFee) > 0 && !p.paymentMethods?.length) return null;
   const slotDefaults = p.slotDefaults;
   if (slotDefaults !== undefined && (!slotDefaults || typeof slotDefaults !== "object" ||

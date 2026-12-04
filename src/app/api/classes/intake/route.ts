@@ -48,7 +48,7 @@ async function handle(request: NextRequest) {
     if (targets?.error) throw targets.error;
     if (offer && !targets?.data?.length) return missing();
     const offerProducts=(targets?.data??[]).map(item=>Array.isArray(item.product)?item.product[0]:item.product).filter(Boolean) as {
-      id:string;name:string;design?:{termsRequired?:boolean;termsText?:string;paymentMethods?:Array<"onsite"|"bank_transfer"|"credit_card">;audience?:"adult"|"minor";monthlyFee?:number;monthlyVisits?:number;booking?:string;walkInFee?:number|null}
+      id:string;name:string;design?:{termsRequired?:boolean;termsText?:string;paymentMethods?:Array<"onsite"|"bank_transfer"|"credit_card">;paymentInstructions?:string;audience?:"adult"|"minor";monthlyFee?:number;monthlyVisits?:number;booking?:string;walkInFee?:number|null}
     }[];
     const offerDesign=offer&&targets?.data?.length===offer.class_ids.length&&offerProducts.length===targets.data.length&&new Set(offerProducts.map(product=>product.id)).size===1?offerProducts[0].design:undefined;
     const targetClasses = [];
@@ -56,7 +56,7 @@ async function handle(request: NextRequest) {
     for (const item of targets?.data ?? []) {
       const product = (Array.isArray(item.product) ? item.product[0] : item.product) as {
         id: string; name: string; design?: { audience?: "adult" | "minor"; monthlyFee?: number; monthlyVisits?: number; booking?: string; walkInFee?: number | null;
-          paymentMethods?: Array<"onsite"|"bank_transfer"|"credit_card">; termsRequired?: boolean; termsText?: string };
+          paymentMethods?: Array<"onsite"|"bank_transfer"|"credit_card">; paymentInstructions?: string; termsRequired?: boolean; termsText?: string };
       } | null;
       if (product?.design?.walkInFee != null) {
         walkInSchedules.set(product.id, { id: product.id, name: product.name });
@@ -95,7 +95,8 @@ async function handle(request: NextRequest) {
       if (error?.code === "22023") return fail("申込内容が変更されました。再読み込みしてください。", 409);
       if (error) throw error;
       const method = selectedTarget?.paymentMethod;
-      const classPaymentInstructions = method === "bank_transfer" ? "お支払い方法：銀行振込。振込先と期限は教室から別途ご案内します。入金確認後に入会が確定します。"
+      const transferInstructions = selectedTarget?.paymentInstructions?.trim();
+      const classPaymentInstructions = method === "bank_transfer" ? ["お支払い方法：銀行振込", transferInstructions, "入金確認後に入会が確定します。"].filter(Boolean).join("\n")
         : method === "onsite" ? "お支払い方法：現地払い。教室で受領確認後に入会が確定します。"
         : method === "credit_card" ? "お支払い方法：クレジットカード（決済連携は未接続のため、支払方法は教室から別途ご案内します）。"
         : selectedTarget ? "お支払い：無料です。"

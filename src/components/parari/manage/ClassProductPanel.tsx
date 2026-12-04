@@ -24,7 +24,7 @@ export default function ClassProductPanel({ classes, initialProduct, initialClas
   const [productId, setProductId] = useState("");
   const [name, setName] = useState("");
   const base: ClassProduct = { applicationRoute: "direct", reviewPolicy: "operator", testPolicy: "none", termsRequired: false,
-    termsText: "", paymentMethods: [], classIds: [], description: "", capacity: 10, monthlyFee: 0, monthlyVisits: 4,
+    termsText: "", paymentMethods: [], paymentInstructions: "", classIds: [], description: "", capacity: 10, monthlyFee: 0, monthlyVisits: 4,
     booking: "fixed", extraFee: null, makeup: "none", makeupExpiry: "next_month" };
 
   useEffect(() => {
@@ -121,6 +121,11 @@ export default function ClassProductPanel({ classes, initialProduct, initialClas
           onChange={event => patch("paymentMethods", event.target.value==="free"?[]:[event.target.value as "onsite" | "bank_transfer" | "credit_card"])}>
           <option value="free" disabled={(product.walkInFee??product.monthlyFee)>0}>無料・決済なし</option><option value="onsite">現地払い</option><option value="bank_transfer">銀行振込</option><option value="credit_card">クレジットカード決済</option>
         </select></label>
+        {product.paymentMethods?.[0] === "bank_transfer" && <label>振込先・支払期限の案内<textarea className={field} rows={4} maxLength={2000} required
+          placeholder="金融機関名・支店・口座種別・口座番号・名義・振込期限を記入"
+          value={product.paymentInstructions ?? ""} onChange={event => patch("paymentInstructions", event.target.value)} />
+          <span className="text-sm text-neutral-600">申込後の画面と確認メールに表示します。入金確認後に名簿登録できます。</span>
+        </label>}
         <label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={product.termsRequired ?? false}
           onChange={event => patch("termsRequired", event.target.checked)} /> 申込時に規約への同意を必須にする</label>
         {product.termsRequired&&<label>規約<textarea className={field} rows={5} maxLength={8000} required value={product.termsText ?? ""}
