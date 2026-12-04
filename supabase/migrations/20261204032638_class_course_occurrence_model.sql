@@ -139,8 +139,9 @@ on conflict (school_id, id) do nothing;
 -- reservations or receipts. Future dates can then be generated from the saved
 -- rule and persisted by the new design API. Existing service records are kept.
 with used_dates as (
-  select s.school_id, s.class_id as legacy_schedule_id, day as session_on
+  select c.school_id, s.class_id as legacy_schedule_id, day as session_on
   from public.school_class_monthly_schedules s
+  join public.school_classes c on c.id = s.class_id
   cross join lateral unnest(s.days) as dates(day)
   where s.confirmed
   union
@@ -189,7 +190,7 @@ with event_sessions as (
     (e.starts_at at time zone 'Asia/Tokyo')::date as session_on,
     (e.starts_at at time zone 'Asia/Tokyo')::time as starts_at_local
   from event_sessions e
-  where e.starts_at is not null
+  where e.starts_at is not null and e.duration_minutes between 5 and 1440
 )
 insert into public.school_class_occurrences
   (school_id, course_id, name, session_on, starts_at, duration_minutes, location, legacy_event_session_at)
