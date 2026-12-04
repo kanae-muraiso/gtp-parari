@@ -46,12 +46,20 @@ async function handle(request: NextRequest, write: boolean) {
       if (request.nextUrl.searchParams.get("settings") === "1") return send({ ok: true, settings, briefingDesign: design, cases: [] });
       const cases = await db.from("school_admission_cases").select("*").eq("school_id", schoolId).order("created_at", { ascending: false });
       if (cases.error) throw cases.error;
-      const [recruitment, classes] = await Promise.all([
+      const [recruitment, classes, eligibility] = await Promise.all([
         db.from("school_recruitment").select("payment_mode").eq("school_id", schoolId).maybeSingle(),
         db.from("school_classes").select("id,name").eq("school_id", schoolId).order("name"),
+        db.rpc("class_admission_eligibility_for_school", { p_school: schoolId }),
       ]);
-      if (recruitment.error || classes.error) throw recruitment.error ?? classes.error;
-      return send({ ok: true, settings, briefingDesign: design, cases: cases.data, classes: classes.data, paymentMode: recruitment.data?.payment_mode ?? "free" });
+      if (recruitment.error || classes.error || eligibility.error) throw recruitment.error ?? classes.error ?? eligibility.error;
+      const readiness = new Map<string, { eligible: boolean; blockers: string[]; current_terms: string }>(
+        (eligibility.data ?? []).map((item: { case_id: string; eligible: boolean; blockers: string[]; current_terms: string }) =>
+          [item.case_id, { eligible: item.eligible, blockers: item.blockers, current_terms: item.current_terms }]));
+      return send({ ok: true, settings, briefingDesign: design,
+        cases: cases.data.map(row => { const state = readiness.get(row.id); return { ...row,
+          current_terms: state?.current_terms ?? settings.terms,
+          eligibility: state ?? { eligible: Boolean(row.enrollment_id), blockers: [], current_terms: settings.terms } }; }),
+        classes: classes.data, paymentMode: recruitment.data?.payment_mode ?? "free" });
     }
 
     const input = await request.json().catch(() => null);
@@ -87,7 +95,7 @@ async function handle(request: NextRequest, write: boolean) {
       const updated = await db.from("school_admission_cases").update({
         briefing: "done", decision, invite_token: invite, deadline: null, starts_on: null,
         briefing_followup: candidateDesign ? { design: candidateDesign, invitedAt: new Date().toISOString(), firstDays: [], expiresAt } : null,
-        ...(approved ? { payment: policy?.payment ?? recruitment?.data?.payment_mode ?? "free" } : {}),
+        ...(approved ? { payment: policy?.payment ?? recruitment?.data?.payment_mode ?? "free", payment_method: policy?.paymentMethod ?? null } : {}),
         revision: row.revision + 1,
       }).eq("school_id", schoolId).eq("id", row.id).eq("revision", row.revision)
         .is("consent_at", null).is("enrollment_id", null).select("id").maybeSingle();

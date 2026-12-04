@@ -13,13 +13,17 @@ export type ClassIntakeTarget = {
   schedule: string;
   location: string | null;
   fee: number | null;
+  paymentMethod?: "onsite" | "bank_transfer" | "credit_card";
+  termsRequired?: boolean;
+  termsText?: string;
   monthlyVisits?: number;
   booking?: string;
   upcoming?: UpcomingClass[];
 };
 
 type TargetSlot = Pick<SchoolClass, "id" | "name" | "starts_on" | "starts_at" | "cadence" | "location" | "fee_override_yen" | "schedule_rules" | "delivery">;
-type TargetProduct = { name: string; audience?: "adult" | "minor"; monthlyFee?: number; monthlyVisits?: number; booking?: string };
+type TargetProduct = { name: string; audience?: "adult" | "minor"; monthlyFee?: number; monthlyVisits?: number; booking?: string;
+  paymentMethods?: Array<"onsite" | "bank_transfer" | "credit_card">; termsRequired?: boolean; termsText?: string };
 
 export function classIntakeTarget(slot: TargetSlot, product?: TargetProduct | null,
   calendar?: { today: string; months: ClassIntakeMonth[] }, showVisitFee = false): ClassIntakeTarget {
@@ -37,6 +41,9 @@ export function classIntakeTarget(slot: TargetSlot, product?: TargetProduct | nu
     schedule: cadence + " " + slot.starts_at.slice(0, 5),
     location: slot.delivery === "online" ? "オンライン" : slot.location,
     fee: slot.fee_override_yen ?? product?.monthlyFee ?? null,
+    ...(product?.paymentMethods?.[0] ? { paymentMethod: product.paymentMethods[0] } : {}),
+    ...(product?.termsRequired !== undefined ? { termsRequired: product.termsRequired } : {}),
+    ...(product?.termsText !== undefined ? { termsText: product.termsText } : {}),
     monthlyVisits: product?.monthlyVisits,
     booking: product?.booking,
     ...(calendar ? { upcoming: classIntakeUpcoming(slot, calendar.months, calendar.today, showVisitFee ? slot.fee_override_yen ?? product?.monthlyFee ?? null : null) } : {}),
