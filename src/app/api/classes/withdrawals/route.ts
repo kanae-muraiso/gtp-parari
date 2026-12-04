@@ -3,7 +3,6 @@ import { supabaseAdmin as db } from "@/lib/billing/supabaseAdmin";
 import { canManageClassStudio, classBusinessId } from "@/lib/classBusinessScope";
 import { classParticipantMembers } from "@/lib/classCalendarAccess";
 import { classIdPattern } from "@/lib/classes";
-import { classNotice } from "@/lib/classAdmissionMail";
 
 export const runtime = "nodejs";
 const headers = { "Cache-Control": "private, no-store", Vary: "Authorization" };
@@ -72,34 +71,7 @@ export async function POST(request: NextRequest) {
       if (result.error?.code === "P0002") return fail("退会申請が見つからないか、すでに処理されています。", 409);
       if (result.error) throw result.error;
       const decision = result.data as { status?: string; endsOn?: string; waivedDues?: number };
-      let notification: "sent" | "failed" | "no-recipient" = "failed";
-      try {
-        const requestRow = await db.from("school_class_withdrawal_requests").select("enrollment_id").eq("id", input.id).eq("school_id", school).maybeSingle();
-        if (requestRow.error) throw requestRow.error;
-        const member = requestRow.data ? await db.from("school_enrollments").select("id,name,user_id").eq("school_id", school).eq("id", requestRow.data.enrollment_id).maybeSingle() : null;
-        if (member?.error) throw member.error;
-        const [schoolRow, admission] = await Promise.all([
-          db.from("class_schools").select("name").eq("id", school).maybeSingle(),
-          requestRow.data ? db.from("school_admission_cases").select("applicant_email,learner_email").eq("school_id", school).eq("enrollment_id", requestRow.data.enrollment_id).order("created_at", { ascending: false }).limit(1) : Promise.resolve(null),
-        ]);
-        if (schoolRow.error || admission?.error) throw schoolRow.error ?? admission?.error;
-        const emails = (admission?.data ?? []).flatMap(row => [row.applicant_email, row.learner_email]);
-        if (member?.data?.user_id) {
-          const account = await db.auth.admin.getUserById(member.data.user_id);
-          if (!account.error && account.data.user?.email) emails.push(account.data.user.email);
-        }
-        if (!emails.length) notification = "no-recipient";
-        else {
-          const subject = `${schoolRow.data?.name ?? "クラス"} 退会申請の結果`;
-          const text = decision.status === "accepted"
-            ? `${member?.data?.name ?? "受講者"} 様\n\n退会申請が承認されました。受講・利用の最終日は ${decision.endsOn ?? "未確定"} です。\n終了月までの月謝やお支払いについてご不明な点があれば、運営者へご確認ください。`
-            : `${member?.data?.name ?? "受講者"} 様\n\n退会申請は今回は承認されませんでした。詳しくは運営者へご確認ください。`;
-          notification = await classNotice(emails, subject, text, `class-withdrawal-${input.id}-${decision.status}`) ? "sent" : "failed";
-        }
-      } catch (error) {
-        console.error("[class withdrawals] decision notice failed", error instanceof Error ? error.name : "mail lookup error");
-      }
-      return reply({ ok: true, ...decision, notification });
+      return reply({ ok: true, ...decision });
     }
     const school = input?.schoolId, member = input?.memberId;
     if (typeof school !== "string" || !classIdPattern.test(school) || typeof member !== "string" || !classIdPattern.test(member)) return fail("受講者を確認してください。");

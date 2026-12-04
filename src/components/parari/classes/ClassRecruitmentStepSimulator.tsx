@@ -80,6 +80,16 @@ export default function ClassRecruitmentStepSimulator({ step, target, draft, res
       <p className="text-sm text-neutral-700">入力内容を使って画面表示を確認します。受付記録の保存、メール送信、決済は行いません。</p>
       {resourceLink}
     </div>
+    {step !== "application" && applicantValues && Object.keys(applicantValues).length > 0 && <section className="grid gap-2 rounded-lg border border-sky-200 bg-white p-3" aria-label="申込者が入力した内容">
+      <h5 className="font-semibold">申込内容を引き継いで表示</h5>
+      <dl className="grid gap-2 text-sm sm:grid-cols-2">
+        {Object.entries(applicantValues).filter(([, value]) => value.trim()).map(([key, value]) => <div key={key}>
+          <dt className="font-medium text-neutral-600">{applicationFields[key as keyof typeof applicationFields] ?? key}</dt>
+          <dd className="break-words">{value}</dd>
+        </div>)}
+        {initialClassName && <div><dt className="font-medium text-neutral-600">希望するクラス</dt><dd>{initialClassName}</dd></div>}
+      </dl>
+    </section>}
     {result ? <div className="grid gap-3 rounded-lg border border-emerald-300 bg-white p-4" aria-live="polite">
       <div><p className="font-semibold text-emerald-800">シミュレーション結果</p><h5 className="text-xl font-bold">{result.summary}</h5></div>
       {step === "application" && <dl className="grid gap-2 text-base sm:grid-cols-2">
