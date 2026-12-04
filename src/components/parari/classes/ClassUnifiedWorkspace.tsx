@@ -30,6 +30,7 @@ import {legacyBusinessModel,parseBusinessModel,visibleServiceKinds,type ClassBus
 import {defaultServiceLabels,readServiceLabels,defaultRoleLabels,readRoleLabels,type RoleLabels,type ServiceLabels} from "@/lib/classServiceLabels";
 import ClassBCheckoutPanel from "@/components/parari/billing/ClassBCheckoutPanel";
 import ClassWorkspaceHome, {classAreaForTab,type ClassWorkspaceTab} from "./ClassWorkspaceHome";
+import ClassMonthlyAccountingPanel from "./ClassMonthlyAccountingPanel";
 
 type Business={id:string;name:string;business_type:"school"|"studio"|"other";archived_at?:string|null};
 type HomeDraft={wizard:Record<string,unknown>;sales_answers:string[];landing_page_id:string|null;revision:number};
@@ -1105,8 +1106,8 @@ export default function ClassUnifiedWorkspace(){
             <button className={button} onClick={()=>{go("classes");pickDesign("course",product.id);}}>料金設定</button>
           </div>)}
           {!products.length&&<p>{serviceLabels.course}がまだありません。</p>}
-          <p className="text-base text-neutral-600">月次の請求・回収・売上集計は準備中です。設定された料金は実際の入金額とは異なります。</p>
         </section>
+        <ClassMonthlyAccountingPanel/>
         <section className="space-y-3 rounded-xl border p-4">
           <h3 className="text-lg font-bold">差額の入金確認</h3>
           {management?.surcharges?.map(charge=><div className="flex flex-wrap items-center justify-between gap-3 border-t py-3" key={charge.enrollment_id+charge.class_id+charge.visit_on}>
