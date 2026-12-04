@@ -20,6 +20,9 @@ async function handle(request: NextRequest, write: boolean) {
       if (!member || !classIdPattern.test(input?.classId ?? "") || typeof input?.day !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(input.day) ||
         !Number.isFinite(Date.parse(input.day)) || new Date(input.day).toISOString().slice(0, 10) !== input.day || typeof input.absent !== "boolean" ||
         (member.startsOn && input.day < member.startsOn)) return reply({ ok: false, message: "受講者と開催日を確認してください。" }, 400);
+      const enrollmentEnd = await db.from("school_enrollments").select("ends_on").eq("school_id", school).eq("id", member.id).eq("status", "active").maybeSingle();
+      if (enrollmentEnd.error) throw enrollmentEnd.error;
+      if (!enrollmentEnd.data || enrollmentEnd.data.ends_on && input.day > enrollmentEnd.data.ends_on) return reply({ ok: false, message: "受講終了日以降の欠席連絡はできません。" }, 409);
       const result = await db.rpc("report_class_member_absence", { p_actor: user.id, p_school: school, p_member: member.id, p_class: input.classId, p_day: input.day, p_absent: input.absent });
       if (result.error) return reply({ ok: false, message: "欠席連絡を更新できません。開催日をご確認ください。振替予約済みの場合は教室にご連絡ください。" }, 409);
       return reply({ ok: true });

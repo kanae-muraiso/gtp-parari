@@ -36,7 +36,7 @@ export async function GET(request:NextRequest){
    const scheduled=schedule.data?.days??generateClassDays(item,day.slice(0,7),false);
    if(!scheduled.includes(day))return fail("開催日ではありません。",409);
    const [members,bookings,reports,admissions,note]=await Promise.all([
-    db.from("school_enrollments").select("id,name,status,class_participation,participation_mode,assignments:school_class_assignments(class_id,self_selected)").eq("school_id",school).limit(1000),
+    db.from("school_enrollments").select("id,name,status,ends_on,class_participation,participation_mode,assignments:school_class_assignments(class_id,self_selected)").eq("school_id",school).eq("status","active").or("ends_on.is.null,ends_on.gte."+day).limit(1000),
     db.from("school_class_visit_reservations").select("enrollment_id,makeup_id,surcharge_yen,surcharge_paid_at").eq("school_id",school).eq("class_id",id).eq("visit_on",day).limit(1000),
     db.from("school_attendance").select("enrollment_id,absence_reported,actual").eq("school_id",school).eq("class_id",id).eq("lesson_date",day).limit(1000),
     db.from("school_admission_cases").select("enrollment_id,starts_on").eq("school_id",school).not("enrollment_id","is",null).not("starts_on","is",null).limit(1000),
@@ -127,7 +127,7 @@ export async function POST(request:NextRequest){
   if(!scheduled.includes(day))return fail("開催日ではありません。",409);
   const ids=records.map(record=>record.enrollment_id);
   const [members,bookings,existing,admissions]=await Promise.all([
-   db.from("school_enrollments").select("id,status,class_participation,assignments:school_class_assignments(class_id,self_selected)").eq("school_id",school).in("id",ids),
+    db.from("school_enrollments").select("id,status,ends_on,class_participation,assignments:school_class_assignments(class_id,self_selected)").eq("school_id",school).in("id",ids),
    db.from("school_class_visit_reservations").select("enrollment_id").eq("school_id",school).eq("class_id",classId).eq("visit_on",day).in("enrollment_id",ids),
    db.from("school_attendance").select("enrollment_id").eq("school_id",school).eq("class_id",classId).eq("lesson_date",day).in("enrollment_id",ids),
    db.from("school_admission_cases").select("enrollment_id,starts_on").eq("school_id",school).in("enrollment_id",ids).not("starts_on","is",null)
@@ -147,7 +147,7 @@ export async function POST(request:NextRequest){
    if(recorded.has(id))continue;
    const assigned=member?.assignments?.some((assignment:{class_id:string;self_selected?:boolean})=>
     assignment.class_id===classId&&(assignment.self_selected||member.class_participation!=="flexible"));
-   if(!member||member.status!=="active"||(!assigned&&!booked.has(id))||(starts.get(id)&&day<starts.get(id)!))
+   if(!member||member.status!=="active"||(member.ends_on&&day>member.ends_on)||(!assigned&&!booked.has(id))||(starts.get(id)&&day<starts.get(id)!))
     return fail("参加対象者を確認してください。",409);
   }
   const result=await db.from("school_attendance").upsert(records.map(record=>({

@@ -63,7 +63,7 @@ async function manage(userId: string, scope: string | null) {
   const school = await ownedSchool(userId, scope);
   if (!school) return reply({ ok: true, userId, school, roster: [], applicationId: null, applications: [] });
   const [roster, admission, applications, products, surcharges, receipts, otherBusinesses] = await Promise.all([
-    db.from("school_enrollments").select("id,name,status,user_id,contract_fee_yen,class_participation,assignments:school_class_assignments(class_id)").eq("school_id", school.id).order("joined_at"),
+    db.from("school_enrollments").select("id,name,status,ends_on,user_id,contract_fee_yen,class_participation,assignments:school_class_assignments(class_id)").eq("school_id", school.id).order("joined_at"),
     db.from("school_admission_applications").select("application_id").eq("school_id", school.id).maybeSingle(),
     db.from("applications").select("id,title").eq("owner_user_id", userId)
       .eq("application_type", "SCHOOL").eq("origin", "manual").is("calendar_item_id", null)
@@ -107,7 +107,9 @@ export async function GET(request: NextRequest) {
     }
     if (request.nextUrl.searchParams.get("home") === "1") {
       const guardianIds = await classGuardianEnrollmentIds(user.id);
-      let enrolledQuery = db.from("school_enrollments").select("school:class_schools(id,name,archived_at)").eq("status", "active");
+      const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Tokyo" }).format(new Date());
+      let enrolledQuery = db.from("school_enrollments").select("school:class_schools(id,name,archived_at)").eq("status", "active")
+        .or("ends_on.is.null,ends_on.gte." + today);
       enrolledQuery = guardianIds.length ? enrolledQuery.or(`user_id.eq.${user.id},id.in.(${guardianIds.join(",")})`) : enrolledQuery.eq("user_id", user.id);
       const [owned, enrolled] = await Promise.all([
         canManage ? db.from("class_schools").select("id,name").eq("owner_user_id", user.id).is("archived_at", null).order("name") : Promise.resolve({ data: [], error: null }),
@@ -148,7 +150,7 @@ export async function GET(request: NextRequest) {
     if (!school) return fail("教室が見つかりません。", 404);
     const visible = school as ClassSchool;
     const [member, products] = await Promise.all([
-      db.from("school_enrollments").select("id,class_participation,contract_fee_yen").eq("school_id", id)
+      db.from("school_enrollments").select("id,class_participation,contract_fee_yen,ends_on").eq("school_id", id)
         .eq("id", selected?.id ?? "00000000-0000-0000-0000-000000000000").eq("status", "active").maybeSingle(),
       db.from("school_class_products").select("id,name,design").eq("school_id", id),
     ]);
@@ -200,7 +202,7 @@ export async function GET(request: NextRequest) {
       visits = { flexible, classIds: Object.keys(allowances), monthlyVisits: Object.values(allowances)[0] ?? 0,
         allowances, calendarDays, contractFee: member.data.contract_fee_yen, booked: booked.data, makeups, makeupClasses };
     }
-    return reply({ ok: true, userId: user.id, school: visible, visits, participationGuides, members, memberId: selected?.id ?? null, startsOn: selected?.startsOn ?? null });
+    return reply({ ok: true, userId: user.id, school: visible, visits, participationGuides, members, memberId: selected?.id ?? null, startsOn: selected?.startsOn ?? null, endsOn: member.data?.ends_on ?? null });
   } catch (error) {
     console.error("[classes] load failed", error);
     return fail("教室を取得できませんでした。", 500);
@@ -238,6 +240,9 @@ export async function POST(request: NextRequest) {
       const members = await classParticipantMembers(user.id, body.schoolId);
       const member = body.memberId ? members.find(item => item.id === body.memberId) : members[0];
       if (!member || (member.startsOn && body.day < member.startsOn)) return fail("参加日と受講者を確認してください。", 404);
+      const enrollment = await db.from("school_enrollments").select("ends_on").eq("school_id", body.schoolId).eq("id", member.id).eq("status", "active").maybeSingle();
+      if (enrollment.error) throw enrollment.error;
+      if (!enrollment.data || enrollment.data.ends_on && body.day > enrollment.data.ends_on) return fail("受講終了日以降の予約はできません。", 409);
       const args = { p_actor: user.id, p_member: member.id, p_school: body.schoolId, p_class: body.classId, p_day: body.day };
       if (body.makeupId && (typeof body.makeupId !== "string" || !classIdPattern.test(body.makeupId))) return fail("振替を確認してください。");
       const expected = body.expectedSurcharge ?? 0;
