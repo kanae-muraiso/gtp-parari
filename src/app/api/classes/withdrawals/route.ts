@@ -33,7 +33,7 @@ export async function GET(request: NextRequest) {
       const ids = [...new Set(result.data.map(row => row.enrollment_id))];
       const members = ids.length ? await db.from("school_enrollments").select("id,name,status,ends_on").eq("school_id", school).in("id", ids) : { data: [], error: null };
       if (members.error) throw members.error;
-      const names = new Map(members.data.map(row => [row.id, row]));
+      const names = new Map<string, { name: string; status: string }>((members.data ?? []).map(row => [row.id, { name: row.name, status: row.status }] as const));
       return reply({ ok: true, requests: result.data.map(row => ({ ...row, memberName: names.get(row.enrollment_id)?.name ?? "受講者", memberStatus: names.get(row.enrollment_id)?.status })) });
     }
     const school = request.nextUrl.searchParams.get("school");
