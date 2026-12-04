@@ -149,7 +149,7 @@ export async function POST(request:NextRequest){
      const cases=await db.from("school_admission_cases").select("enrollment_id,applicant_email,learner_email").eq("school_id",school).in("enrollment_id",recipients);
      if(cases.error)throw cases.error;
      for(const row of cases.data){const list=emailsByPerson.get(row.enrollment_id)??new Set<string>();for(const email of [row.applicant_email,row.learner_email])if(email)list.add(email.toLowerCase());emailsByPerson.set(row.enrollment_id,list);}
-     const missing=members.data.filter(row=>!emailsByPerson.has(row.id)&&row.user_id);
+     const missing=members.data.filter(row=>row.user_id&&(!emailsByPerson.has(row.id)||emailsByPerson.get(row.id)!.size===0));
      for(let start=0;start<missing.length;start+=8){const chunk=missing.slice(start,start+8);const accounts=await Promise.all(chunk.map(row=>db.auth.admin.getUserById(row.user_id!)));accounts.forEach((account,index)=>{if(!account.error&&account.data.user?.email)emailsByPerson.set(chunk[index].id,new Set([account.data.user.email.toLowerCase()]));});}
     }
    }
