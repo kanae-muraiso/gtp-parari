@@ -114,10 +114,10 @@ export default function ClassRecruitmentStepSimulator({ step, target, draft, res
       <button type="submit" className="min-h-11 w-fit rounded-lg bg-emerald-800 px-4 py-2 font-semibold text-white">{step === "application" ? "申込内容を確認する" : "予約内容を確認する"}</button>
       {step==="testBooking"&&target.testPolicy==="optional"&&<button type="button" className={button} onClick={()=>onNavigate(afterOptionalTest)}>テストを受けずに次へ進む</button>}
     </form> : step === "page" ? <div className="grid gap-3 rounded-lg border bg-white p-4">
-      <h5 className="text-xl font-bold">{config.title?.trim() || target.title}</h5>
-      {(config.body || draft.notes.page) && <p className="whitespace-pre-wrap">{config.body || draft.notes.page}</p>}
+      <h5 className="text-xl font-bold">{target.title}</h5>
+      <p className="whitespace-pre-wrap">{target.description?.trim() || "サービス設計に説明文を入力すると、ここに表示されます。"}</p>
       {target.priceText && <p className="font-medium">{target.priceText}</p>}
-      {classes.map((name, index) => <p key={name + index}>{name}</p>)}
+      {target.classNames?.map((name, index) => <p key={name + index}>{name}</p>)}
       <button type="button" className="min-h-11 w-fit rounded-lg bg-emerald-800 px-4 py-2 font-semibold text-white" onClick={() => onNavigate(nextStep ?? "application")}>{nextStep === "application" || !nextStep ? "申し込む" : stepLabelText(nextStep) + "へ進む"}</button>
     </div> : step === "terms" ? <div className="grid gap-3 rounded-lg border bg-white p-4">
       <h5 className="font-bold">同意事項を確認</h5><p className="whitespace-pre-wrap">{draft.terms || "同意する規約がまだ設定されていません。"}</p>

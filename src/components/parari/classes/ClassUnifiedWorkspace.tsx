@@ -452,7 +452,7 @@ export default function ClassUnifiedWorkspace(){
         const settings=p?courseSettings(p):{};
         const paymentMethod=settings.paymentMethods?.[0];
         const defaultPayment=fee<=0?"free" as const:paymentMethod==="bank_transfer"?"before" as const:paymentMethod==="credit_card"?(p?.design.walkInFee!=null?"before" as const:"recurring" as const):paymentMethod==="onsite"?"onsite" as const:p?.design.walkInFee!=null?"onsite" as const:"recurring" as const;
-        return {...s,participationSchedule,participationGuide:p?.design.walkInFee==null?p?.design.participationGuide:undefined,audience:p?.design.audience,paid:fee>0,priceText:(p?.design.walkInFee!=null?"1回 ":"月額 ")+money(fee),defaultPayment,designReady:p?courseDesignReady(p):false,
+        return {...s,description:p?.design.description??"",participationSchedule,participationGuide:p?.design.walkInFee==null?p?.design.participationGuide:undefined,audience:p?.design.audience,paid:fee>0,priceText:(p?.design.walkInFee!=null?"1回 ":"月額 ")+money(fee),defaultPayment,designReady:p?courseDesignReady(p):false,
           applicationRoute:settings.applicationRoute,reviewPolicy:settings.reviewPolicy,testPolicy:settings.testPolicy,termsRequired:settings.termsRequired,termsText:settings.termsText,paymentMethods:settings.paymentMethods,
           classNames:slots.filter(c=>c.product_id===s.id).map(c=>c.name)};
       }
@@ -460,7 +460,7 @@ export default function ClassUnifiedWorkspace(){
       const fee=event?.payment_amount??0;
       const participationSchedule=event ? (event.class_event.sessions ?? [event.class_event]).map(session=>
         [classEventDate(session.startsAt),session.location].filter(Boolean).join(" · ")) : [];
-      return {...s,participationSchedule,participationGuide:event?.payment_method==="none"?event.class_event.participationGuide:undefined,paid:fee>0,priceText:fee>0?money(fee):"無料",defaultPayment:fee<=0?"free":event?.payment_method==="on_site"?"onsite":"before"};
+      return {...s,description:event?.description??"",participationSchedule,participationGuide:event?.payment_method==="none"?event.class_event.participationGuide:undefined,paid:fee>0,priceText:fee>0?money(fee):"無料",defaultPayment:fee<=0?"free":event?.payment_method==="on_site"?"onsite":"before"};
     })
   ];
   const bookingSettings = <ClassRecruitmentPanel view="settings" classes={slots} focusBooking hidePublication
