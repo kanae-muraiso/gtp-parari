@@ -420,7 +420,7 @@ export default function ClassUnifiedWorkspace(){
   const designTitle=editLessons==="staff"?"スタッフ設定":editLessons==="menus"?"個人レッスン":firstActive?serviceLabels.class+"を作る":newCourse?serviceLabels.course+"を作る":chooseCourse?serviceLabels.course+"を選ぶ":newSlot?serviceLabels.class+"を追加する":eventDesign?eventDesign.id?(eventDesign.kind==="event"?designEvents:designWorkshops).find(e=>e.id===eventDesign.id)?.title??serviceLabels[eventDesign.kind]:serviceLabels[eventDesign.kind]+"を作る":chosenLabel;
   const kinds=visibleServiceKinds(model,[...(products.length||slots.length?["course" as const]:[]),...(designWorkshops.length?["workshop" as const]:[]),...(designEvents.length?["event" as const]:[])]);
   const services=kinds.flatMap<{kind:ServiceKind;id:string;title:string;detail:string}>(kind=>kind==="course"?products.map(p=>({kind,id:p.id,title:p.name,detail:"受講申込"})):(kind==="workshop"?designWorkshops:designEvents).map(e=>({kind,id:e.id,title:e.title,detail:e.status==="draft"?"下書き":e.status==="open"?"公開中":"受付終了"})));
-  const currentCourse=audienceProducts.find(p=>p.id===recruitService?.id);
+  const currentCourse=products.find(p=>p.id===recruitService?.id);
   const savedCourseFlows=(()=>{try{const raw=details?.draft.wizard.classRecruitmentFlows;const parsed=typeof raw==="string"?JSON.parse(raw):{};return parsed&&typeof parsed==="object"&&!Array.isArray(parsed)?parsed as Record<string,Partial<FlowDraft>>:{};}catch{return {};}})();
   function courseSettings(product:NamedClassProduct):Partial<ClassProduct>{
     const saved=savedCourseFlows["course:"+product.id];
