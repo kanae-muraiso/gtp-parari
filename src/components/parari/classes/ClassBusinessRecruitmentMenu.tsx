@@ -108,7 +108,7 @@ function includesParticipationGuide(step: string) {
   return isConfirmationStep(step.replace(/:email$/, ""));
 }
 
-export default function ClassBusinessRecruitmentMenu({ name, introduction, schoolId, items, preview = false, selectedServiceKey = null, onSelectService, serviceItems = items, draftServices = [], onIntroductionChange, onSave, saving = false, flowSteps = {}, bookingSettings, bookingSlots = [], mailPreview, participationGuides = {}, participationSchedules = {} }: {
+export default function ClassBusinessRecruitmentMenu({ name, introduction, schoolId, items, preview = false, selectedServiceKey = null, onSelectService, serviceItems = items, draftServices = [], onIntroductionChange, onSave, saving = false, flowSteps = {}, onOpenRecruitmentDesign, bookingSettings, bookingSlots = [], mailPreview, participationGuides = {}, participationSchedules = {} }: {
   name: string;
   introduction: string;
   schoolId: string;
@@ -127,6 +127,7 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
   participationSchedules?: Record<string, string[]>;
   bookingSlots?: { id: string; starts_at: string }[];
   flowSteps?: Record<string, string[]>;
+  onOpenRecruitmentDesign?: (key: string) => void;
 }) {
   const [mode, setMode] = useState<"flow" | "test">("flow");
   const editing = preview && mode === "flow";
@@ -157,6 +158,44 @@ export default function ClassBusinessRecruitmentMenu({ name, introduction, schoo
   const [compact, setCompact] = useState(false);
   const service = preview ? serviceItems.find(item => item.key === selectedServiceKey) : undefined;
   const draft = preview ? draftServices.find(item => item.id === selectedServiceKey) : undefined;
+  if (preview && onOpenRecruitmentDesign) {
+    const selectedKey = draft?.id ?? service?.key ?? null;
+    const title = draft?.title ?? service?.title ?? "";
+    const chosenKeys = new Set(items.map(item => item.key));
+    const available = [
+      ...serviceItems.map(item => ({ key: item.key, title: item.title, published: true })),
+      ...draftServices.filter(item => !serviceItems.some(ready => ready.key === item.id)).map(item => ({ key: item.id, title: item.title, published: false })),
+    ];
+    return <section className="grid gap-4">
+      {selectedKey ? <>
+        <button type="button" className="w-fit text-sm underline" onClick={() => onSelectService?.(null)}>‹ 事業紹介ページに戻る</button>
+        <article className="grid gap-4 rounded-xl border bg-white p-4">
+          <div><p className="text-sm text-neutral-600">募集対象サービス</p><h1 className="text-2xl font-bold">{title}</h1></div>
+          {service?.introduction && <p className="whitespace-pre-wrap break-words">{service.introduction}</p>}
+          <section className="grid gap-2 rounded-lg border border-sky-200 bg-sky-50 p-3">
+            <h2 className="font-semibold">このサービスの募集手順</h2>
+            {flowSteps[selectedKey]?.length ? <ol className="grid gap-1">{flowSteps[selectedKey].map((step, index) => <li key={step + index}>{index + 1}. {step}</li>)}</ol> : <p className="text-sm">募集手順はまだ作成されていません。</p>}
+            <p className="text-sm text-neutral-700">手順の編集と申込者としての動作確認は、同じ募集設計のフロー図で行います。</p>
+            <button type="button" className="w-fit rounded-lg bg-sky-800 px-3 py-2 font-medium text-white" onClick={() => onOpenRecruitmentDesign(selectedKey)}>募集設計で編集・動作確認</button>
+          </section>
+          {service?.options.length ? <section className="grid gap-2"><h2 className="font-semibold">現在公開中の申込ページ</h2>{service.options.map(option => <Link key={option.href} href={option.href} target="_blank" rel="noreferrer" className="w-fit underline">{option.label}を開く</Link>)}</section> : <p className="text-sm text-neutral-600">公開中の申込ページはありません。募集設計で内容を整えた後、公開設定を確認してください。</p>}
+        </article>
+      </> : <>
+        <article className="grid gap-3 rounded-xl border bg-white p-4">
+          <h1 className="text-2xl font-bold">{name}</h1>
+          {onIntroductionChange ? <label className="grid gap-1 text-sm">事業紹介文<textarea className="w-full rounded-lg border px-3 py-2" rows={4} maxLength={3000} value={introduction} onChange={event => onIntroductionChange(event.target.value)} /></label> : <p className="whitespace-pre-wrap">{introduction}</p>}
+          {onSave && <button type="button" disabled={saving} className="w-fit rounded-lg border px-3 py-2 text-sm disabled:opacity-50" onClick={onSave}>紹介文を保存</button>}
+          <h2 className="mt-2 font-semibold">募集するサービス</h2>
+          {!available.length && <p className="text-sm text-neutral-600">サービスを設計すると、ここに表示されます。</p>}
+          <ul className="grid gap-2">{available.map(item => <li key={item.key}>
+            <button type="button" className={row + " rounded-lg border"} onClick={() => onSelectService?.(item.key)}>
+              <span>{item.title}</span><span className="text-sm text-neutral-600">{chosenKeys.has(item.key) ? "事業紹介に掲載" : item.published ? "掲載内容を選択できます" : "募集準備中"}　›</span>
+            </button>
+          </li>)}</ul>
+        </article>
+      </>}
+    </section>;
+  }
   function selectService(key: string | null) {
     setTestApplicant("");
     setTestBooking("");

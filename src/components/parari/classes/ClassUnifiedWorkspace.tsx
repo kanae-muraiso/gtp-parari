@@ -25,7 +25,7 @@ import ClassOperationWorkspace from "./ClassOperationWorkspace";
 import ClassServiceLabelSettings from "./ClassServiceLabelSettings";
 import ClassCourseRecruitmentPanel from "./ClassCourseRecruitmentPanel";
 import ClassRecruitmentFlowWorkspace,{ClassServiceQualification} from "./ClassRecruitmentFlowWorkspace";
-import {flowOrder, initialFlow, stepLabel, type FlowTarget, type FlowStep, type FlowDraft} from "@/lib/classRecruitmentFlowDesign";
+import {flowOrder, initialFlow, parseFlowDraft, stepLabel, type FlowTarget, type FlowStep, type FlowDraft} from "@/lib/classRecruitmentFlowDesign";
 import {legacyBusinessModel,parseBusinessModel,visibleServiceKinds,type ClassBusinessModel,type ServiceKind} from "@/lib/classBusinessModel";
 import {defaultServiceLabels,readServiceLabels,defaultRoleLabels,readRoleLabels,type RoleLabels,type ServiceLabels} from "@/lib/classServiceLabels";
 import ClassBCheckoutPanel from "@/components/parari/billing/ClassBCheckoutPanel";
@@ -69,6 +69,7 @@ export default function ClassUnifiedWorkspace(){
   const [model,setModel]=useState<ClassBusinessModel>(legacyBusinessModel);
   const [settingsFocus,setSettingsFocus]=useState<"business"|"names"|"contract"|"payment"|null>(null);
   const [recruitPageKey,setRecruitPageKey]=useState<string|null>(null);
+  const [focusRecruitmentTargetKey,setFocusRecruitmentTargetKey]=useState<string|null>(null);
   const [recruitService,setRecruitService]=useState<{kind:ServiceKind;id:string}|null>(null);
   const [legacyRecruit,setLegacyRecruit]=useState(false);
   const preview=process.env.NEXT_PUBLIC_VERCEL_ENV==="preview";
@@ -145,6 +146,7 @@ export default function ClassUnifiedWorkspace(){
     } finally { setBusy(false); }
   }
   const refresh=useCallback(()=>setRefreshKey(k=>k+1),[]);
+  const clearRecruitmentTargetFocus=useCallback(()=>setFocusRecruitmentTargetKey(null),[]);
   function selectBusiness(id:string){
     initialTabLoaded.current=false;
     window.history.replaceState(null,"",id?"/my/class-onboarding?business="+encodeURIComponent(id):"/my/class-onboarding");
@@ -527,7 +529,7 @@ export default function ClassUnifiedWorkspace(){
     setDetails(current=>current?{...current,draft:{...current.draft,wizard,revision:saved.revision}}:current);
   }
   const businessPageEntry=<div className="flex flex-wrap items-center gap-2 rounded-lg border border-sky-200 bg-white p-2">
-    <div className="min-w-0 flex-1"><h3 className="font-semibold">事業紹介ページ</h3><p className="text-sm text-neutral-600">事業全体の紹介とサービス一覧。個別サービスの申込手順は「募集設計」で設定します。</p></div>
+    <div className="min-w-0 flex-1"><h3 className="font-semibold">事業紹介ページ</h3><p className="text-sm text-neutral-600">紹介文とサービス一覧を確認できます。各サービスの募集手順・申込画面・動作確認は、同じ募集設計のフロー図から編集します。</p></div>
     <button type="button" className="min-h-11 rounded-lg border border-neutral-300 bg-white px-3 py-2 text-base font-medium" onClick={()=>go("homepage")}>事業紹介ページを開く</button>
   </div>;
   function go(next:Tab){
@@ -965,7 +967,7 @@ export default function ClassUnifiedWorkspace(){
       </section>}
 
       {school&&tab==="services"&&<section className={panel+" grid gap-3"}>
-        {!legacyRecruit?<><ClassRecruitmentFlowWorkspace key={business} schoolId={business} targets={flowTargets} membership={model.membership} preview={preview} initialDraftsJson={typeof details?.draft.wizard.classRecruitmentFlows==="string"?details.draft.wizard.classRecruitmentFlows:""} onSaveDrafts={saveRecruitmentFlows} bookingSettings={bookingSettings} mailPreview={mailPreview} onOpenLegacy={openLegacyFlow} onOpenDesign={openFlowDesign} getPublication={target=>{
+        {!legacyRecruit?<><ClassRecruitmentFlowWorkspace key={business} schoolId={business} targets={flowTargets} membership={model.membership} preview={preview} initialDraftsJson={typeof details?.draft.wizard.classRecruitmentFlows==="string"?details.draft.wizard.classRecruitmentFlows:""} onSaveDrafts={saveRecruitmentFlows} bookingSettings={bookingSettings} mailPreview={mailPreview} onOpenLegacy={openLegacyFlow} onOpenDesign={openFlowDesign} focusTargetKey={focusRecruitmentTargetKey} onFocusTargetHandled={clearRecruitmentTargetFocus} getPublication={target=>{
           if(target.kind==="course"){
             const ids=new Set(slots.filter(slot=>slot.product_id===target.id).map(slot=>slot.id));
             return (recruitment?.offers??[]).filter(offer=>offer.class_ids.length&&offer.class_ids.every(id=>ids.has(id)))
@@ -1032,7 +1034,8 @@ export default function ClassUnifiedWorkspace(){
             ? [[recruitmentPageKey(target), target.participationGuide]] : []))}
           flowSteps={Object.fromEntries(flowTargets.filter(target=>target.kind!=="membership").map(target=>{
             const key=recruitmentPageKey(target);
-            const draft=initialFlow(target);
+            const saved=savedCourseFlows[target.kind+":"+target.id];
+            const draft=parseFlowDraft(typeof saved==="string"?saved:JSON.stringify(saved??null),target);
             return [key,flowOrder(target,draft,false).map(step=>stepLabel(step,target,draft))];
           }))}
           draftServices={flowTargets.filter(target=>target.kind!=="membership").map(target=>({
@@ -1041,6 +1044,10 @@ export default function ClassUnifiedWorkspace(){
               openLegacyFlow(target,"page");
             },
           }))}
+          onOpenRecruitmentDesign={key=>{
+            setFocusRecruitmentTargetKey(key);
+            go("services");
+          }}
           products={products} onOpenRecruitment={()=>go("services")} onOpenSchedule={()=>go("classes")} onSaved={refresh}/>
         <details className="rounded-xl border p-3">
           <summary className="min-h-11 cursor-pointer py-2 font-bold">写真やレイアウトを編集する</summary>

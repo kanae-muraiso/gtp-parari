@@ -90,7 +90,7 @@ function flowNotification(step: FlowStep, draft: FlowDraft) {
 
 type Publication = { id: string; title: string; path?: string; status: string };
 
-export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membership,onOpenLegacy,onOpenDesign,getPublication,overviewHeader,preview,initialDraftsJson,onSaveDrafts,bookingSettings,mailPreview}:{bookingSettings?:ReactNode;mailPreview?:RecruitmentMailPreviewData;schoolId:string;targets:FlowTarget[];membership:boolean;onOpenLegacy:(target:FlowTarget,step:FlowStep)=>void;onOpenDesign:(target:FlowTarget)=>void;getPublication:(target:FlowTarget)=>Publication[];overviewHeader?:ReactNode;preview:boolean;initialDraftsJson:string;onSaveDrafts:(drafts:Record<string,FlowDraft>)=>Promise<void>}){
+export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membership,onOpenLegacy,onOpenDesign,getPublication,overviewHeader,preview,initialDraftsJson,onSaveDrafts,bookingSettings,mailPreview,focusTargetKey,onFocusTargetHandled}:{bookingSettings?:ReactNode;mailPreview?:RecruitmentMailPreviewData;schoolId:string;targets:FlowTarget[];membership:boolean;onOpenLegacy:(target:FlowTarget,step:FlowStep)=>void;onOpenDesign:(target:FlowTarget)=>void;getPublication:(target:FlowTarget)=>Publication[];overviewHeader?:ReactNode;preview:boolean;initialDraftsJson:string;onSaveDrafts:(drafts:Record<string,FlowDraft>)=>Promise<void>;focusTargetKey?:string|null;onFocusTargetHandled?:()=>void}){
  const [drafts,setDrafts]=useState<Record<string,FlowDraft>>({});
  const [selection,setSelection]=useState<{id:string;step?:FlowStep}|null>(null);
  const [stepMode,setStepMode]=useState<"simulate"|"edit">("simulate");
@@ -149,6 +149,13 @@ export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membersh
  const step=selection?.step??"page";
  const editCourseDesignStep=target?.kind==="course"&&["approval","testBooking","test","result","terms","class","payment","onsite"].includes(step);
  const configuring=visibleTargets.find(t=>rowKey(t)===checklist);
+ useEffect(()=>{
+  if(!ready||!focusTargetKey)return;
+  const focused=serviceTargets.find(t=>(t.kind==="course"?"product:":"event:")+t.id===focusTargetKey);
+  if(!focused)return;
+  setChecklist(null);setSelection({id:rowKey(focused)});setStepMode("simulate");setMessage("");
+  onFocusTargetHandled?.();
+ },[ready,focusTargetKey,identity,onFocusTargetHandled]);
  function openChecklist(t:FlowTarget){
   const d=drafts[rowKey(t)]??initialFlow(t);
   const current=flowOrder(t,d,false);
