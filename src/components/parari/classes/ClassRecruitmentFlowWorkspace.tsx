@@ -454,6 +454,9 @@ export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membersh
       const notification=flowNotification(s,draft);
       const channels=flowChannels(s,draft);
        const primaryChannel=channels[0];
+      const nextFlowStep=order[i+1];
+      const applicantValues=simulationResults[rowKey(target)+":application"]?.values;
+      const previouslySelectedClass=simulationResults[rowKey(target)+":class"]?.className;
       const materialLocation=materialLocations[s];
       const stepConfig=draft.config?.[s]??{};
       const materialSummary=s==="terms"?(draft.terms.trim()?"規約本文を設定済み":"規約本文が未入力"):stepConfig.resourceTitle||(stepConfig.resourceUrl?"資料リンクを設定済み":stepConfig.body||draft.notes[s]?"案内文を設定済み":"まだ資料・案内を設定していません");
@@ -495,7 +498,7 @@ export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membersh
    </>}
    {stepMode==="edit"&&step==="confirmation"&&target.kind!=="membership"&&<ClassRecruitmentMailPreview data={mailPreview}
      serviceKey={(target.kind==="course"?"product":"event")+":"+target.id} kind="confirmation"/>}
-   {stepMode==="simulate"?<ClassRecruitmentStepSimulator key={rowKey(target)+":"+step+":sim"} step={step} target={target} draft={draft} result={simulationResults[rowKey(target)+":"+step]} onComplete={result=>setSimulationResults(old=>({...old,[rowKey(target)+":"+step]:result}))} onReset={()=>setSimulationResults(old=>{const next={...old};delete next[rowKey(target)+":"+step];return next;})} onNavigate={nextStep=>{setSelection({id:rowKey(target),step:nextStep});setStepMode("simulate");}}/>:<>
+   {stepMode==="simulate"?<ClassRecruitmentStepSimulator key={rowKey(target)+":"+step+":sim"} step={step} target={target} draft={draft} result={simulationResults[rowKey(target)+":"+step]} applicantValues={applicantValues} initialClassName={previouslySelectedClass} nextStep={nextFlowStep} onComplete={result=>setSimulationResults(old=>({...old,[rowKey(target)+":"+step]:result}))} onReset={()=>setSimulationResults(old=>Object.fromEntries(Object.entries(old).filter(([key])=>!key.startsWith(rowKey(target)+":"))))} onNavigate={nextStep=>{setSelection({id:rowKey(target),step:nextStep});setStepMode("simulate");}}/>:<>
     {!editCourseDesignStep&&<ClassRecruitmentStepEditor key={rowKey(target)+":"+step+":edit"} step={step} target={target} draft={draft} onChange={update} onCommon={()=>openChecklist(shared)}/>}
     {step!=="common"&&!editCourseDesignStep&&<div className="flex flex-wrap gap-2"><button type="button" className={primary} disabled={saving} onClick={()=>void save()}>{saving?"保存中…":"変更を保存して動作確認へ戻る"}</button></div>}
     {step==="page"&&<details className="rounded-lg border p-3"><summary className="min-h-11 cursor-pointer py-2 text-base font-medium">募集内容を改善する（16項目）</summary><ClassSalesPanel key={rowKey(target)+":sales"} schoolId={schoolId} answers={emptySalesAnswers} revision={0} onSaved={()=>{}} draftKey={"class-page-sales:"+schoolId+":"+rowKey(target)} pageTitle={target.title}/></details>}

@@ -16,6 +16,9 @@ type Props = {
   target: FlowTarget;
   draft: FlowDraft;
   result?: ClassRecruitmentSimulationResult;
+  applicantValues?: Record<string, string>;
+  initialClassName?: string;
+  nextStep?: FlowStep;
   onComplete: (result: ClassRecruitmentSimulationResult) => void;
   onReset: () => void;
   onNavigate: (step: FlowStep) => void;
@@ -30,9 +33,9 @@ const emailDefaults = {
   confirmation: ["受付確定のご案内", "{%宛名} 様\n{%サービス名}の受付が確定しました。\n参加のご案内をご確認ください。"],
 } as const;
 
-export default function ClassRecruitmentStepSimulator({ step, target, draft, result, onComplete, onReset, onNavigate }: Props) {
-  const [values, setValues] = useState<Record<string, string>>({});
-  const [className, setClassName] = useState("");
+export default function ClassRecruitmentStepSimulator({ step, target, draft, result, applicantValues, initialClassName, nextStep, onComplete, onReset, onNavigate }: Props) {
+  const [values, setValues] = useState<Record<string, string>>(applicantValues ?? {});
+  const [className, setClassName] = useState(initialClassName ?? "");
   const [agreed, setAgreed] = useState(false);
   const config = draft.config?.[step] ?? {};
   let resourceHref: string | null = null;
@@ -47,7 +50,13 @@ export default function ClassRecruitmentStepSimulator({ step, target, draft, res
   const afterOptionalTest=order.slice(testSkipIndex>=0?testSkipIndex+1:order.indexOf("test")+1)
     .find(item=>!(["testBooking","test","result"] as FlowStep[]).includes(item))??"confirmation";
   const label = step === "application" ? "申込" : step === "booking" ? "説明会予約" : step === "testBooking" ? target.testPolicy==="optional"?"希望者のテスト申込":"テスト申込" : step;
-  const renderValues = result?.values ?? values;
+  const renderValues = result?.values ?? applicantValues ?? values;
+  const resetSimulation = () => {
+    setValues({});
+    setClassName("");
+    setAgreed(false);
+    onReset();
+  };
   const complete = (summary: string, extra: Partial<ClassRecruitmentSimulationResult> = {}) =>
     onComplete({ summary, ...extra });
   const render = (template: string) => template.replace(/\{%([^}]+)\}/g, (_token, key: string) => {
@@ -75,7 +84,7 @@ export default function ClassRecruitmentStepSimulator({ step, target, draft, res
       <div><p className="font-semibold text-emerald-800">シミュレーション結果</p><h5 className="text-xl font-bold">{result.summary}</h5></div>
       {step === "application" && <dl className="grid gap-2 text-base sm:grid-cols-2">
         <div><dt className="font-semibold">お申し込み</dt><dd>{target.title}</dd></div>
-        <div><dt className="font-semibold">希望するクラス</dt><dd>{result.className}</dd></div>
+        {result.className && <div><dt className="font-semibold">希望するクラス</dt><dd>{result.className}</dd></div>}
         {target.priceText && <div><dt className="font-semibold">料金</dt><dd>{target.priceText}</dd></div>}
         {Object.entries(result.values ?? {}).map(([key, value]) => <div key={key}><dt className="font-semibold">{applicationFields[key as keyof typeof applicationFields] ?? key}</dt><dd>{value}</dd></div>)}
       </dl>}
@@ -86,18 +95,15 @@ export default function ClassRecruitmentStepSimulator({ step, target, draft, res
         <p className="whitespace-pre-wrap break-words">{render(body)}</p>
       </div>}
       <div className="flex flex-wrap gap-2">
-        <button type="button" className={button} onClick={onReset}>もう一度動作確認</button>
-        {step === "page" && <button type="button" className={button} onClick={() => onNavigate("application")}>申込フォームを開く</button>}
+        <button type="button" className={button} onClick={resetSimulation}>もう一度動作確認</button>
+        {nextStep && <button type="button" className="min-h-11 rounded-lg bg-emerald-800 px-4 py-2 font-semibold text-white" onClick={() => onNavigate(nextStep)}>次の工程へ：{stepLabelText(nextStep)}</button>}
       </div>
     </div> : step === "application" || step === "booking" || step === "testBooking" ? <form className="grid gap-3" onSubmit={event => {
       event.preventDefault();
       const name = values.name || values.guardianName || "申込者";
-      complete(name + " 様のお申し込みを受け付けました。", { applicantName: name, className: className || target.title, values: { ...values } });
+      complete(name + " 様のお申し込みを受け付けました。", { applicantName: name, className: className || undefined, values: { ...values } });
     }}>
       {(step === "booking" || step === "testBooking") && <p className="rounded-lg bg-white p-3">予約日時：{config.date || "未設定"} {config.time || ""}　場所：{config.location || "未設定"}</p>}
-      {step === "application" || target.kind === "course" ? <label className="grid gap-1 text-base">申し込むクラス（必須）
-        <select className={control} required value={className} onChange={event => setClassName(event.target.value)}><option value="">クラスを選んでください</option>{classes.map((name, index) => <option key={name + index} value={name}>{name}</option>)}</select>
-      </label> : null}
       {flowFieldIds.filter(key => rules[key] !== "hidden" && (audience === "minor" || !key.startsWith("guardian"))).map(key =>
         <label key={key} className="grid gap-1 text-base">{applicationFields[key]}{rules[key] === "required" ? "（必須）" : "（任意）"}
           <input className={control} type={key === "email" || key === "guardianEmail" ? "email" : key === "phone" || key === "guardianPhone" ? "tel" : "text"}
@@ -112,7 +118,7 @@ export default function ClassRecruitmentStepSimulator({ step, target, draft, res
       {(config.body || draft.notes.page) && <p className="whitespace-pre-wrap">{config.body || draft.notes.page}</p>}
       {target.priceText && <p className="font-medium">{target.priceText}</p>}
       {classes.map((name, index) => <p key={name + index}>{name}</p>)}
-      <button type="button" className="min-h-11 w-fit rounded-lg bg-emerald-800 px-4 py-2 font-semibold text-white" onClick={() => onNavigate("application")}>申し込む</button>
+      <button type="button" className="min-h-11 w-fit rounded-lg bg-emerald-800 px-4 py-2 font-semibold text-white" onClick={() => onNavigate(nextStep ?? "application")}>{nextStep === "application" || !nextStep ? "申し込む" : stepLabelText(nextStep) + "へ進む"}</button>
     </div> : step === "terms" ? <div className="grid gap-3 rounded-lg border bg-white p-4">
       <h5 className="font-bold">同意事項を確認</h5><p className="whitespace-pre-wrap">{draft.terms || "同意する規約がまだ設定されていません。"}</p>
       <label className="flex items-start gap-3"><input className="mt-1 h-5 w-5" type="checkbox" required checked={agreed} onChange={event => setAgreed(event.target.checked)} />規約に同意します</label>
