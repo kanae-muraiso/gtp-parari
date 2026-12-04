@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin as db } from "@/lib/billing/supabaseAdmin";
 import { classNotice } from "@/lib/classAdmissionMail";
 import { classMeetingUrl, classIdPattern } from "@/lib/classes";
+import { readClassAdmissionPolicy } from "@/lib/classAdmissionPolicy";
 
 import { classInterviewExpired, classToday, parseApplication, parseBriefingDesign, renderBriefingMail, type BriefingFollowup } from "@/lib/classBriefingWorkflow";
 
@@ -42,7 +43,8 @@ async function handle(request: NextRequest, write: boolean) {
     ]);
     if (setting.error || school.error || recruitment.error) throw setting.error ?? school.error ?? recruitment.error;
     if (!school.data) return missing();
-    const terms = setting.data?.terms ?? "";
+    const policy = await readClassAdmissionPolicy(row.school_id,row.requested_class_id,{terms:setting.data?.terms??"",payment:row.payment});
+    const terms = policy.terms;
     const owner = await db.from("profiles").select("is_monitor").eq("user_id", school.data.owner_user_id).maybeSingle();
     if (owner.error) throw owner.error;
     if (owner.data?.is_monitor !== true) return missing();

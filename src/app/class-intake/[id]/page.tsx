@@ -25,8 +25,10 @@ export default function ClassIntakePage() {
     setBusy(true);
     setError("");
     try {
+      const form = new FormData(event.currentTarget);
       const response = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...Object.fromEntries(new FormData(event.currentTarget)), agree: true, information: data?.information, disclosureVersion: data?.sharedDisclosure?.version, terms: data?.terms }) });
+        body: JSON.stringify({ ...Object.fromEntries(form), agree: form.get("agreeDisclosure") === "on", agreeTerms: form.get("agreeTerms") === "on",
+          information: data?.information, disclosureVersion: data?.sharedDisclosure?.version, terms: data?.terms }) });
       const result = await response.json();
       if (!result.ok) throw new Error(result.message);
       if (result.direct) {

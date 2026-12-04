@@ -5,7 +5,7 @@ import type { ClassIntakeTarget } from "@/lib/classIntakeTargets";
 
 import ClassBookingCalendar, { bookingDate, bookingTime, type BookingSlot } from "./ClassBookingCalendar";
 
-export type Intake = { offerName?: string; targetClasses?: ClassIntakeTarget[]; classSchedules?: ClassIntakeTarget[]; walkInSchedules?: { id: string; name: string }[]; school: string; information: string; kind: string; direct?: boolean; applicationText?: string; terms?: string; bookingWeeks?: number; sharedDisclosure?: { url: string; version?: string } | null; audience?: "adult" | "minor"; slots: BookingSlot[] };
+export type Intake = { offerName?: string; targetClasses?: ClassIntakeTarget[]; classSchedules?: ClassIntakeTarget[]; walkInSchedules?: { id: string; name: string }[]; school: string; information: string; kind: string; direct?: boolean; applicationText?: string; terms?: string; termsRequired?:boolean; bookingWeeks?: number; sharedDisclosure?: { url: string; version?: string } | null; audience?: "adult" | "minor"; slots: BookingSlot[] };
 
 const field = "block w-full rounded-lg border p-2";
 
@@ -41,7 +41,9 @@ export default function ClassIntakeForm({ data, busy = false, done = "", submit 
           <UpcomingDates item={item} />
         </div>)}
       </section>}
-      {data.direct && data.terms && <p className="whitespace-pre-wrap rounded-xl border p-4">{data.terms}</p>}
+      {data.direct && data.termsRequired && data.terms && <section className="grid gap-2 rounded-xl border p-4">
+        <h2 className="font-semibold">教室規約</h2><p className="whitespace-pre-wrap">{data.terms}</p>
+      </section>}
       {Boolean(data.walkInSchedules?.length) && <section className="grid gap-2 rounded-xl border p-4">
         <h2 className="font-semibold">予約なしで参加できるクラス</h2>
         {data.walkInSchedules?.map(schedule => <a className="underline" key={schedule.id} href={`/class-schedule/${schedule.id}`}>{schedule.name}の日程・参加費を見る</a>)}
@@ -98,7 +100,8 @@ export default function ClassIntakeForm({ data, busy = false, done = "", submit 
           <label>保護者の電話番号<input name="guardianPhone" className={field} type="tel" maxLength={30} required /></label>
           <label>保護者の住所<input name="guardianAddress" className={field} maxLength={300} required /></label>
         </fieldset>}
-        <label><input type="checkbox" required /> {data.sharedDisclosure && !data.information ? "個人情報の取扱いを確認し、同意します" : "案内と個人情報の取り扱いを確認し、同意します"}{data.direct && data.terms ? "。教室規約にも同意します" : ""}</label>
+        <label><input type="checkbox" name="agreeDisclosure" required /> {data.sharedDisclosure && !data.information ? "個人情報の取扱いを確認し、同意します" : "案内と個人情報の取り扱いを確認し、同意します"}</label>
+        {data.direct && data.termsRequired && <label><input type="checkbox" name="agreeTerms" required /> 教室規約を読み、同意します</label>}
         <button className="w-fit rounded-lg bg-neutral-900 px-4 py-2 text-white" disabled={busy}>{data.direct ? "申し込む" : "この日時で予約する"}</button>
         </fieldset>
       </form>}</>;
