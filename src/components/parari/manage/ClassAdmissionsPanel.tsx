@@ -13,7 +13,7 @@ const options = {
   briefing: { pending: "日時未定", booked: "予約済み", done: "参加済み", missed: "欠席", skip: "省略" },
   test: { pending: "当日実施待ち", graded: "結果記録済み", skip: "実施しない" },
   decision: { pending: "確認待ち", approved: "案内可", held: "保留", rejected: "不合格", waitlist: "空き待ち", withdrawn: "辞退" },
-  payment: { free: "無料", advance: "事前払い", onsite: "当日払い" },
+  payment: { free: "支払い不要", advance: "入会前の入金確認", onsite: "現地で受領" },
   source: { public: "公開募集", referral: "紹介", invite: "先生からの招待" },
 };
 const paymentMethodLabels: Record<string, string> = {
@@ -300,7 +300,7 @@ function Candidate({ candidate: row, data, busy, save }: {
           <div className="mt-2 grid gap-2">
             <label className="text-sm">開始予定日<input className={field} type="date" name="starts_on" defaultValue={row.starts_on ?? ""} /></label>
             <label className="text-sm">回答期限<input className={field} type="date" name="deadline" defaultValue={row.deadline ?? ""} /></label>
-            <Select name="payment" label="初回費用の方法" values={options.payment} initial={row.payment === "free" && row.decision === "pending" && row.briefing !== "skip" ? data.paymentMode ?? row.payment : row.payment} />
+            <Select name="payment" label="入会確定に必要な支払条件" values={options.payment} initial={row.payment === "free" && row.decision === "pending" && row.briefing !== "skip" ? data.paymentMode ?? row.payment : row.payment} />
             {row.requested_class_id && <p className="text-xs text-neutral-600">コース設計の決済方法：{paymentMethodLabels[row.payment_method ?? ""] ?? "申込時点の方法は未記録"}（上の項目は入金確認ルールです）</p>}
             {terms && <p className="whitespace-pre-wrap rounded bg-neutral-50 p-2 text-sm">{terms}</p>}
             {agreed ? <p className="text-sm">同意済み</p> : !row.briefing_followup && !row.applicant_audience && <label className="text-sm"><input type="checkbox" name="consent" /> 本人または{data.settings.proxy ? labels.proxy : labels.learner}の同意を確認した</label>}
