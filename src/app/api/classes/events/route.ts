@@ -130,7 +130,16 @@ export async function GET(request: NextRequest) {
     const profiles = users.length ? await db.from("profiles").select("user_id,display_name,username").in("user_id", users) : null;
     if (profiles?.error) throw profiles.error;
     const names = new Map(profiles?.data.map(profile => [profile.user_id, profile.display_name || profile.username]));
-    return send({ ok: true, event, eventPageId: eventPage.data?.work_id ?? null, entries: data.map(({ user_id, applicant_name, ...entry }) => ({
+    let memo = "";
+    const requestedSession = request.nextUrl.searchParams.get("sessionAt");
+    if (requestedSession) {
+      const sessionAt = (event.class_event.sessions ?? [event.class_event]).find(session => session.startsAt === requestedSession)?.startsAt;
+      if (!sessionAt) return fail("開催回を確認してください。", 400);
+      const note = await db.from("school_event_operation_notes").select("memo").eq("school_id", school).eq("event_id", id).eq("session_at", sessionAt).maybeSingle();
+      if (note.error) throw note.error;
+      memo = note.data?.memo ?? "";
+    }
+    return send({ ok: true, event, memo, eventPageId: eventPage.data?.work_id ?? null, entries: data.map(({ user_id, applicant_name, ...entry }) => ({
       ...entry, name: applicant_name || names.get(user_id) || "PARARIユーザー",
     })) });
   } catch (error) {
@@ -162,6 +171,18 @@ export async function POST(request: NextRequest) {
     const id = clean(body.id, 36);
     const event = id ? await getEvent(id) : null;
     if (id && (!event || event.class_event_school_id !== school)) return missing();
+    if (event && body.action === "saveOperationMemo") {
+      const sessionAt = typeof body.sessionAt === "string"
+        ? (event.class_event.sessions ?? [event.class_event]).find(session => session.startsAt === body.sessionAt)?.startsAt
+        : null;
+      if (!sessionAt) return fail("開催回を確認してください。", 400);
+      if (typeof body.memo !== "string" || body.memo.length > 5000) return fail("運営メモは5,000文字以内で入力してください。", 400);
+      const saved = await db.from("school_event_operation_notes").upsert({
+        school_id: school, event_id: id, session_at: sessionAt, memo: body.memo, updated_by: user, updated_at: new Date().toISOString(),
+      }, { onConflict: "school_id,event_id,session_at" });
+      if (saved.error) throw saved.error;
+      return send({ ok: true, id });
+    }
     if (!event && access.plan === "a") {
       const { count, error: quotaError } = await db.from("applications")
         .select("id", { count: "exact", head: true })
