@@ -12,6 +12,32 @@ const headers = { "Cache-Control": "private, no-store", Vary: "Authorization" };
 const scheduleColumns = "id,product_id,name,starts_on,starts_at,cadence,location,delivery,meeting_url,duration_minutes,fee_override_yen,schedule_rules";
 const reply = (data: object, status = 200) => NextResponse.json(data, { status, headers });
 const fail = (message: string, status = 400) => reply({ ok: false, message }, status);
+function withCourseSettings<T extends Record<string, unknown>>(design:T, overrides:Record<string, unknown>|null|undefined):T {
+  if (!overrides) return design;
+  const price=overrides.price&&typeof overrides.price==="object"?overrides.price as {kind?:unknown;amountYen?:unknown;includedVisits?:unknown}:null;
+  return { ...design,
+    ...(overrides.audience === "adult" || overrides.audience === "minor" ? { audience: overrides.audience } : {}),
+    ...(overrides.applicationRoute === "direct" || overrides.applicationRoute === "briefing_then_apply" ? { applicationRoute: overrides.applicationRoute } : {}),
+    ...(overrides.review === "automatic" || overrides.review === "operator" ? { reviewPolicy: overrides.review } : {}),
+    ...(overrides.test === "none" || overrides.test === "required" || overrides.test === "optional" ? { testPolicy: overrides.test } : {}),
+    ...(typeof overrides.termsRequired === "boolean" ? { termsRequired: overrides.termsRequired } : {}),
+    ...(typeof overrides.termsText === "string" ? { termsText: overrides.termsText } : {}),
+    ...(Array.isArray(overrides.paymentMethods) ? { paymentMethods: overrides.paymentMethods } : {}),
+    ...(price?.kind === "free" ? { walkInFee: null, monthlyFee: 0 } : {}),
+    ...(price?.kind === "per_class" && typeof price.amountYen === "number" ? { walkInFee: price.amountYen, monthlyFee: 0 } : {}),
+    ...(price?.kind === "monthly" && typeof price.amountYen === "number" ? { walkInFee: null, monthlyFee: price.amountYen,
+      ...(typeof price.includedVisits === "number" ? { monthlyVisits: price.includedVisits } : {}) } : {}),
+  } as T;
+}
+async function courseOverridesForSchool(schoolId:string) {
+  const result=await db.from("school_class_course_nodes").select("id,legacy_product_id,design_overrides")
+    .eq("school_id",schoolId).not("legacy_product_id","is",null);
+  if(result.error){
+    if(result.error.code==="42P01"||result.error.code==="PGRST205")return new Map<string,Record<string,unknown>>();
+    throw result.error;
+  }
+  return new Map((result.data??[]).map(node=>[node.legacy_product_id,node.design_overrides as Record<string,unknown>]));
+}
 
 async function currentUser(request: NextRequest) {
   const token = request.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
@@ -50,9 +76,14 @@ async function manage(userId: string, scope: string | null) {
     db.from("class_schools").select("id,name").eq("owner_user_id", userId).neq("id", school.id).is("archived_at", null).order("name"),
   ]);
   for (const result of [roster, admission, applications, products, surcharges, receipts, otherBusinesses]) if (result.error) throw result.error;
+  const overrides=await courseOverridesForSchool(school.id);
   const names = new Map(products.data.map(item => [item.id, item.name]));
   school.classes = school.classes.map(item => ({ ...item, productName: names.get(item.product_id) }));
-  return reply({ ok: true, userId, school, products: products.data.map(({ id, name, design }) => ({ id, name, audience: design.audience, walkInFee: design.walkInFee ?? null, monthlyFee: design.monthlyFee, monthlyVisits: design.monthlyVisits, booking: design.booking, slotDefaults: design.slotDefaults })), surcharges: surcharges.data, receipts: receipts.data, otherBusinesses: otherBusinesses.data, roster: roster.data, applicationId: admission.data?.application_id ?? null, applications: applications.data });
+  return reply({ ok: true, userId, school, products: products.data.map(({ id, name, design }) => {
+    const resolved=withCourseSettings(design as Record<string,unknown>,overrides.get(id));
+    return { id, name, audience: resolved.audience, walkInFee: resolved.walkInFee ?? null, monthlyFee: resolved.monthlyFee, monthlyVisits: resolved.monthlyVisits, booking: resolved.booking, slotDefaults: resolved.slotDefaults,
+      applicationRoute: resolved.applicationRoute, reviewPolicy: resolved.reviewPolicy, testPolicy: resolved.testPolicy, termsRequired: resolved.termsRequired, termsText: resolved.termsText, paymentMethods: resolved.paymentMethods };
+  }), surcharges: surcharges.data, receipts: receipts.data, otherBusinesses: otherBusinesses.data, roster: roster.data, applicationId: admission.data?.application_id ?? null, applications: applications.data });
 }
 
 function regularSlotRules(date: string, cadence: SchoolClass["cadence"], rules?: ClassDateRule[]) {
@@ -97,8 +128,9 @@ export async function GET(request: NextRequest) {
       }
       const products = await db.from("school_class_products").select("id,name,design").eq("school_id", school.id).order("name");
       if (products.error) throw products.error;
+      const overrides=await courseOverridesForSchool(school.id);
       return reply({ ok: true, design: result.data?.design ?? null, products: products.data.map(product => ({
-        ...product, design: { ...product.design, classIds: school.classes.filter(item => item.product_id === product.id).map(item => item.id) },
+        ...product, design: { ...withCourseSettings(product.design as Record<string,unknown>,overrides.get(product.id)), classIds: school.classes.filter(item => item.product_id === product.id).map(item => item.id) },
       })) });
     }
     const id = request.nextUrl.searchParams.get("school");

@@ -12,8 +12,8 @@ const panel = "grid gap-4 rounded-2xl border border-neutral-200 bg-white p-5";
 const button = "w-fit min-h-11 rounded-lg bg-neutral-900 px-4 py-2 text-base text-white disabled:opacity-50";
 const standardDurations = [30, 60, 90, 120, 150, 180];
 
-export default function ClassProductPanel({ classes, initialProduct, initialClass, onSaved, onSaveError, onDraftChange, allowProductSelection = true,labels=defaultServiceLabels }: {
-  classes: SchoolClass[]; initialProduct?: string | null; initialClass?: string; onSaved?: (id: string) => void; onSaveError?: () => void; onDraftChange?: () => void; allowProductSelection?: boolean; labels?:ServiceLabels;
+export default function ClassProductPanel({ classes, initialProduct, initialClass, onSaved, onSaveError, onDraftChange, allowProductSelection = true,labels=defaultServiceLabels,legacySettings }: {
+  classes: SchoolClass[]; initialProduct?: string | null; initialClass?: string; onSaved?: (id: string) => void; onSaveError?: () => void; onDraftChange?: () => void; allowProductSelection?: boolean; labels?:ServiceLabels; legacySettings?:Partial<ClassProduct>;
 }) {
   const [product, setProduct] = useState<ClassProduct | null>(null);
   const [error, setError] = useState("");
@@ -23,7 +23,8 @@ export default function ClassProductPanel({ classes, initialProduct, initialClas
   const [products, setProducts] = useState<NamedClassProduct[]>([]);
   const [productId, setProductId] = useState("");
   const [name, setName] = useState("");
-  const base: ClassProduct = { classIds: [], description: "", capacity: 10, monthlyFee: 0, monthlyVisits: 4,
+  const base: ClassProduct = { applicationRoute: "direct", reviewPolicy: "operator", testPolicy: "none", termsRequired: false,
+    termsText: "", paymentMethods: [], classIds: [], description: "", capacity: 10, monthlyFee: 0, monthlyVisits: 4,
     booking: "fixed", extraFee: null, makeup: "none", makeupExpiry: "next_month" };
 
   useEffect(() => {
@@ -35,11 +36,11 @@ export default function ClassProductPanel({ classes, initialProduct, initialClas
         setProducts(products);
         setProductId(initial?.id ?? "");
         setName(initial?.name ?? "");
-        setProduct(initial?.design ?? { ...(initialClass && design?.classIds.includes(initialClass) ? design : base),
+        setProduct(initial ? { ...legacySettings, ...initial.design } : { ...(initialClass && design?.classIds.includes(initialClass) ? design : base),
           classIds: initialClass ? [initialClass] : [] });
       }).catch(cause => { if (!request.signal.aborted) setError(cause.message); });
     return () => request.abort();
-  }, [initialProduct, initialClass, retry]);
+  }, [initialProduct, initialClass, retry, legacySettings]);
 
   if (!product) return <section className={panel}>
     <p role={error ? "alert" : "status"}>{error || "コース設定を読み込んでいます…"}</p>
@@ -63,8 +64,15 @@ export default function ClassProductPanel({ classes, initialProduct, initialClas
     try {
       const id = productId || crypto.randomUUID();
       setProductId(id);
+      const normalized:ClassProduct={...legacySettings,...product,
+        applicationRoute:product.applicationRoute??legacySettings?.applicationRoute??"direct",
+        reviewPolicy:product.reviewPolicy??legacySettings?.reviewPolicy??"operator",
+        testPolicy:product.testPolicy??legacySettings?.testPolicy??"none",
+        termsRequired:product.termsRequired??legacySettings?.termsRequired??false,
+        termsText:product.termsText??legacySettings?.termsText??"",
+        paymentMethods:product.paymentMethods?.length?product.paymentMethods:legacySettings?.paymentMethods?.length?legacySettings.paymentMethods:(product.walkInFee!=null||product.monthlyFee>0?["onsite"]:[])};
       const result = await classRequest<{ design: ClassProduct }>("", { action: "saveContentProduct", productId: id, name,
-        design: { ...product, slotDefaults, classIds: selected.map(item => item.id) } });
+        design: { ...normalized, slotDefaults, classIds: selected.map(item => item.id) } });
       setProducts(current => [...current.filter(item => item.id !== id), { id, name, design: result.design }]);
       onSaved?.(id);
       setProduct(result.design);
@@ -94,6 +102,30 @@ export default function ClassProductPanel({ classes, initialProduct, initialClas
           value={product.participationGuide ?? ""} onChange={event => patch("participationGuide", event.target.value)} />
         <span className="text-sm text-neutral-600">持ち物や初日の流れなどを、入会後の受講者ページと入会確定メールで案内できます。</span>
       </label>}
+      </fieldset>
+      <fieldset className="grid gap-3 border-b border-neutral-200 pb-4"><legend className="mb-2 font-bold text-lg">申込・確認の設計</legend>
+        <label>申込経路<select className={field} value={product.applicationRoute ?? "direct"}
+          onChange={event => patch("applicationRoute", event.target.value as NonNullable<ClassProduct["applicationRoute"]>)}>
+          <option value="direct">募集案内から直接申し込む</option>
+          <option value="briefing_then_apply">体験・説明会を経て申し込む</option>
+        </select></label>
+        <label>申込後の確認<select className={field} value={product.reviewPolicy ?? "operator"}
+          onChange={event => patch("reviewPolicy", event.target.value as NonNullable<ClassProduct["reviewPolicy"]>)}>
+          <option value="automatic">自動で受付を確定する</option><option value="operator">運営者が内容を確認する</option>
+        </select></label>
+        <label>テスト<select className={field} value={product.testPolicy ?? "none"}
+          onChange={event => patch("testPolicy", event.target.value as NonNullable<ClassProduct["testPolicy"]>)}>
+          <option value="none">テストなし</option><option value="optional">希望者にテストを案内する</option><option value="required">テスト後に申込を確定する</option>
+        </select></label>
+        <label>決済方法<select className={field} value={product.paymentMethods?.[0] ?? ((product.walkInFee??product.monthlyFee)>0?"onsite":"free")}
+          onChange={event => patch("paymentMethods", event.target.value==="free"?[]:[event.target.value as "onsite" | "bank_transfer" | "credit_card"])}>
+          <option value="free" disabled={(product.walkInFee??product.monthlyFee)>0}>無料・決済なし</option><option value="onsite">現地払い</option><option value="bank_transfer">銀行振込</option><option value="credit_card">クレジットカード決済</option>
+        </select></label>
+        <label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={product.termsRequired ?? false}
+          onChange={event => patch("termsRequired", event.target.checked)} /> 申込時に規約への同意を必須にする</label>
+        {product.termsRequired&&<label>規約<textarea className={field} rows={5} maxLength={8000} required value={product.termsText ?? ""}
+          onChange={event => patch("termsText", event.target.value)} /></label>}
+        <p className="text-sm text-neutral-600">募集フローと申込画面は、ここで決めた申込経路・確認・テスト・決済・規約を使います。</p>
       </fieldset>
       <fieldset className="grid gap-3 border-b border-neutral-200 pb-4"><legend className="mb-2 font-bold text-lg">開催・通い方</legend>
       <fieldset className="grid gap-2"><legend className="mb-1 text-sm font-medium">同じ内容を教える{labels.class}</legend>

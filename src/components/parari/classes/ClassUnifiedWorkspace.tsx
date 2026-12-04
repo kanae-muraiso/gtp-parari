@@ -298,6 +298,7 @@ export default function ClassUnifiedWorkspace(){
     const productId=crypto.randomUUID();
     const classId=crypto.randomUUID();
     const design:ClassProduct={
+      applicationRoute:"direct",reviewPolicy:"operator",testPolicy:"none",termsRequired:false,termsText:"",paymentMethods:fee>0?["onsite"]:[],
       audience:first.audience,classIds:[],description:"",capacity,monthlyFee:first.feeMode==="monthly"?fee:0,monthlyVisits:first.feeMode==="monthly"?visits:1,
       booking:first.feeMode==="monthly"?"fixed":"flexible",extraFee:null,makeup:"none",makeupExpiry:"next_month",walkInFee:first.feeMode==="per_visit"?fee:null,
       slotDefaults:{duration,delivery:first.delivery,location:first.location.trim()},
@@ -417,6 +418,27 @@ export default function ClassUnifiedWorkspace(){
   const kinds=visibleServiceKinds(model,[...(products.length||slots.length?["course" as const]:[]),...(designWorkshops.length?["workshop" as const]:[]),...(designEvents.length?["event" as const]:[])]);
   const services=kinds.flatMap<{kind:ServiceKind;id:string;title:string;detail:string}>(kind=>kind==="course"?products.map(p=>({kind,id:p.id,title:p.name,detail:"受講申込"})):(kind==="workshop"?designWorkshops:designEvents).map(e=>({kind,id:e.id,title:e.title,detail:e.status==="draft"?"下書き":e.status==="open"?"公開中":"受付終了"})));
   const currentCourse=audienceProducts.find(p=>p.id===recruitService?.id);
+  const savedCourseFlows=(()=>{try{const raw=details?.draft.wizard.classRecruitmentFlows;const parsed=typeof raw==="string"?JSON.parse(raw):{};return parsed&&typeof parsed==="object"&&!Array.isArray(parsed)?parsed as Record<string,Partial<FlowDraft>>:{};}catch{return {};}})();
+  function courseSettings(product:NamedClassProduct):Partial<ClassProduct>{
+    const saved=savedCourseFlows["course:"+product.id];
+    const paymentMethod=saved?.config?.payment?.method;
+    const legacyPayment=saved?.payment==="onsite"?["onsite" as const]:paymentMethod==="transfer"?["bank_transfer" as const]:saved?.payment==="before"||saved?.payment==="recurring"?["credit_card" as const]:[];
+    return {
+      applicationRoute:product.design.applicationRoute??(saved?.route==="briefing"?"briefing_then_apply":saved?.route==="direct"?"direct":undefined),
+      reviewPolicy:product.design.reviewPolicy??(saved?.confirmation==="review"?"operator":saved?.confirmation==="automatic"?"automatic":undefined),
+      testPolicy:product.design.testPolicy??(saved?.test?"required":"none"),
+      termsRequired:product.design.termsRequired??Boolean(saved?.terms||saved?.order?.includes("terms")),
+      termsText:product.design.termsText??saved?.terms??"",
+      paymentMethods:product.design.paymentMethods??(legacyPayment.length?legacyPayment:undefined),
+    };
+  }
+  function courseDesignReady(product:NamedClassProduct){
+    const design=product.design;
+    const fee=design.walkInFee??design.monthlyFee??0;
+    return design.applicationRoute!==undefined&&design.reviewPolicy!==undefined&&design.testPolicy!==undefined&&
+      design.termsRequired!==undefined&&design.termsText!==undefined&&design.paymentMethods!==undefined&&
+      (!design.termsRequired||Boolean(design.termsText.trim()))&&(!fee||design.paymentMethods.length>0);
+  }
   const flowTargets:FlowTarget[]=[
     ...(model.membership?[{kind:"membership" as const,id:business,title:"事業への入会"}]:[]),
     ...services.map((s):FlowTarget=>{
@@ -425,7 +447,12 @@ export default function ClassUnifiedWorkspace(){
         const fee=p?.design.walkInFee??p?.design.monthlyFee??0;
         const participationSchedule=slots.filter(slot=>slot.product_id===s.id).sort(compareClassWeeklySchedule).map(slot=>
           [slot.name, classSchedule(slot), slot.delivery==="online"?"オンライン":slot.location].filter(Boolean).join(" · "));
-        return {...s,participationSchedule,participationGuide:p?.design.walkInFee==null?p?.design.participationGuide:undefined,audience:p?.design.audience,paid:fee>0,priceText:(p?.design.walkInFee!=null?"1回 ":"月額 ")+money(fee),defaultPayment:fee<=0?"free":p?.design.walkInFee!=null?"onsite":"recurring",classNames:slots.filter(c=>c.product_id===s.id).map(c=>c.name)};
+        const settings=p?courseSettings(p):{};
+        const paymentMethod=settings.paymentMethods?.[0];
+        const defaultPayment=fee<=0?"free" as const:paymentMethod==="bank_transfer"?"before" as const:paymentMethod==="credit_card"?(p?.design.walkInFee!=null?"before" as const:"recurring" as const):paymentMethod==="onsite"?"onsite" as const:p?.design.walkInFee!=null?"onsite" as const:"recurring" as const;
+        return {...s,participationSchedule,participationGuide:p?.design.walkInFee==null?p?.design.participationGuide:undefined,audience:p?.design.audience,paid:fee>0,priceText:(p?.design.walkInFee!=null?"1回 ":"月額 ")+money(fee),defaultPayment,designReady:p?courseDesignReady(p):false,
+          applicationRoute:settings.applicationRoute,reviewPolicy:settings.reviewPolicy,testPolicy:settings.testPolicy,termsRequired:settings.termsRequired,termsText:settings.termsText,paymentMethods:settings.paymentMethods,
+          classNames:slots.filter(c=>c.product_id===s.id).map(c=>c.name)};
       }
       const event=(s.kind==="event"?designEvents:designWorkshops).find(e=>e.id===s.id);
       const fee=event?.payment_amount??0;
@@ -478,7 +505,20 @@ export default function ClassUnifiedWorkspace(){
   }
   async function saveRecruitmentFlows(flows:Record<string,FlowDraft>){
     if(!business||!details)throw new Error("事業設定を読み込めません。");
-    const encoded=JSON.stringify(flows);
+    const persisted:Record<string,FlowDraft>={};
+    for(const [key,value] of Object.entries(flows)){
+      const next={...value,config:value.config?{...value.config}:undefined};
+      const product=key.startsWith("course:")?products.find(item=>item.id===key.slice("course:".length)):undefined;
+      if(product){
+        if(product.design.applicationRoute!==undefined)delete (next as Partial<FlowDraft>).route;
+        if(product.design.reviewPolicy!==undefined)delete (next as Partial<FlowDraft>).confirmation;
+        if(product.design.testPolicy!==undefined)delete (next as Partial<FlowDraft>).test;
+        if(product.design.termsRequired!==undefined){delete (next as Partial<FlowDraft>).terms; if(next.config)delete next.config.terms;}
+        if(product.design.paymentMethods!==undefined){delete (next as Partial<FlowDraft>).payment;if(next.config?.payment)delete next.config.payment.method;}
+      }
+      persisted[key]=next;
+    }
+    const encoded=JSON.stringify(persisted);
     const wizard={...details.draft.wizard,classRecruitmentFlows:encoded};
     if(JSON.stringify(wizard).length>19000)throw new Error("募集フローの設定量が上限を超えました。");
     const saved=await classRequest<{revision:number}>("/onboarding?school="+business,{
@@ -905,8 +945,7 @@ export default function ClassUnifiedWorkspace(){
 
         </>:activeProduct&&selected?.kind==="course"?<>
           <div className="flex justify-end"><button type="button" className={addButton} onClick={()=>addClassToCourse(activeProduct.id)}>＋ {serviceLabels.class}追加</button></div>
-          {preview&&flowTargets.find(t=>t.kind==="course"&&t.id===activeProduct.id)&&<ClassServiceQualification key={activeProduct.id} schoolId={business} target={flowTargets.find(t=>t.kind==="course"&&t.id===activeProduct.id)!} membership={model.membership}/>}
-          <ClassProductPanel onDraftChange={()=>setDesignDirty(true)} labels={serviceLabels} key={selected.id+":"+editorKey} classes={slots} initialProduct={activeProduct.id}
+          <ClassProductPanel onDraftChange={()=>setDesignDirty(true)} labels={serviceLabels} key={selected.id+":"+editorKey} classes={slots} initialProduct={activeProduct.id} legacySettings={courseSettings(activeProduct)}
             allowProductSelection={false} onSaved={()=>{setDesignDirty(false);setNotice("コースを保存しました。");refresh();}}/>
 
         </>:selected?.kind==="class"&&activeSlot&&activeProduct?<>

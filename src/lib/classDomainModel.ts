@@ -45,6 +45,7 @@ export type CourseSettings = {
   review: ReviewPolicy;
   test: TestPolicy;
   termsRequired: boolean;
+  termsText?: string;
   price: PriceDefinition;
   paymentMethods: PaymentMethod[];
   applicationFields: ApplicationFieldDefinition[];

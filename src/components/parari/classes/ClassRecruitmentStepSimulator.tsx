@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { applicationFields } from "@/lib/classBriefingWorkflow";
-import { flowFieldIds, formRules, type FlowDraft, type FlowStep, type FlowTarget } from "@/lib/classRecruitmentFlowDesign";
+import { flowFieldIds, flowOrder, formRules, type FlowDraft, type FlowStep, type FlowTarget } from "@/lib/classRecruitmentFlowDesign";
 
 export type ClassRecruitmentSimulationResult = {
   summary: string;
@@ -42,7 +42,11 @@ export default function ClassRecruitmentStepSimulator({ step, target, draft, res
   const audience = target.audience ?? config.audience ?? "adult";
   const rules = formRules(config, audience);
   const classes = target.classNames?.length ? target.classNames : [target.title];
-  const label = step === "application" ? "申込" : step === "booking" ? "説明会予約" : step === "testBooking" ? "テスト申込" : step;
+  const order=flowOrder(target,draft,false);
+  const testSkipIndex=order.findIndex(item=>item==="result");
+  const afterOptionalTest=order.slice(testSkipIndex>=0?testSkipIndex+1:order.indexOf("test")+1)
+    .find(item=>!(["testBooking","test","result"] as FlowStep[]).includes(item))??"confirmation";
+  const label = step === "application" ? "申込" : step === "booking" ? "説明会予約" : step === "testBooking" ? target.testPolicy==="optional"?"希望者のテスト申込":"テスト申込" : step;
   const renderValues = result?.values ?? values;
   const complete = (summary: string, extra: Partial<ClassRecruitmentSimulationResult> = {}) =>
     onComplete({ summary, ...extra });
@@ -102,6 +106,7 @@ export default function ClassRecruitmentStepSimulator({ step, target, draft, res
       )}
       {(config.body || draft.notes[step]) && <p className="whitespace-pre-wrap rounded-lg bg-white p-3">{config.body || draft.notes[step]}</p>}
       <button type="submit" className="min-h-11 w-fit rounded-lg bg-emerald-800 px-4 py-2 font-semibold text-white">{step === "application" ? "申込内容を確認する" : "予約内容を確認する"}</button>
+      {step==="testBooking"&&target.testPolicy==="optional"&&<button type="button" className={button} onClick={()=>onNavigate(afterOptionalTest)}>テストを受けずに次へ進む</button>}
     </form> : step === "page" ? <div className="grid gap-3 rounded-lg border bg-white p-4">
       <h5 className="text-xl font-bold">{config.title?.trim() || target.title}</h5>
       {(config.body || draft.notes.page) && <p className="whitespace-pre-wrap">{config.body || draft.notes.page}</p>}
@@ -118,7 +123,7 @@ export default function ClassRecruitmentStepSimulator({ step, target, draft, res
     </div> : <div className="grid gap-3 rounded-lg border bg-white p-4">
       <p className="font-semibold">{config.title || target.title} · {stepLabelText(step)}</p>
       {(config.body || draft.notes[step]) && <p className="whitespace-pre-wrap">{config.body || draft.notes[step]}</p>}
-      {(step === "payment" || step === "onsite") && <p>料金：{target.priceText || "未設定"} · {config.method === "transfer" ? "銀行振込" : config.method === "parari" ? "クレジットカード（PARARI内決済・接続予定）" : config.method === "cash" ? "現金で現地払い" : config.method === "card" ? "カードで現地払い" : config.method || "支払い方法未設定"}</p>}
+      {(step === "payment" || step === "onsite") && <p>料金：{target.priceText || "未設定"} · {target.paymentMethods?.[0]==="bank_transfer"||config.method==="transfer"?"銀行振込":target.paymentMethods?.[0]==="credit_card"||config.method==="parari"?"クレジットカード決済":target.paymentMethods?.[0]==="onsite"||config.method==="cash"||config.method==="card"?"現地払い":config.method||"支払い方法未設定"}</p>}
       {defaultMail && <div className="rounded-lg border border-violet-200 bg-violet-50 p-3"><p className="font-semibold">{render(subject)}</p><p className="whitespace-pre-wrap">{render(body)}</p></div>}
       <button type="button" className={button} onClick={() => complete(stepLabelText(step) + "の内容を確認しました。")}>この工程を確認する（シミュレーション）</button>
     </div>}
