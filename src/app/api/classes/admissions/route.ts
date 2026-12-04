@@ -231,7 +231,7 @@ async function handle(request: NextRequest, write: boolean) {
       return send({ ok: true, mailed });
     } else if (input?.action === "email" && validId(input.id)) {
       const row = await db.from("school_admission_cases")
-        .select("id,applicant_email,invite_token,decision,briefing,test,starts_on,deadline,consent_at,agreed_terms,payment,enrollment_id,revision,learner_email,requested_class_id")
+        .select("id,applicant_email,invite_token,decision,briefing,test,starts_on,deadline,consent_at,agreed_terms,payment,payment_method,enrollment_id,revision,learner_email,requested_class_id")
         .eq("school_id", schoolId).eq("id", input.id).maybeSingle();
       if (row.error) throw row.error;
       const candidate = row.data;
@@ -255,6 +255,7 @@ async function handle(request: NextRequest, write: boolean) {
           new URL("/class-admission#" + candidate.invite_token, base).href;
       } else if (input.kind === "payment" && candidate.consent_at && candidate.agreed_terms === policy.terms &&
           candidate.decision === "approved" && !candidate.enrollment_id && candidate.payment !== "free") {
+        if (policy.paymentMethod === "credit_card") return fail("カード決済連携は未接続です。カード決済の案内メールは送信できません。", 409);
         const instructions = trim(input.instructions);
         if (!instructions || instructions.length > 2000) return fail("金額・支払方法・期限を入力してください。");
         subject = "初回費用のご案内";
@@ -303,11 +304,17 @@ async function handle(request: NextRequest, write: boolean) {
 
       const now = new Date().toISOString();
       let consentTerms = settings.terms;
-      if (input.confirmConsent === true) {
-        const candidate = await db.from("school_admission_cases").select("briefing_followup,applicant_audience,requested_class_id,payment").eq("school_id", schoolId).eq("id", input.id).maybeSingle();
+      if (input.confirmConsent === true || input.confirmReceipt === true) {
+        const candidate = await db.from("school_admission_cases").select("briefing_followup,applicant_audience,requested_class_id,payment,payment_method").eq("school_id", schoolId).eq("id", input.id).maybeSingle();
         if (candidate.error) throw candidate.error;
-        if (candidate.data?.briefing_followup || Boolean(candidate.data?.applicant_audience)) return fail("申込者がご自身のアカウントで同意してください。");
-        consentTerms = (await readClassAdmissionPolicy(schoolId,candidate.data?.requested_class_id,{terms:settings.terms,payment:candidate.data?.payment??"free"})).terms;
+        if (input.confirmConsent === true) {
+          if (candidate.data?.briefing_followup || Boolean(candidate.data?.applicant_audience)) return fail("申込者がご自身のアカウントで同意してください。");
+          consentTerms = (await readClassAdmissionPolicy(schoolId,candidate.data?.requested_class_id,{terms:settings.terms,payment:candidate.data?.payment??"free"})).terms;
+        }
+        if (input.confirmReceipt === true) {
+          const policy = await readClassAdmissionPolicy(schoolId,candidate.data?.requested_class_id,{terms:settings.terms,payment:candidate.data?.payment??"free"});
+          if (policy.paymentMethod === "credit_card") return fail("カード決済連携は未接続のため、入金を手動記録できません。", 409);
+        }
       }
       const changes = {
         name, contact, score, briefing: input.briefing, briefing_at: input.briefing_at || null,
