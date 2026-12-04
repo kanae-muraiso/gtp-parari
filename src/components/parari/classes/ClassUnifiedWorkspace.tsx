@@ -70,6 +70,7 @@ export default function ClassUnifiedWorkspace(){
   const [settingsFocus,setSettingsFocus]=useState<"business"|"names"|"contract"|"payment"|null>(null);
   const [recruitPageKey,setRecruitPageKey]=useState<string|null>(null);
   const [focusRecruitmentTargetKey,setFocusRecruitmentTargetKey]=useState<string|null>(null);
+  const [designReturnRecruitmentKey,setDesignReturnRecruitmentKey]=useState<string|null>(null);
   const [recruitService,setRecruitService]=useState<{kind:ServiceKind;id:string}|null>(null);
   const [legacyRecruit,setLegacyRecruit]=useState(false);
   const preview=process.env.NEXT_PUBLIC_VERCEL_ENV==="preview";
@@ -487,6 +488,7 @@ export default function ClassUnifiedWorkspace(){
     })),
   } : undefined;
   const recruitmentPageTitle = flowTargets.find(target => recruitmentPageKey(target) === recruitPageKey)?.title;
+  const designReturnTitle = flowTargets.find(target => recruitmentPageKey(target) === designReturnRecruitmentKey)?.title;
   function recruitmentPageKey(target: FlowTarget) {
     return (target.kind === "course" ? "product" : "event") + ":" + target.id;
   }
@@ -496,6 +498,7 @@ export default function ClassUnifiedWorkspace(){
   }
   function openFlowDesign(target:FlowTarget){
     if(target.kind==="membership"){go("services");return;}
+    setDesignReturnRecruitmentKey(recruitmentPageKey(target));
     go("classes");
     setDesignStage("services");
     if(target.kind==="course")pickDesign("course",target.id);
@@ -534,12 +537,22 @@ export default function ClassUnifiedWorkspace(){
   </div>;
   function go(next:Tab){
     setRecruitPageKey(null);
+    if(next!=="classes")setDesignReturnRecruitmentKey(null);
     initialTabLoaded.current=true;
     if(next==="improve")next="homepage";
     resetDesign();setShowCreateBusiness(false);setRecruitService(null);setLegacyRecruit(false);setSettingsFocus(null);
     if(next==="classes")setSelected({kind:"business",id:business});
     setTab(next);
     window.scrollTo(0,0);
+  }
+  function returnToRecruitmentDesign(){
+    if(!designReturnRecruitmentKey)return;
+    const key=designReturnRecruitmentKey;
+    leaveDesign(()=>{
+      setFocusRecruitmentTargetKey(key);
+      setDesignReturnRecruitmentKey(null);
+      go("services");
+    });
   }
   async function confirmSurcharge(memberId:string,classId:string,day:string){
     if(busy)return;
@@ -621,6 +634,7 @@ export default function ClassUnifiedWorkspace(){
         </nav>
         {(tab==="classes"||tab==="settings")&&<nav aria-label="現在の場所" className="text-sm text-neutral-700">
           <ol className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            {tab==="classes"&&designReturnRecruitmentKey&&<li><button type="button" className="min-h-9 font-semibold text-sky-800 hover:underline" disabled={busy||pageBusy} onClick={returnToRecruitmentDesign}>‹ 募集設計に戻る{designReturnTitle?" · "+designReturnTitle:""}</button></li>}
             <li>{tab==="classes"&&!designStage&&!editingDesign ? <span aria-current="page">設計</span> :
               <button type="button" className="min-h-9 text-sky-800 hover:underline" disabled={busy||pageBusy}
                 onClick={()=>leaveDesign(()=>navigateDesignPath(null))}>設計</button>}</li>
