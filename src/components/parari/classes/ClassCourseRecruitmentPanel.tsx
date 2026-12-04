@@ -3,9 +3,10 @@ import {parseFlowDraft} from "@/lib/classRecruitmentFlowDesign";
 import {useState} from "react";
 import ClassRecruitmentOffers from "@/components/parari/manage/ClassRecruitmentOffers";
 import type {ClassRecruitmentData} from "@/components/parari/manage/ClassRecruitmentPanel";
-import type {ClassManagement,SchoolClass} from "@/lib/classes";
+import type {NamedClassProduct} from "@/lib/classProduct";
+import type {SchoolClass} from "@/lib/classes";
 import {classRequest} from "@/lib/classRequests";
-export default function ClassCourseRecruitmentPanel({product,classes,recruitment,onSaved,preview,designJson}:{product:NonNullable<ClassManagement["products"]>[number];classes:SchoolClass[];recruitment:ClassRecruitmentData|null;onSaved:()=>void;preview:boolean;designJson?:string}){
+export default function ClassCourseRecruitmentPanel({product,classes,recruitment,onSaved,preview,designJson}:{product:NamedClassProduct;classes:SchoolClass[];recruitment:ClassRecruitmentData|null;onSaved:()=>void;preview:boolean;designJson?:string}){
  const [busy,setBusy]=useState(false),[message,setMessage]=useState(""),[editing,setEditing]=useState(false);
  const slots=classes.filter(c=>c.product_id===product.id);
  const ids=new Set(slots.map(c=>c.id));
