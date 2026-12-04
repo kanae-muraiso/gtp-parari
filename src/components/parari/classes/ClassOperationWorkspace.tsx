@@ -17,9 +17,9 @@ type Phase="before"|"during"|"after";
 type Props={schoolId:string;classes:SchoolClass[];roster:ClassRosterMember[];labels:ServiceLabels;preview:boolean;onAccounting:()=>void;onRefresh:()=>void};
 const phaseOf=(s:OperationSession):Phase=>Date.parse(s.startsAt)>Date.now()?"before":s.endsAt&&Date.parse(s.endsAt)<Date.now()||!s.endsAt&&s.day<new Date(Date.now()+9*3600000).toISOString().slice(0,10)?"after":"during";
 async function loadPeople(s:OperationSession,signal:AbortSignal){
- if(s.kind==="class")return classRequest<{people:OperationPerson[];historical:boolean}>("/operations?class="+encodeURIComponent(s.serviceId)+"&day="+s.day,undefined,signal);
+ if(s.kind==="class")return classRequest<{people:OperationPerson[];historical:boolean;memo?:string}>("/operations?class="+encodeURIComponent(s.serviceId)+"&day="+s.day,undefined,signal);
  const d=await classRequest<{event:ClassEvent;entries:ClassEventEntry[]}>("/events?event="+encodeURIComponent(s.serviceId),undefined,signal);
- return {historical:false,people:d.entries.map((e):OperationPerson=>({id:e.id,name:e.name,source:"event",absenceReported:false,actual:classEventEntryAttendance(e,s.kind==="workshop"?s.sessionAt:undefined),payment:e.payment_status,ready:classEventEntryReady(e,d.event.payment_method)||e.status==="confirmed"&&d.event.payment_method==="on_site"}))};
+ return {historical:false,memo:"",people:d.entries.map((e):OperationPerson=>({id:e.id,name:e.name,source:"event",absenceReported:false,actual:classEventEntryAttendance(e,s.kind==="workshop"?s.sessionAt:undefined),payment:e.payment_status,ready:classEventEntryReady(e,d.event.payment_method)||e.status==="confirmed"&&d.event.payment_method==="on_site"}))};
 }
 export default function ClassOperationWorkspace({schoolId,classes,roster,labels,preview,onAccounting,onRefresh}:Props){
  const [view,setView]=useState<View>("home"),[sessions,setSessions]=useState<OperationSession[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState(""),[refresh,setRefresh]=useState(0);
@@ -30,7 +30,7 @@ export default function ClassOperationWorkspace({schoolId,classes,roster,labels,
  useEffect(()=>{
   if(!selected)return;
   const c=new AbortController();setPeople(null);setPeopleError("");setHistoric(false);
-  void loadPeople(selected,c.signal).then(d=>{if(!c.signal.aborted){setPeople(d.people);setHistoric(d.historical);}}).catch(e=>{if(!c.signal.aborted)setPeopleError(e.message);});
+  void loadPeople(selected,c.signal).then(d=>{if(!c.signal.aborted){setPeople(d.people);setHistoric(d.historical);setMemo(d.memo??"");}}).catch(e=>{if(!c.signal.aborted)setPeopleError(e.message);});
   return()=>c.abort();
  },[schoolId,selected,refresh]);
  const next=nextOperationSession(sessions,Date.now());
@@ -48,6 +48,15 @@ export default function ClassOperationWorkspace({schoolId,classes,roster,labels,
    await classRequest("/operations",{classId:selected.serviceId,day:selected.day,records});
    setDraftAttendance({});setMessage("出欠を保存しました。");setRefresh(v=>v+1);onRefresh();
   }catch(e){setMessage(e instanceof Error?e.message:"出欠を保存できませんでした。");}
+  finally{setSavingAttendance(false);}
+ }
+ async function saveOperationMemo(){
+  if(!selected||selected.kind!=="class")return;
+  setSavingAttendance(true);setMessage("");
+  try{
+   await classRequest("/operations",{action:"saveMemo",classId:selected.serviceId,day:selected.day,memo});
+   setMessage("運営メモを保存しました。");setRefresh(v=>v+1);
+  }catch(e){setMessage(e instanceof Error?e.message:"運営メモを保存できませんでした。");}
   finally{setSavingAttendance(false);}
  }
  const actual=(p:OperationPerson)=>draftAttendance[p.id]===undefined?p.actual:draftAttendance[p.id]==="clear"?null:draftAttendance[p.id];
@@ -94,12 +103,12 @@ export default function ClassOperationWorkspace({schoolId,classes,roster,labels,
      {historic&&<p className="text-sm text-neutral-600">過去の開催は保存済みの予約・出欠記録を表示します。当時の全名簿は復元していません。</p>}
      <div className="grid grid-cols-3 gap-2 text-center">{[["出席予定",counts?.planned],["欠席連絡・欠席",counts?.absent],["出欠未記録",counts?.unmarked]].map(([label,n])=><div key={label} className="rounded-lg bg-neutral-50 p-2"><strong className="block text-2xl">{n}</strong><span className="text-sm">{label}</span></div>)}</div>
      <h3 className="font-bold">{phase==="before"?"参加予定・欠席連絡":phase==="during"?"出欠確認":"出欠記録の確認"}</h3>
-     {phase==="during"&&selected.kind==="class"&&(preview?<p role="status" className="text-sm text-amber-800">開発プレビューでは出欠を保存できません。隔離されたテスト環境でお試しください。</p>:<p className="text-sm text-neutral-600">出欠を変更したら、保存ボタンを押してください。</p>)}
+     {phase==="during"&&selected.kind==="class"&&<p className="text-sm text-neutral-600">出欠を変更したら保存してください。保存内容は開発データに記録されます。</p>}
      {!people.length&&<p>該当する参加者・記録はありません。</p>}
      {people.map(p=><div key={p.id} className="flex flex-wrap items-center justify-between gap-2 border-b py-2"><div><strong>{p.name}</strong><p className="text-sm text-neutral-600">{p.source==="reserved"?"予約済み":p.source==="fixed"?"固定受講":p.ready===false?"参加未確定":p.source==="event"?"申込者":"記録あり"}{p.absenceReported?" ・ 欠席連絡済み":""}{p.payment==="unpaid"?" ・ 未入金":""}</p></div>{phase==="during"&&selected.kind==="class"?<select aria-label={p.name+"の出欠"} className={btn} value={actual(p)??"clear"} onChange={e=>setDraftAttendance(old=>({...old,[p.id]:e.target.value as "present"|"absent"|"clear"}))}><option value="clear">未記録</option><option value="present">出席</option><option value="absent">欠席</option></select>:<span>{actual(p)==="present"?"出席":actual(p)==="absent"?"欠席":"未記録"}</span>}</div>)}
      {phase==="before"&&<div className="flex flex-wrap gap-2"><button type="button" className={btn} disabled={!eligible.length} onClick={()=>contact(eligible.map(p=>p.id))}>参加予定者に連絡</button><button type="button" className={btn} disabled={!absent.length} onClick={()=>contact(absent.map(p=>p.id))}>欠席者に連絡</button></div>}
-     {phase==="during"&&<div className="flex flex-wrap gap-2">{selected.kind==="class"&&<button type="button" className={primary} disabled={preview||!Object.keys(draftAttendance).length||savingAttendance} onClick={()=>void saveAttendance()}>{preview?"プレビューでは保存できません":savingAttendance?"保存中…":"出欠を保存"}</button>}<button type="button" className={btn} disabled={!notArrived.length} onClick={()=>contact(notArrived.map(p=>p.id))}>未到着者に連絡</button>{selected.kind!=="class"&&<button type="button" className={btn} onClick={()=>setView(selected.kind==="event"?"events":"workshops")}>既存のQR受付・出欠を開く</button>}</div>}
-     {phase==="after"&&<><label className="grid gap-1">運営メモ（確認用）<textarea rows={3} className={btn} value={memo} onChange={e=>setMemo(e.target.value)} placeholder="実施内容・次回への引き継ぎ"/></label><div className="flex flex-wrap gap-2"><button type="button" className={btn} onClick={onAccounting}>会計記録を開く</button><button type="button" className={btn} disabled={!people.length} onClick={()=>contact(people.filter(p=>p.ready!==false).map(p=>p.id))}>参加者へフォロー連絡</button></div><p className="text-sm text-neutral-600">出欠の確定・運営メモの永続保存は未接続です。</p></>}
+     {phase==="during"&&<div className="flex flex-wrap gap-2">{selected.kind==="class"&&<button type="button" className={primary} disabled={!Object.keys(draftAttendance).length||savingAttendance} onClick={()=>void saveAttendance()}>{savingAttendance?"保存中…":"出欠を保存"}</button>}<button type="button" className={btn} disabled={!notArrived.length} onClick={()=>contact(notArrived.map(p=>p.id))}>未到着者に連絡</button>{selected.kind!=="class"&&<button type="button" className={btn} onClick={()=>setView(selected.kind==="event"?"events":"workshops")}>既存のQR受付・出欠を開く</button>}</div>}
+     {phase==="after"&&<><label className="grid gap-1">運営メモ<textarea rows={3} maxLength={5000} className={btn} value={memo} onChange={e=>setMemo(e.target.value)} placeholder="実施内容・次回への引き継ぎ"/></label><div className="flex flex-wrap gap-2">{selected.kind==="class"&&<button type="button" className={primary} disabled={savingAttendance||memo.length>5000} onClick={()=>void saveOperationMemo()}>{savingAttendance?"保存中…":"運営メモを保存"}</button>}<button type="button" className={btn} onClick={onAccounting}>会計記録を開く</button><button type="button" className={btn} disabled={!people.length} onClick={()=>contact(people.filter(p=>p.ready!==false).map(p=>p.id))}>参加者へフォロー連絡</button></div>{selected.kind!=="class"&&<p className="text-sm text-neutral-600">イベント・講習会の運営メモ保存は未接続です。</p>}</>}
     </>}
    </section>}
    {(view==="events"||view==="workshops")&&selected&&<ClassEventsPanel key={selected.id} classes={classes} roster={roster} labels={labels} kind={selected.kind==="workshop"?"workshop":"event"} mode="operation" initialEventId={selected.serviceId} initialSessionAt={selected.sessionAt} onBack={()=>setView("session")} onChanged={()=>setRefresh(v=>v+1)} readOnly={preview}/>}

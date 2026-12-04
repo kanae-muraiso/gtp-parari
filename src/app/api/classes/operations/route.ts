@@ -35,17 +35,20 @@ export async function GET(request:NextRequest){
    if(schedule.error)throw schedule.error;
    const scheduled=schedule.data?.days??generateClassDays(item,day.slice(0,7),false);
    if(!scheduled.includes(day))return fail("開催日ではありません。",409);
-   const [members,bookings,reports,admissions]=await Promise.all([
+   const [members,bookings,reports,admissions,note]=await Promise.all([
     db.from("school_enrollments").select("id,name,status,class_participation,participation_mode,assignments:school_class_assignments(class_id,self_selected)").eq("school_id",school).limit(1000),
     db.from("school_class_visit_reservations").select("enrollment_id,makeup_id,surcharge_yen,surcharge_paid_at").eq("school_id",school).eq("class_id",id).eq("visit_on",day).limit(1000),
     db.from("school_attendance").select("enrollment_id,absence_reported,actual").eq("school_id",school).eq("class_id",id).eq("lesson_date",day).limit(1000),
-    db.from("school_admission_cases").select("enrollment_id,starts_on").eq("school_id",school).not("enrollment_id","is",null).not("starts_on","is",null).limit(1000)
+    db.from("school_admission_cases").select("enrollment_id,starts_on").eq("school_id",school).not("enrollment_id","is",null).not("starts_on","is",null).limit(1000),
+    db.from("school_class_operation_notes").select("memo").eq("school_id",school).eq("class_id",id).eq("session_on",day).maybeSingle()
    ]);
+   const noteTableUnavailable=note.error?.code==="42P01"||note.error?.code==="PGRST205";
    for(const result of [members,bookings,reports,admissions]){if(result.error)throw result.error;if(result.data.length>=1000)return fail("対象者の件数が上限を超えています。",409);}
+   if(note.error&&!noteTableUnavailable)throw note.error;
    const starts:Record<string,string>={};
    for(const a of admissions.data){if(a.enrollment_id&&a.starts_on&&(!starts[a.enrollment_id]||a.starts_on<starts[a.enrollment_id]))starts[a.enrollment_id]=a.starts_on;}
    const session=classSession(item,day,schedule.data?.confirmed===true);
-   return reply({ok:true,session,people:operationPeople(item,classes,members.data as OperationMember[],bookings.data,reports.data,starts,day,day<today),historical:day<today});
+   return reply({ok:true,session,people:operationPeople(item,classes,members.data as OperationMember[],bookings.data,reports.data,starts,day,day<today),historical:day<today,memo:noteTableUnavailable?"":note.data?.memo??""});
   }
   const [schedules,events]=await Promise.all([
    classes.length?db.from("school_class_monthly_schedules").select("class_id,month,days,confirmed").in("class_id",classes.map(c=>c.id)).gte("month",start.slice(0,7)+"-01").lte("month",end.slice(0,7)+"-01").limit(1000):Promise.resolve({data:[],error:null}),
@@ -67,7 +70,6 @@ export async function GET(request:NextRequest){
 
 export async function POST(request:NextRequest){
  try{
-  if(process.env.VERCEL_ENV==="preview")return fail("開発プレビューでは出欠を保存できません。隔離されたテスト環境でお試しください。",503);
   const token=request.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
   const auth=token?await db.auth.getUser(token):null,user=auth?.data.user;
   const scope=request.nextUrl.searchParams.get("business");
@@ -75,6 +77,29 @@ export async function POST(request:NextRequest){
   const school=await classBusinessId(user.id,scope);
   if(!school)return fail("事業を確認してください。",404);
   const input=await request.json().catch(()=>null);
+  if(input?.action==="saveMemo"){
+   const classId=input.classId,day=input.day,memo=typeof input.memo==="string"?input.memo.trim():null;
+   if(typeof classId!=="string"||!classIdPattern.test(classId)||typeof day!=="string"||
+    !/^\d{4}-\d{2}-\d{2}$/.test(day)||!Number.isFinite(Date.parse(day))||
+    new Date(Date.parse(day)).toISOString().slice(0,10)!==day||memo===null||memo.length>5000)
+    return fail("運営メモの内容を確認してください。");
+   const today=classCalendarToday();
+   if(day<dateShift(today,-30)||day>dateShift(today,90))return fail("開催日を確認してください。");
+   const [classResult,scheduleResult]=await Promise.all([
+    db.from("school_classes").select(columns).eq("school_id",school).eq("id",classId).maybeSingle(),
+    db.from("school_class_monthly_schedules").select("days").eq("class_id",classId).eq("month",day.slice(0,7)+"-01").maybeSingle()
+   ]);
+   if(classResult.error||scheduleResult.error)throw classResult.error??scheduleResult.error;
+   if(!classResult.data)return fail("開催枠を確認してください。",404);
+   const item=classResult.data as unknown as SchoolClass;
+   const scheduled=scheduleResult.data?.days??generateClassDays(item,day.slice(0,7),false);
+   if(!scheduled.includes(day))return fail("開催日ではありません。",409);
+   const saved=await db.from("school_class_operation_notes").upsert({school_id:school,class_id:classId,session_on:day,memo,updated_by:user.id,updated_at:new Date().toISOString()},
+    {onConflict:"school_id,class_id,session_on"});
+   if(saved.error?.code==="42P01"||saved.error?.code==="PGRST205")return fail("この環境では運営メモの保存機能がまだ有効化されていません。",503);
+   if(saved.error)throw saved.error;
+   return reply({ok:true,saved:true});
+  }
   const classId=input?.classId,day=input?.day,rawRecords=input?.records;
   if(typeof classId!=="string"||!classIdPattern.test(classId)||typeof day!=="string"||
     !/^\d{4}-\d{2}-\d{2}$/.test(day)||!Number.isFinite(Date.parse(day))||
