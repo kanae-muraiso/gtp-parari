@@ -23,10 +23,13 @@ export function ClassWithdrawalOperatorPanel({ onChanged }: { onChanged?: () => 
   async function decide(row: RequestRow, accept: boolean) {
     setBusy(row.id); setError(""); setNotice("");
     try {
-      const result = await classRequest<{ endsOn?: string; waivedDues?: number }>("/withdrawals", { action: "decide", id: row.id, accept });
+      const result = await classRequest<{ endsOn?: string; waivedDues?: number; notification?: "sent" | "failed" | "no-recipient" }>("/withdrawals", { action: "decide", id: row.id, accept });
+      const notificationText = result.notification === "sent" ? "結果を本人・保護者へメールしました。"
+        : result.notification === "no-recipient" ? "連絡先メールが見つからないため、本人・保護者へ別途連絡してください。"
+          : "結果メールを送信できませんでした。本人・保護者へ別途連絡してください。";
       setNotice(accept
-        ? row.memberName + "さんの退会を承認しました。終了日：" + result.endsOn + (result.waivedDues ? "。終了月より後の未確定月謝 " + result.waivedDues + "件を停止しました。" : "")
-        : row.memberName + "さんの退会申請を却下しました。");
+        ? row.memberName + "さんの退会を承認しました。終了日：" + result.endsOn + (result.waivedDues ? "。終了月より後の未確定月謝 " + result.waivedDues + "件を停止しました。" : "") + " " + notificationText
+        : row.memberName + "さんの退会申請を却下しました。 " + notificationText);
       setRefresh(value => value + 1); onChanged?.();
     } catch (cause) { setError(cause instanceof Error ? cause.message : "退会申請を処理できませんでした。"); }
     finally { setBusy(""); }
