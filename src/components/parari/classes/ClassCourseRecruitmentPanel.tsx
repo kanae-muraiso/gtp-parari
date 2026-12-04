@@ -22,11 +22,13 @@ export default function ClassCourseRecruitmentPanel({product,classes,recruitment
   finally{setBusy(false);}
  }
  let initialOffer: Parameters<typeof ClassRecruitmentOffers>[0]["initialOffer"];
+ let designRoute: "direct"|"briefing"|undefined = product.design.applicationRoute === "briefing_then_apply" ? "briefing" : product.design.applicationRoute === "direct" ? "direct" : undefined;
  if (designJson) {
   try {
    const saved = JSON.parse(designJson)?.["course:" + product.id];
    if (saved?.order?.length) {
     const draft = parseFlowDraft(JSON.stringify(saved), {kind:"course", id:product.id, title:product.name});
+    designRoute ??= draft.route;
     initialOffer = {
      name: (draft.config?.page?.title?.trim() || product.name).slice(0,120),
      information: draft.config?.page?.body ?? draft.notes.page?.slice(0,4000),
@@ -38,7 +40,9 @@ export default function ClassCourseRecruitmentPanel({product,classes,recruitment
    // A missing or invalid draft leaves the existing offer defaults in place.
   }
  }
- const props={classes:slots,products:[product],offers,busy,save,commonRoute:recruitment?.recruitment?.route??"direct" as const,commonAudience:recruitment?.recruitment?.audience??"adult" as const,commonInformation:recruitment?.recruitment?.information??""};
+  if (initialOffer && designRoute) initialOffer = {...initialOffer,route:designRoute};
+  const visibleOffers=designRoute?offers.map(offer=>({...offer,route_override:designRoute})):offers;
+  const props={classes:slots,products:[product],offers:visibleOffers,busy,save,commonRoute:recruitment?.recruitment?.route??"direct" as const,commonAudience:recruitment?.recruitment?.audience??"adult" as const,commonInformation:recruitment?.recruitment?.information??"",designRoute};
  return <section className="grid gap-4 rounded-xl border p-4">
   <h3 className="text-xl font-bold">{product.name} の申込導線</h3>
   <p className="text-base text-neutral-600">このサービスに含まれる開催枠だけを対象にします。現行の申込エンジンでは規約・決済・説明会予約枠は事業共通です。</p>

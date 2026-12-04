@@ -2,6 +2,7 @@ import "server-only";
 import { supabaseAdmin as db } from "@/lib/billing/supabaseAdmin";
 import { readSellerDisclosure, sellerDisclosureReady } from "@/lib/parari/sales/sellerDisclosure";
 import { classIntakeTarget } from "./classIntakeTargets";
+import { classRecruitmentOfferRoute } from "./classRecruitmentOfferRoute";
 import { readClassIntakeCalendar } from "./classIntakeCalendarServer";
 import type { ClassProduct } from "./classProduct";
 import type { SchoolClass } from "./classes";
@@ -46,7 +47,8 @@ export async function classBusinessFrontLinks(school: string, owner: string, sel
     if (profile.data?.is_monitor) {
       const label = source.route === "direct" ? "入会申込" : source.kind + "予約";
       const candidates = [{ id: source.public_id, title: label, information: source.information, route: source.route },
-        ...(offers.data ?? []).map(offer => ({ id: offer.id, title: offer.name, information: offer.information, route: offer.route_override ?? source.route }))];
+        ...(offers.data ?? []).map(offer => ({ id: offer.id, title: offer.name, information: offer.information,
+          route: classRecruitmentOfferRoute(offer, slots, (products.data ?? []).map(product => ({ ...product, design: product.design as ClassProduct })), source.route) }))];
       const shared = candidates.some(entry => !entry.information.trim()) &&
         sellerDisclosureReady(await readSellerDisclosure(owner));
       for (const entry of candidates) {
@@ -67,7 +69,7 @@ export async function classBusinessFrontLinks(school: string, owner: string, sel
       course: {
         id: product.id, description: design.description || "", walkIn,
         intakes: recruitment.data ? (offers.data ?? []).filter(offer => productSlots.some(slot => offer.class_ids.includes(slot.id))).map(offer => ({
-          title: offer.name, label: (offer.route_override ?? recruitment.data!.route) === "direct" ? "入会を申し込む" : recruitment.data!.kind + "を予約する",
+          title: offer.name, label: classRecruitmentOfferRoute(offer, slots, (products.data ?? []).map(item => ({ ...item, design: item.design as ClassProduct })), recruitment.data!.route) === "direct" ? "入会を申し込む" : recruitment.data!.kind + "を予約する",
           href: "/class-intake/" + offer.id,
         })) : [],
         explanation: walkIn ? "予約不要・当日参加" : design.booking === "flexible" ? "空席のある回をその都度予約" :
