@@ -9,7 +9,7 @@ returns jsonb language sql stable set search_path='' as $$
   join public.school_classes lesson on lesson.id=offered.class_id and lesson.school_id=offer.school_id
   join public.school_class_products product on product.id=lesson.product_id and product.school_id=lesson.school_id
   where offer.id=p_offer and offer.school_id=p_school
-  group by product.id,product.design
+  group by product.id,product.design,offer.class_ids
   having count(*)=cardinality(offer.class_ids)
   limit 1
 $$;
