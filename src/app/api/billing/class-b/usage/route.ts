@@ -30,7 +30,7 @@ export async function GET(request:NextRequest){
   const [classes,events,occurrences]=await Promise.all([
    db.from("school_classes").select("id,school_id,product_id,name,starts_on,starts_at,cadence,location,delivery,duration_minutes,schedule_rules").in("school_id",ids).limit(1000),
    db.from("applications").select("id,title,description,status,class_event_school_id,class_event,definition,payment_method,payment_amount,payment_url").in("class_event_school_id",ids).is("archived_at",null).in("status",["open","closed"]).limit(1000),
-   db.from("school_class_occurrences").select("school_id,session_on,status").in("school_id",ids).gte("session_on",`${month}-01`).lt("session_on",`${shiftMonth(month,1)}-01").is("legacy_schedule_id",null).is("legacy_event_session_at",null).neq("status","cancelled").limit(1000),
+   db.from("school_class_occurrences").select("school_id,session_on,status").in("school_id",ids).gte("session_on",`${month}-01`).lt("session_on",`${shiftMonth(month,1)}-01`).is("legacy_schedule_id",null).is("legacy_event_session_at",null).neq("status","cancelled").limit(1000),
   ]);
   const occurrenceTableUnavailable=occurrences.error?.code==="42P01"||occurrences.error?.code==="PGRST205";
   if(classes.error||events.error||occurrences.error&&!occurrenceTableUnavailable)throw classes.error??events.error??occurrences.error;
