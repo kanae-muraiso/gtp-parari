@@ -225,7 +225,7 @@ export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membersh
     <span className="text-sm text-neutral-700">体験・説明会・テストなど、サービス申込より前に必要な手続きを設計します。</span>
     <span className="text-sm font-semibold text-sky-900">入会手続きが必要な場合 ›</span>
    </button>
-  </div>
+  </div>}
   {!configuring&&!target&&<p className="text-sm text-neutral-600">サービスごとに異なる申込方法を設定できます。入会受付が必要なサービスは、受付を作ってから各サービスに結び付けます。</p>}
   {!configuring&&!target&&overviewPanel&&<section id={"class-recruitment-"+overviewPanel} className="min-w-0 grid gap-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
   <h3 className="text-lg font-bold">{overviewPanel==="intake"?"入会受付":"サービス手続き"}</h3>
