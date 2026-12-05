@@ -1115,7 +1115,6 @@ export default function ClassUnifiedWorkspace(){
           draftServices={flowTargets.filter(target=>target.kind!=="membership").map(target=>({
             id:recruitmentPageKey(target),title:target.title,open:()=>{
               go("services");
-              openLegacyFlow(target,"page");
             },
           }))}
           products={products} onOpenRecruitment={()=>go("services")} onOpenSchedule={()=>go("classes")} onSaved={refresh}/>
