@@ -175,7 +175,7 @@ async function handle(request: NextRequest, write: boolean) {
       }
       return send({ ok: true, link, mailed });
     } else if (input?.action === "allLabels" || input?.action === "serviceLabels" || input?.action === "labels") {
-      const patch = input.action === "allLabels" ? allLabelPatch(input.labels,input.roles) : input.action === "serviceLabels" ? serviceLabelPatch(input.labels) : Object.fromEntries(Object.keys(defaultAdmissionSettings.labels).map(key=>[key,trim(input.labels?.[key])]));
+      const patch = input.action === "allLabels" ? allLabelPatch(input.labels,input.roles,input.patterns) : input.action === "serviceLabels" ? serviceLabelPatch(input.labels) : Object.fromEntries(Object.keys(defaultAdmissionSettings.labels).map(key=>[key,trim(input.labels?.[key])]));
       if(!patch||Object.values(patch).some(value=>!value||value.length>24))return fail("呼び方はそれぞれ1〜24文字で入力してください。");
       if(!setting.data){
         const initial=await db.from("school_admission_settings").upsert({school_id:schoolId,...defaultAdmissionSettings},{onConflict:"school_id",ignoreDuplicates:true});
