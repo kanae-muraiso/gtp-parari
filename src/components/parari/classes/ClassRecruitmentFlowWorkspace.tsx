@@ -301,8 +301,8 @@ export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membersh
    const service=(target??configuring)!;
    const pages=getPublication(service);
    return <section className="grid gap-3 rounded-xl border border-sky-200 bg-sky-50 p-4">
-    <h3 className="text-lg font-bold">生徒・保護者に送る募集ページのURL</h3>
-    {!pages.length&&<p className="text-sm">未公開</p>}
+    <h3 className="text-lg font-bold">{service.kind==="lesson"?"個人レッスンの募集案内":"生徒・保護者に送る募集ページのURL"}</h3>
+    {service.kind==="lesson"?<p className="text-sm text-neutral-700">個人レッスンの募集ページ公開は未接続です。この画面では申込導線とプレビューを設計できます。</p>:!pages.length&&<p className="text-sm">未公開</p>}
     {pages.map(page=><div key={page.id} className="grid gap-2">
      <p className="font-medium">{page.title} · {page.status}</p>
      {page.path&&<div className="flex flex-wrap items-center gap-2">
