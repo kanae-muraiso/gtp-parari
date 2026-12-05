@@ -66,6 +66,8 @@ export default function ClassRecruitmentStepEditor({step,target,draft,onChange,o
   <h4 className="font-semibold">サービス設計の説明を募集ページに表示</h4>
   <div className="rounded-lg bg-white p-3"><h5 className="font-bold">{target.title}</h5>
    <p className="mt-2 whitespace-pre-wrap break-words">{target.description?.trim()||"サービス設計に説明文を入力すると、ここに表示されます。"}</p>
+   {target.participationGuide&&<p className="mt-2 whitespace-pre-wrap break-words">{target.participationGuide}</p>}
+   {target.participationSchedule?.length ? <div className="mt-2 grid gap-1"><strong>日時・時間帯</strong>{target.participationSchedule.map((item,i)=><p key={i}>{item}</p>)}</div> : null}
    {target.priceText&&<p className="mt-2 font-medium">{target.priceText}</p>}
    {target.classNames?.map((name,i)=><p key={i}>{name}</p>)}
   </div>
