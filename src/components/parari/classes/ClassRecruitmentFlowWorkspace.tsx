@@ -200,8 +200,8 @@ export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membersh
       const serviceDraft=drafts[rowKey(service)]??initialFlow(service);
       const summary=flowOrder(service,serviceDraft,false).map(step=>stepLabel(step,service,serviceDraft)).join(" → ");
       return <li key={rowKey(service)} className="relative flex flex-wrap items-center gap-2 rounded-lg border border-sky-200 bg-white p-2 before:absolute before:-left-3 before:top-5 before:w-3 before:border-t before:border-sky-300">
-      <span className="min-w-0 flex-1 break-words font-semibold">{service.title}の募集ページ</span>
-      <button type="button" className={btn} onClick={()=>onOpenServicePage(service)}>募集ページを開く</button>
+      <span className="min-w-0 flex-1 break-words font-semibold">{service.title}{service.kind==="lesson"?"の個人レッスン申込導線":"の募集ページ"}</span>
+      {service.kind!=="lesson"&&<button type="button" className={btn} onClick={()=>onOpenServicePage(service)}>募集ページを開く</button>}
       <button type="button" className={btn} disabled={!ready} onClick={()=>{setOverviewPanel("service");openFlow(service);}}>申込フローを開く</button>
       <p className="w-full text-sm text-neutral-700">{summary}</p>
      </li>;})}
@@ -401,15 +401,15 @@ export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membersh
    {target.kind!=="membership"&&step==="page"&&<div className="grid gap-2 text-base"><p>参加資格：{draft.audience==="members_only"?"事業への入会者限定":"一般の方も参加可能"}</p>{target.priceText&&<p>設計で決めた料金：{target.priceText}</p>}<button type="button" className={btn+" w-fit"} onClick={()=>onOpenDesign(target)}>設計で変更する</button></div>}
    {step==="booking"&&<>
      {bookingSettings}
-     <ClassRecruitmentMailPreview data={mailPreview} serviceKey={(target.kind==="course"?"product":"event")+":"+target.id} kind="booking"/>
+     <ClassRecruitmentMailPreview data={mailPreview} serviceKey={(target.kind==="course"?"product":target.kind==="lesson"?"lesson":"event")+":"+target.id} kind="booking"/>
    </>}
    {step==="confirmation"&&target.kind!=="membership"&&<ClassRecruitmentMailPreview data={mailPreview}
-     serviceKey={(target.kind==="course"?"product":"event")+":"+target.id} kind="confirmation"/>}
+     serviceKey={(target.kind==="course"?"product":target.kind==="lesson"?"lesson":"event")+":"+target.id} kind="confirmation"/>}
    <ClassRecruitmentStepEditor key={rowKey(target)+":"+step} step={step} target={target} draft={draft} onChange={update} onCommon={()=>openChecklist(shared)}/>
    {step!=="common"&&<div className="flex flex-wrap gap-2"><button type="button" className={primary} disabled={saving} onClick={()=>void save()}>{saving?"保存中…":"保存"}</button></div>}
    {step==="page"&&<details className="rounded-lg border p-3"><summary className="min-h-11 cursor-pointer py-2 text-base font-medium">募集内容を改善する（16項目）</summary><ClassSalesPanel key={rowKey(target)+":sales"} schoolId={schoolId} answers={emptySalesAnswers} revision={0} onSaved={()=>{}} draftKey={"class-page-sales:"+schoolId+":"+rowKey(target)} pageTitle={target.title}/></details>}
    {!preview&&target.kind==="course"&&step==="page"&&<button type="button" className={btn+" w-fit"} onClick={()=>onOpenLegacy(target,step)}>実際の受付設定を開く</button>}
-   {step!=="common"&&(target.kind!=="membership"||target.id===schoolId)&&(preview||target.kind!=="course"||step!=="page")&&<details className="text-sm text-neutral-600"><summary className="min-h-11 cursor-pointer py-2">{step==="page"?"既存ページの編集・公開設定":"移行前の設定を確認する"}</summary><button type="button" className={btn} onClick={()=>onOpenLegacy(target,step)}>既存の設定を開く</button></details>}
+   {target.kind!=="lesson"&&step!=="common"&&(target.kind!=="membership"||target.id===schoolId)&&(preview||target.kind!=="course"||step!=="page")&&<details className="text-sm text-neutral-600"><summary className="min-h-11 cursor-pointer py-2">{step==="page"?"既存ページの編集・公開設定":"移行前の設定を確認する"}</summary><button type="button" className={btn} onClick={()=>onOpenLegacy(target,step)}>既存の設定を開く</button></details>}
         </div>}
        </div>
        {notification&&<div className={"ml-4 rounded-lg border p-3 text-sm "+flowActors.parari.color}>
