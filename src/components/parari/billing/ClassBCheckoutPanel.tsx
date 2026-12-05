@@ -51,7 +51,7 @@ export default function ClassBCheckoutPanel({initialSchoolId="",fixedSchool=fals
  }
  const statusLabels:Record<string,string>={monitor:"CLASS B モニター利用中",active:"契約中",pending:"購入手続き中",past_due:"支払い確認中",canceled:"解約済み",expired:"期限切れ",none:"未契約",unavailable:"販売準備中"};
  return <section id="class-b" className="mt-8 grid gap-4 rounded-3xl border border-emerald-200 bg-white p-5">
- <div><p className="text-sm font-semibold text-emerald-800">CLASS B</p><h2 className="mt-1 text-2xl font-bold">事業ごとの契約・請求管理</h2><p className="mt-2 text-base">月額1,000円（税込）で通常5クラス。追加5クラスごとに月額1,000円（税込）です。WRITERSの契約とは独立しています。</p></div>
+ <div><p className="text-sm font-semibold text-emerald-800">CLASS B</p><h2 className="mt-1 text-2xl font-bold">事業ごとの契約・請求管理</h2><p className="mt-2 text-base">契約は事業ごとです。1事業あたり5クラス枠が月額1,000円（税込）、追加5クラス枠ごとに月額1,000円（税込）です。2事業で各5クラス枠の場合は月額合計2,000円（税込）。WRITERSとは別契約です。</p></div>
  {loading?<p>契約情報を確認中…</p>:!schools.length?<p>最初にCLASS Aで事業を開設してください。</p>:<>
  {!fixedSchool&&<label className="grid gap-1 text-base font-semibold">対象の事業<select disabled={busy} className="min-h-11 rounded-xl border p-3 text-base" value={schoolId} onChange={e=>{setSchoolId(e.target.value);setQuantity(schools.find(s=>s.id===e.target.value)?.requestedBlocks??1);setMessage("");}}>{schools.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>}
  {fixedSchool&&<p className="text-base font-semibold">対象の事業：{current?.name??"確認できませんでした"}</p>}

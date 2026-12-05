@@ -245,7 +245,7 @@ export default function ClassUnifiedWorkspace(){
       const id=crypto.randomUUID();
       await classRequest("",{action:"createBusiness",id,name:schoolName.trim(),businessType:businessKind});
       setBusinesses(old=>[...old,{id,name:schoolName.trim(),business_type:businessKind}]);
-      setShowCreateBusiness(false);selectBusiness(id);setTab("classes");
+      setShowCreateBusiness(false);selectBusiness(id);setTab("settings");
     }catch(cause){setError(cause instanceof Error?cause.message:"事業を作成できませんでした。");}
     finally{setBusy(false);}
   }
