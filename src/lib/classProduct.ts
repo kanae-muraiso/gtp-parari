@@ -13,6 +13,13 @@ export type ClassAudience = "adult" | "minor";
 export const maxClassParticipationGuideLength = 4000;
 
 export type ClassProduct = {
+  applicationRoute?: "direct" | "briefing_then_apply";
+  reviewPolicy?: "automatic" | "operator";
+  testPolicy?: "none" | "required" | "optional";
+  termsRequired?: boolean;
+  termsText?: string;
+  paymentMethods?: Array<"onsite" | "bank_transfer" | "credit_card">;
+  paymentInstructions?: string;
   participationGuide?: string;
   audience?: ClassAudience;
   classIds: string[];
@@ -34,7 +41,14 @@ export function parseClassProduct(value: unknown, allowed: Set<string>, allowEmp
   if (!value || typeof value !== "object") return null;
   const p = value as ClassProduct;
   const integer = (n: number, min: number, max: number) => Number.isInteger(n) && n >= min && n <= max;
-  if ((p.audience !== undefined && p.audience !== "adult" && p.audience !== "minor") || !Array.isArray(p.classIds) || (!allowEmpty && !p.classIds.length) || p.classIds.some(id => !allowed.has(id)) ||
+  if ((p.applicationRoute !== undefined && !["direct","briefing_then_apply"].includes(p.applicationRoute)) ||
+      (p.reviewPolicy !== undefined && !["automatic","operator"].includes(p.reviewPolicy)) ||
+      (p.testPolicy !== undefined && !["none","required","optional"].includes(p.testPolicy)) ||
+      (p.termsRequired !== undefined && typeof p.termsRequired !== "boolean") ||
+      (p.termsText !== undefined && (typeof p.termsText !== "string" || p.termsText.length > 8000)) ||
+      (p.paymentInstructions !== undefined && (typeof p.paymentInstructions !== "string" || p.paymentInstructions.length > 2000)) ||
+      (p.paymentMethods !== undefined && (!Array.isArray(p.paymentMethods) || p.paymentMethods.length > 3 || p.paymentMethods.some(method => !["onsite","bank_transfer","credit_card"].includes(method)))) ||
+      (p.audience !== undefined && p.audience !== "adult" && p.audience !== "minor") || !Array.isArray(p.classIds) || (!allowEmpty && !p.classIds.length) || p.classIds.some(id => !allowed.has(id)) ||
       typeof p.description !== "string" || p.description.length > 1000 ||
       (p.participationGuide !== undefined && (typeof p.participationGuide !== "string" || p.participationGuide.length > maxClassParticipationGuideLength)) ||
       (p.walkInFee != null && !integer(p.walkInFee, 0, 1000000)) ||
@@ -43,12 +57,18 @@ export function parseClassProduct(value: unknown, allowed: Set<string>, allowEmp
       (p.extraFee !== null && !integer(p.extraFee, 1, 1000000)) ||
       !["none", "approval", "notice"].includes(p.makeup) ||
       !["same_month", "next_month", "second_month"].includes(p.makeupExpiry)) return null;
+  if (p.termsRequired === true && !p.termsText?.trim()) return null;
+  if (p.paymentMethods?.includes("bank_transfer") && !p.paymentInstructions?.trim()) return null;
+  if ((p.walkInFee ?? p.monthlyFee) > 0 && !p.paymentMethods?.length) return null;
   const slotDefaults = p.slotDefaults;
   if (slotDefaults !== undefined && (!slotDefaults || typeof slotDefaults !== "object" ||
     !integer(slotDefaults.duration, 5, 480) || !["onsite", "online", "hybrid"].includes(slotDefaults.delivery) ||
     typeof slotDefaults.location !== "string" || slotDefaults.location.length > 200 ||
     (slotDefaults.delivery === "hybrid" && !slotDefaults.location.trim()))) return null;
-  return { ...(p.audience ? { audience: p.audience } : {}), classIds: [...new Set(p.classIds)], description: p.description.trim(), capacity: p.capacity,
+  return { ...(p.applicationRoute ? { applicationRoute: p.applicationRoute } : {}), ...(p.reviewPolicy ? { reviewPolicy: p.reviewPolicy } : {}),
+    ...(p.testPolicy ? { testPolicy: p.testPolicy } : {}), ...(p.termsRequired !== undefined ? { termsRequired: p.termsRequired } : {}),
+    ...(p.termsText !== undefined ? { termsText: p.termsText.trim() } : {}), ...(p.paymentMethods ? { paymentMethods: [...new Set(p.paymentMethods)] } : {}),
+    ...(p.audience ? { audience: p.audience } : {}), classIds: [...new Set(p.classIds)], description: p.description.trim(), capacity: p.capacity,
     ...(p.participationGuide?.trim() ? { participationGuide: p.participationGuide.trim() } : {}),
     monthlyFee: p.monthlyFee, monthlyVisits: p.monthlyVisits, booking: p.booking, extraFee: p.extraFee,
     makeup: p.makeup, makeupExpiry: p.makeupExpiry, walkInFee: p.walkInFee ?? null,

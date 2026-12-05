@@ -9,6 +9,7 @@ import ClassAbsencesPanel from "@/components/parari/manage/ClassAbsencesPanel";
 import type { ClassParticipantMember } from "@/lib/classCalendarAccess";
 import LearnerClassCalendar from "@/components/parari/manage/LearnerClassCalendar";
 import ClassEventNotices from "@/components/parari/manage/ClassEventNotices";
+import { ClassWithdrawalRequestPanel } from "@/components/parari/classes/ClassWithdrawalsPanel";
 import MyAreaHeader from "@/components/parari/navigation/MyAreaHeader";
 import MyPrimaryTabs from "@/components/parari/navigation/MyPrimaryTabs";
 import { WORKSPACE_PALETTE } from "@/components/parari/navigation/workspacePalette";
@@ -21,7 +22,7 @@ type ParticipationGuide = { id: string; name: string; body: string };
 export default function MyClassSchoolPage() {
   const { id } = useParams<{ id: string }>();
   const { userId } = useParticipations();
-  const [result, setResult] = useState<{ id: string; userId: string | null; requestedMember: string; school?: ClassSchool; members?: ClassParticipantMember[]; memberId?: string | null; startsOn?: string | null; calendarOnly?: boolean; visits?: ClassVisits | null; participationGuides?: ParticipationGuide[]; status?: number; error?: string } | null>(null);
+  const [result, setResult] = useState<{ id: string; userId: string | null; requestedMember: string; school?: ClassSchool; members?: ClassParticipantMember[]; memberId?: string | null; startsOn?: string | null; endsOn?: string | null; calendarOnly?: boolean; visits?: ClassVisits | null; participationGuides?: ParticipationGuide[]; status?: number; error?: string } | null>(null);
 
   const [memberId, setMemberId] = useState("");
   useEffect(() => { setMemberId(""); }, [id, userId]);
@@ -30,9 +31,9 @@ export default function MyClassSchoolPage() {
   const [notice, setNotice] = useState("");
   useEffect(() => {
     const controller = new AbortController();
-    void classRequest<{ school: ClassSchool; userId: string; visits: ClassVisits | null; participationGuides: ParticipationGuide[]; calendarOnly?: boolean; members: ClassParticipantMember[]; memberId: string | null; startsOn: string | null }>(`?school=${encodeURIComponent(id)}${memberId ? "&member=" + memberId : ""}`, undefined, controller.signal)
-      .then(({ school, userId: owner, visits, participationGuides, calendarOnly, members, memberId: selectedMemberId, startsOn }) => {
-        if (!controller.signal.aborted) setResult({ id, requestedMember: memberId, userId: owner, school, visits, participationGuides, calendarOnly, members, memberId: selectedMemberId, startsOn });
+    void classRequest<{ school: ClassSchool; userId: string; visits: ClassVisits | null; participationGuides: ParticipationGuide[]; calendarOnly?: boolean; members: ClassParticipantMember[]; memberId: string | null; startsOn: string | null; endsOn: string | null }>(`?school=${encodeURIComponent(id)}${memberId ? "&member=" + memberId : ""}`, undefined, controller.signal)
+      .then(({ school, userId: owner, visits, participationGuides, calendarOnly, members, memberId: selectedMemberId, startsOn, endsOn }) => {
+        if (!controller.signal.aborted) setResult({ id, requestedMember: memberId, userId: owner, school, visits, participationGuides, calendarOnly, members, memberId: selectedMemberId, startsOn, endsOn });
       }).catch((cause: unknown) => {
         if (controller.signal.aborted) return;
         setResult({ id, requestedMember: memberId, userId, status: cause instanceof ClassRequestError ? cause.status : 500,
@@ -64,12 +65,12 @@ export default function MyClassSchoolPage() {
   const yen = (value: number) => value.toLocaleString("ja-JP") + "円";
   const dates = Array.from({ length: 43 }, (_, offset) => new Date(Date.parse(today) + offset * 86400000).toISOString().slice(0, 10));
   const lessonSlots = [...(current?.school?.classes ?? []), ...(current?.visits?.makeupClasses ?? [])];
-  const nextBooked = (current?.visits?.booked ?? []).flatMap(visit => {
+  const nextBooked = (current?.visits?.booked ?? []).filter(visit => !current?.endsOn || visit.visit_on <= current.endsOn).flatMap(visit => {
     const slot = lessonSlots.find(item => item.id === visit.class_id);
     return slot ? [{ slot, day: visit.visit_on, pendingPayment: Boolean(visit.surcharge_yen && !visit.surcharge_paid_at) }] : [];
   });
   const fixedSchedule = current?.visits?.flexible ? [] : (current?.school?.classes ?? []).flatMap(slot =>
-    dates.filter(day => (!current?.startsOn || day >= current.startsOn) && isScheduledClassDay(slot, day, current?.visits?.calendarDays))
+    dates.filter(day => (!current?.startsOn || day >= current.startsOn) && (!current?.endsOn || day <= current.endsOn) && isScheduledClassDay(slot, day, current?.visits?.calendarDays))
       .map(day => ({ slot, day, pendingPayment: false })));
   const nextLesson = [...nextBooked, ...fixedSchedule].filter(({ slot, day }) =>
     Date.parse(day + "T" + slot.starts_at.slice(0, 5) + ":00+09:00") >= now)
@@ -89,6 +90,7 @@ export default function MyClassSchoolPage() {
       {current?.school && <section className={`grid gap-3 rounded-2xl border p-5 ${WORKSPACE_PALETTE.library.header}`} aria-label="クラスへの参加">
         <h2 className="text-xl font-bold">{current.school.name}</h2>
         {current.startsOn && <p className="text-sm">参加開始日 {current.startsOn}</p>}
+        {current.endsOn && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-950">受講・利用の最終日 {current.endsOn}</p>}
         {nextLesson ? <>
           <div>
             <h3 className="text-sm font-semibold">{current.visits?.flexible ? "次の予約" : "次の開催予定"}</h3>
@@ -130,7 +132,7 @@ export default function MyClassSchoolPage() {
               <summary className="cursor-pointer">開催日を予約する</summary>
               <p className="mt-1 text-neutral-600">差額がある場合は教室が入金を確認します。安い枠を選んだ場合や、差額入金後の取消時の返金は教室にご確認ください。</p>
               <div className="mt-2 grid gap-2">
-                {dates.filter(day => (!current.startsOn || day >= current.startsOn) && isScheduledClassDay(item, day, current?.visits?.calendarDays) && Date.parse(day + "T" + item.starts_at.slice(0, 5) + ":00+09:00") > now)
+                {dates.filter(day => (!current.startsOn || day >= current.startsOn) && (!current.endsOn || day <= current.endsOn) && isScheduledClassDay(item, day, current?.visits?.calendarDays) && Date.parse(day + "T" + item.starts_at.slice(0, 5) + ":00+09:00") > now)
                   .map(day => {
                     const booked = current.visits?.booked.find(visit => visit.class_id === item.id && visit.visit_on === day);
                     const surcharge = quote(item);
@@ -159,7 +161,7 @@ export default function MyClassSchoolPage() {
                     <p className="font-medium">{item.name}{item.location ? " · " + item.location : ""}</p>
                     {Array.from({ length: Math.max(0, Math.round((Date.parse(credit.expires_on) - Date.parse(today)) / 86400000) + 1) },
                       (_, index) => new Date(Date.parse(today) + index * 86400000).toISOString().slice(0, 10))
-                      .filter(day => (!current.startsOn || day >= current.startsOn) && isScheduledClassDay(item, day, current?.visits?.calendarDays) && Date.parse(day + "T" + item.starts_at.slice(0, 5) + ":00+09:00") > now).map(day =>
+                      .filter(day => (!current.startsOn || day >= current.startsOn) && (!current.endsOn || day <= current.endsOn) && isScheduledClassDay(item, day, current?.visits?.calendarDays) && Date.parse(day + "T" + item.starts_at.slice(0, 5) + ":00+09:00") > now).map(day =>
                       <div className="flex items-center justify-between gap-2" key={day}>
                         <span>{day} {item.starts_at.slice(0, 5)}（日本時間）</span>
                         <button className="rounded border px-3 py-2" type="button" disabled={busy}
@@ -178,6 +180,7 @@ export default function MyClassSchoolPage() {
                 </div>;
               })}
             </section>}
+          {current.memberId && <ClassWithdrawalRequestPanel key={id + ":withdrawal:" + current.memberId} schoolId={id} memberId={current.memberId} />}
         </> : <p role={current?.error ? "alert" : "status"}>{current?.error ?? "教室を読み込んでいます…"}</p>}
         {current?.status === 401 && <Link className="underline" href={`/login?returnTo=${encodeURIComponent(`/my/classes/${id}`)}`}>ログイン</Link>}
       </section>

@@ -15,6 +15,9 @@ export type AdmissionCase = {
   test: "skip" | "pending" | "booked" | "taken" | "graded"; test_at: string | null; score: string;
   decision: "pending" | "approved" | "held" | "rejected" | "waitlist" | "withdrawn";
   starts_on: string | null; deadline: string | null; payment: "free" | "advance" | "onsite";
+  payment_method?: "onsite" | "bank_transfer" | "credit_card" | null;
+  eligibility?: { eligible: boolean; blockers: string[]; current_terms?: string };
+  current_terms?: string;
   received_at: string | null; consent_at: string | null; agreed_terms: string | null;
   direct_completion?: "review" | "automatic" | null;
   applicant_audience?: "adult" | "minor" | null;

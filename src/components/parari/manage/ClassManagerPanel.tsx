@@ -378,6 +378,7 @@ function RosterRow({ member, classes, busy, save }: {
   save: (body: object, success: string) => Promise<boolean>;
 }) {
   return <div className="grid gap-2">
+    {member.status === "active" && member.ends_on && <p className="rounded bg-amber-50 p-2 text-sm text-amber-950">退会確定・最終日 {member.ends_on}</p>}
     <form className="grid items-end gap-2 sm:grid-cols-[1fr_auto_auto]" onSubmit={event => {
       const values = formValues(event);
       void save({ ...values, action: "member", memberId: member.id }, "受講者情報を保存しました。");

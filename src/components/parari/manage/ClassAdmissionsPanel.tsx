@@ -13,9 +13,38 @@ const options = {
   briefing: { pending: "日時未定", booked: "予約済み", done: "参加済み", missed: "欠席", skip: "省略" },
   test: { pending: "当日実施待ち", graded: "結果記録済み", skip: "実施しない" },
   decision: { pending: "確認待ち", approved: "案内可", held: "保留", rejected: "不合格", waitlist: "空き待ち", withdrawn: "辞退" },
-  payment: { free: "無料", advance: "事前払い", onsite: "当日払い" },
+  payment: { free: "支払い不要", advance: "入会前の入金確認", onsite: "現地で受領" },
   source: { public: "公開募集", referral: "紹介", invite: "先生からの招待" },
 };
+const paymentMethodLabels: Record<string, string> = {
+  onsite: "現地払い", bank_transfer: "銀行振込", credit_card: "クレジットカード",
+};
+const admissionBlockerLabels: Record<string, string> = {
+  approval_pending: "運営者の承認待ち", briefing_pending: "説明会・体験の完了待ち", test_pending: "テスト結果の記録待ち",
+  start_date_missing: "参加開始日の未設定", terms_not_confirmed: "現在の規約への同意待ち", deadline_expired: "回答期限切れ",
+  payment_unconfirmed: "入金確認待ち", applicant_account_unverified: "申込者アカウントの確認待ち",
+  application_incomplete: "入会申込フォームの完了待ち", case_missing: "申込記録が見つかりません",
+  card_payment_unavailable: "カード決済連携が未接続のため、受講開始を確定できません",
+};
+function receiptPrompt(method: AdmissionCase["payment_method"]) {
+  if (method === "onsite") return "現地で参加費を受領した";
+  if (method === "bank_transfer") return "銀行振込の着金を確認した";
+  return "初回費用の入金を確認した";
+}
+function paymentSummary(row: AdmissionCase) {
+  if (row.payment_method === "credit_card") return "カード決済連携未接続・受講開始は保留";
+  if (row.payment === "free") return "支払い不要";
+  return row.received_at ? "受領済み" : "入金確認待ち";
+}
+function AdmissionReadiness({ candidate }: { candidate: AdmissionCase }) {
+  if (!candidate.eligibility) return null;
+  if (candidate.eligibility.eligible) return <p className="rounded-lg bg-emerald-50 p-3 text-sm font-medium text-emerald-900">受講条件を満たしています。名簿登録が可能です。</p>;
+  const blockers = candidate.eligibility.blockers.map(code => admissionBlockerLabels[code] ?? code);
+  return <div className="rounded-lg bg-amber-50 p-3 text-sm text-amber-950">
+    <p className="font-medium">受講開始前に確認が必要です</p>
+    <ul className="mt-1 list-inside list-disc">{blockers.map((blocker, index) => <li key={index}>{blocker}</li>)}</ul>
+  </div>;
+}
 
 function Select({ name, label, values, initial }: { name: string; label: string; values: Record<string, string>; initial?: string }) {
   return <label className="text-sm">{label}<select className={field} name={name} defaultValue={initial}>
@@ -136,7 +165,8 @@ function Candidate({ candidate: row, data, busy, save }: {
 }) {
   const [correction, setCorrection] = useState(false);
   const [validHours, setValidHours] = useState(72);
-  const { labels, terms } = data.settings;
+  const { labels } = data.settings;
+  const terms = row.current_terms ?? data.settings.terms;
   if (row.enrollment_id) return <div className="grid gap-2"><p>名簿に登録済みです。</p>
     {row.applicant_email && <button type="button" className={button} disabled={busy} onClick={() => void save("email", { id: row.id, kind: "account" })}>受講者ページの登録案内を送る</button>}
     {row.applicant_email && row.starts_on && <button type="button" className={button} disabled={busy}
@@ -148,7 +178,9 @@ function Candidate({ candidate: row, data, busy, save }: {
   const interviewSubmitted = row.briefing === "done" && row.decision === "approved" &&
     Boolean(row.briefing_followup?.expiresAt && row.consent_at && row.applicant_user_id);
   if ((simpleDirect || interviewSubmitted) && !correction) return <div className="grid gap-3 border-t pt-3 text-sm">
+    <AdmissionReadiness candidate={row} />
     {row.requested_class_id && <p>希望クラス　{data.classes?.find(item => item.id === row.requested_class_id)?.name}</p>}
+    {row.requested_class_id && <p>コース設計の決済方法　{paymentMethodLabels[row.payment_method ?? ""] ?? "申込時点の方法は未記録"}　／　{paymentSummary(row)}</p>}
     {row.application_fields && <dl className="grid gap-1">
       {Object.entries(row.application_fields).map(([key, value]) => <div className="flex flex-wrap gap-2" key={key}>
         <dt>{applicationFields[key as ApplicationField] ?? key}</dt><dd>{value}</dd>
@@ -164,8 +196,9 @@ function Candidate({ candidate: row, data, busy, save }: {
       void save("completeDirect", { id: row.id, startsOn: form.get("startsOn"), receipt: form.has("receipt") });
     }}>
       <label>参加開始日<input className={field} type="date" name="startsOn" defaultValue={row.starts_on ?? ""} required /></label>
-      {row.payment === "advance" && !row.received_at && <label><input name="receipt" type="checkbox" required /> 初回費用の入金を確認した</label>}
-      <button type="submit" className={button} disabled={busy}>内容を確認して名簿に登録</button>
+      {row.payment_method === "credit_card" && <p className="rounded bg-amber-50 p-3 text-amber-950">カード決済はまだ接続されていません。入金を手動記録して受講開始に進めることはできません。</p>}
+      {(row.payment_method === "onsite" || row.payment_method === "bank_transfer" || (!row.payment_method && row.payment === "advance")) && !row.received_at && <label><input name="receipt" type="checkbox" required /> {receiptPrompt(row.payment_method)}</label>}
+      <button type="submit" className={button} disabled={busy || row.payment_method === "credit_card"}>内容を確認して名簿に登録</button>
     </form>}
     <button type="button" className="w-fit underline" onClick={() => setCorrection(true)}>詳細を修正する</button>
   </div>;
@@ -179,6 +212,7 @@ function Candidate({ candidate: row, data, busy, save }: {
       <p>{row.applicant_user_id ? "申込者のPARARIアカウントを確認済み" : "メールアドレスは手続き時に確認します。"}</p>
       {row.briefing_at && <p>面接日時　{toJapanTime(row.briefing_at)}</p>}
       {row.requested_class_id && <p>希望クラス　{data.classes?.find(item => item.id === row.requested_class_id)?.name}</p>}
+      {row.requested_class_id && <p>コース設計の決済方法　{paymentMethodLabels[row.payment_method ?? ""] ?? "申込時点の方法は未記録"}</p>}
       <p>面接後の結果　{row.decision === "approved" ? "入会許可" : row.decision === "held" ? "保留" : row.decision === "rejected" ? "今回は入会しない" : "未確定"}</p>
       {expiresAt && row.invite_token && <>
         <p>入会URLの有効期限　{toJapanTime(expiresAt)}（日本時間）</p>
@@ -207,6 +241,7 @@ function Candidate({ candidate: row, data, busy, save }: {
   const agreed = row.consent_at && row.agreed_terms === terms && (!row.applicant_audience || row.applicant_user_id);
   const toTimestamp = (value: FormDataEntryValue | null) => value ? String(value) + ":00+09:00" : null;
   const toLocal = (value: string | null) => value ? new Date(Date.parse(value) + 9 * 3600000).toISOString().slice(0, 16) : "";
+  const needsReceipt = row.payment_method != null || row.payment === "advance";
   const canFinish = row.decision === "approved" && row.starts_on &&
     ["skip", "done"].includes(row.briefing) && ["skip", "graded"].includes(row.test);
   const canInvite = canFinish && row.deadline && !row.briefing_followup;
@@ -225,7 +260,9 @@ function Candidate({ candidate: row, data, busy, save }: {
   }
 
   return <div className="grid gap-3 border-t pt-3">
+    <AdmissionReadiness candidate={row} />
     {row.requested_class_id && <p className="text-sm">希望クラス　{data.classes?.find(item => item.id === row.requested_class_id)?.name}</p>}
+    {row.requested_class_id && <p className="text-sm">コース設計の決済方法　{paymentMethodLabels[row.payment_method ?? ""] ?? "申込時点の方法は未記録"}　／　{paymentSummary(row)}</p>}
     {row.applicant_audience === "minor" && !row.applicant_user_id && <p className="text-sm">正式な入会には、保護者が案内リンクからPARARIに登録・ログインして同意する必要があります。</p>}
     {row.applicant_email && !row.applicant_user_id && <div className="grid gap-2 rounded border p-3 text-sm"><p>PARARIの申込情報との接続は確認待ちです。</p><button type="button" className={button} disabled={busy} onClick={() => void save("email", { id: row.id, kind: "account" })}>アカウントの登録案内を送る</button></div>}
     {row.applicant_name && <p className="text-sm">申込者 {row.applicant_name} · {row.applicant_email}{row.applicant_phone ? " · " + row.applicant_phone : ""}</p>}
@@ -294,10 +331,14 @@ function Candidate({ candidate: row, data, busy, save }: {
           <div className="mt-2 grid gap-2">
             <label className="text-sm">開始予定日<input className={field} type="date" name="starts_on" defaultValue={row.starts_on ?? ""} /></label>
             <label className="text-sm">回答期限<input className={field} type="date" name="deadline" defaultValue={row.deadline ?? ""} /></label>
-            <Select name="payment" label="初回費用の方法" values={options.payment} initial={row.payment === "free" && row.decision === "pending" && row.briefing !== "skip" ? data.paymentMode ?? row.payment : row.payment} />
+            {row.requested_class_id ? <><input type="hidden" name="payment" value={row.payment} />
+              <p className="text-sm">入会確定に必要な支払条件　{paymentMethodLabels[row.payment_method ?? ""] ?? (row.payment === "free" ? "支払い不要" : "事前入金の確認")}</p></> :
+              <Select name="payment" label="入会確定に必要な支払条件" values={options.payment} initial={row.payment === "free" && row.decision === "pending" && row.briefing !== "skip" ? data.paymentMode ?? row.payment : row.payment} />}
             {terms && <p className="whitespace-pre-wrap rounded bg-neutral-50 p-2 text-sm">{terms}</p>}
             {agreed ? <p className="text-sm">同意済み</p> : !row.briefing_followup && !row.applicant_audience && <label className="text-sm"><input type="checkbox" name="consent" /> 本人または{data.settings.proxy ? labels.proxy : labels.learner}の同意を確認した</label>}
-            {row.received_at ? <p className="text-sm">受領記録あり</p> : <label className="text-sm"><input type="checkbox" name="receipt" /> 初回費用を受領した</label>}
+            {row.received_at && row.payment_method !== "credit_card" ? <p className="text-sm">受領記録あり（{toJapanTime(row.received_at)}）</p> : null}
+            {row.payment_method === "credit_card" ? <p className="rounded bg-amber-50 p-2 text-sm text-amber-950">カード決済連携は未接続です。手動で受領済みにせず、連携完了まで入会を保留してください。</p>
+              : !row.received_at && (row.payment_method === "onsite" || row.payment_method === "bank_transfer" || (!row.payment_method && row.payment !== "free")) && <label className="text-sm"><input type="checkbox" name="receipt" /> {receiptPrompt(row.payment_method)}</label>}
           </div>
         </details>
         <div className="flex flex-wrap gap-2">
@@ -311,9 +352,9 @@ function Candidate({ candidate: row, data, busy, save }: {
       onFocus={event => event.currentTarget.select()} /></label>}
     {row.applicant_email && row.invite_token && canInvite && <button type="button" disabled={busy} className={button}
       onClick={() => void save("email", { id: row.id, kind: "invite" })}>申込者に入会案内をメールで送る</button>}
-    {row.applicant_email && agreed && row.payment !== "free" && <MailForm title="初回費用をメールで案内" busy={busy}
+    {row.applicant_email && agreed && row.payment !== "free" && row.payment_method !== "credit_card" && <MailForm title="初回費用をメールで案内" busy={busy}
       onSend={instructions => save("email", { id: row.id, kind: "payment", instructions })} />}
-    {canFinish && agreed && (row.payment !== "advance" || row.received_at) && <button type="button" className={button} disabled={busy}
+    {canFinish && agreed && row.payment_method !== "credit_card" && (!needsReceipt || row.received_at) && <button type="button" className={button} disabled={busy}
       onClick={() => void save("finish", { id: row.id })}>名簿に登録</button>}
   </div>;
 }

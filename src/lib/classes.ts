@@ -30,6 +30,7 @@ export type ClassRosterMember = {
   id: string;
   name: string;
   status: "active" | "ended";
+  ends_on?: string | null;
   user_id: string | null;
   contract_fee_yen?: number | null;
   class_participation?: "fixed" | "multiple" | "flexible";

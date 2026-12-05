@@ -25,11 +25,13 @@ import ClassOperationWorkspace from "./ClassOperationWorkspace";
 import ClassServiceLabelSettings from "./ClassServiceLabelSettings";
 import ClassCourseRecruitmentPanel from "./ClassCourseRecruitmentPanel";
 import ClassRecruitmentFlowWorkspace,{ClassServiceQualification} from "./ClassRecruitmentFlowWorkspace";
-import {flowOrder, initialFlow, stepLabel, type FlowTarget, type FlowStep, type FlowDraft} from "@/lib/classRecruitmentFlowDesign";
+import {flowOrder, initialFlow, parseFlowDraft, stepLabel, type FlowTarget, type FlowStep, type FlowDraft} from "@/lib/classRecruitmentFlowDesign";
 import {legacyBusinessModel,parseBusinessModel,visibleServiceKinds,type ClassBusinessModel,type ServiceKind} from "@/lib/classBusinessModel";
 import {defaultServiceLabels,readServiceLabels,defaultRoleLabels,readRoleLabels,type RoleLabels,type ServiceLabels} from "@/lib/classServiceLabels";
 import ClassBCheckoutPanel from "@/components/parari/billing/ClassBCheckoutPanel";
 import ClassWorkspaceHome, {classAreaForTab,type ClassWorkspaceTab} from "./ClassWorkspaceHome";
+import ClassMonthlyAccountingPanel from "./ClassMonthlyAccountingPanel";
+import StudioCreateEntry from "@/components/parari/navigation/StudioCreateEntry";
 
 type Business={id:string;name:string;business_type:"school"|"studio"|"other";archived_at?:string|null};
 type HomeDraft={wizard:Record<string,unknown>;sales_answers:string[];landing_page_id:string|null;revision:number};
@@ -69,6 +71,8 @@ export default function ClassUnifiedWorkspace(){
   const [model,setModel]=useState<ClassBusinessModel>(legacyBusinessModel);
   const [settingsFocus,setSettingsFocus]=useState<"business"|"names"|"contract"|"payment"|null>(null);
   const [recruitPageKey,setRecruitPageKey]=useState<string|null>(null);
+  const [focusRecruitmentTargetKey,setFocusRecruitmentTargetKey]=useState<string|null>(null);
+  const [designReturnRecruitmentKey,setDesignReturnRecruitmentKey]=useState<string|null>(null);
   const [recruitService,setRecruitService]=useState<{kind:ServiceKind;id:string}|null>(null);
   const [legacyRecruit,setLegacyRecruit]=useState(false);
   const preview=process.env.NEXT_PUBLIC_VERCEL_ENV==="preview";
@@ -145,6 +149,7 @@ export default function ClassUnifiedWorkspace(){
     } finally { setBusy(false); }
   }
   const refresh=useCallback(()=>setRefreshKey(k=>k+1),[]);
+  const clearRecruitmentTargetFocus=useCallback(()=>setFocusRecruitmentTargetKey(null),[]);
   function selectBusiness(id:string){
     initialTabLoaded.current=false;
     window.history.replaceState(null,"",id?"/my/class-onboarding?business="+encodeURIComponent(id):"/my/class-onboarding");
@@ -240,12 +245,13 @@ export default function ClassUnifiedWorkspace(){
       const id=crypto.randomUUID();
       await classRequest("",{action:"createBusiness",id,name:schoolName.trim(),businessType:businessKind});
       setBusinesses(old=>[...old,{id,name:schoolName.trim(),business_type:businessKind}]);
-      setShowCreateBusiness(false);selectBusiness(id);setTab("classes");
+      setShowCreateBusiness(false);selectBusiness(id);setTab("settings");
     }catch(cause){setError(cause instanceof Error?cause.message:"事業を作成できませんでした。");}
     finally{setBusy(false);}
   }
 
   const school=management?.school;
+  const requiresStudioSetup=!business&&error.includes("STUDIOの利用を開始してください");
   const facilities=readFacilities(details?.draft.wizard.facilities);
   const facilityHours=readFacilityHours(details?.draft.wizard.facilityHours);
   const lessonDesign=readLessonDesign(details?.draft.wizard.personalLessonDesign);
@@ -298,6 +304,7 @@ export default function ClassUnifiedWorkspace(){
     const productId=crypto.randomUUID();
     const classId=crypto.randomUUID();
     const design:ClassProduct={
+      applicationRoute:"direct",reviewPolicy:"operator",testPolicy:"none",termsRequired:false,termsText:"",paymentMethods:fee>0?["onsite"]:[],
       audience:first.audience,classIds:[],description:"",capacity,monthlyFee:first.feeMode==="monthly"?fee:0,monthlyVisits:first.feeMode==="monthly"?visits:1,
       booking:first.feeMode==="monthly"?"fixed":"flexible",extraFee:null,makeup:"none",makeupExpiry:"next_month",walkInFee:first.feeMode==="per_visit"?fee:null,
       slotDefaults:{duration,delivery:first.delivery,location:first.location.trim()},
@@ -416,7 +423,28 @@ export default function ClassUnifiedWorkspace(){
   const designTitle=editLessons==="staff"?"スタッフ設定":editLessons==="menus"?"個人レッスン":firstActive?serviceLabels.class+"を作る":newCourse?serviceLabels.course+"を作る":chooseCourse?serviceLabels.course+"を選ぶ":newSlot?serviceLabels.class+"を追加する":eventDesign?eventDesign.id?(eventDesign.kind==="event"?designEvents:designWorkshops).find(e=>e.id===eventDesign.id)?.title??serviceLabels[eventDesign.kind]:serviceLabels[eventDesign.kind]+"を作る":chosenLabel;
   const kinds=visibleServiceKinds(model,[...(products.length||slots.length?["course" as const]:[]),...(designWorkshops.length?["workshop" as const]:[]),...(designEvents.length?["event" as const]:[])]);
   const services=kinds.flatMap<{kind:ServiceKind;id:string;title:string;detail:string}>(kind=>kind==="course"?products.map(p=>({kind,id:p.id,title:p.name,detail:"受講申込"})):(kind==="workshop"?designWorkshops:designEvents).map(e=>({kind,id:e.id,title:e.title,detail:e.status==="draft"?"下書き":e.status==="open"?"公開中":"受付終了"})));
-  const currentCourse=audienceProducts.find(p=>p.id===recruitService?.id);
+  const currentCourse=products.find(p=>p.id===recruitService?.id);
+  const savedCourseFlows=(()=>{try{const raw=details?.draft.wizard.classRecruitmentFlows;const parsed=typeof raw==="string"?JSON.parse(raw):{};return parsed&&typeof parsed==="object"&&!Array.isArray(parsed)?parsed as Record<string,Partial<FlowDraft>>:{};}catch{return {};}})();
+  function courseSettings(product:NamedClassProduct):Partial<ClassProduct>{
+    const saved=savedCourseFlows["course:"+product.id];
+    const paymentMethod=saved?.config?.payment?.method;
+    const legacyPayment=saved?.payment==="onsite"?["onsite" as const]:paymentMethod==="transfer"?["bank_transfer" as const]:saved?.payment==="before"||saved?.payment==="recurring"?["credit_card" as const]:[];
+    return {
+      applicationRoute:product.design.applicationRoute??(saved?.route==="briefing"?"briefing_then_apply":saved?.route==="direct"?"direct":undefined),
+      reviewPolicy:product.design.reviewPolicy??(saved?.confirmation==="review"?"operator":saved?.confirmation==="automatic"?"automatic":undefined),
+      testPolicy:product.design.testPolicy??(saved?.test?"required":"none"),
+      termsRequired:product.design.termsRequired??Boolean(saved?.terms||saved?.order?.includes("terms")),
+      termsText:product.design.termsText??saved?.terms??"",
+      paymentMethods:product.design.paymentMethods??(legacyPayment.length?legacyPayment:undefined),
+    };
+  }
+  function courseDesignReady(product:NamedClassProduct){
+    const design=product.design;
+    const fee=design.walkInFee??design.monthlyFee??0;
+    return design.applicationRoute!==undefined&&design.reviewPolicy!==undefined&&design.testPolicy!==undefined&&
+      design.termsRequired!==undefined&&design.termsText!==undefined&&design.paymentMethods!==undefined&&
+      (!design.termsRequired||Boolean(design.termsText.trim()))&&(!fee||design.paymentMethods.length>0);
+  }
   const flowTargets:FlowTarget[]=[
     ...(model.membership?[{kind:"membership" as const,id:business,title:"事業への入会"}]:[]),
     ...services.map((s):FlowTarget=>{
@@ -425,13 +453,18 @@ export default function ClassUnifiedWorkspace(){
         const fee=p?.design.walkInFee??p?.design.monthlyFee??0;
         const participationSchedule=slots.filter(slot=>slot.product_id===s.id).sort(compareClassWeeklySchedule).map(slot=>
           [slot.name, classSchedule(slot), slot.delivery==="online"?"オンライン":slot.location].filter(Boolean).join(" · "));
-        return {...s,participationSchedule,participationGuide:p?.design.walkInFee==null?p?.design.participationGuide:undefined,audience:p?.design.audience,paid:fee>0,priceText:(p?.design.walkInFee!=null?"1回 ":"月額 ")+money(fee),defaultPayment:fee<=0?"free":p?.design.walkInFee!=null?"onsite":"recurring",classNames:slots.filter(c=>c.product_id===s.id).map(c=>c.name)};
+        const settings=p?courseSettings(p):{};
+        const paymentMethod=settings.paymentMethods?.[0];
+        const defaultPayment=fee<=0?"free" as const:paymentMethod==="bank_transfer"?"before" as const:paymentMethod==="credit_card"?(p?.design.walkInFee!=null?"before" as const:"recurring" as const):paymentMethod==="onsite"?"onsite" as const:p?.design.walkInFee!=null?"onsite" as const:"recurring" as const;
+        return {...s,description:p?.design.description??"",participationSchedule,participationGuide:p?.design.walkInFee==null?p?.design.participationGuide:undefined,audience:p?.design.audience,paid:fee>0,priceText:(p?.design.walkInFee!=null?"1回 ":"月額 ")+money(fee),defaultPayment,designReady:p?courseDesignReady(p):false,
+          applicationRoute:settings.applicationRoute,reviewPolicy:settings.reviewPolicy,testPolicy:settings.testPolicy,termsRequired:settings.termsRequired,termsText:settings.termsText,paymentMethods:settings.paymentMethods,
+          classNames:slots.filter(c=>c.product_id===s.id).map(c=>c.name)};
       }
       const event=(s.kind==="event"?designEvents:designWorkshops).find(e=>e.id===s.id);
       const fee=event?.payment_amount??0;
       const participationSchedule=event ? (event.class_event.sessions ?? [event.class_event]).map(session=>
         [classEventDate(session.startsAt),session.location].filter(Boolean).join(" · ")) : [];
-      return {...s,participationSchedule,participationGuide:event?.payment_method==="none"?event.class_event.participationGuide:undefined,paid:fee>0,priceText:fee>0?money(fee):"無料",defaultPayment:fee<=0?"free":event?.payment_method==="on_site"?"onsite":"before"};
+      return {...s,description:event?.description??"",participationSchedule,participationGuide:event?.payment_method==="none"?event.class_event.participationGuide:undefined,paid:fee>0,priceText:fee>0?money(fee):"無料",defaultPayment:fee<=0?"free":event?.payment_method==="on_site"?"onsite":"before"};
     })
   ];
   const bookingSettings = <ClassRecruitmentPanel view="settings" classes={slots} focusBooking hidePublication
@@ -458,6 +491,7 @@ export default function ClassUnifiedWorkspace(){
     })),
   } : undefined;
   const recruitmentPageTitle = flowTargets.find(target => recruitmentPageKey(target) === recruitPageKey)?.title;
+  const designReturnTitle = flowTargets.find(target => recruitmentPageKey(target) === designReturnRecruitmentKey)?.title;
   function recruitmentPageKey(target: FlowTarget) {
     return (target.kind === "course" ? "product" : "event") + ":" + target.id;
   }
@@ -467,6 +501,7 @@ export default function ClassUnifiedWorkspace(){
   }
   function openFlowDesign(target:FlowTarget){
     if(target.kind==="membership"){go("services");return;}
+    setDesignReturnRecruitmentKey(recruitmentPageKey(target));
     go("classes");
     setDesignStage("services");
     if(target.kind==="course")pickDesign("course",target.id);
@@ -478,7 +513,20 @@ export default function ClassUnifiedWorkspace(){
   }
   async function saveRecruitmentFlows(flows:Record<string,FlowDraft>){
     if(!business||!details)throw new Error("事業設定を読み込めません。");
-    const encoded=JSON.stringify(flows);
+    const persisted:Record<string,FlowDraft>={};
+    for(const [key,value] of Object.entries(flows)){
+      const next={...value,config:value.config?{...value.config}:undefined};
+      const product=key.startsWith("course:")?products.find(item=>item.id===key.slice("course:".length)):undefined;
+      if(product){
+        if(product.design.applicationRoute!==undefined)delete (next as Partial<FlowDraft>).route;
+        if(product.design.reviewPolicy!==undefined)delete (next as Partial<FlowDraft>).confirmation;
+        if(product.design.testPolicy!==undefined)delete (next as Partial<FlowDraft>).test;
+        if(product.design.termsRequired!==undefined){delete (next as Partial<FlowDraft>).terms; if(next.config)delete next.config.terms;}
+        if(product.design.paymentMethods!==undefined){delete (next as Partial<FlowDraft>).payment;if(next.config?.payment)delete next.config.payment.method;}
+      }
+      persisted[key]=next;
+    }
+    const encoded=JSON.stringify(persisted);
     const wizard={...details.draft.wizard,classRecruitmentFlows:encoded};
     if(JSON.stringify(wizard).length>19000)throw new Error("募集フローの設定量が上限を超えました。");
     const saved=await classRequest<{revision:number}>("/onboarding?school="+business,{
@@ -487,17 +535,27 @@ export default function ClassUnifiedWorkspace(){
     setDetails(current=>current?{...current,draft:{...current.draft,wizard,revision:saved.revision}}:current);
   }
   const businessPageEntry=<div className="flex flex-wrap items-center gap-2 rounded-lg border border-sky-200 bg-white p-2">
-    <div className="min-w-0 flex-1"><h3 className="font-semibold">事業の募集ページ</h3><p className="text-sm text-neutral-600">事業紹介とサービス一覧</p></div>
-    <button type="button" className="min-h-11 rounded-lg border border-neutral-300 bg-white px-3 py-2 text-base font-medium" onClick={()=>go("homepage")}>募集ページを開く</button>
+    <div className="min-w-0 flex-1"><h3 className="font-semibold">事業紹介ページ</h3><p className="text-sm text-neutral-600">紹介文とサービス一覧を確認できます。各サービスの募集手順・申込画面・動作確認は、同じ募集設計のフロー図から編集します。</p></div>
+    <button type="button" className="min-h-11 rounded-lg border border-neutral-300 bg-white px-3 py-2 text-base font-medium" onClick={()=>go("homepage")}>事業紹介ページを開く</button>
   </div>;
   function go(next:Tab){
     setRecruitPageKey(null);
+    if(next!=="classes")setDesignReturnRecruitmentKey(null);
     initialTabLoaded.current=true;
     if(next==="improve")next="homepage";
     resetDesign();setShowCreateBusiness(false);setRecruitService(null);setLegacyRecruit(false);setSettingsFocus(null);
     if(next==="classes")setSelected({kind:"business",id:business});
     setTab(next);
     window.scrollTo(0,0);
+  }
+  function returnToRecruitmentDesign(){
+    if(!designReturnRecruitmentKey)return;
+    const key=designReturnRecruitmentKey;
+    leaveDesign(()=>{
+      setFocusRecruitmentTargetKey(key);
+      setDesignReturnRecruitmentKey(null);
+      go("services");
+    });
   }
   async function confirmSurcharge(memberId:string,classId:string,day:string){
     if(busy)return;
@@ -532,13 +590,18 @@ export default function ClassUnifiedWorkspace(){
         }} className="inline-flex min-h-11 items-center text-base font-medium text-neutral-700">← STUDIO</Link>
         {business&&tab==="home"&&<button type="button" className={button} disabled={busy||pageBusy} onClick={()=>selectBusiness("")}>事業一覧へ</button>}
       </header>
-      {process.env.NEXT_PUBLIC_VERCEL_ENV==="preview"&&<p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-base text-amber-900">開発プレビュー：実データと接続している場合があります。既存事業の保存・公開・入金操作は行わず、画面と導線を確認してください。</p>}
-      {error&&<div className="grid gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-900">
+      {process.env.NEXT_PUBLIC_VERCEL_ENV==="preview"&&<p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-base text-amber-900">開発プレビュー：開発用データを使います。ここで作るテスト用事業や申込は本番に反映されません。クラス運営の案内メールは送信されません。</p>}
+      {error&&!requiresStudioSetup&&<div className="grid gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-900">
         <p role="alert">{error}</p>
         {business&&error.includes("追加クラス枠をご契約ください")&&<button type="button" className={button+" w-fit"} onClick={()=>leaveDesign(()=>{go("settings");setSettingsFocus("contract");})}>CLASSの利用契約を開く</button>}
       </div>}
       {notice&&<p role="status" className="rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm text-sky-950">{notice}</p>}
-      {!business?<section className={panel+" space-y-4"}>
+      {requiresStudioSetup&&<section className={panel+" grid gap-3"}>
+        <h1 className="text-2xl font-bold">クラス設計を始める準備</h1>
+        <p className="text-base leading-7 text-neutral-700">アカウント登録だけでは、まだ作品制作・クラス運営のSTUDIOは開始されていません。STUDIOを無料で開始すると、事業名だけでなく、クラスの内容・日時・場所・料金を順に登録できます。</p>
+        <StudioCreateEntry />
+      </section>}
+      {!business&&!requiresStudioSetup?<section className={panel+" space-y-4"}>
         <h1 className="text-2xl font-bold">運営する事業</h1>
         <p className="text-base text-neutral-600">既存の事業を選ぶか、新しい事業を作って始めます。</p>
         {businesses.map(item=><div key={item.id} className="flex items-stretch rounded-xl border border-neutral-200 bg-white">
@@ -579,6 +642,7 @@ export default function ClassUnifiedWorkspace(){
         </nav>
         {(tab==="classes"||tab==="settings")&&<nav aria-label="現在の場所" className="text-sm text-neutral-700">
           <ol className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            {tab==="classes"&&designReturnRecruitmentKey&&<li><button type="button" className="min-h-9 font-semibold text-sky-800 hover:underline" disabled={busy||pageBusy} onClick={returnToRecruitmentDesign}>‹ 募集設計に戻る{designReturnTitle?" · "+designReturnTitle:""}</button></li>}
             <li>{tab==="classes"&&!designStage&&!editingDesign ? <span aria-current="page">設計</span> :
               <button type="button" className="min-h-9 text-sky-800 hover:underline" disabled={busy||pageBusy}
                 onClick={()=>leaveDesign(()=>navigateDesignPath(null))}>設計</button>}</li>
@@ -610,9 +674,9 @@ export default function ClassUnifiedWorkspace(){
               <li aria-hidden="true">›</li>
               {tab === "homepage" && recruitPageKey ? <>
                 <li><button type="button" className="min-h-9 text-sky-800 hover:underline"
-                  onClick={() => selectRecruitmentPage(null)}>事業の募集ページ</button></li>
+                  onClick={() => selectRecruitmentPage(null)}>事業紹介ページ</button></li>
                 <li aria-hidden="true">›</li><li aria-current="page">{recruitmentPageTitle ?? "サービスの募集ページ"}</li>
-              </> : <li aria-current="page">{tab==="homepage"?"事業の募集ページ":tab==="admission"?"既存の受付設定":
+              </> : <li aria-current="page">{tab==="homepage"?"事業紹介ページ":tab==="admission"?"既存の受付設定":
                 flowTargets.find(target=>target.kind===recruitService?.kind&&target.id===recruitService?.id)?.title??"個別サービスの募集設定"}</li>}
             </ol>
           </nav>}
@@ -905,8 +969,7 @@ export default function ClassUnifiedWorkspace(){
 
         </>:activeProduct&&selected?.kind==="course"?<>
           <div className="flex justify-end"><button type="button" className={addButton} onClick={()=>addClassToCourse(activeProduct.id)}>＋ {serviceLabels.class}追加</button></div>
-          {preview&&flowTargets.find(t=>t.kind==="course"&&t.id===activeProduct.id)&&<ClassServiceQualification key={activeProduct.id} schoolId={business} target={flowTargets.find(t=>t.kind==="course"&&t.id===activeProduct.id)!} membership={model.membership}/>}
-          <ClassProductPanel onDraftChange={()=>setDesignDirty(true)} labels={serviceLabels} key={selected.id+":"+editorKey} classes={slots} initialProduct={activeProduct.id}
+          <ClassProductPanel onDraftChange={()=>setDesignDirty(true)} labels={serviceLabels} key={selected.id+":"+editorKey} classes={slots} initialProduct={activeProduct.id} legacySettings={courseSettings(activeProduct)}
             allowProductSelection={false} onSaved={()=>{setDesignDirty(false);setNotice("コースを保存しました。");refresh();}}/>
 
         </>:selected?.kind==="class"&&activeSlot&&activeProduct?<>
@@ -926,10 +989,7 @@ export default function ClassUnifiedWorkspace(){
       </section>}
 
       {school&&tab==="services"&&<section className={panel+" grid gap-3"}>
-        {!legacyRecruit?<><ClassRecruitmentFlowWorkspace key={business} schoolId={business} targets={flowTargets} membership={model.membership} preview={preview} initialDraftsJson={typeof details?.draft.wizard.classRecruitmentFlows==="string"?details.draft.wizard.classRecruitmentFlows:""} onSaveDrafts={saveRecruitmentFlows} bookingSettings={bookingSettings} mailPreview={mailPreview} onOpenLegacy={openLegacyFlow} onOpenServicePage={target=>{
-          go("homepage");
-          selectRecruitmentPage(recruitmentPageKey(target));
-        }} onOpenDesign={openFlowDesign} getPublication={target=>{
+        {!legacyRecruit?<><ClassRecruitmentFlowWorkspace key={business} schoolId={business} targets={flowTargets} membership={model.membership} preview={preview} initialDraftsJson={typeof details?.draft.wizard.classRecruitmentFlows==="string"?details.draft.wizard.classRecruitmentFlows:""} onSaveDrafts={saveRecruitmentFlows} bookingSettings={bookingSettings} mailPreview={mailPreview} onOpenLegacy={openLegacyFlow} onOpenDesign={openFlowDesign} focusTargetKey={focusRecruitmentTargetKey} onFocusTargetHandled={clearRecruitmentTargetFocus} getPublication={target=>{
           if(target.kind==="course"){
             const ids=new Set(slots.filter(slot=>slot.product_id===target.id).map(slot=>slot.id));
             return (recruitment?.offers??[]).filter(offer=>offer.class_ids.length&&offer.class_ids.every(id=>ids.has(id)))
@@ -984,7 +1044,7 @@ export default function ClassUnifiedWorkspace(){
 
       {school&&tab==="homepage"&&<section className={panel+" space-y-5"}>
         <button type="button" className={button} onClick={()=>go("services")}>‹ 募集の構成図に戻る</button>
-        <h2 className="text-xl font-bold">事業全体の募集ページ</h2>
+        <h2 className="text-xl font-bold">事業紹介ページ</h2>
         <p className="break-all text-sm text-neutral-700">公開先URL　{typeof window==="undefined"?"/class-business/"+business:window.location.origin+"/class-business/"+business}</p>
         <ClassBusinessFrontPanel key={business+":front"} schoolId={business} name={school.name} simple selectedServiceKey={recruitPageKey} onSelectService={selectRecruitmentPage}
           bookingSlots={recruitment?.available}
@@ -996,7 +1056,8 @@ export default function ClassUnifiedWorkspace(){
             ? [[recruitmentPageKey(target), target.participationGuide]] : []))}
           flowSteps={Object.fromEntries(flowTargets.filter(target=>target.kind!=="membership").map(target=>{
             const key=recruitmentPageKey(target);
-            const draft=initialFlow(target);
+            const saved=savedCourseFlows[target.kind+":"+target.id];
+            const draft=parseFlowDraft(typeof saved==="string"?saved:JSON.stringify(saved??null),target);
             return [key,flowOrder(target,draft,false).map(step=>stepLabel(step,target,draft))];
           }))}
           draftServices={flowTargets.filter(target=>target.kind!=="membership").map(target=>({
@@ -1005,6 +1066,10 @@ export default function ClassUnifiedWorkspace(){
               openLegacyFlow(target,"page");
             },
           }))}
+          onOpenRecruitmentDesign={key=>{
+            setFocusRecruitmentTargetKey(key);
+            go("services");
+          }}
           products={products} onOpenRecruitment={()=>go("services")} onOpenSchedule={()=>go("classes")} onSaved={refresh}/>
         <details className="rounded-xl border p-3">
           <summary className="min-h-11 cursor-pointer py-2 font-bold">写真やレイアウトを編集する</summary>
@@ -1048,8 +1113,8 @@ export default function ClassUnifiedWorkspace(){
             <button className={button} onClick={()=>{go("classes");pickDesign("course",product.id);}}>料金設定</button>
           </div>)}
           {!products.length&&<p>{serviceLabels.course}がまだありません。</p>}
-          <p className="text-base text-neutral-600">月次の請求・回収・売上集計は準備中です。設定された料金は実際の入金額とは異なります。</p>
         </section>
+        <ClassMonthlyAccountingPanel/>
         <section className="space-y-3 rounded-xl border p-4">
           <h3 className="text-lg font-bold">差額の入金確認</h3>
           {management?.surcharges?.map(charge=><div className="flex flex-wrap items-center justify-between gap-3 border-t py-3" key={charge.enrollment_id+charge.class_id+charge.visit_on}>

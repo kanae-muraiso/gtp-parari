@@ -32,7 +32,9 @@ export async function GET(request: NextRequest) {
         console.error("[participations] guardian lookup failed", error);
         return [];
       });
-      let query = supabaseAdmin.from("school_enrollments").select("school:class_schools(id,name,archived_at)").eq("status", "active");
+      const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Tokyo" }).format(new Date());
+      let query = supabaseAdmin.from("school_enrollments").select("school:class_schools(id,name,archived_at)").eq("status", "active")
+        .or("ends_on.is.null,ends_on.gte." + today);
       query = related.length ? query.or(`user_id.eq.${user.id},id.in.(${related.join(",")})`) : query.eq("user_id", user.id);
       return await query.returns<{ school: { id: string; name: string; archived_at?: string | null } | null }[]>();
     })();

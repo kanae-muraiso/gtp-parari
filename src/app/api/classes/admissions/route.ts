@@ -4,6 +4,7 @@ import { classRegistrationMail } from "@/lib/classRegistrationMail";
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin as db } from "@/lib/billing/supabaseAdmin";
 import { classIdPattern } from "@/lib/classes";
+import { readClassAdmissionPolicy } from "@/lib/classAdmissionPolicy";
 import { classNotice } from "@/lib/classAdmissionMail";
 import { defaultAdmissionSettings } from "@/lib/classAdmissions";
 import { allLabelPatch,serviceLabelPatch } from "@/lib/classServiceLabels";
@@ -45,12 +46,20 @@ async function handle(request: NextRequest, write: boolean) {
       if (request.nextUrl.searchParams.get("settings") === "1") return send({ ok: true, settings, briefingDesign: design, cases: [] });
       const cases = await db.from("school_admission_cases").select("*").eq("school_id", schoolId).order("created_at", { ascending: false });
       if (cases.error) throw cases.error;
-      const [recruitment, classes] = await Promise.all([
+      const [recruitment, classes, eligibility] = await Promise.all([
         db.from("school_recruitment").select("payment_mode").eq("school_id", schoolId).maybeSingle(),
         db.from("school_classes").select("id,name").eq("school_id", schoolId).order("name"),
+        db.rpc("class_admission_eligibility_for_school", { p_school: schoolId }),
       ]);
-      if (recruitment.error || classes.error) throw recruitment.error ?? classes.error;
-      return send({ ok: true, settings, briefingDesign: design, cases: cases.data, classes: classes.data, paymentMode: recruitment.data?.payment_mode ?? "free" });
+      if (recruitment.error || classes.error || eligibility.error) throw recruitment.error ?? classes.error ?? eligibility.error;
+      const readiness = new Map<string, { eligible: boolean; blockers: string[]; current_terms: string }>(
+        (eligibility.data ?? []).map((item: { case_id: string; eligible: boolean; blockers: string[]; current_terms: string }) =>
+          [item.case_id, { eligible: item.eligible, blockers: item.blockers, current_terms: item.current_terms }]));
+      return send({ ok: true, settings, briefingDesign: design,
+        cases: cases.data.map(row => { const state = readiness.get(row.id); return { ...row,
+          current_terms: state?.current_terms ?? settings.terms,
+          eligibility: state ?? { eligible: Boolean(row.enrollment_id), blockers: [], current_terms: settings.terms } }; }),
+        classes: classes.data, paymentMode: recruitment.data?.payment_mode ?? "free" });
     }
 
     const input = await request.json().catch(() => null);
@@ -66,7 +75,7 @@ async function handle(request: NextRequest, write: boolean) {
       const decision = input.decision;
       if (!["approved", "held", "rejected"].includes(decision)) return fail("面接の結果を選んでください。");
       const found = await db.from("school_admission_cases")
-        .select("id,applicant_email,applicant_audience,intake_slot_id,briefing,test,decision,revision,consent_at,enrollment_id")
+        .select("id,applicant_email,applicant_audience,intake_slot_id,requested_class_id,payment,briefing,test,decision,revision,consent_at,enrollment_id")
         .eq("id", input.id).eq("school_id", schoolId).maybeSingle();
       if (found.error) throw found.error;
       const row = found.data;
@@ -82,10 +91,11 @@ async function handle(request: NextRequest, write: boolean) {
       const candidateDesign = approved && design ? designForApplicant(design, row.applicant_audience ?? design.audience) : null;
       const recruitment = approved ? await db.from("school_recruitment").select("payment_mode").eq("school_id", schoolId).maybeSingle() : null;
       if (recruitment?.error) throw recruitment.error;
+      const policy = approved ? await readClassAdmissionPolicy(schoolId,row.requested_class_id,{terms:settings.terms,payment:recruitment?.data?.payment_mode??"free"}) : null;
       const updated = await db.from("school_admission_cases").update({
         briefing: "done", decision, invite_token: invite, deadline: null, starts_on: null,
         briefing_followup: candidateDesign ? { design: candidateDesign, invitedAt: new Date().toISOString(), firstDays: [], expiresAt } : null,
-        ...(approved ? { payment: recruitment?.data?.payment_mode ?? "free" } : {}),
+        ...(approved ? { payment: policy?.payment ?? recruitment?.data?.payment_mode ?? "free", payment_method: policy?.paymentMethod ?? null } : {}),
         revision: row.revision + 1,
       }).eq("school_id", schoolId).eq("id", row.id).eq("revision", row.revision)
         .is("consent_at", null).is("enrollment_id", null).select("id").maybeSingle();
@@ -221,11 +231,12 @@ async function handle(request: NextRequest, write: boolean) {
       return send({ ok: true, mailed });
     } else if (input?.action === "email" && validId(input.id)) {
       const row = await db.from("school_admission_cases")
-        .select("id,applicant_email,invite_token,decision,briefing,test,starts_on,deadline,consent_at,agreed_terms,payment,enrollment_id,revision,learner_email")
+        .select("id,applicant_email,invite_token,decision,briefing,test,starts_on,deadline,consent_at,agreed_terms,payment,payment_method,enrollment_id,revision,learner_email,requested_class_id")
         .eq("school_id", schoolId).eq("id", input.id).maybeSingle();
       if (row.error) throw row.error;
       const candidate = row.data;
       if (!candidate?.applicant_email) return fail("公開受付で登録されたメールアドレスが必要です。");
+      const policy = await readClassAdmissionPolicy(schoolId,candidate.requested_class_id,{terms:settings.terms,payment:candidate.payment});
       const base = process.env.NEXT_PUBLIC_APP_URL?.trim() || "https://www.parari.app";
       const today = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
       let subject: string;
@@ -242,8 +253,9 @@ async function handle(request: NextRequest, write: boolean) {
         subject = settings.labels.admission + "手続きのご案内";
         body = "案内をご確認のうえ、期限までに手続きをお願いします。\n" +
           new URL("/class-admission#" + candidate.invite_token, base).href;
-      } else if (input.kind === "payment" && candidate.consent_at && candidate.agreed_terms === settings.terms &&
+      } else if (input.kind === "payment" && candidate.consent_at && candidate.agreed_terms === policy.terms &&
           candidate.decision === "approved" && !candidate.enrollment_id && candidate.payment !== "free") {
+        if (policy.paymentMethod === "credit_card") return fail("カード決済連携は未接続です。カード決済の案内メールは送信できません。", 409);
         const instructions = trim(input.instructions);
         if (!instructions || instructions.length > 2000) return fail("金額・支払方法・期限を入力してください。");
         subject = "初回費用のご案内";
@@ -291,10 +303,18 @@ async function handle(request: NextRequest, write: boolean) {
         (input.test === "graded" && !score)) return fail("候補者情報と工程を確認してください。");
 
       const now = new Date().toISOString();
-      if (input.confirmConsent === true) {
-        const candidate = await db.from("school_admission_cases").select("briefing_followup,applicant_audience").eq("school_id", schoolId).eq("id", input.id).maybeSingle();
+      let consentTerms = settings.terms;
+      if (input.confirmConsent === true || input.confirmReceipt === true) {
+        const candidate = await db.from("school_admission_cases").select("briefing_followup,applicant_audience,requested_class_id,payment,payment_method").eq("school_id", schoolId).eq("id", input.id).maybeSingle();
         if (candidate.error) throw candidate.error;
-        if (candidate.data?.briefing_followup || Boolean(candidate.data?.applicant_audience)) return fail("申込者がご自身のアカウントで同意してください。");
+        if (input.confirmConsent === true) {
+          if (candidate.data?.briefing_followup || Boolean(candidate.data?.applicant_audience)) return fail("申込者がご自身のアカウントで同意してください。");
+          consentTerms = (await readClassAdmissionPolicy(schoolId,candidate.data?.requested_class_id,{terms:settings.terms,payment:candidate.data?.payment??"free"})).terms;
+        }
+        if (input.confirmReceipt === true) {
+          const policy = await readClassAdmissionPolicy(schoolId,candidate.data?.requested_class_id,{terms:settings.terms,payment:candidate.data?.payment??"free"});
+          if (policy.paymentMethod === "credit_card") return fail("カード決済連携は未接続のため、入金を手動記録できません。", 409);
+        }
       }
       const changes = {
         name, contact, score, briefing: input.briefing, briefing_at: input.briefing_at || null,
@@ -303,7 +323,7 @@ async function handle(request: NextRequest, write: boolean) {
         revision: input.revision + 1,
         ...(input.issueInvite === true && input.decision === "approved" ? { invite_token: crypto.randomUUID() } : {}),
         ...(input.decision !== "approved" ? { invite_token: null } : {}),
-        ...(input.confirmConsent === true ? { consent_at: now, agreed_terms: settings.terms } : {}),
+        ...(input.confirmConsent === true ? { consent_at: now, agreed_terms: consentTerms ?? settings.terms } : {}),
         ...(input.confirmReceipt === true ? { received_at: now } : {}),
       };
       const { data, error } = await db.from("school_admission_cases").update(changes)

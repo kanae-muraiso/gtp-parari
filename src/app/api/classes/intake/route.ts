@@ -47,11 +47,16 @@ async function handle(request: NextRequest) {
     ]);
     if (targets?.error) throw targets.error;
     if (offer && !targets?.data?.length) return missing();
+    const offerProducts=(targets?.data??[]).map(item=>Array.isArray(item.product)?item.product[0]:item.product).filter(Boolean) as {
+      id:string;name:string;design?:{termsRequired?:boolean;termsText?:string;paymentMethods?:Array<"onsite"|"bank_transfer"|"credit_card">;paymentInstructions?:string;audience?:"adult"|"minor";monthlyFee?:number;monthlyVisits?:number;booking?:string;walkInFee?:number|null}
+    }[];
+    const offerDesign=offer&&targets?.data?.length===offer.class_ids.length&&offerProducts.length===targets.data.length&&new Set(offerProducts.map(product=>product.id)).size===1?offerProducts[0].design:undefined;
     const targetClasses = [];
     const walkInSchedules = new Map<string, { id: string; name: string }>();
     for (const item of targets?.data ?? []) {
       const product = (Array.isArray(item.product) ? item.product[0] : item.product) as {
-        id: string; name: string; design?: { audience?: "adult" | "minor"; monthlyFee?: number; monthlyVisits?: number; booking?: string; walkInFee?: number | null };
+        id: string; name: string; design?: { audience?: "adult" | "minor"; monthlyFee?: number; monthlyVisits?: number; booking?: string; walkInFee?: number | null;
+          paymentMethods?: Array<"onsite"|"bank_transfer"|"credit_card">; paymentInstructions?: string; termsRequired?: boolean; termsText?: string };
       } | null;
       if (product?.design?.walkInFee != null) {
         walkInSchedules.set(product.id, { id: product.id, name: product.name });
@@ -69,12 +74,19 @@ async function handle(request: NextRequest) {
     const audienceFor = (input: Record<string, unknown>) => targetClasses.find(item => item.id === input.classId)?.audience ?? options.audience;
     const versionMatches = (version: unknown) => version === (shared?.version ?? undefined);
     if (request.method === "POST" && options.route === "direct") {
+      const setting = await db.from("school_admission_settings").select("terms").eq("school_id", schoolId).maybeSingle();
+      if (setting.error) throw setting.error;
       const input = await request.json().catch(() => null);
+      const selectedTarget = targetClasses.find(item => item.id === input?.classId);
+      if ((offer || targetClasses.length) && !selectedTarget) return fail("対象クラスを選んでください。");
+      const termsRequired=selectedTarget?.termsRequired??offerDesign?.termsRequired??Boolean(setting.data?.terms?.trim());
+      const terms=selectedTarget?.termsRequired===true?selectedTarget.termsText??"":selectedTarget?.termsRequired===false?"":
+        offerDesign?.termsRequired===true?offerDesign.termsText??"":offerDesign?.termsRequired===false?"":setting.data?.terms??"";
       if (!versionMatches(input?.disclosureVersion)) return fail("案内が更新されました。再読み込みして内容をご確認ください。", 409);
       const profile = input && parseIntakeProfile({ ...input, audience: audienceFor(input) });
       if (!profile || input.agree !== true || typeof input.information !== "string" || input.information.length > 4000 ||
-          typeof input.terms !== "string" || input.terms.length > 8000) return fail("必須の連絡先と同意を確認してください。");
-      if ((offer || targetClasses.length) && !targetClasses.some(item => item.id === input.classId)) return fail("対象クラスを選んでください。");
+          typeof input.terms !== "string" || input.terms.length > 8000 || input.terms!==terms ||
+          (termsRequired&&(!terms.trim()||input.agreeTerms!==true))) return fail("必須の連絡先と同意を確認してください。");
       const result = await submitProfile(input, profile, null);
       const { error } = result;
       const caseId = result.data?.[0]?.case_id;
@@ -82,18 +94,28 @@ async function handle(request: NextRequest) {
       if (error?.code === "23505") return fail("同じ申込が登録済みか、受付内容が変更されています。教室にご確認ください。", 409);
       if (error?.code === "22023") return fail("申込内容が変更されました。再読み込みしてください。", 409);
       if (error) throw error;
-      const paymentUrl = options.payment_mode === "advance" ? classMeetingUrl(options.payment_url) : null;
+      const method = selectedTarget?.paymentMethod;
+      const transferInstructions = selectedTarget?.paymentInstructions?.trim();
+      const classPaymentInstructions = method === "bank_transfer" ? ["お支払い方法：銀行振込", transferInstructions, "入金確認後に入会が確定します。"].filter(Boolean).join("\n")
+        : method === "onsite" ? "お支払い方法：現地払い。教室で受領確認後に入会が確定します。"
+        : method === "credit_card" ? "お支払い方法：クレジットカード（決済連携は未接続のため、支払方法は教室から別途ご案内します）。"
+        : selectedTarget ? "お支払い：無料です。"
+        : options.payment_mode === "onsite" ? options.arrival_text : "";
+      const paymentUrl = selectedTarget ? null : options.payment_mode === "advance" ? classMeetingUrl(options.payment_url) : null;
       const confirmation = await classRegistrationMail(schoolId, caseId, request.nextUrl.origin, school.data.name + "の申込確認",
-        [options.confirmation_text || "お申し込みを受け付けました。", options.payment_mode === "onsite" ? options.arrival_text : "",
+        [selectedTarget ? "お申し込みを受け付けました。" : options.confirmation_text || "お申し込みを受け付けました。", classPaymentInstructions,
           paymentUrl ? "支払いページ " + paymentUrl : ""].filter(Boolean).join("\n\n"), `class-application-${caseId}`);
-      return reply({ ok: true, direct: true, confirmation, paymentUrl,
-        arrival: options.payment_mode === "onsite" ? options.arrival_text : null });
+      return reply({ ok: true, direct: true, confirmation, paymentUrl, paymentNotice: classPaymentInstructions,
+        arrival: selectedTarget ? null : options.payment_mode === "onsite" ? options.arrival_text : null });
     }
     if (options.route === "direct") {
       const setting = await db.from("school_admission_settings").select("terms").eq("school_id", schoolId).maybeSingle();
       if (setting.error) throw setting.error;
+      const termsRequired=offerDesign?.termsRequired??Boolean(setting.data?.terms?.trim());
+      const terms=offerDesign?.termsRequired===true?offerDesign.termsText??"":offerDesign?.termsRequired===false?"":setting.data?.terms??"";
+      if((termsRequired&&!terms.trim())||targetClasses.some(item=>item.termsRequired===true&&!item.termsText?.trim()))return fail("教室規約が未設定です。教室にお問い合わせください。",409);
       return reply({ ok: true, school: school.data.name, information, kind, ...offerFields, slots: [], direct: true, audience: options.audience, sharedDisclosure: shared,
-        applicationText: options.application_text, terms: setting.data?.terms ?? "" });
+        applicationText: options.application_text, terms, termsRequired });
     }
     const settings = await db.from("school_admission_settings").select("briefing_design").eq("school_id", schoolId).maybeSingle();
     if (settings.error) throw settings.error;

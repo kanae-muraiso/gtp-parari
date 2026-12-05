@@ -8,6 +8,7 @@ export default function ClassIntakePage() {
   const [data, setData] = useState<Intake | null>(null);
   const [error, setError] = useState("");
   const [arrival, setArrival] = useState("");
+  const [paymentNotice, setPaymentNotice] = useState("");
   const [paymentUrl, setPaymentUrl] = useState("");
   const [done, setDone] = useState("");
   const [busy, setBusy] = useState(false);
@@ -25,13 +26,17 @@ export default function ClassIntakePage() {
     setBusy(true);
     setError("");
     try {
+      const form = new FormData(event.currentTarget);
       const response = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...Object.fromEntries(new FormData(event.currentTarget)), agree: true, information: data?.information, disclosureVersion: data?.sharedDisclosure?.version, terms: data?.terms }) });
+        body: JSON.stringify({ ...Object.fromEntries(form), agree: form.get("agreeDisclosure") === "on", agreeTerms: form.get("agreeTerms") === "on",
+          information: data?.information, disclosureVersion: data?.sharedDisclosure?.version,
+          terms: String(form.get("terms") ?? data?.terms ?? "") }) });
       const result = await response.json();
       if (!result.ok) throw new Error(result.message);
       if (result.direct) {
         setDone(result.confirmation ? "申し込みを受け付けました。確認メールをご覧ください。" : "申し込みを受け付けました。確認メールを送信できませんでした。");
         setArrival(result.arrival ?? "");
+        setPaymentNotice(result.paymentNotice ?? "");
         setPaymentUrl(result.paymentUrl ?? "");
         if (result.paymentUrl) window.location.assign(result.paymentUrl);
         return;
@@ -41,7 +46,7 @@ export default function ClassIntakePage() {
     finally { setBusy(false); }
   }
   return <main className="mx-auto max-w-xl space-y-4 px-4 py-10">
-    {data && <ClassIntakeForm data={data} busy={busy} done={done} submit={submit} />}
+    {data && <ClassIntakeForm data={data} busy={busy} done={done} paymentNotice={paymentNotice} submit={submit} />}
     {arrival && <p className="whitespace-pre-wrap">{arrival}</p>}
     {paymentUrl && <a className="underline" href={paymentUrl}>支払いページを開く</a>}
     {error && <p role="alert">{error}</p>}

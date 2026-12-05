@@ -7,9 +7,9 @@ const routeLabel = (route: string) => route === "direct" ? "そのまま申込" 
 const field = "block w-full rounded border p-2 text-sm";
 const button = "w-fit rounded bg-neutral-900 px-3 py-2 text-sm text-white disabled:opacity-50";
 
-export default function ClassRecruitmentOffers({ classes, products = [], offers, busy, save, commonRoute = "briefing", commonAudience = "adult", commonInformation = "", publicationOnly = false, singleCourse = false, onDraftChange, onSaved, onEditingChange, initialOffer }: {
+export default function ClassRecruitmentOffers({ classes, products = [], offers, busy, save, commonRoute = "briefing", commonAudience = "adult", commonInformation = "", publicationOnly = false, singleCourse = false, onDraftChange, onSaved, onEditingChange, initialOffer, designRoute }: {
   classes: SchoolClass[]; products?: { id: string; name: string; audience?: "adult" | "minor" }[]; offers: ClassOffer[]; busy: boolean;
-  save: (input: object) => Promise<boolean>; commonRoute?: "direct" | "briefing"; commonAudience?: "adult" | "minor"; commonInformation?: string; publicationOnly?: boolean; singleCourse?: boolean;
+  save: (input: object) => Promise<boolean>; commonRoute?: "direct" | "briefing"; commonAudience?: "adult" | "minor"; commonInformation?: string; publicationOnly?: boolean; singleCourse?: boolean; designRoute?: "direct" | "briefing";
   initialOffer?: { name?: string; information?: string; route: "direct" | "briefing"; review?: boolean };
   onDraftChange?: () => void; onSaved?: () => void; onEditingChange?: (editing: boolean) => void;
 }) {
@@ -23,7 +23,7 @@ export default function ClassRecruitmentOffers({ classes, products = [], offers,
   function edit(offer?: ClassOffer, productId?: string) {
     draftId.current = "";
     onEditingChange?.(true);
-    setRoute(offer ? offer.route_override ?? commonRoute : initialOffer?.route ?? commonRoute);
+    setRoute(designRoute ?? (offer ? offer.route_override ?? commonRoute : initialOffer?.route ?? commonRoute));
     setEditing({ offer, productId: offer ? undefined : productId });
   }
 
@@ -66,9 +66,9 @@ export default function ClassRecruitmentOffers({ classes, products = [], offers,
       }
     }}>
       <p className="text-sm">受講対象はクラス設定から自動で反映します。変更する場合は「クラスの内容・料金」で編集してください。</p>
-      <label className="text-sm">入会方法<select name="routeOverride" className={field} value={route} onChange={event => setRoute(event.target.value)}>
+      {designRoute ? <p className="rounded bg-sky-50 p-2 text-sm">入会方法：{routeLabel(designRoute)}（コース設計から反映）</p> : <label className="text-sm">入会方法<select name="routeOverride" className={field} value={route} onChange={event => setRoute(event.target.value)}>
         <option value="direct">そのまま申込</option><option value="briefing">対面の体験・説明会から申込</option>
-      </select></label>
+      </select></label>}
       {route === "direct" && <>
         <label className="text-sm">入会の確定方法<select className={field} name="directCompletion" defaultValue={current ? current.direct_completion ?? "" : initialOffer?.review ? "review" : ""}>
           <option value="">事業の標準設定を使う</option><option value="review">先生が確認して入会</option><option value="automatic">本人確認後に自動で入会</option>
