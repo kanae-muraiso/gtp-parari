@@ -27,7 +27,7 @@ import ClassCourseRecruitmentPanel from "./ClassCourseRecruitmentPanel";
 import ClassRecruitmentFlowWorkspace,{ClassServiceQualification} from "./ClassRecruitmentFlowWorkspace";
 import {flowOrder, initialFlow, parseFlowDraft, stepLabel, type FlowTarget, type FlowStep, type FlowDraft} from "@/lib/classRecruitmentFlowDesign";
 import {legacyBusinessModel,parseBusinessModel,visibleServiceKinds,type ClassBusinessModel,type ServiceKind} from "@/lib/classBusinessModel";
-import {defaultServiceLabels,readServiceLabels,defaultRoleLabels,readRoleLabels,type RoleLabels,type ServiceLabels} from "@/lib/classServiceLabels";
+import {defaultServiceLabels,readServiceLabels,defaultPatternLabels,readPatternLabels,defaultRoleLabels,readRoleLabels,type RoleLabels,type ServiceLabels,type PatternLabels} from "@/lib/classServiceLabels";
 import ClassBCheckoutPanel from "@/components/parari/billing/ClassBCheckoutPanel";
 import ClassWorkspaceHome, {classAreaForTab,type ClassWorkspaceTab} from "./ClassWorkspaceHome";
 import ClassMonthlyAccountingPanel from "./ClassMonthlyAccountingPanel";
@@ -52,7 +52,7 @@ const button="min-h-11 rounded-lg border border-neutral-300 bg-white px-3 py-2 t
 const primary="min-h-11 rounded-lg bg-sky-800 px-4 py-2 text-base font-semibold text-white disabled:opacity-50";
 const panel="rounded-2xl border border-neutral-200 bg-white p-4 sm:p-5";
 const addButton="min-h-11 shrink-0 rounded-lg border border-sky-200 bg-white px-2.5 text-sm font-semibold text-sky-900 disabled:opacity-50";
-const settingEntries=[["business","事業の基本情報"],["names","呼び方"],["contract","CLASSの利用契約"],["payment","販売・決済"]] as const;
+const settingEntries=[["business","事業の基本情報"],["names","呼び方・提供パターン"],["contract","CLASSの利用契約"],["payment","販売・決済"]] as const;
 const firstDraft=():FirstDraft=>({name:"",cadence:"weekly",date:classCalendarToday(),time:"",duration:"60",delivery:"onsite",
   location:"",meetingUrl:"",feeMode:"monthly",fee:"0",monthlyVisits:"4",capacity:"10",audience:"adult"});
 const firstQuestions=[
@@ -77,6 +77,7 @@ export default function ClassUnifiedWorkspace(){
   const [legacyRecruit,setLegacyRecruit]=useState(false);
   const preview=process.env.NEXT_PUBLIC_VERCEL_ENV==="preview";
   const [serviceLabels,setServiceLabels]=useState<ServiceLabels>(defaultServiceLabels);
+  const [patternLabels,setPatternLabels]=useState<PatternLabels>(defaultPatternLabels);
   const [briefingMailDesign,setBriefingMailDesign]=useState<{schoolId:string;design:BriefingDesign|null}|null>(null);
   const [roleLabels,setRoleLabels]=useState<RoleLabels>(defaultRoleLabels);
   const [labelsLoaded,setLabelsLoaded]=useState(false);
@@ -119,7 +120,7 @@ export default function ClassUnifiedWorkspace(){
   const [editorKey,setEditorKey]=useState(0);
 
   const [serviceView,setServiceView]=useState<"overview"|"lesson"|"course"|"workshop"|"event">("overview");
-  const categoryLabels = [["lesson","個人レッスン"],["course","定期クラス"],["workshop","短期講習会"],["event","イベント開催"]] as const;
+  const categoryLabels = [["lesson",patternLabels.appointment],["course",patternLabels.recurring],["workshop",patternLabels.fixedSeries],["event",patternLabels.single]] as const;
   const hiddenCategories = String(details?.draft.wizard.hiddenDesignCategories ?? "").split(",");
   async function toggleCategory(kind: string) {
     if (!details || busy) return;
@@ -153,7 +154,7 @@ export default function ClassUnifiedWorkspace(){
   function selectBusiness(id:string){
     initialTabLoaded.current=false;
     window.history.replaceState(null,"",id?"/my/class-onboarding?business="+encodeURIComponent(id):"/my/class-onboarding");
-    setBusiness(id);setModel(legacyBusinessModel);setSettingsFocus(null);setRecruitService(null);setLegacyRecruit(false);setServiceLabels(defaultServiceLabels);setRoleLabels(defaultRoleLabels);setLabelsLoaded(false);setManagement(null);setDetails(null);setRecruitment(null);setProducts([]);setDesignEvents([]);setDesignWorkshops([]);setCanDesignEvents(false);setDesignError("");setLoading(Boolean(id));
+    setBusiness(id);setModel(legacyBusinessModel);setSettingsFocus(null);setRecruitService(null);setLegacyRecruit(false);setServiceLabels(defaultServiceLabels);setPatternLabels(defaultPatternLabels);setRoleLabels(defaultRoleLabels);setLabelsLoaded(false);setManagement(null);setDetails(null);setRecruitment(null);setProducts([]);setDesignEvents([]);setDesignWorkshops([]);setCanDesignEvents(false);setDesignError("");setLoading(Boolean(id));
     setDesignStage(null);setServiceView("overview");setCalendarStaff("");setCalendarFacility("");setEditLessons(null);setNewCourse(false);setChooseCourse(false);setEventDesign(null);setShowCreateBusiness(false);
     setSelected(id?{kind:"business",id}:null);
     setFirstActive(false);setNewSlot(null);setTab("home");setError("");setNotice("");
@@ -205,7 +206,7 @@ export default function ClassUnifiedWorkspace(){
     const controller=new AbortController();
     setLabelsLoaded(false);
     void classRequest<{settings:{labels:unknown};briefingDesign?:unknown}>("/admissions?settings=1",undefined,controller.signal).then(data=>{
-      if(!controller.signal.aborted){setBriefingMailDesign({schoolId:business,design:parseBriefingDesign(data.briefingDesign)});let raw=data.settings.labels;if(preview)try{const local=sessionStorage.getItem("class-labels:"+business);if(local)raw={...(raw as Record<string,unknown>),...JSON.parse(local)};}catch{}setServiceLabels(readServiceLabels(raw));setRoleLabels(readRoleLabels(raw));setLabelsLoaded(true);}
+      if(!controller.signal.aborted){setBriefingMailDesign({schoolId:business,design:parseBriefingDesign(data.briefingDesign)});let raw=data.settings.labels;if(preview)try{const local=sessionStorage.getItem("class-labels:"+business);if(local)raw={...(raw as Record<string,unknown>),...JSON.parse(local)};}catch{}setServiceLabels(readServiceLabels(raw));setPatternLabels(readPatternLabels(raw));setRoleLabels(readRoleLabels(raw));setLabelsLoaded(true);}
     }).catch(()=>{if(!controller.signal.aborted)setLabelsLoaded(false);});
     return ()=>controller.abort();
   },[business,refreshKey]);
@@ -227,6 +228,12 @@ export default function ClassUnifiedWorkspace(){
   }
   function pickDesign(kind:Selection["kind"],id:string){
     resetDesign();setSelected({kind,id});setEditorKey(k=>k+1);
+  }
+  function openServiceEntry(kind:"course"|"lesson"|"workshop"|"event",id:string){
+    resetDesign();setServiceView(kind);
+    if(kind==="lesson"){setEditLessons("menus");setLessonMenuId(id);return;}
+    if(kind==="course"){setSelected({kind:"course",id});setEditorKey(k=>k+1);return;}
+    setEventDesign({kind,id});
   }
   function addClassToCourse(id:string){
     pickDesign("course",id);setNewSlot({id:crypto.randomUUID(),productId:id});
@@ -258,6 +265,18 @@ export default function ClassUnifiedWorkspace(){
   const designStaff=lessonDesign.staff;
   const calendarHours=readCalendarHours(details?.draft.wizard.calendarHours)??lessonDesign.hours??defaultLessonHours;
   const slots=school?.classes??[];
+  const archivedServiceRefs=new Set(readArchivedServiceRefs(details?.draft.wizard.archivedServiceRefs));
+  const isServiceArchived=(kind:string,id:string)=>archivedServiceRefs.has(kind+":"+id);
+  const activeProducts=products.filter(product=>!isServiceArchived("course",product.id));
+  const activeLessonMenus=lessonDesign.menus.filter(menu=>!isServiceArchived("lesson",menu.id));
+  const activeWorkshops=designWorkshops.filter(item=>!isServiceArchived("workshop",item.id));
+  const activeEvents=designEvents.filter(item=>!isServiceArchived("event",item.id));
+  const archivedServiceEntries=[
+    ...products.filter(item=>isServiceArchived("course",item.id)).map(item=>({kind:"course" as const,id:item.id,title:item.name})),
+    ...lessonDesign.menus.filter(item=>isServiceArchived("lesson",item.id)).map(item=>({kind:"lesson" as const,id:item.id,title:item.name.trim()||"無題の個人レッスン"})),
+    ...designWorkshops.filter(item=>isServiceArchived("workshop",item.id)).map(item=>({kind:"workshop" as const,id:item.id,title:item.title})),
+    ...designEvents.filter(item=>isServiceArchived("event",item.id)).map(item=>({kind:"event" as const,id:item.id,title:item.title})),
+  ];
   const activeProduct=selected?.kind==="course"?products.find(p=>p.id===selected.id):
     selected?.kind==="class"?products.find(p=>p.id===slots.find(s=>s.id===selected.id)?.product_id):null;
   const activeSlot=selected?.kind==="class"?slots.find(s=>s.id===selected.id):undefined;
@@ -272,6 +291,34 @@ export default function ClassUnifiedWorkspace(){
     selected?.kind==="course"?(activeProduct?.name??serviceLabels.course):
     selected?.kind==="class"?(activeSlot?.name??serviceLabels.class):(school?.name??"事業");
   
+
+  async function completeClassSettings(){
+    if(!business||!details||busy)return;
+    setBusy(true);setError("");setNotice("");
+    const wizard={...details.draft.wizard,classSettingsComplete:true};
+    try{
+      const saved=await classRequest<{revision:number}>("/onboarding?school="+business,{action:"saveWizard",revision:details.draft.revision,wizard});
+      setDetails(current=>current?{...current,draft:{...current.draft,wizard,revision:saved.revision}}:current);
+      setNotice("設定を完了しました。サービス設計を開けます。");
+    }catch(cause){setError(cause instanceof Error?cause.message:"設定を完了できませんでした。");}
+    finally{setBusy(false);}
+  }
+
+  async function archiveService(kind:"course"|"lesson"|"workshop"|"event",id:string,title:string,archived:boolean){
+    if(!business||!details||busy)return;
+    if(archived&&!window.confirm("「"+title+"」を提供終了にしますか？ 一覧と募集導線から外しますが、開催クラス・申込履歴・保存済みフローは削除しません。公開中の受付は別途終了してください。"))return;
+    setBusy(true);setError("");setNotice("");
+    const refs=new Set(readArchivedServiceRefs(details.draft.wizard.archivedServiceRefs));
+    const key=kind+":"+id;
+    if(archived)refs.add(key);else refs.delete(key);
+    const wizard={...details.draft.wizard,archivedServiceRefs:JSON.stringify([...refs])};
+    try{
+      const saved=await classRequest<{revision:number}>("/onboarding?school="+business,{action:"saveWizard",revision:details.draft.revision,wizard});
+      setDetails(current=>current?{...current,draft:{...current.draft,wizard,revision:saved.revision}}:current);
+      setNotice(archived?"サービスを提供終了にし、履歴を残しました。":"サービスを一覧に戻しました。保存済みの導線も復元されています。");
+    }catch(cause){setError(cause instanceof Error?cause.message:"サービスの状態を保存できませんでした。");}
+    finally{setBusy(false);}
+  }
 
   async function renameBusiness(event:FormEvent<HTMLFormElement>){
     event.preventDefault();
@@ -415,14 +462,15 @@ export default function ClassUnifiedWorkspace(){
   const designStageLabel=designStage==="calendar"?"カレンダー":designStage==="staff"?"スタッフ・施設の準備":
     designStage==="services"?"サービス設計":designStage==="settings"?"設定":null;
   const settingsLabel=settingEntries.find(([id])=>id===settingsFocus)?.[1];
+  const classSettingsComplete=details?.draft.wizard.classSettingsComplete===true;
   function navigateDesignPath(stage: typeof designStage, category: typeof serviceView = "overview") {
     go("classes");
     setDesignStage(stage);
     setServiceView(category);
   }
   const designTitle=editLessons==="staff"?"スタッフ設定":editLessons==="menus"?"個人レッスン":firstActive?serviceLabels.class+"を作る":newCourse?serviceLabels.course+"を作る":chooseCourse?serviceLabels.course+"を選ぶ":newSlot?serviceLabels.class+"を追加する":eventDesign?eventDesign.id?(eventDesign.kind==="event"?designEvents:designWorkshops).find(e=>e.id===eventDesign.id)?.title??serviceLabels[eventDesign.kind]:serviceLabels[eventDesign.kind]+"を作る":chosenLabel;
-  const kinds=visibleServiceKinds(model,[...(products.length||slots.length?["course" as const]:[]),...(designWorkshops.length?["workshop" as const]:[]),...(designEvents.length?["event" as const]:[])]);
-  const services=kinds.flatMap<{kind:ServiceKind;id:string;title:string;detail:string}>(kind=>kind==="course"?products.map(p=>({kind,id:p.id,title:p.name,detail:"受講申込"})):(kind==="workshop"?designWorkshops:designEvents).map(e=>({kind,id:e.id,title:e.title,detail:e.status==="draft"?"下書き":e.status==="open"?"公開中":"受付終了"})));
+  const kinds=visibleServiceKinds(model,[...(activeProducts.length||slots.length?["course" as const]:[]),...(activeWorkshops.length?["workshop" as const]:[]),...(activeEvents.length?["event" as const]:[])]);
+  const services=kinds.flatMap<{kind:ServiceKind;id:string;title:string;detail:string}>(kind=>kind==="course"?activeProducts.map(p=>({kind,id:p.id,title:p.name,detail:"受講申込"})):(kind==="workshop"?activeWorkshops:activeEvents).map(e=>({kind,id:e.id,title:e.title,detail:e.status==="draft"?"下書き":e.status==="open"?"公開中":"受付終了"})));
   const currentCourse=products.find(p=>p.id===recruitService?.id);
   const savedCourseFlows=(()=>{try{const raw=details?.draft.wizard.classRecruitmentFlows;const parsed=typeof raw==="string"?JSON.parse(raw):{};return parsed&&typeof parsed==="object"&&!Array.isArray(parsed)?parsed as Record<string,Partial<FlowDraft>>:{};}catch{return {};}})();
   function courseSettings(product:NamedClassProduct):Partial<ClassProduct>{
@@ -447,6 +495,17 @@ export default function ClassUnifiedWorkspace(){
   }
   const flowTargets:FlowTarget[]=[
     ...(model.membership?[{kind:"membership" as const,id:business,title:"事業への入会"}]:[]),
+    ...activeLessonMenus.map((menu):FlowTarget=>{
+      const prices=menu.prices.filter(([,yen])=>Number.isFinite(yen)&&yen>=0);
+      const paid=prices.some(([,yen])=>yen>0);
+      return {
+        kind:"lesson",id:menu.id,title:menu.name.trim()||"無題の個人レッスン",
+        participationGuide:menu.description.trim()||undefined,
+        participationSchedule:menu.times.map(time=>`${["日","月","火","水","木","金","土"][time.weekday]??""} ${time.start}〜${time.end}`),
+        paid,priceText:prices.length?prices.map(([minutes,yen])=>`${minutes}分 ${money(yen)}`).join("・"):undefined,
+        defaultPayment:paid?"onsite":"free",
+      };
+    }),
     ...services.map((s):FlowTarget=>{
       if(s.kind==="course"){
         const p=products.find(p=>p.id===s.id);
@@ -493,7 +552,7 @@ export default function ClassUnifiedWorkspace(){
   const recruitmentPageTitle = flowTargets.find(target => recruitmentPageKey(target) === recruitPageKey)?.title;
   const designReturnTitle = flowTargets.find(target => recruitmentPageKey(target) === designReturnRecruitmentKey)?.title;
   function recruitmentPageKey(target: FlowTarget) {
-    return (target.kind === "course" ? "product" : "event") + ":" + target.id;
+    return (target.kind === "course" ? "product" : target.kind === "lesson" ? "lesson" : "event") + ":" + target.id;
   }
   function selectRecruitmentPage(key: string | null) {
     setRecruitPageKey(key);
@@ -503,12 +562,16 @@ export default function ClassUnifiedWorkspace(){
     if(target.kind==="membership"){go("services");return;}
     setDesignReturnRecruitmentKey(recruitmentPageKey(target));
     go("classes");
+    if(target.kind==="lesson"){
+      setDesignStage("staff");setEditLessons("menus");setLessonMenuId(target.id);return;
+    }
     setDesignStage("services");
     if(target.kind==="course")pickDesign("course",target.id);
     else setEventDesign({kind:target.kind,id:target.id});
   }
   function openLegacyFlow(target:FlowTarget,step:FlowStep){
     if(target.kind==="membership"){go("admission");setFlowFocus(step==="terms"?"agreement":step==="briefing"?"blueprint":"recruitment");return;}
+    if(target.kind==="lesson"){openFlowDesign(target);return;}
     setRecruitService({kind:target.kind,id:target.id});setLegacyRecruit(true);
   }
   async function saveRecruitmentFlows(flows:Record<string,FlowDraft>){
@@ -653,6 +716,8 @@ export default function ClassUnifiedWorkspace(){
               {settingsLabel&&<><li aria-hidden="true">›</li><li aria-current="page">{settingsLabel}</li></>}
             </> : (designStageLabel||editingDesign)&&<>
               <li aria-hidden="true">›</li>
+              {designStage==="staff"&&<><li><button type="button" className="min-h-9 text-sky-800 hover:underline" disabled={busy||pageBusy}
+                onClick={()=>navigateDesignPath("settings")}>設定</button></li><li aria-hidden="true">›</li></>}
               <li>{(designStage==="services"||editingDesign)&&breadcrumbServiceLabel ?
                 <button type="button" className="min-h-9 text-sky-800 hover:underline" disabled={busy||pageBusy}
                   onClick={()=>leaveDesign(()=>navigateDesignPath("services"))}>サービス設計</button> :
@@ -684,19 +749,32 @@ export default function ClassUnifiedWorkspace(){
       {school&&tab==="classes"&&<>
         {!editingDesign?<><section className="space-y-4 rounded-2xl border border-sky-100 bg-sky-50/70 p-4 sm:p-5" aria-label="事業の構成図">
           {!designStage&&<nav className="flex flex-wrap gap-2" aria-label="設計メニュー">
-            {([["calendar","カレンダー"],["staff","スタッフ・施設の準備"],["services","サービス設計"],["settings","設定"]] as const).map(([id,label])=>
-              <button key={id} type="button" className={button+(id==="settings"?" sm:ml-auto":"")}
-                disabled={busy} onClick={()=>setDesignStage(id)}>{label}</button>)}
+            {([["settings","設定"],["services","サービス設計"],["calendar","カレンダー"]] as const).map(([id,label])=>
+              <button key={id} type="button"
+                className={button+(id==="services"&&!classSettingsComplete?" cursor-not-allowed border-neutral-200 bg-neutral-100 text-neutral-400":"")}
+                disabled={busy||(id==="services"&&!classSettingsComplete)} onClick={()=>setDesignStage(id)}>{label}</button>)}
           </nav>}
+          {!classSettingsComplete&&<p className="text-sm text-neutral-700">設定を完了すると「サービス設計」が有効になります。</p>}
           {designStage==="settings"&&<section className={panel+" grid gap-3"}>
             <h2 className="text-lg font-bold">事業設定</h2>
-          <div className="grid grid-cols-2 gap-2">{settingEntries.map(([id,title])=><button key={id} type="button" className="flex min-h-12 items-center justify-between gap-1 rounded-lg border border-neutral-200 px-3 py-2 text-left text-base font-medium" onClick={()=>{go("settings");setSettingsFocus(id);}}><span>{title}</span><span aria-hidden="true">›</span></button>)}</div>
+          <p className="text-sm text-neutral-700">サービス設計の前に、事業の呼び方と担当者・施設を整えます。</p>
+          <div className="grid grid-cols-2 gap-2">{settingEntries.filter(([id])=>id==="business"||id==="names").map(([id,title])=><button key={id} type="button" className="flex min-h-12 items-center justify-between gap-1 rounded-lg border border-neutral-200 px-3 py-2 text-left text-base font-medium" onClick={()=>{go("settings");setSettingsFocus(id);}}><span>{title}</span><span aria-hidden="true">›</span></button>)}
+            <button type="button" className="flex min-h-12 items-center justify-between gap-1 rounded-lg border border-neutral-200 px-3 py-2 text-left text-base font-medium" onClick={()=>{setEditLessons(null);setDesignStage("staff");}}><span>スタッフ・施設の準備</span><span aria-hidden="true">›</span></button>
+            {settingEntries.filter(([id])=>id==="contract"||id==="payment").map(([id,title])=><button key={id} type="button" className="flex min-h-12 items-center justify-between gap-1 rounded-lg border border-neutral-200 px-3 py-2 text-left text-base font-medium" onClick={()=>{go("settings");setSettingsFocus(id);}}><span>{title}</span><span aria-hidden="true">›</span></button>)}
+          </div>
           {details&&<DesignCalendarSettings key={business} initial={calendarHours} initialTab={details.draft.wizard.classStartTab} save={async (hours,startTab)=>{
             const wizard={...details.draft.wizard,calendarHours:JSON.stringify(hours),classStartTab:startTab};
             const saved=await classRequest<{revision:number}>("/onboarding?school="+business,{action:"saveWizard",revision:details.draft.revision,wizard});
             setDetails(current=>current?{...current,draft:{...current.draft,wizard,revision:saved.revision}}:current);
           }}/>}
 
+          <div className="grid gap-2 border-t pt-3">
+            <p className="text-sm text-neutral-700">呼び方・提供パターン・人や手続きの名称を保存し、スタッフ・施設などを確認してから完了してください。</p>
+            <button type="button" className={primary+" w-fit"} disabled={busy||!details||!labelsLoaded||details.draft.wizard.classLabelsConfirmed!==true||classSettingsComplete}
+              onClick={()=>void completeClassSettings()}>
+              {classSettingsComplete?"設定完了済み":"設定を完了してサービス設計を有効にする"}
+            </button>
+          </div>
           </section>}
           {designStage==="calendar"&&<>
           <section className="grid gap-3 rounded-lg border border-neutral-200 bg-white p-3"><h2 className="font-semibold">事業のカレンダー・タイムテーブル</h2>
@@ -724,7 +802,7 @@ export default function ClassUnifiedWorkspace(){
 
           </>}
           {designStage==="staff"&&details&&<FacilitySetup key={business} facilities={facilities} hours={calendarHours} facilityHours={facilityHours} busy={busy} save={async (names,openingHours)=>{
-            const wizard={...details.draft.wizard,facilities:JSON.stringify(names),facilityHours:JSON.stringify(openingHours)};
+            const wizard={...details.draft.wizard,facilities:JSON.stringify(names),facilityHours:JSON.stringify(openingHours),classSettingsComplete:false};
             setBusy(true);setError("");setNotice("");
             try{
               const saved=await classRequest<{revision:number}>("/onboarding?school="+business,{
@@ -738,7 +816,7 @@ export default function ClassUnifiedWorkspace(){
         {designStage==="staff"&&details&&<PersonalLessonDesign menuId={editLessons==="menus"?lessonMenuId:undefined} hours={calendarHours} facilities={facilities} facilityHours={facilityHours}
           key={business+":"+(editLessons??"staff")+":"+(editLessons==="menus"?lessonMenuId:"")} step={editLessons??"staff"} initial={details.draft.wizard.personalLessonDesign} occupied={classWeeklyBlocks(slots)}
           save={async design=>{
-            const wizard={...details.draft.wizard,personalLessonDesign:JSON.stringify(design)};
+            const wizard={...details.draft.wizard,personalLessonDesign:JSON.stringify(design),classSettingsComplete:false};
             if(JSON.stringify(wizard).length>20000)throw new Error("事業の設計データの保存上限を超えました。");
             const saved=await classRequest<{revision:number}>("/onboarding?school="+business,{
               action:"saveWizard",revision:details.draft.revision,wizard,
@@ -748,7 +826,7 @@ export default function ClassUnifiedWorkspace(){
           }}/>}
           {designStage==="services"&&<>
           <nav className="flex flex-wrap gap-2" aria-label="サービス設計の表示">
-            {([["overview","概要"],...categoryLabels.filter(([id])=>!hiddenCategories.includes(id))] as const).map(([id,label])=>
+            {([["overview","サービス一覧"],...categoryLabels.filter(([id])=>!hiddenCategories.includes(id))] as const).map(([id,label])=>
               <button key={id} type="button" className={serviceView===id?primary:button}
                 aria-pressed={serviceView===id} onClick={()=>setServiceView(id)}>{label}</button>)}
           </nav>
@@ -761,42 +839,72 @@ export default function ClassUnifiedWorkspace(){
             </label>)}
           </fieldset>}
           <section className="grid gap-2 rounded-lg border border-sky-100 bg-white p-4" aria-label="サービスの概要">
-            <h2 className="font-bold">概要</h2>
+            <h2 className="font-bold">サービス一覧</h2>
             {categoryLabels.filter(([id])=>serviceView==="overview"||serviceView===id).map(([id,label])=>{
-              const items=id==="workshop"?designWorkshops:designEvents;
-              const summary=id==="lesson"?`メニュー ${lessonDesign.menus.length}件`:
-                id==="course"?`コース ${products.length}件・開催枠 ${slots.length}件`:
+              const items=id==="workshop"?activeWorkshops:activeEvents;
+              const summary=id==="lesson"?`メニュー ${activeLessonMenus.length}件`:
+                id==="course"?`コース ${activeProducts.length}件・開催枠 ${slots.length}件`:
                 designLoading?"読み込み中":designError?"件数を取得できませんでした":
                 `下書き ${items.filter(item=>item.status==="draft").length}件・公開中 ${items.filter(item=>item.status==="open").length}件・受付終了 ${items.filter(item=>item.status==="closed").length}件`;
               return <p key={id} className="text-sm"><strong>{label}</strong> · {hiddenCategories.includes(id)?"提供対象外 · ":""}{summary}</p>;
             })}
           </section>
-          {serviceView==="lesson"&&(!hiddenCategories.includes("lesson")||lessonDesign.menus.length>0)&&<div className="grid gap-2 border-t border-sky-200 pt-3">
+          {serviceView==="overview"&&<p className="text-sm text-neutral-600">「提供終了」はサービスを設計一覧と募集導線から外します。保存済みのクラス・申込履歴・導線は削除されず、後から再表示できます。公開中の受付は別途終了してください。</p>}
+          {serviceView==="overview"&&<section className="grid gap-2" aria-label="登録中のサービス">
+            <h3 className="font-semibold">登録中のサービス · 編集や提供終了はこちらから行えます</h3>
+            {[
+              ...activeLessonMenus.map(item=>({kind:"lesson" as const,id:item.id,title:item.name.trim()||"無題の個人レッスン",type:patternLabels.appointment,status:"提供中"})),
+              ...activeProducts.map(item=>({kind:"course" as const,id:item.id,title:item.name,type:patternLabels.recurring,status:"提供中"})),
+              ...activeWorkshops.map(item=>({kind:"workshop" as const,id:item.id,title:item.title,type:patternLabels.fixedSeries,status:item.status==="draft"?"下書き":item.status==="open"?"公開中":"受付終了"})),
+              ...activeEvents.map(item=>({kind:"event" as const,id:item.id,title:item.title,type:patternLabels.single,status:item.status==="draft"?"下書き":item.status==="open"?"公開中":"受付終了"})),
+            ].map(item=><div key={item.kind+":"+item.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-neutral-200 bg-white p-3">
+              <button type="button" className="min-h-11 min-w-0 flex-1 text-left" onClick={()=>openServiceEntry(item.kind,item.id)}>
+                <span className="block text-xs text-neutral-600">{item.type} · {item.status}</span><strong>{item.title}</strong><span className="ml-2 text-sm text-sky-800">編集する ›</span>
+              </button>
+              <button type="button" className={button+" text-amber-900"} disabled={busy} onClick={()=>void archiveService(item.kind,item.id,item.title,true)}>提供終了</button>
+            </div>)}
+            {!activeLessonMenus.length&&!activeProducts.length&&!activeWorkshops.length&&!activeEvents.length&&<p className="rounded-lg border border-dashed p-3 text-sm text-neutral-600">登録中のサービスはありません。上の提供パターンを選び、サービスを作成してください。</p>}
+          </section>}
+           {serviceView==="overview"&&archivedServiceEntries.length>0&&<details className="rounded-lg border border-amber-200 bg-amber-50 p-3">
+             <summary className="min-h-11 cursor-pointer py-2 font-semibold">提供終了したサービス（再表示できます） · {archivedServiceEntries.length}件</summary>
+             <div className="grid gap-2 pt-2">
+               <p className="text-sm text-neutral-700">開催クラス・申込履歴・保存済みの導線は残しています。公開中の受付を止める操作は別に必要です。</p>
+               {archivedServiceEntries.map(item=><div key={item.kind+":"+item.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-white p-2">
+                 <span className="min-w-0 flex-1 font-medium">{item.title}</span>
+                 <button type="button" className={button} disabled={busy} onClick={()=>void archiveService(item.kind,item.id,item.title,false)}>再表示</button>
+               </div>)}
+             </div>
+           </details>}
+           {serviceView==="lesson"&&(!hiddenCategories.includes("lesson")||activeLessonMenus.length>0)&&<div className="grid gap-2 border-t border-sky-200 pt-3">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="text-lg font-bold text-sky-950">個人レッスン</h3>
+              <h3 className="text-lg font-bold text-sky-950">{patternLabels.appointment}</h3>
               <button type="button" className={addButton} disabled={!details||lessonDesign.menus.length>=30}
                 onClick={()=>{resetDesign();setLessonMenuId("new");setEditLessons("menus");}}>＋作る</button>
             </div>
-            {lessonDesign.menus.length===0&&<p className="text-sm text-neutral-600">保存済みのメニューはありません。</p>}
-            {lessonDesign.menus.map(menu=>{
+            {activeLessonMenus.length===0&&<p className="text-sm text-neutral-600">提供中のメニューはありません。</p>}
+            {activeLessonMenus.map(menu=>{
               const assigned=designStaff.filter(person=>person.menuIds.includes(menu.id));
-              return <button type="button" key={menu.id} className={button+" grid gap-1 text-left"}
-                onClick={()=>{resetDesign();setLessonMenuId(menu.id);setEditLessons("menus");}}>
-                <strong>{menu.name.trim()||"無題の個人レッスン"}</strong>
-                <span className="text-sm text-neutral-600">
-                  担当：{assigned.map(person=>person.name).join("、")||"予約時に選択"} ／ 場所：{menu.facility||"指定なし"} ／
-                  時間：{menu.times.length ? "メニューの指定時間" : menu.facility ? "施設の営業時間内" : "担当者の勤務時間内"}
-                </span>
-              </button>;
+              return <div key={menu.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-neutral-200 bg-white p-2">
+                <button type="button" className={button+" grid min-w-0 flex-1 gap-1 border-0 text-left"}
+                  onClick={()=>{resetDesign();setLessonMenuId(menu.id);setEditLessons("menus");}}>
+                  <strong>{menu.name.trim()||"無題の個人レッスン"}</strong>
+                  <span className="text-sm text-neutral-600">
+                    担当：{assigned.map(person=>person.name).join("、")||"予約時に選択"} ／ 場所：{menu.facility||"指定なし"} ／
+                    時間：{menu.times.length ? "メニューの指定時間" : menu.facility ? "施設の営業時間内" : "担当者の勤務時間内"}
+                  </span>
+                </button>
+                <button type="button" className={button+" text-amber-900"} disabled={busy}
+                  onClick={()=>void archiveService("lesson",menu.id,menu.name.trim()||"無題の個人レッスン",true)}>提供終了</button>
+              </div>;
             })}
           </div>}
           {serviceView==="course"&&(!hiddenCategories.includes("course")||products.length>0||slots.length>0)&&<div className="space-y-3 border-t border-sky-200 pt-3">
-            <div className="flex items-center justify-between gap-2"><h3 className="text-lg font-bold text-sky-950">{serviceLabels.course==="コース"?"定期クラス":serviceLabels.course}</h3><button type="button" className={addButton} aria-label={serviceLabels.course+"を作る"} onClick={()=>{resetDesign();setNewCourse(true);}}>＋作る</button></div>
-            {!products.length&&<p className="text-base text-neutral-600">{serviceLabels.course}はまだありません。</p>}
-            {products.map(product=>{
+            <div className="flex items-center justify-between gap-2"><h3 className="text-lg font-bold text-sky-950">{patternLabels.recurring}</h3><button type="button" className={addButton} aria-label={serviceLabels.course+"を作る"} onClick={()=>{resetDesign();setNewCourse(true);}}>＋作る</button></div>
+            {!activeProducts.length&&<p className="text-base text-neutral-600">提供中の{serviceLabels.course}はありません。</p>}
+            {activeProducts.map(product=>{
               const listed=slots.filter(slot=>slot.product_id===product.id).sort(compareClassWeeklySchedule);
               return <div key={product.id} className="ml-2 space-y-1 border-l-2 border-sky-200 pl-3">
-                <div className="flex flex-wrap items-center justify-between gap-1"><button type="button" onClick={()=>pickDesign("course",product.id)} className="min-h-11 flex-1 text-left text-base font-bold text-sky-950 hover:underline">□ {product.name} <span className="font-normal text-neutral-600">({listed.length}{serviceLabels.class})</span></button><button type="button" className={addButton} onClick={()=>addClassToCourse(product.id)}>＋ {serviceLabels.class}追加</button></div>
+                <div className="flex flex-wrap items-center justify-between gap-1"><button type="button" onClick={()=>pickDesign("course",product.id)} className="min-h-11 flex-1 text-left text-base font-bold text-sky-950 hover:underline">□ {product.name} <span className="font-normal text-neutral-600">({listed.length}{serviceLabels.class})</span></button><button type="button" className={addButton} onClick={()=>addClassToCourse(product.id)}>＋ {serviceLabels.class}追加</button><button type="button" className={button+" text-amber-900"} disabled={busy} onClick={()=>void archiveService("course",product.id,product.name,true)}>提供終了</button></div>
                 <div className="grid gap-1 pl-3">
                   {listed.map(slot=><button type="button" key={slot.id} aria-pressed={!eventDesign&&selected?.kind==="class"&&selected.id===slot.id} onClick={()=>pickDesign("class",slot.id)} className="min-h-11 rounded-lg border border-sky-100 bg-white px-3 py-2 text-left text-base hover:border-sky-700">× {slot.name} · {slot.starts_at.slice(0,5)}</button>)}
                   {!listed.length&&<p className="py-1 text-base text-neutral-600">開催枠は未登録です。</p>}
@@ -805,13 +913,17 @@ export default function ClassUnifiedWorkspace(){
             })}
             {slots.filter(slot=>!slot.product_id).length>0&&<div className="grid gap-1"><p className="text-base text-amber-900">未分類の開催枠（既存データ）</p>{slots.filter(slot=>!slot.product_id).map(slot=><button key={slot.id} className={button+" text-left"} onClick={()=>pickDesign("class",slot.id)}>{slot.name}</button>)}</div>}
           </div>}
-          {([["workshop",serviceLabels.workshop,designWorkshops],["event",serviceLabels.event==="イベント"?"イベント開催":serviceLabels.event,designEvents]] as const).filter(([kind,,items])=>serviceView===kind&&(!hiddenCategories.includes(kind)||items.length>0)).map(([kind,title,items])=><div key={kind} className="space-y-2 border-t border-sky-200 pt-3">
+          {([["workshop",patternLabels.fixedSeries,activeWorkshops],["event",patternLabels.single,activeEvents]] as const).filter(([kind,,items])=>serviceView===kind&&(!hiddenCategories.includes(kind)||items.length>0)).map(([kind,title,items])=><div key={kind} className="space-y-2 border-t border-sky-200 pt-3">
             <div className="flex items-center justify-between gap-2"><h3 className="text-lg font-bold text-sky-950">{title}</h3><button type="button" className={addButton} disabled={!canDesignEvents||designLoading} aria-label={title+"を作る"} onClick={()=>{resetDesign();setEventDesign({kind});}}>＋作る</button></div>
+            {kind==="workshop"&&<p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">決められた日程で全回を実施する講習です。回数券を販売し、参加者が好きな日に予約する仕組みではありません。</p>}
             {designLoading?<p className="text-base text-neutral-600">読み込み中…</p>:designError?<p className="text-base text-red-800">{designError}</p>:!items.filter(item=>item.status!=="closed").length?<p className="text-base text-neutral-600">現在の{title}はありません。</p>:null}
-            {items.filter(item=>item.status!=="closed").map(item=><button type="button" key={item.id} onClick={()=>{resetDesign();setEventDesign({kind,id:item.id});}} className="flex min-h-11 w-full flex-wrap items-center gap-2 rounded-lg border border-sky-100 bg-white px-3 py-2 text-left text-base">
-              <span className="flex-1 font-medium">{item.title}{kind==="workshop"&&item.class_event.sessions?"（全"+item.class_event.sessions.length+"回）":""}</span><span className="text-neutral-600">{item.status==="draft"?"下書き":"公開中"}</span>
-            </button>)}
-            {items.some(item=>item.status==="closed")&&<details><summary className="min-h-11 cursor-pointer py-2 text-base">受付終了の{title}を見る</summary>{items.filter(item=>item.status==="closed").map(item=><button key={item.id} type="button" className={button+" mb-1 block w-full text-left"} onClick={()=>{resetDesign();setEventDesign({kind,id:item.id});}}>{item.title} · {classEventDate(item.class_event.startsAt)}</button>)}</details>}
+            {items.filter(item=>item.status!=="closed").map(item=><div key={item.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-sky-100 bg-white p-2">
+              <button type="button" onClick={()=>{resetDesign();setEventDesign({kind,id:item.id});}} className="flex min-h-11 min-w-0 flex-1 flex-wrap items-center gap-2 text-left text-base">
+                <span className="flex-1 font-medium">{item.title}{kind==="workshop"&&item.class_event.sessions?"（全"+item.class_event.sessions.length+"回）":""}</span><span className="text-neutral-600">{item.status==="draft"?"下書き":"公開中"}</span>
+              </button>
+              <button type="button" className={button+" text-amber-900"} disabled={busy} onClick={()=>void archiveService(kind,item.id,item.title,true)}>提供終了</button>
+            </div>)}
+            {items.some(item=>item.status==="closed")&&<details><summary className="min-h-11 cursor-pointer py-2 text-base">受付終了の{title}を見る</summary>{items.filter(item=>item.status==="closed").map(item=><div key={item.id} className="flex flex-wrap items-center gap-2"><button type="button" className={button+" mb-1 flex-1 text-left"} onClick={()=>{resetDesign();setEventDesign({kind,id:item.id});}}>{item.title} · {classEventDate(item.class_event.startsAt)}</button><button type="button" className={button+" text-amber-900"} disabled={busy} onClick={()=>void archiveService(kind,item.id,item.title,true)}>提供終了</button></div>)}</details>}
           </div>)}
           </>}
         </section>
@@ -995,6 +1107,7 @@ export default function ClassUnifiedWorkspace(){
             return (recruitment?.offers??[]).filter(offer=>offer.class_ids.length&&offer.class_ids.every(id=>ids.has(id)))
               .map(offer=>({id:offer.id,title:offer.name,path:offer.enabled?"/class-intake/"+offer.id:undefined,status:offer.enabled?"公開中":"未公開"}));
           }
+          if(target.kind==="lesson")return [];
           const event=(target.kind==="event"?designEvents:target.kind==="workshop"?designWorkshops:[]).find(item=>item.id===target.id);
           return event?[{id:event.id,title:event.title,path:event.status==="draft"?undefined:"/class-event/"+event.id,status:event.status==="draft"?"未公開":event.status==="open"?"公開中":"受付終了"}]:[];
         }} overviewHeader={businessPageEntry}/>{designLoading&&<p>サービスを読み込んでいます…</p>}{designError&&<p role="alert">{designError}</p>}</>:<>
@@ -1063,7 +1176,6 @@ export default function ClassUnifiedWorkspace(){
           draftServices={flowTargets.filter(target=>target.kind!=="membership").map(target=>({
             id:recruitmentPageKey(target),title:target.title,open:()=>{
               go("services");
-              openLegacyFlow(target,"page");
             },
           }))}
           onOpenRecruitmentDesign={key=>{
@@ -1101,7 +1213,14 @@ export default function ClassUnifiedWorkspace(){
           <form onSubmit={e=>void renameBusiness(e)} className="grid max-w-lg gap-3"><label className="grid gap-1 text-base font-medium">事業名<input className={field} required maxLength={120} value={editingBusinessName} onChange={e=>setEditingBusinessName(e.target.value)}/></label><button className={primary+" w-fit"} disabled={busy||!editingBusinessName.trim()||editingBusinessName.trim()===school.name}>保存</button></form>
           <button type="button" disabled={busy} onClick={()=>void archiveBusiness(school.id,school.name)}
             className={button+" mt-5 border-red-200 text-red-800"}>事業を削除</button>
-        </section>:settingsFocus==="names"?(labelsLoaded?<ClassServiceLabelSettings key={business} schoolId={business} labels={serviceLabels} roles={roleLabels} preview={preview} onSaved={(labels,roles)=>{setServiceLabels(labels);setRoleLabels(roles);}}/>:<p>呼び方を読み込めません。再読み込みしてください。</p>):settingsFocus==="contract"?<ClassBCheckoutPanel key={business} initialSchoolId={business} fixedSchool/>:settingsFocus==="payment"?<section className={panel+" grid gap-3"}><p>受講料・参加費の受け取りを設定します。</p><Link href="/my/sales" className={button+" inline-flex items-center"}>販売・決済の設定を開く</Link></section>:<section className={panel+" grid grid-cols-2 gap-2"}>{settingEntries.map(([id,title])=><button key={id} type="button" className={button} onClick={()=>setSettingsFocus(id)}>{title}</button>)}</section>}
+        </section>:settingsFocus==="names"?(labelsLoaded?<ClassServiceLabelSettings key={business} schoolId={business} labels={serviceLabels} patterns={patternLabels} roles={roleLabels} preview={preview} onSaved={async (labels,patterns,roles)=>{
+           setServiceLabels(labels);setPatternLabels(patterns);setRoleLabels(roles);
+           if(details){
+             const wizard={...details.draft.wizard,classSettingsComplete:false,classLabelsConfirmed:true};
+             const saved=await classRequest<{revision:number}>("/onboarding?school="+business,{action:"saveWizard",revision:details.draft.revision,wizard});
+             setDetails(current=>current?{...current,draft:{...current.draft,wizard,revision:saved.revision}}:current);
+           }
+         }}/>:<p>呼び方を読み込めません。再読み込みしてください。</p>):settingsFocus==="contract"?<ClassBCheckoutPanel key={business} initialSchoolId={business} fixedSchool/>:settingsFocus==="payment"?<section className={panel+" grid gap-3"}><p>受講料・参加費の受け取りを設定します。</p><Link href="/my/sales" className={button+" inline-flex items-center"}>販売・決済の設定を開く</Link></section>:<section className={panel+" grid grid-cols-2 gap-2"}>{settingEntries.map(([id,title])=><button key={id} type="button" className={button} onClick={()=>setSettingsFocus(id)}>{title}</button>)}</section>}
       </>}
 
       {school&&tab==="accounting"&&<section className={panel+" space-y-5"}>
@@ -1898,6 +2017,14 @@ function availableStaffTimes(person: LessonStaff, date: string, weekday: number)
     }
     return parts.map(part=>({...part,id:part.id+":"+part.start}));
   });
+}
+
+function readArchivedServiceRefs(raw:unknown):string[]{
+  if(typeof raw!=="string")return [];
+  try{
+    const value:unknown=JSON.parse(raw);
+    return Array.isArray(value)?value.filter((item):item is string=>typeof item==="string"&&item.length<=300):[];
+  }catch{return [];}
 }
 
 function readFacilities(raw: unknown): string[] {
