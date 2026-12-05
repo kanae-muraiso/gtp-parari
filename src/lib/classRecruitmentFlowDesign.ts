@@ -1,6 +1,6 @@
 import type {ServiceKind} from "./classBusinessModel";
 import type {ApplicationField} from "./classBriefingWorkflow";
-export type FlowKind=ServiceKind|"membership";
+export type FlowKind=ServiceKind|"lesson"|"membership";
 export type FlowStep="page"|"common"|"eligibility"|"booking"|"briefing"|"application"|"testBooking"|"test"|"result"|"approval"|"terms"|"class"|"payment"|"confirmation"|"onsite";
 export type FlowDraft={
  audience:"everyone"|"members_only";route:"direct"|"briefing";confirmation:"automatic"|"review";
@@ -39,7 +39,7 @@ export function buildFlow(target:FlowTarget,draft:FlowDraft):FlowStep[]{
 }
 export function stepLabel(step:FlowStep,target:FlowTarget,draft:FlowDraft){
  const member=target.kind==="membership";
- const labels:Record<FlowStep,string>={page:member?"入会案内":"募集ページ",common:"共通の入会手続き",eligibility:"会員資格確認",booking:"説明会予約",briefing:"説明会・体験",application:member?"入会申込":target.kind==="event"?"参加申込":"受講申込",testBooking:target.testPolicy==="optional"?"希望者のテスト申込":"テスト申込",test:target.testPolicy==="optional"?"希望者向けテスト":"テスト",result:"合否判定",approval:member?"入会許可":"運営者の確認",terms:"規約同意",class:"開催枠選択",payment:draft.payment==="recurring"||target.defaultPayment==="recurring"?"月謝決済":member?"入会金決済":"事前決済",confirmation:member?"入会確定":target.kind==="event"?"参加確定":"受講確定",onsite:"当日払い"};
+ const labels:Record<FlowStep,string>={page:member?"入会案内":target.kind==="lesson"?"個人レッスン案内":"募集ページ",common:"共通の入会手続き",eligibility:"会員資格確認",booking:"説明会予約",briefing:"説明会・体験",application:member?"入会申込":target.kind==="lesson"?"予約申込":target.kind==="event"?"参加申込":"受講申込",testBooking:target.testPolicy==="optional"?"希望者のテスト申込":"テスト申込",test:target.testPolicy==="optional"?"希望者向けテスト":"テスト",result:"合否判定",approval:member?"入会許可":"運営者の確認",terms:"規約同意",class:"開催枠選択",payment:draft.payment==="recurring"||target.defaultPayment==="recurring"?"月謝決済":member?"入会金決済":"事前決済",confirmation:member?"入会確定":target.kind==="lesson"?"予約確定":target.kind==="event"?"参加確定":"受講確定",onsite:"当日払い"};
  return labels[step];
 }
 
