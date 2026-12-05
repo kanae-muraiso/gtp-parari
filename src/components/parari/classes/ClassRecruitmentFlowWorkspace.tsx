@@ -23,10 +23,9 @@ export function ClassServiceQualification({schoolId,target,membership}:{schoolId
  </section>;
 }
 const flowActors = {
- teacher: { label: "運営者が見る画面（Web）", color: "border-blue-300 bg-blue-50 text-blue-950" },
- student: { label: "申込者が見る画面（Web）", color: "border-emerald-300 bg-emerald-50 text-emerald-950" },
- mail: { label: "メール", color: "border-amber-300 bg-amber-50 text-amber-950" },
- parari: { label: "PARARIの自動処理", color: "border-violet-300 bg-violet-50 text-violet-950" },
+ teacher: { label: "先生・運営者", color: "border-blue-200 bg-blue-50 text-blue-950" },
+ student: { label: "生徒・保護者", color: "border-emerald-200 bg-emerald-50 text-emerald-950" },
+ parari: { label: "PARARIの自動処理", color: "border-violet-200 bg-violet-50 text-violet-950" },
 };
 
 const flowActions: Record<FlowStep, { actor: keyof typeof flowActors; action: string }> = {
