@@ -1,6 +1,8 @@
 # CLASS B: restricted real-payment pilot checklist
 Status: development branch only; not a release approval.
 
+> Superseded on 2026-12-05 for new purchases by [CLASS利用契約・課金定義 v2](class-b-pricing-v2.md). This file documents the prior per-school licensed-block Stripe setup. Do not enable its checkout gates for new purchases. Existing subscriptions remain manageable under their recorded terms until a migration is prepared.
+
 ## Production state (2026-11-28)
 - The three CLASS B billing migrations were applied to the production database: class-block allowance, server-only contract ledger, and paid-invoice reconciliation.
 - Vercel Production now has the billing readiness and checkout gates enabled for the PARARI owner account only. Public checkout remains disabled.

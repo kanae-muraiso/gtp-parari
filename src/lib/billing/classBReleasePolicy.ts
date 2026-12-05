@@ -13,6 +13,7 @@ export function classBBillingTargetReady(env:Env=process.env):boolean {
 }
 export function classBPurchaseAllowed(ownerId:string,env:Env=process.env):boolean{
  if(!classBBillingTargetReady(env)||env.CLASS_B_CHECKOUT_ENABLED!=="true"||
+   env.CLASS_B_MONTHLY_OWNER_BILLING_READY!=="true"||
    !env.STRIPE_CLASS_B_JPY_PRICE_ID?.trim()||!env.STRIPE_CLASS_B_PORTAL_CONFIGURATION_ID?.trim())return false;
  if(env.CLASS_B_PUBLIC_CHECKOUT_ENABLED==="true")return true;
  return env.CLASS_B_PILOT_OWNER_IDS?.split(",").map(id=>id.trim()).includes(ownerId)===true;
