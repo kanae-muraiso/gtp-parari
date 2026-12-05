@@ -207,18 +207,26 @@ export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membersh
      </li>;})}
     </ul>}
    </section>
-   <h2 className="text-xl font-bold">申込方法を設計する</h2>
-   <div className="grid gap-2 rounded-xl border border-sky-200 bg-sky-50 p-4 text-sm">
-    <p><strong>直接申込</strong>　募集案内からそのままサービスに申し込みます。</p>
-    <p><strong>入会手続き後に申込</strong>　体験入学・説明会・テストなどを終えてから申し込みます。</p>
-   </div></>}
+   <h2 className="text-xl font-bold">まず、申込の流れを選びます</h2>
+   <p className="text-sm text-neutral-700">サービスごとに申込方法を決めます。申込前に体験・説明会・テストなどの入会手続きが必要なら、入会受付を作ってサービスに結び付けます。</p></>}
   <p className="text-sm text-neutral-600">{preview?"ブラウザ内の設計案です。実際の受付・公開・決済は変更しません。":"フロー設計は事業設定に保存されます。申込受付・募集公開・決済への反映は別途接続が必要です。"}</p>
-  {!configuring&&!target&&<div className="grid grid-cols-2 gap-2" aria-label="募集の設計メニュー">
-   {([["intake","入会受付を設計する"],["service","サービス手続きを設計する"]] as const).map(([id,label])=>
-    <button key={id} type="button" className={btn+(overviewPanel===id?" border-sky-700 bg-sky-50 text-sky-950":"")}
-     aria-expanded={overviewPanel===id} aria-controls={"class-recruitment-"+id}
-     onClick={()=>setOverviewPanel(current=>current===id?null:id)}>{label}</button>)}
-  </div>}
+  {!configuring&&!target&&<div className="grid gap-3 sm:grid-cols-2" aria-label="申込の流れを選ぶ">
+   <button type="button" className={"grid min-h-24 content-start gap-2 rounded-xl border p-4 text-left "+(overviewPanel==="service"?"border-sky-700 bg-sky-50":"border-sky-200 bg-white")}
+     aria-expanded={overviewPanel==="service"} aria-controls="class-recruitment-service"
+     onClick={()=>setOverviewPanel("service")}>
+    <span className="font-bold">サービスの申込方法を決める</span>
+    <span className="text-sm text-neutral-700">直接申し込むか、入会手続き後に申し込むかをサービスごとに選びます。</span>
+    <span className="text-sm font-semibold text-sky-900">まずはこちら ›</span>
+   </button>
+   <button type="button" className={"grid min-h-24 content-start gap-2 rounded-xl border p-4 text-left "+(overviewPanel==="intake"?"border-sky-700 bg-sky-50":"border-neutral-200 bg-white")}
+     aria-expanded={overviewPanel==="intake"} aria-controls="class-recruitment-intake"
+     onClick={()=>setOverviewPanel("intake")}>
+    <span className="font-bold">入会受付を作る</span>
+    <span className="text-sm text-neutral-700">体験・説明会・テストなど、サービス申込より前に必要な手続きを設計します。</span>
+    <span className="text-sm font-semibold text-sky-900">入会手続きが必要な場合 ›</span>
+   </button>
+  </div>
+  {!configuring&&!target&&<p className="text-sm text-neutral-600">サービスごとに異なる申込方法を設定できます。入会受付が必要なサービスは、受付を作ってから各サービスに結び付けます。</p>}
   {!configuring&&!target&&overviewPanel&&<section id={"class-recruitment-"+overviewPanel} className="min-w-0 grid gap-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
   <h3 className="text-lg font-bold">{overviewPanel==="intake"?"入会受付":"サービス手続き"}</h3>
   {overviewPanel==="intake"&&  <form className="flex flex-wrap gap-2" onSubmit={event=>{event.preventDefault();void createIntake();}}>
