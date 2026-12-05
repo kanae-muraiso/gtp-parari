@@ -800,7 +800,7 @@ export default function ClassUnifiedWorkspace(){
               <button type="button" className={button+" text-amber-900"} disabled={busy} onClick={()=>void archiveService(item.kind,item.id,item.title,true)}>提供終了</button>
             </div>)}
             {!activeLessonMenus.length&&!activeProducts.length&&!activeWorkshops.length&&!activeEvents.length&&<p className="rounded-lg border border-dashed p-3 text-sm text-neutral-600">登録中のサービスはありません。上の提供パターンを選び、サービスを作成してください。</p>}
-          </section>
+          </section>}
            {serviceView==="overview"&&archivedServiceEntries.length>0&&<details className="rounded-lg border border-amber-200 bg-amber-50 p-3">
              <summary className="min-h-11 cursor-pointer py-2 font-semibold">提供終了したサービス（再表示できます） · {archivedServiceEntries.length}件</summary>
              <div className="grid gap-2 pt-2">
