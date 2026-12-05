@@ -268,6 +268,18 @@ export default function ClassUnifiedWorkspace(){
     selected?.kind==="class"?(activeSlot?.name??serviceLabels.class):(school?.name??"事業");
   
 
+  async function completeClassSettings(){
+    if(!business||!details||busy)return;
+    setBusy(true);setError("");setNotice("");
+    const wizard={...details.draft.wizard,classSettingsComplete:true};
+    try{
+      const saved=await classRequest<{revision:number}>("/onboarding?school="+business,{action:"saveWizard",revision:details.draft.revision,wizard});
+      setDetails(current=>current?{...current,draft:{...current.draft,wizard,revision:saved.revision}}:current);
+      setNotice("設定を完了しました。サービス設計を開けます。");
+    }catch(cause){setError(cause instanceof Error?cause.message:"設定を完了できませんでした。");}
+    finally{setBusy(false);}
+  }
+
   async function renameBusiness(event:FormEvent<HTMLFormElement>){
     event.preventDefault();
     if(!school || busy || editingBusinessName.trim()===school.name)return;
@@ -409,6 +421,7 @@ export default function ClassUnifiedWorkspace(){
   const designStageLabel=designStage==="calendar"?"カレンダー":designStage==="staff"?"スタッフ・施設の準備":
     designStage==="services"?"サービス設計":designStage==="settings"?"設定":null;
   const settingsLabel=settingEntries.find(([id])=>id===settingsFocus)?.[1];
+  const classSettingsComplete=details?.draft.wizard.classSettingsComplete===true;
   function navigateDesignPath(stage: typeof designStage, category: typeof serviceView = "overview") {
     go("classes");
     setDesignStage(stage);
@@ -624,9 +637,11 @@ export default function ClassUnifiedWorkspace(){
         {!editingDesign?<><section className="space-y-4 rounded-2xl border border-sky-100 bg-sky-50/70 p-4 sm:p-5" aria-label="事業の構成図">
           {!designStage&&<nav className="flex flex-wrap gap-2" aria-label="設計メニュー">
             {([["settings","設定"],["services","サービス設計"],["calendar","カレンダー"]] as const).map(([id,label])=>
-              <button key={id} type="button" className={button}
-                disabled={busy} onClick={()=>setDesignStage(id)}>{label}</button>)}
+              <button key={id} type="button"
+                className={button+(id==="services"&&!classSettingsComplete?" cursor-not-allowed border-neutral-200 bg-neutral-100 text-neutral-400":"")}
+                disabled={busy||(id==="services"&&!classSettingsComplete)} onClick={()=>setDesignStage(id)}>{label}</button>)}
           </nav>}
+          {!classSettingsComplete&&<p className="text-sm text-neutral-700">設定を完了すると「サービス設計」が有効になります。</p>}
           {designStage==="settings"&&<section className={panel+" grid gap-3"}>
             <h2 className="text-lg font-bold">事業設定</h2>
           <p className="text-sm text-neutral-700">サービス設計の前に、事業の呼び方と担当者・施設を整えます。</p>
@@ -640,6 +655,13 @@ export default function ClassUnifiedWorkspace(){
             setDetails(current=>current?{...current,draft:{...current.draft,wizard,revision:saved.revision}}:current);
           }}/>}
 
+          <div className="grid gap-2 border-t pt-3">
+            <p className="text-sm text-neutral-700">呼び方・提供パターン・人や手続き、スタッフ・施設などを確認してから完了してください。</p>
+            <button type="button" className={primary+" w-fit"} disabled={busy||!details||!labelsLoaded||classSettingsComplete}
+              onClick={()=>void completeClassSettings()}>
+              {classSettingsComplete?"設定完了済み":"設定を完了してサービス設計を有効にする"}
+            </button>
+          </div>
           </section>}
           {designStage==="calendar"&&<>
           <section className="grid gap-3 rounded-lg border border-neutral-200 bg-white p-3"><h2 className="font-semibold">事業のカレンダー・タイムテーブル</h2>
@@ -667,7 +689,7 @@ export default function ClassUnifiedWorkspace(){
 
           </>}
           {designStage==="staff"&&details&&<FacilitySetup key={business} facilities={facilities} hours={calendarHours} facilityHours={facilityHours} busy={busy} save={async (names,openingHours)=>{
-            const wizard={...details.draft.wizard,facilities:JSON.stringify(names),facilityHours:JSON.stringify(openingHours)};
+            const wizard={...details.draft.wizard,facilities:JSON.stringify(names),facilityHours:JSON.stringify(openingHours),classSettingsComplete:false};
             setBusy(true);setError("");setNotice("");
             try{
               const saved=await classRequest<{revision:number}>("/onboarding?school="+business,{
@@ -681,7 +703,7 @@ export default function ClassUnifiedWorkspace(){
         {designStage==="staff"&&details&&<PersonalLessonDesign menuId={editLessons==="menus"?lessonMenuId:undefined} hours={calendarHours} facilities={facilities} facilityHours={facilityHours}
           key={business+":"+(editLessons??"staff")+":"+(editLessons==="menus"?lessonMenuId:"")} step={editLessons??"staff"} initial={details.draft.wizard.personalLessonDesign} occupied={classWeeklyBlocks(slots)}
           save={async design=>{
-            const wizard={...details.draft.wizard,personalLessonDesign:JSON.stringify(design)};
+            const wizard={...details.draft.wizard,personalLessonDesign:JSON.stringify(design),classSettingsComplete:false};
             if(JSON.stringify(wizard).length>20000)throw new Error("事業の設計データの保存上限を超えました。");
             const saved=await classRequest<{revision:number}>("/onboarding?school="+business,{
               action:"saveWizard",revision:details.draft.revision,wizard,
@@ -1044,7 +1066,14 @@ export default function ClassUnifiedWorkspace(){
           <form onSubmit={e=>void renameBusiness(e)} className="grid max-w-lg gap-3"><label className="grid gap-1 text-base font-medium">事業名<input className={field} required maxLength={120} value={editingBusinessName} onChange={e=>setEditingBusinessName(e.target.value)}/></label><button className={primary+" w-fit"} disabled={busy||!editingBusinessName.trim()||editingBusinessName.trim()===school.name}>保存</button></form>
           <button type="button" disabled={busy} onClick={()=>void archiveBusiness(school.id,school.name)}
             className={button+" mt-5 border-red-200 text-red-800"}>事業を削除</button>
-        </section>:settingsFocus==="names"?(labelsLoaded?<ClassServiceLabelSettings key={business} schoolId={business} labels={serviceLabels} patterns={patternLabels} roles={roleLabels} preview={preview} onSaved={(labels,patterns,roles)=>{setServiceLabels(labels);setPatternLabels(patterns);setRoleLabels(roles);}}/>:<p>呼び方を読み込めません。再読み込みしてください。</p>):settingsFocus==="contract"?<ClassBCheckoutPanel key={business} initialSchoolId={business} fixedSchool/>:settingsFocus==="payment"?<section className={panel+" grid gap-3"}><p>受講料・参加費の受け取りを設定します。</p><Link href="/my/sales" className={button+" inline-flex items-center"}>販売・決済の設定を開く</Link></section>:<section className={panel+" grid grid-cols-2 gap-2"}>{settingEntries.map(([id,title])=><button key={id} type="button" className={button} onClick={()=>setSettingsFocus(id)}>{title}</button>)}</section>}
+        </section>:settingsFocus==="names"?(labelsLoaded?<ClassServiceLabelSettings key={business} schoolId={business} labels={serviceLabels} patterns={patternLabels} roles={roleLabels} preview={preview} onSaved={async (labels,patterns,roles)=>{
+           setServiceLabels(labels);setPatternLabels(patterns);setRoleLabels(roles);
+           if(details){
+             const wizard={...details.draft.wizard,classSettingsComplete:false};
+             const saved=await classRequest<{revision:number}>("/onboarding?school="+business,{action:"saveWizard",revision:details.draft.revision,wizard});
+             setDetails(current=>current?{...current,draft:{...current.draft,wizard,revision:saved.revision}}:current);
+           }
+         }}/>:<p>呼び方を読み込めません。再読み込みしてください。</p>):settingsFocus==="contract"?<ClassBCheckoutPanel key={business} initialSchoolId={business} fixedSchool/>:settingsFocus==="payment"?<section className={panel+" grid gap-3"}><p>受講料・参加費の受け取りを設定します。</p><Link href="/my/sales" className={button+" inline-flex items-center"}>販売・決済の設定を開く</Link></section>:<section className={panel+" grid grid-cols-2 gap-2"}>{settingEntries.map(([id,title])=><button key={id} type="button" className={button} onClick={()=>setSettingsFocus(id)}>{title}</button>)}</section>}
       </>}
 
       {school&&tab==="accounting"&&<section className={panel+" space-y-5"}>
