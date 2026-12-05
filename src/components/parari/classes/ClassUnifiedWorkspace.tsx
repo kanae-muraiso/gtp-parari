@@ -1,3 +1,6 @@
+Warning: truncated output (original token count: 39036)
+Total output lines: 2060
+
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type PointerEvent, type FormEvent } from "react";
@@ -31,6 +34,7 @@ import {defaultServiceLabels,readServiceLabels,defaultRoleLabels,readRoleLabels,
 import ClassBCheckoutPanel from "@/components/parari/billing/ClassBCheckoutPanel";
 import ClassWorkspaceHome, {classAreaForTab,type ClassWorkspaceTab} from "./ClassWorkspaceHome";
 import ClassMonthlyAccountingPanel from "./ClassMonthlyAccountingPanel";
+import StudioCreateEntry from "@/components/parari/navigation/StudioCreateEntry";
 
 type Business={id:string;name:string;business_type:"school"|"studio"|"other";archived_at?:string|null};
 type HomeDraft={wizard:Record<string,unknown>;sales_answers:string[];landing_page_id:string|null;revision:number};
@@ -250,6 +254,7 @@ export default function ClassUnifiedWorkspace(){
   }
 
   const school=management?.school;
+  const requiresStudioSetup=!business&&error.includes("STUDIOの利用を開始してください");
   const facilities=readFacilities(details?.draft.wizard.facilities);
   const facilityHours=readFacilityHours(details?.draft.wizard.facilityHours);
   const lessonDesign=readLessonDesign(details?.draft.wizard.personalLessonDesign);
@@ -588,13 +593,18 @@ export default function ClassUnifiedWorkspace(){
         }} className="inline-flex min-h-11 items-center text-base font-medium text-neutral-700">← STUDIO</Link>
         {business&&tab==="home"&&<button type="button" className={button} disabled={busy||pageBusy} onClick={()=>selectBusiness("")}>事業一覧へ</button>}
       </header>
-      {process.env.NEXT_PUBLIC_VERCEL_ENV==="preview"&&<p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-base text-amber-900">開発プレビュー：実データと接続している場合があります。既存事業の保存・公開・入金操作は行わず、画面と導線を確認してください。</p>}
-      {error&&<div className="grid gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-900">
+      {process.env.NEXT_PUBLIC_VERCEL_ENV==="preview"&&<p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-base text-amber-900">開発プレビュー：開発用データを使います。ここで作るテスト用事業や申込は本番に反映されません。クラス運営の案内メールは送信されません。</p>}
+      {error&&!requiresStudioSetup&&<div className="grid gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-900">
         <p role="alert">{error}</p>
         {business&&error.includes("追加クラス枠をご契約ください")&&<button type="button" className={button+" w-fit"} onClick={()=>leaveDesign(()=>{go("settings");setSettingsFocus("contract");})}>CLASSの利用契約を開く</button>}
       </div>}
       {notice&&<p role="status" className="rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm text-sky-950">{notice}</p>}
-      {!business?<section className={panel+" space-y-4"}>
+      {requiresStudioSetup&&<section className={panel+" grid gap-3"}>
+        <h1 className="text-2xl font-bold">クラス設計を始める準備</h1>
+        <p className="text-base leading-7 text-neutral-700">アカウント登録だけでは、まだ作品制作・クラス運営のSTUDIOは開始されていません。STUDIOを無料で開始すると、事業名だけでなく、クラスの内容・日時・場所・料金を順に登録できます。</p>
+        <StudioCreateEntry />
+      </section>}
+      {!business&&!requiresStudioSetup?<section className={panel+" space-y-4"}>
         <h1 className="text-2xl font-bold">運営する事業</h1>
         <p className="text-base text-neutral-600">既存の事業を選ぶか、新しい事業を作って始めます。</p>
         {businesses.map(item=><div key={item.id} className="flex items-stretch rounded-xl border border-neutral-200 bg-white">
@@ -789,343 +799,7 @@ export default function ClassUnifiedWorkspace(){
             {products.map(product=>{
               const listed=slots.filter(slot=>slot.product_id===product.id).sort(compareClassWeeklySchedule);
               return <div key={product.id} className="ml-2 space-y-1 border-l-2 border-sky-200 pl-3">
-                <div className="flex flex-wrap items-center justify-between gap-1"><button type="button" onClick={()=>pickDesign("course",product.id)} className="min-h-11 flex-1 text-left text-base font-bold text-sky-950 hover:underline">□ {product.name} <span className="font-normal text-neutral-600">({listed.length}{serviceLabels.class})</span></button><button type="button" className={addButton} onClick={()=>addClassToCourse(product.id)}>＋ {serviceLabels.class}追加</button></div>
-                <div className="grid gap-1 pl-3">
-                  {listed.map(slot=><button type="button" key={slot.id} aria-pressed={!eventDesign&&selected?.kind==="class"&&selected.id===slot.id} onClick={()=>pickDesign("class",slot.id)} className="min-h-11 rounded-lg border border-sky-100 bg-white px-3 py-2 text-left text-base hover:border-sky-700">× {slot.name} · {slot.starts_at.slice(0,5)}</button>)}
-                  {!listed.length&&<p className="py-1 text-base text-neutral-600">開催枠は未登録です。</p>}
-                </div>
-              </div>;
-            })}
-            {slots.filter(slot=>!slot.product_id).length>0&&<div className="grid gap-1"><p className="text-base text-amber-900">未分類の開催枠（既存データ）</p>{slots.filter(slot=>!slot.product_id).map(slot=><button key={slot.id} className={button+" text-left"} onClick={()=>pickDesign("class",slot.id)}>{slot.name}</button>)}</div>}
-          </div>}
-          {([["workshop",serviceLabels.workshop,designWorkshops],["event",serviceLabels.event==="イベント"?"イベント開催":serviceLabels.event,designEvents]] as const).filter(([kind,,items])=>serviceView===kind&&(!hiddenCategories.includes(kind)||items.length>0)).map(([kind,title,items])=><div key={kind} className="space-y-2 border-t border-sky-200 pt-3">
-            <div className="flex items-center justify-between gap-2"><h3 className="text-lg font-bold text-sky-950">{title}</h3><button type="button" className={addButton} disabled={!canDesignEvents||designLoading} aria-label={title+"を作る"} onClick={()=>{resetDesign();setEventDesign({kind});}}>＋作る</button></div>
-            {designLoading?<p className="text-base text-neutral-600">読み込み中…</p>:designError?<p className="text-base text-red-800">{designError}</p>:!items.filter(item=>item.status!=="closed").length?<p className="text-base text-neutral-600">現在の{title}はありません。</p>:null}
-            {items.filter(item=>item.status!=="closed").map(item=><button type="button" key={item.id} onClick={()=>{resetDesign();setEventDesign({kind,id:item.id});}} className="flex min-h-11 w-full flex-wrap items-center gap-2 rounded-lg border border-sky-100 bg-white px-3 py-2 text-left text-base">
-              <span className="flex-1 font-medium">{item.title}{kind==="workshop"&&item.class_event.sessions?"（全"+item.class_event.sessions.length+"回）":""}</span><span className="text-neutral-600">{item.status==="draft"?"下書き":"公開中"}</span>
-            </button>)}
-            {items.some(item=>item.status==="closed")&&<details><summary className="min-h-11 cursor-pointer py-2 text-base">受付終了の{title}を見る</summary>{items.filter(item=>item.status==="closed").map(item=><button key={item.id} type="button" className={button+" mb-1 block w-full text-left"} onClick={()=>{resetDesign();setEventDesign({kind,id:item.id});}}>{item.title} · {classEventDate(item.class_event.startsAt)}</button>)}</details>}
-          </div>)}
-          </>}
-        </section>
-        {!designStage&&<div className="space-y-1">
-          <h2 className="text-lg font-bold">設計を始める</h2>
-          <p className="text-sm leading-relaxed text-neutral-700">レッスンや講習会、イベントの内容、担当者、日時、会場を決める画面です。決まっているところから始められます。事業やカレンダーの基本設定は、必要に応じて「設定」で確認できます。</p>
-        </div>}
-        {designStage==="services"&&model.kinds.some(k=>k!=="course")&&!canDesignEvents&&!designLoading&&!designError&&<p className="text-base text-neutral-600">{serviceLabels.workshop}・{serviceLabels.event}の作成はCLASS Bで利用できます。</p>}
-        </>:<div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-xl font-bold">{designTitle}</h2>
-          {referenceKind==="course"&&editLessons!=="staff"&&<button type="button" className={button}
-            disabled={busy||pageBusy} onClick={()=>leaveDesign(()=>navigateDesignPath("services","course"))}>‹ 定期クラス一覧に戻る</button>}
-        </div>}
-        {editingDesign&&editLessons!=="staff"&&<section className={panel+" grid gap-3"} aria-label={referenceTitle+"の概要"}>
-          <h3 className="font-bold">{referenceTitle}の概要</h3>
-          {referenceKind==="lesson"?<>
-            <p className="text-sm">メニュー {lessonDesign.menus.length}件</p>
-            {lessonDesign.menus.map(menu=><details key={menu.id} className="rounded border p-2">
-              <summary className="cursor-pointer font-medium">{menu.name.trim()||"無題の個人レッスン"}</summary>
-              <div className="mt-2 grid gap-1 text-sm">
-                {menu.description&&<p className="whitespace-pre-wrap break-words">{menu.description}</p>}
-                <p>{menu.prices.map(([minutes,fee])=>minutes+"分 "+money(fee)).join(" ／ ")}</p>
-                <p>担当：{designStaff.filter(person=>person.menuIds.includes(menu.id)).map(person=>person.name).join("、")||"予約時に選択"}</p>
-                <p>場所：{menu.facility||"指定なし"}</p>
-                <p>日時：{menu.times.map(time=>lessonDays[time.weekday]+"曜 "+time.start+"〜"+time.end).join("、")||"通常の提供時間内"}</p>
-              </div>
-            </details>)}
-          </>:referenceKind==="course"?<>
-            <p className="text-sm">コース {products.length}件・開催枠 {slots.length}件</p>
-            <CourseReference products={products} slots={slots}/>
-          </>:<>
-            <p className="text-sm">{designLoading?"読み込み中":designError?"登録済みの予定を取得できませんでした":
-              `下書き ${referenceEvents.filter(item=>item.status==="draft").length}件・公開中 ${referenceEvents.filter(item=>item.status==="open").length}件・受付終了 ${referenceEvents.filter(item=>item.status==="closed").length}件`}</p>
-            {referenceEvents.map(item=><details key={item.id} className="rounded border p-2">
-              <summary className="cursor-pointer font-medium">{item.title}</summary>
-              <div className="mt-2 grid gap-1 text-sm">
-                {item.description&&<p className="whitespace-pre-wrap break-words">{item.description}</p>}
-                {(item.class_event.sessions??[item.class_event]).map((session,index)=>
-                  <p key={index}>{classEventDate(session.startsAt)} · {session.location}</p>)}
-              </div>
-            </details>)}
-          </>}
-        </section>}
-        {editLessons&&details&&<PersonalLessonDesign menuId={editLessons==="menus"?lessonMenuId:undefined} hours={calendarHours} facilities={facilities} facilityHours={facilityHours}
-          key={business+":"+(editLessons??"staff")+":"+(editLessons==="menus"?lessonMenuId:"")} step={editLessons??"staff"} initial={details.draft.wizard.personalLessonDesign} occupied={classWeeklyBlocks(slots)}
-          save={async design=>{
-            const wizard={...details.draft.wizard,personalLessonDesign:JSON.stringify(design)};
-            if(JSON.stringify(wizard).length>20000)throw new Error("事業の設計データの保存上限を超えました。");
-            const saved=await classRequest<{revision:number}>("/onboarding?school="+business,{
-              action:"saveWizard",revision:details.draft.revision,wizard,
-            });
-            setDetails(current=>current?{...current,draft:{...current.draft,wizard,revision:saved.revision}}:current);
-            if(editLessons==="menus"){backDesign();setNotice("個人レッスンのメニューを保存しました。");}
-          }}/>}
-        {chooseCourse&&<section className={panel+" grid gap-2"}><h3 className="text-lg font-bold">どの{serviceLabels.course}に{serviceLabels.class}を追加しますか？</h3>{products.map(product=><button type="button" key={product.id} className={button+" text-left"} onClick={()=>addClassToCourse(product.id)}>{product.name} ›</button>)}</section>}
-        {newCourse&&<section className="grid gap-3"><ClassProductPanel onDraftChange={()=>setDesignDirty(true)} labels={serviceLabels} key={business+":new-course"} classes={slots} allowProductSelection={false} onSaved={id=>{backDesign();setNotice("コースを保存しました。構成図のコース名の横からクラスを追加できます。");refresh();}}/></section>}
-        {preview&&eventDesign?.kind==="workshop"&&eventDesign.id&&flowTargets.find(t=>t.kind===eventDesign.kind&&t.id===eventDesign.id)&&<ClassServiceQualification key={eventDesign.id} schoolId={business} target={flowTargets.find(t=>t.kind===eventDesign.kind&&t.id===eventDesign.id)!} membership={model.membership}/>}
-        {eventDesign&&<ClassEventsPanel key={business+":"+eventDesign.kind+":"+(eventDesign.id??"new")} labels={serviceLabels} kind={eventDesign.kind} classes={slots} roster={roster} mode="design" requestLeave={leaveDesign} onDraftChange={()=>setDesignDirty(true)} onDesignSaved={()=>setDesignDirty(false)} facilities={facilities} staff={designStaff} initialCreate={!eventDesign.id} initialDate={eventDesign.date} renderDatePicker={(date,select,selectTime,duration,startTime)=><ClassDesignMonth hours={calendarHours} lessonDesign={details?.draft.wizard.personalLessonDesign} onSelectTime={selectTime ? (...args)=>{setDesignDirty(true);selectTime(...args);} : undefined} selectionKind={eventDesign.kind} duration={duration} startTime={startTime}
-          classes={slots} events={[...designWorkshops,...designEvents].filter(event=>event.id!==eventDesign.id&&event.status!=="closed")}
-          selectedDate={date} onSelectDate={value=>{setDesignDirty(true);select(value);}}/>} initialEventId={eventDesign.id} onChanged={refresh}/>}
-      </>}
-      {school&&area==="募集"&&tab!=="services"&&<button type="button" className={button} onClick={()=>go("services")}>‹ 募集に戻る</button>}
-      {loading&&business&&<p role="status" className="text-sm">教室の情報を確認しています…</p>}
-
-      {school&&tab==="classes"&&editingDesign&&!editLessons&&!newCourse&&!chooseCourse&&!eventDesign&&<section className="space-y-4" aria-label="選択中のサービスの編集">
-        {firstActive?<>
-          <div className="flex justify-between gap-2 text-xs font-semibold text-sky-800">
-            <span>質問 {firstStep+1} / {firstQuestions.length}</span><span>最初の1クラス</span>
-          </div>
-          <div className="h-1.5 rounded-full bg-neutral-100"><div className="h-full rounded-full bg-sky-700"
-            style={{width:(firstStep+1)/firstQuestions.length*100+"%"}}/></div>
-          <h3 className="font-bold">{firstQuestions[firstStep][1]}</h3>
-          {firstStep===0&&<label className="grid gap-1 text-sm">{serviceLabels.class}の名前
-            <input className={field} value={first.name} maxLength={120} placeholder="例：初心者の英語クラス"
-              onChange={e=>patchFirst("name",e.target.value)}/></label>}
-          {firstStep===1&&<div className="grid max-w-lg gap-3 sm:grid-cols-2">
-            <label className="grid gap-1 text-sm">繰り返し
-              <select className={field} value={first.cadence} onChange={e=>patchFirst("cadence",e.target.value as FirstDraft["cadence"])}>
-                <option value="weekly">毎週</option><option value="monthly">毎月（毎月同じ日）</option>
-              </select></label>
-            <label className="grid gap-1 text-sm">初回開催日
-              <input type="date" className={field} value={first.date} onChange={e=>patchFirst("date",e.target.value)}/></label>
-            <label className="grid gap-1 text-sm">開始時刻
-              <input type="time" className={field} value={first.time} onChange={e=>patchFirst("time",e.target.value)}/></label>
-            <label className="grid gap-1 text-sm">授業時間（分）
-              <input type="number" min={5} max={480} className={field} value={first.duration} onChange={e=>patchFirst("duration",e.target.value)}/></label>
-            <p className="sm:col-span-2 text-xs text-neutral-600">例：初回が水曜なら、毎週水曜に開催。休講や例外日はあとから開催予定で変更できます。</p>
-          </div>}
-          {firstStep===2&&<div className="grid max-w-lg gap-3">
-            <label className="grid gap-1 text-sm">開催方法
-              <select className={field} value={first.delivery} onChange={e=>patchFirst("delivery",e.target.value as FirstDraft["delivery"])}>
-                <option value="onsite">対面</option><option value="online">オンライン</option><option value="hybrid">対面・オンライン併用</option>
-              </select></label>
-            {first.delivery!=="online"&&<label className="grid gap-1 text-sm">会場
-              <input className={field} value={first.location} maxLength={200} placeholder="例：京都教室A"
-                onChange={e=>patchFirst("location",e.target.value)}/></label>}
-            {first.delivery!=="onsite"&&<label className="grid gap-1 text-sm">オンライン参加URL（HTTPS）
-              <input className={field} type="url" value={first.meetingUrl} placeholder="https://..."
-                onChange={e=>patchFirst("meetingUrl",e.target.value)}/></label>}
-          </div>}
-          {firstStep===3&&<div className="grid max-w-lg gap-3 sm:grid-cols-2">
-            <label className="grid gap-1 text-sm sm:col-span-2">費用の決め方
-              <select className={field} value={first.feeMode} onChange={e=>patchFirst("feeMode",e.target.value as FirstDraft["feeMode"])}>
-                <option value="monthly">月謝制</option><option value="per_visit">1回払い（予約不要の当日参加）</option>
-              </select>
-            </label>
-            <label className="grid gap-1 text-sm">{first.feeMode==="monthly"?"月謝（円）":"1回の参加費（円）"}
-              <input className={field} inputMode="numeric" type="number" min={0} max={1000000}
-                value={first.fee} onChange={e=>patchFirst("fee",e.target.value)}/></label>
-            {first.feeMode==="monthly"&&<label className="grid gap-1 text-sm">月の受講回数
-              <input className={field} type="number" min={1} max={100} value={first.monthlyVisits}
-                onChange={e=>patchFirst("monthlyVisits",e.target.value)}/></label>}
-            <p className="text-xs text-neutral-600 sm:col-span-2">どちらも定期開催するクラスです。1回払いは予約不要の当日参加として設定されます。</p>
-          </div>}
-          {firstStep===4&&<div className="grid max-w-lg gap-3">
-            <label className="grid gap-1 text-sm">定員
-              <input type="number" className={field} min={1} max={1000} value={first.capacity}
-                onChange={e=>patchFirst("capacity",e.target.value)}/></label>
-            <label className="grid gap-1 text-sm">受講者
-              <select className={field} value={first.audience} onChange={e=>patchFirst("audience",e.target.value as FirstDraft["audience"])}>
-                <option value="adult">成人向け</option><option value="minor">未成年向け（保護者の手続きあり）</option>
-              </select></label>
-          </div>}
-          {firstStep===5&&<div className="rounded-xl bg-neutral-50 p-4 text-sm leading-8">
-            <p><strong>クラス：</strong>{first.name||"未入力"}</p>
-            <p><strong>開催：</strong>{first.cadence==="weekly"?"毎週":"毎月"} ／ {first.date} {first.time}〜（{first.duration}分）</p>
-            <p><strong>場所：</strong>{first.delivery==="online"?"オンライン":first.location||"未入力"}</p>
-            <p><strong>費用：</strong>{first.feeMode==="monthly"?"月 "+first.monthlyVisits+"回・月謝 ":"1回払い・参加費 "}{money(Number(first.fee))}</p>
-            <p><strong>定員：</strong>{first.capacity}人</p>
-            <p className="mt-2 text-xs text-neutral-600">保存すると、内部に初期コースも自動作成され、開催予定と料金が紐付きます。</p>
-          </div>}
-          <div className="flex flex-wrap gap-2 border-t pt-4">
-            <button type="button" className={button} onClick={()=>firstStep===0?leaveDesign(backDesign):setFirstStep(x=>x-1)}>
-              ← {firstStep===0?"閉じる":"戻る"}</button>
-            {firstStep<5?<button className={primary} type="button" onClick={()=>{
-              if(firstStep===0&&!first.name.trim()){setError("クラス名を入力してください。");return;}
-              if(firstStep===1&&(!first.time||!first.date||Number(first.duration)<5)){setError("日時を入力してください。");return;}
-              if(firstStep===2&&((first.delivery!=="online"&&!first.location.trim())||(first.delivery!=="onsite"&&!first.meetingUrl.startsWith("https://")))){setError("場所または参加URLを入力してください。");return;}
-              setError("");setFirstStep(x=>x+1);
-            }}>次へ →</button>:
-              <button type="button" className={primary} disabled={busy} onClick={()=>void createFirstClass()}>
-                {busy?"保存中…":"このクラスを作成する"}</button>}
-          </div>
-        </>:newSlot&&activeProduct&&newSlot.productId===activeProduct.id?<>
-          <p className="text-sm text-neutral-600">曜日・時刻・場所を設定して保存します。費用・定員はこのコースの設定を引き継ぎます。</p>
-          <ClassSlotSettingsPanel courseName={activeProduct.name} capacity={activeProduct.design.capacity} onDraftChange={()=>setDesignDirty(true)} facilities={facilities} staff={designStaff} renderTimetable={(select,duration,rowId)=>renderClassTimetable(select,duration,classWeeklyBlocks(slots.filter(slot=>slot.id!==rowId)),calendarHours)} key={newSlot.id} startId={newSlot.id} productId={newSlot.productId}
-            additionalSlots={[]} slotDefaults={newClassDefaults}
-            basicFee={activeProduct.design.walkInFee??activeProduct.design.monthlyFee}
-            walkIn={activeProduct.design.walkInFee!=null} busy={busy}
-            save={async rows=>{
-              const saved=await saveSlotRows(rows);
-              if(saved){backDesign();setNotice("クラスを保存しました。");}
-              return saved;
-            }}/>
-
-        </>:activeProduct&&selected?.kind==="course"?<>
-          <div className="flex justify-end"><button type="button" className={addButton} onClick={()=>addClassToCourse(activeProduct.id)}>＋ {serviceLabels.class}追加</button></div>
-          <ClassProductPanel onDraftChange={()=>setDesignDirty(true)} labels={serviceLabels} key={selected.id+":"+editorKey} classes={slots} initialProduct={activeProduct.id} legacySettings={courseSettings(activeProduct)}
-            allowProductSelection={false} onSaved={()=>{setDesignDirty(false);setNotice("コースを保存しました。");refresh();}}/>
-
-        </>:selected?.kind==="class"&&activeSlot&&activeProduct?<>
-          <p className="text-sm text-neutral-600">{classSchedule(activeSlot)} · {activeSlot.location||"オンライン"}</p>
-          <ClassSlotSettingsPanel courseName={activeProduct.name} capacity={activeProduct.design.capacity} onDraftChange={()=>setDesignDirty(true)} facilities={facilities} staff={designStaff} renderTimetable={(select,duration,rowId)=>renderClassTimetable(select,duration,classWeeklyBlocks(slots.filter(slot=>slot.id!==rowId)),calendarHours)} key={activeSlot.id+":"+editorKey} item={activeSlot} additionalSlots={childSlots} startId={activeSlot.id}
-            productId={activeProduct.id} slotDefaults={activeProduct.design.slotDefaults}
-            basicFee={activeProduct.design.monthlyFee} walkIn={activeProduct.design.walkInFee!=null} busy={busy}
-            save={async rows=>{const saved=await saveSlotRows(rows);if(saved)setDesignDirty(false);return saved;}}/>
-          <details className="rounded-xl border p-3"><summary className="cursor-pointer font-semibold">開催日や休講を確認</summary>
-            <div className="mt-3"><ClassCalendarPanel classes={[activeSlot,...childSlots]} selectedClass={activeSlot} onSaved={refresh}/></div></details>
-        </>:selected?.kind==="class"&&!activeSlot?<>
-          <h3 className="font-bold">このコースに開催枠を追加</h3>
-          <p className="text-sm">コースを選択して開催日時・場所を追加します。</p>
-          {products.map(product=><button className={button+" mr-2"} key={product.id} onClick={()=>setSelected({kind:"course",id:product.id})}>{product.name}を選ぶ</button>)}
-        </>:<><p className="text-base">対象のサービスを確認してください。</p><button type="button" className={button} onClick={backDesign}>構成図に戻る</button>
-        </>}
-      </section>}
-
-      {school&&tab==="services"&&<section className={panel+" grid gap-3"}>
-        {!legacyRecruit?<><ClassRecruitmentFlowWorkspace key={business} schoolId={business} targets={flowTargets} membership={model.membership} preview={preview} initialDraftsJson={typeof details?.draft.wizard.classRecruitmentFlows==="string"?details.draft.wizard.classRecruitmentFlows:""} onSaveDrafts={saveRecruitmentFlows} bookingSettings={bookingSettings} mailPreview={mailPreview} onOpenLegacy={openLegacyFlow} onOpenDesign={openFlowDesign} focusTargetKey={focusRecruitmentTargetKey} onFocusTargetHandled={clearRecruitmentTargetFocus} getPublication={target=>{
-          if(target.kind==="course"){
-            const ids=new Set(slots.filter(slot=>slot.product_id===target.id).map(slot=>slot.id));
-            return (recruitment?.offers??[]).filter(offer=>offer.class_ids.length&&offer.class_ids.every(id=>ids.has(id)))
-              .map(offer=>({id:offer.id,title:offer.name,path:offer.enabled?"/class-intake/"+offer.id:undefined,status:offer.enabled?"公開中":"未公開"}));
-          }
-          const event=(target.kind==="event"?designEvents:target.kind==="workshop"?designWorkshops:[]).find(item=>item.id===target.id);
-          return event?[{id:event.id,title:event.title,path:event.status==="draft"?undefined:"/class-event/"+event.id,status:event.status==="draft"?"未公開":event.status==="open"?"公開中":"受付終了"}]:[];
-        }} overviewHeader={businessPageEntry}/>{designLoading&&<p>サービスを読み込んでいます…</p>}{designError&&<p role="alert">{designError}</p>}</>:<>
-        {!recruitService&&businessPageEntry}
-        <h2 className="text-xl font-bold">個別サービスの申込導線（設計）</h2>
-        <p className="text-base text-neutral-600">サービスを選んで、そのサービスの募集・申込を設定します。事業への入会とは別の入口です。</p>
-        {recruitService?<><button type="button" className={button} onClick={()=>{setRecruitService(null);setLegacyRecruit(false);}}>← 募集の構成図に戻る</button>
-
-          {recruitService.kind==="course"&&currentCourse?<ClassCourseRecruitmentPanel key={currentCourse.id} product={currentCourse} classes={slots} recruitment={recruitment} onSaved={refresh} preview={preview} designJson={typeof details?.draft.wizard.classRecruitmentFlows==="string"?details.draft.wizard.classRecruitmentFlows:undefined}/>:recruitService.kind!=="course"?<ClassEventsPanel key={recruitService.id} classes={slots} roster={roster} labels={serviceLabels} kind={recruitService.kind} mode="recruit" initialEventId={recruitService.id} onBack={()=>{setRecruitService(null);setLegacyRecruit(false);}} onChanged={refresh}/>:<p>サービスが見つかりません。</p>}
-        </>:<>
-          {designLoading&&<p>サービスを読み込んでいます…</p>}
-          {designError&&<p role="alert" className="text-red-800">{designError}</p>}
-          {kinds.map(kind=><div key={kind} className="grid gap-2 border-t pt-3">
-            <h3 className="text-lg font-bold">{serviceLabels[kind]}{model.primary===kind&&<span className="ml-2 text-sm font-normal text-neutral-600">事業の中心</span>}</h3>
-            {services.filter(s=>s.kind===kind).map(s=><button key={s.kind+":"+s.id} type="button" className={button+" flex min-h-14 items-center gap-3 text-left"} onClick={()=>setRecruitService({kind:s.kind,id:s.id})}><span className="flex-1 font-semibold">{s.title}</span><span className="text-sm text-neutral-600">{s.detail}</span><span>›</span></button>)}
-            {!services.some(s=>s.kind===kind)&&<p className="text-base text-neutral-600">まだ登録されていません。</p>}
-          </div>)}
-          <button type="button" className={button} onClick={()=>go("classes")}>サービスを設計する</button>
-        </>}
-        </>}
-      </section>}
-      {school&&tab==="admission"&&<section className={panel+" space-y-5"}>
-        <div className="space-y-2">
-          <button type="button" className={button} onClick={()=>go("services")}>← 個別サービスの申込導線（設計）に戻る</button>
-          <h2 className="text-xl font-bold">既存の受付設定（移行前）</h2>
-          <p className="rounded-lg bg-amber-50 p-3 text-base">現行の入会エンジンは継続サービスの契約と連動しています。独立した事業会員制度への移行は未実装です。各サービスの設定は「個別サービスの申込」から開いてください。</p>
-          <p className="text-sm text-neutral-600">矢印は実際の受付設定をもとに表示します。工程を選ぶと、すぐ下で設定を変更できます。</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2" aria-label="入会手続きの流れ">
-          {flow.map((label,i)=><div key={label} className="flex items-center gap-2">
-            <button type="button" onClick={()=>setFlowFocus(flowAction[i])}
-              className={"rounded-xl border px-3 py-3 text-sm font-semibold "+(flowFocus===flowAction[i]?"border-sky-800 bg-sky-50":"border-neutral-300 bg-white")}>
-              <span className="text-sky-900">{["○","◎","△","※"][i]}</span> {label}
-            </button>
-            {i<flow.length-1&&<span aria-hidden className="text-xl text-neutral-500">→</span>}
-          </div>)}
-        </div>
-        <div className="border-t pt-4">
-          {flowFocus==="recruitment"&&<ClassRecruitmentPanel key={business+":recruit"} view="settings" classes={slots}
-            products={audienceProducts} onOpenSettings={()=>setFlowFocus("recruitment")} onSaved={refresh} hidePublication/>}
-          {flowFocus==="blueprint"&&<ClassAdmissionBlueprint key={business+":flow"} schoolId={business}
-            schoolName={school.name} classProducts={audienceProducts}/>}
-          {flowFocus==="agreement"&&<ClassAdmissionsPanel key={business+":agreement"} mode="settings" onSaved={refresh}/>}
-          {flowFocus==="admissions"&&<ClassAdmissionsPanel key={business+":admissions"} mode="admissions" onRosterChanged={refresh}/>}
-        </div>
-      </section>}
-
-      {school&&tab==="homepage"&&<section className={panel+" space-y-5"}>
-        <button type="button" className={button} onClick={()=>go("services")}>‹ 募集の構成図に戻る</button>
-        <h2 className="text-xl font-bold">事業紹介ページ</h2>
-        <p className="break-all text-sm text-neutral-700">公開先URL　{typeof window==="undefined"?"/class-business/"+business:window.location.origin+"/class-business/"+business}</p>
-        <ClassBusinessFrontPanel key={business+":front"} schoolId={business} name={school.name} simple selectedServiceKey={recruitPageKey} onSelectService={selectRecruitmentPage}
-          bookingSlots={recruitment?.available}
-          bookingSettings={bookingSettings}
-          mailPreview={mailPreview}
-          participationSchedules={Object.fromEntries(flowTargets.map(target =>
-            [recruitmentPageKey(target), target.participationSchedule ?? []]))}
-          participationGuides={Object.fromEntries(flowTargets.flatMap(target => target.participationGuide
-            ? [[recruitmentPageKey(target), target.participationGuide]] : []))}
-          flowSteps={Object.fromEntries(flowTargets.filter(target=>target.kind!=="membership").map(target=>{
-            const key=recruitmentPageKey(target);
-            const saved=savedCourseFlows[target.kind+":"+target.id];
-            const draft=parseFlowDraft(typeof saved==="string"?saved:JSON.stringify(saved??null),target);
-            return [key,flowOrder(target,draft,false).map(step=>stepLabel(step,target,draft))];
-          }))}
-          draftServices={flowTargets.filter(target=>target.kind!=="membership").map(target=>({
-            id:recruitmentPageKey(target),title:target.title,open:()=>{
-              go("services");
-              openLegacyFlow(target,"page");
-            },
-          }))}
-          onOpenRecruitmentDesign={key=>{
-            setFocusRecruitmentTargetKey(key);
-            go("services");
-          }}
-          products={products} onOpenRecruitment={()=>go("services")} onOpenSchedule={()=>go("classes")} onSaved={refresh}/>
-        <details className="rounded-xl border p-3">
-          <summary className="min-h-11 cursor-pointer py-2 font-bold">写真やレイアウトを編集する</summary>
-          <div className="mt-3 grid gap-3">
-            {details?.draft.landing_page_id ?
-              <Link className={button+" w-fit"} href={"/editor-v2/"+details.draft.landing_page_id}>PAGE編集を開く</Link> :
-              details?.pages.length ?
-                <button type="button" className={button+" w-fit"} disabled={busy} onClick={()=>void linkExistingPage(details.pages[0].id)}>作成済みの紹介PAGEを読み込む</button> :
-                <>
-                  <ClassHomePageContent content={starterClassHomeSsot(school.name,business,welcome,services.map(service=>service.title))}/>
-                  <button type="button" className={button+" w-fit"} disabled={pageBusy||busy||!details||designLoading} onClick={()=>void createHomePage()}>
-                    {pageBusy?"作成中…":"編集用のPAGEを作る"}
-                  </button>
-                </>}
-          </div>
-        </details>
-        {details&&<details className="rounded-xl border p-3"><summary className="min-h-11 cursor-pointer py-2 font-bold">募集内容を改善する（16項目）</summary><ClassSalesPanel key={business+":business-sales"} schoolId={business} answers={details.draft.sales_answers??[]} revision={details.draft.revision} onSaved={refresh} draftKey={preview?"class-page-sales:"+business+":business":undefined} pageTitle={school.name}/></details>}
-
-        {kinds.includes("course")&&<details className="rounded-xl border p-3">
-          <summary className="cursor-pointer font-bold">継続サービスの既存共通受付</summary>
-          <div className="mt-3"><ClassRecruitmentPanel key={business+":publish"} view="settings" publicationOnly classes={slots}
-            products={audienceProducts} onOpenSettings={()=>setTab("admission")} onSaved={refresh}/></div>
-        </details>}
-      </section>}
-
-      {school&&tab==="settings"&&<>
-        <h2 className="text-xl font-bold">{settingsLabel??"事業設定"}</h2>
-        {settingsFocus==="business"?<section className={panel}>
-          <form onSubmit={e=>void renameBusiness(e)} className="grid max-w-lg gap-3"><label className="grid gap-1 text-base font-medium">事業名<input className={field} required maxLength={120} value={editingBusinessName} onChange={e=>setEditingBusinessName(e.target.value)}/></label><button className={primary+" w-fit"} disabled={busy||!editingBusinessName.trim()||editingBusinessName.trim()===school.name}>保存</button></form>
-          <button type="button" disabled={busy} onClick={()=>void archiveBusiness(school.id,school.name)}
-            className={button+" mt-5 border-red-200 text-red-800"}>事業を削除</button>
-        </section>:settingsFocus==="names"?(labelsLoaded?<ClassServiceLabelSettings key={business} schoolId={business} labels={serviceLabels} roles={roleLabels} preview={preview} onSaved={(labels,roles)=>{setServiceLabels(labels);setRoleLabels(roles);}}/>:<p>呼び方を読み込めません。再読み込みしてください。</p>):settingsFocus==="contract"?<ClassBCheckoutPanel key={business} initialSchoolId={business} fixedSchool/>:settingsFocus==="payment"?<section className={panel+" grid gap-3"}><p>受講料・参加費の受け取りを設定します。</p><Link href="/my/sales" className={button+" inline-flex items-center"}>販売・決済の設定を開く</Link></section>:<section className={panel+" grid grid-cols-2 gap-2"}>{settingEntries.map(([id,title])=><button key={id} type="button" className={button} onClick={()=>setSettingsFocus(id)}>{title}</button>)}</section>}
-      </>}
-
-      {school&&tab==="accounting"&&<section className={panel+" space-y-5"}>
-        <h2 className="text-xl font-bold">料金・入金・売上</h2>
-        {kinds.includes("course")&&<><section className="space-y-2 rounded-xl border p-4">
-          <h3 className="text-lg font-bold">月謝・受講費の設定</h3>
-          {products.map(product=><div key={product.id} className="flex flex-wrap items-center justify-between gap-2 border-t py-3">
-            <div><p className="font-semibold">{product.name}</p><p className="text-base text-neutral-700">{product.design.walkInFee!=null?"1回 "+money(product.design.walkInFee):"月額 "+money(product.design.monthlyFee)}</p></div>
-            <button className={button} onClick={()=>{go("classes");pickDesign("course",product.id);}}>料金設定</button>
-          </div>)}
-          {!products.length&&<p>{serviceLabels.course}がまだありません。</p>}
-        </section>
-        <ClassMonthlyAccountingPanel/>
-        <section className="space-y-3 rounded-xl border p-4">
-          <h3 className="text-lg font-bold">差額の入金確認</h3>
-          {management?.surcharges?.map(charge=><div className="flex flex-wrap items-center justify-between gap-3 border-t py-3" key={charge.enrollment_id+charge.class_id+charge.visit_on}>
-            <div><p>{roster.find(member=>member.id===charge.enrollment_id)?.name??"受講者"} · {charge.visit_on}</p><p>{slots.find(slot=>slot.id===charge.class_id)?.name??"開催枠"} · {money(charge.surcharge_yen)}</p></div>
-            <button type="button" className={primary} disabled={busy} onClick={()=>void confirmSurcharge(charge.enrollment_id,charge.class_id,charge.visit_on)}>入金を確認</button>
-          </div>)}
-          {!management?.surcharges?.length&&<p className="text-base text-neutral-600">入金待ちの差額はありません。</p>}
-          <h3 className="border-t pt-3 text-lg font-bold">最近の差額入金記録</h3>
-          {management?.receipts?.map(receipt=><p key={receipt.id}>{roster.find(member=>member.id===receipt.enrollment_id)?.name??"受講者"} · {receipt.visit_on} · {money(receipt.amount_yen)}</p>)}
-          {!management?.receipts?.length&&<p className="text-base text-neutral-600">入金記録はありません。</p>}
-        </section>
-        </>}
-        {kinds.some(k=>k!=="course")&&<section className="grid gap-2 rounded-xl border p-4"><h3 className="text-lg font-bold">講習会・イベントの参加費</h3>{services.filter(s=>s.kind!=="course").map(s=>{const e=(s.kind==="workshop"?designWorkshops:designEvents).find(e=>e.id===s.id);return <p key={s.id}>{s.title}：{e?.payment_method==="none"?"無料":money(e?.payment_amount)}（設定額）</p>})}<p className="text-sm text-neutral-600">参加者ごとの入金状況は運営の受付画面で確認します。売上集計ではありません。</p></section>}
-        <Link href="/my/sales" className={button+" inline-flex items-center"}>販売・売上管理を開く</Link>
-      </section>}
-      {school&&(tab==="events"||tab==="workshops")&&<ClassEventsPanel key={business+":"+tab} classes={slots} roster={roster} labels={serviceLabels} kind={tab==="events"?"event":"workshop"} mode="recruit"/>}
-
-      {school&&tab==="operation"&&<ClassOperationWorkspace key={business} schoolId={business} classes={slots} roster={roster} labels={serviceLabels} preview={preview} onAccounting={()=>go("accounting")} onRefresh={refresh}/>}
+                <div className="flex flex-wrap items-center justify-between gap-1"><button type="button" onClick={()=>pickDesign("course",product.id)} className="min-h-11 flex-1 text-left text-base font-bold text-sky-950 hover:underline">□ {product.name} <span className="font-normal text-neutral-600">({listed.length}{serviceLabels.class})</span></button><button type="button" className={addButton} onClick={()=>addClassToCourse(product.id)}>＋ {serviceLabels.class}追加</button></div…9036 tokens truncated…roster} labels={serviceLabels} preview={preview} onAccounting={()=>go("accounting")} onRefresh={refresh}/>}
       <footer className="pb-5 text-xs text-neutral-500">
         CLASSの設定・名簿・受付は既存の正本に保存されます。募集ページの文章はPARARI PAGEです。
         未完成の受付や未公開のPAGEは自動公開しません。
