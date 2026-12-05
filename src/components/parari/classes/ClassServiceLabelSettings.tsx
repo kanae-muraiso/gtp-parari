@@ -23,13 +23,39 @@ export default function ClassServiceLabelSettings({labels,patterns,roles,onSaved
  }
  return <form onSubmit={e=>{e.preventDefault();void save();}} className="grid gap-4 rounded-xl border border-neutral-200 bg-white p-4">
   <fieldset className="grid gap-3"><legend className="mb-2 text-lg font-bold">サービスの呼び方</legend>
+   <details className="rounded-lg bg-sky-50 px-3 py-2 text-sm text-neutral-800">
+    <summary className="min-h-8 cursor-pointer font-semibold text-sky-900">この設定の考え方を読む</summary>
+    <div className="grid gap-2 pb-2 pt-2 leading-relaxed">
+     <p>ここで変えるのは、画面に表示する言葉です。「コース」「クラス」「短期講習会」「イベント」などを、教室や事業で普段使っている呼び方に合わせられます。</p>
+     <p>名称を変えても、サービスの種類や保存済みデータ、料金、申込方法は変わりません。内部では固定の種類として管理し、表示だけを置き換えます。</p>
+    </div>
+   </details>
    {serviceLabelKeys.map(key=><label key={key} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] items-center gap-2 text-base">{defaultServiceLabels[key]}<input required maxLength={24} disabled={busy} value={draft[key]} onChange={e=>setDraft(old=>({...old,[key]:e.target.value}))} className={field}/></label>)}
   </fieldset>
   <fieldset className="grid gap-3 border-t pt-3"><legend className="mb-1 text-lg font-bold">提供パターンの名称</legend>
-   <p className="text-sm text-neutral-700">設計画面に表示する4種類の名前です。「回数固定型」は決められた日程で全回を実施する講習を指し、回数券の販売・自由予約を意味しません。</p>
+   <details className="rounded-lg bg-sky-50 px-3 py-2 text-sm text-neutral-800">
+    <summary className="min-h-8 cursor-pointer font-semibold text-sky-900">4種類の違いと、この設定の考え方を読む</summary>
+    <div className="grid gap-2 pb-2 pt-2 leading-relaxed">
+     <p>提供パターンは、何を提供するかではなく、日時や回数、予約の仕方を整理するための区分です。下の4つは設計画面での表示名を変更できますが、内部での区分と意味は変わりません。</p>
+     <ul className="grid gap-1 pl-5">
+      <li className="list-disc"><strong>時間予約型：</strong>メニューと空き時間を示し、利用者が希望日時を予約します。</li>
+      <li className="list-disc"><strong>定期受講型：</strong>曜日などで定期開催するクラスを継続して受講します。</li>
+      <li className="list-disc"><strong>回数固定型：</strong>開催日と回数をあらかじめ決めた講習です。全日程が一つの講習として組まれます。</li>
+      <li className="list-disc"><strong>単発開催型：</strong>一日程で開催するイベントなどです。</li>
+     </ul>
+     <p className="font-semibold">「回数固定型」は、回数券を買って好きな日を選ぶチケット制・回数券制ではありません。</p>
+    </div>
+   </details>
    {patternLabelKeys.map(key=><label key={key} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] items-center gap-2 text-base">{defaultPatternLabels[key]}<input required maxLength={24} disabled={busy} value={patternDraft[key]} onChange={e=>setPatternDraft(old=>({...old,[key]:e.target.value}))} className={field}/></label>)}
   </fieldset>
   <fieldset className="grid gap-3 border-t pt-3"><legend className="mb-2 text-lg font-bold">人・手続き</legend>
+   <details className="rounded-lg bg-sky-50 px-3 py-2 text-sm text-neutral-800">
+    <summary className="min-h-8 cursor-pointer font-semibold text-sky-900">この設定の考え方を読む</summary>
+    <div className="grid gap-2 pb-2 pt-2 leading-relaxed">
+     <p>運営者・参加者・代理申込者・手続きの呼び方を、事業で伝わりやすい言葉に合わせる設定です。画面や案内文に表示する名称を整えます。</p>
+     <p>名前を変えても、誰が操作できるか、誰が申込めるか、本人と代理申込者の関係、申込や確認の手順は変わりません。実際の権限や手続きの設計は、それぞれの設定で行います。</p>
+    </div>
+   </details>
    {roleLabelKeys.map(key=><label key={key} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] items-center gap-2 text-base">{roleTitles[key]}<input required maxLength={24} disabled={busy} value={roleDraft[key]} onChange={e=>setRoleDraft(old=>({...old,[key]:e.target.value}))} className={field}/></label>)}
   </fieldset>
   <div className="flex flex-wrap gap-2">
