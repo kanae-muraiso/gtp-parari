@@ -433,6 +433,17 @@ export default function ClassUnifiedWorkspace(){
   const currentCourse=audienceProducts.find(p=>p.id===recruitService?.id);
   const flowTargets:FlowTarget[]=[
     ...(model.membership?[{kind:"membership" as const,id:business,title:"事業への入会"}]:[]),
+    ...lessonDesign.menus.map((menu):FlowTarget=>{
+      const prices=menu.prices.filter(([,yen])=>Number.isFinite(yen)&&yen>=0);
+      const paid=prices.some(([,yen])=>yen>0);
+      return {
+        kind:"lesson",id:menu.id,title:menu.name.trim()||"無題の個人レッスン",
+        participationGuide:menu.description.trim()||undefined,
+        participationSchedule:menu.times.map(time=>`${["日","月","火","水","木","金","土"][time.weekday]??""} ${time.start}〜${time.end}`),
+        paid,priceText:prices.length?prices.map(([minutes,yen])=>`${minutes}分 ${money(yen)}`).join("・"):undefined,
+        defaultPayment:paid?"onsite":"free",
+      };
+    }),
     ...services.map((s):FlowTarget=>{
       if(s.kind==="course"){
         const p=products.find(p=>p.id===s.id);
@@ -473,7 +484,7 @@ export default function ClassUnifiedWorkspace(){
   } : undefined;
   const recruitmentPageTitle = flowTargets.find(target => recruitmentPageKey(target) === recruitPageKey)?.title;
   function recruitmentPageKey(target: FlowTarget) {
-    return (target.kind === "course" ? "product" : "event") + ":" + target.id;
+    return (target.kind === "course" ? "product" : target.kind === "lesson" ? "lesson" : "event") + ":" + target.id;
   }
   function selectRecruitmentPage(key: string | null) {
     setRecruitPageKey(key);
@@ -482,12 +493,16 @@ export default function ClassUnifiedWorkspace(){
   function openFlowDesign(target:FlowTarget){
     if(target.kind==="membership"){go("services");return;}
     go("classes");
+    if(target.kind==="lesson"){
+      setDesignStage("staff");setEditLessons("menus");setLessonMenuId(target.id);return;
+    }
     setDesignStage("services");
     if(target.kind==="course")pickDesign("course",target.id);
     else setEventDesign({kind:target.kind,id:target.id});
   }
   function openLegacyFlow(target:FlowTarget,step:FlowStep){
     if(target.kind==="membership"){go("admission");setFlowFocus(step==="terms"?"agreement":step==="briefing"?"blueprint":"recruitment");return;}
+    if(target.kind==="lesson"){openFlowDesign(target);return;}
     setRecruitService({kind:target.kind,id:target.id});setLegacyRecruit(true);
   }
   async function saveRecruitmentFlows(flows:Record<string,FlowDraft>){
@@ -965,6 +980,7 @@ export default function ClassUnifiedWorkspace(){
             return (recruitment?.offers??[]).filter(offer=>offer.class_ids.length&&offer.class_ids.every(id=>ids.has(id)))
               .map(offer=>({id:offer.id,title:offer.name,path:offer.enabled?"/class-intake/"+offer.id:undefined,status:offer.enabled?"公開中":"未公開"}));
           }
+          if(target.kind==="lesson")return [];
           const event=(target.kind==="event"?designEvents:target.kind==="workshop"?designWorkshops:[]).find(item=>item.id===target.id);
           return event?[{id:event.id,title:event.title,path:event.status==="draft"?undefined:"/class-event/"+event.id,status:event.status==="draft"?"未公開":event.status==="open"?"公開中":"受付終了"}]:[];
         }} overviewHeader={businessPageEntry}/>{designLoading&&<p>サービスを読み込んでいます…</p>}{designError&&<p role="alert">{designError}</p>}</>:<>
