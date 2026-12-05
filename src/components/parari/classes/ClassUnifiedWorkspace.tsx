@@ -656,8 +656,8 @@ export default function ClassUnifiedWorkspace(){
           }}/>}
 
           <div className="grid gap-2 border-t pt-3">
-            <p className="text-sm text-neutral-700">呼び方・提供パターン・人や手続き、スタッフ・施設などを確認してから完了してください。</p>
-            <button type="button" className={primary+" w-fit"} disabled={busy||!details||!labelsLoaded||classSettingsComplete}
+            <p className="text-sm text-neutral-700">呼び方・提供パターン・人や手続きの名称を保存し、スタッフ・施設などを確認してから完了してください。</p>
+            <button type="button" className={primary+" w-fit"} disabled={busy||!details||!labelsLoaded||details.draft.wizard.classLabelsConfirmed!==true||classSettingsComplete}
               onClick={()=>void completeClassSettings()}>
               {classSettingsComplete?"設定完了済み":"設定を完了してサービス設計を有効にする"}
             </button>
@@ -1069,7 +1069,7 @@ export default function ClassUnifiedWorkspace(){
         </section>:settingsFocus==="names"?(labelsLoaded?<ClassServiceLabelSettings key={business} schoolId={business} labels={serviceLabels} patterns={patternLabels} roles={roleLabels} preview={preview} onSaved={async (labels,patterns,roles)=>{
            setServiceLabels(labels);setPatternLabels(patterns);setRoleLabels(roles);
            if(details){
-             const wizard={...details.draft.wizard,classSettingsComplete:false};
+             const wizard={...details.draft.wizard,classSettingsComplete:false,classLabelsConfirmed:true};
              const saved=await classRequest<{revision:number}>("/onboarding?school="+business,{action:"saveWizard",revision:details.draft.revision,wizard});
              setDetails(current=>current?{...current,draft:{...current.draft,wizard,revision:saved.revision}}:current);
            }
