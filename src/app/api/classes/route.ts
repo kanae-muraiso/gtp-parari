@@ -53,7 +53,7 @@ async function ownedSchool(userId: string, scope: string | null) {
   const id = await classBusinessId(userId, scope);
   if (!id) return null;
   const { data, error } = await db.from("class_schools")
-    .select(`id,name,classes:school_classes(${scheduleColumns})`)
+    .select(`id,name,classes:school_classes!school_classes_school_id_fkey(${scheduleColumns})`)
     .eq("id", id).eq("owner_user_id", userId).maybeSingle();
   if (error) throw error;
   return data as ClassSchool | null;
