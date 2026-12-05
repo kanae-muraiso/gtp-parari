@@ -224,6 +224,12 @@ export default function ClassUnifiedWorkspace(){
   function pickDesign(kind:Selection["kind"],id:string){
     resetDesign();setSelected({kind,id});setEditorKey(k=>k+1);
   }
+  function openServiceEntry(kind:"course"|"lesson"|"workshop"|"event",id:string){
+    resetDesign();setServiceView(kind);
+    if(kind==="lesson"){setEditLessons("menus");setLessonMenuId(id);return;}
+    if(kind==="course"){setSelected({kind:"course",id});setEditorKey(k=>k+1);return;}
+    setEventDesign({kind,id});
+  }
   function addClassToCourse(id:string){
     pickDesign("course",id);setNewSlot({id:crypto.randomUUID(),productId:id});
   }
@@ -756,7 +762,7 @@ export default function ClassUnifiedWorkspace(){
           }}/>}
           {designStage==="services"&&<>
           <nav className="flex flex-wrap gap-2" aria-label="サービス設計の表示">
-            {([["overview","概要"],...categoryLabels.filter(([id])=>!hiddenCategories.includes(id))] as const).map(([id,label])=>
+            {([["overview","サービス一覧"],...categoryLabels.filter(([id])=>!hiddenCategories.includes(id))] as const).map(([id,label])=>
               <button key={id} type="button" className={serviceView===id?primary:button}
                 aria-pressed={serviceView===id} onClick={()=>setServiceView(id)}>{label}</button>)}
           </nav>
@@ -769,7 +775,7 @@ export default function ClassUnifiedWorkspace(){
             </label>)}
           </fieldset>}
           <section className="grid gap-2 rounded-lg border border-sky-100 bg-white p-4" aria-label="サービスの概要">
-            <h2 className="font-bold">概要</h2>
+            <h2 className="font-bold">サービス一覧</h2>
             {categoryLabels.filter(([id])=>serviceView==="overview"||serviceView===id).map(([id,label])=>{
               const items=id==="workshop"?activeWorkshops:activeEvents;
               const summary=id==="lesson"?`メニュー ${activeLessonMenus.length}件`:
@@ -780,6 +786,21 @@ export default function ClassUnifiedWorkspace(){
             })}
           </section>
           {serviceView==="overview"&&<p className="text-sm text-neutral-600">「提供終了」はサービスを設計一覧と募集導線から外します。保存済みのクラス・申込履歴・導線は削除されず、後から再表示できます。公開中の受付は別途終了してください。</p>}
+          {serviceView==="overview"&&<section className="grid gap-2" aria-label="登録中のサービス">
+            <h3 className="font-semibold">登録中のサービス · 編集や提供終了はこちらから行えます</h3>
+            {[
+              ...activeLessonMenus.map(item=>({kind:"lesson" as const,id:item.id,title:item.name.trim()||"無題の個人レッスン",type:patternLabels.appointment,status:"提供中"})),
+              ...activeProducts.map(item=>({kind:"course" as const,id:item.id,title:item.name,type:patternLabels.recurring,status:"提供中"})),
+              ...activeWorkshops.map(item=>({kind:"workshop" as const,id:item.id,title:item.title,type:patternLabels.fixedSeries,status:item.status==="draft"?"下書き":item.status==="open"?"公開中":"受付終了"})),
+              ...activeEvents.map(item=>({kind:"event" as const,id:item.id,title:item.title,type:patternLabels.single,status:item.status==="draft"?"下書き":item.status==="open"?"公開中":"受付終了"})),
+            ].map(item=><div key={item.kind+":"+item.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-neutral-200 bg-white p-3">
+              <button type="button" className="min-h-11 min-w-0 flex-1 text-left" onClick={()=>openServiceEntry(item.kind,item.id)}>
+                <span className="block text-xs text-neutral-600">{item.type} · {item.status}</span><strong>{item.title}</strong><span className="ml-2 text-sm text-sky-800">編集する ›</span>
+              </button>
+              <button type="button" className={button+" text-amber-900"} disabled={busy} onClick={()=>void archiveService(item.kind,item.id,item.title,true)}>提供終了</button>
+            </div>)}
+            {!activeLessonMenus.length&&!activeProducts.length&&!activeWorkshops.length&&!activeEvents.length&&<p className="rounded-lg border border-dashed p-3 text-sm text-neutral-600">登録中のサービスはありません。上の提供パターンを選び、サービスを作成してください。</p>}
+          </section>
            {serviceView==="overview"&&archivedServiceEntries.length>0&&<details className="rounded-lg border border-amber-200 bg-amber-50 p-3">
              <summary className="min-h-11 cursor-pointer py-2 font-semibold">提供終了したサービス（再表示できます） · {archivedServiceEntries.length}件</summary>
              <div className="grid gap-2 pt-2">
