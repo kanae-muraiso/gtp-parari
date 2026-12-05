@@ -61,6 +61,8 @@ export default function ClassRecruitmentStepEditor({step,target,draft,onChange,o
   <details className="rounded-lg border p-3"><summary className="min-h-11 cursor-pointer py-2 font-medium">プレビュー</summary><div className="grid gap-3 rounded-lg bg-neutral-50 p-4">
    <h4 className="text-xl font-bold">{c.title?.trim()||target.title}</h4>
    <p className="whitespace-pre-wrap break-words text-base">{c.body??draft.notes[step]??""}</p>
+   {target.participationGuide&&<p className="whitespace-pre-wrap break-words text-base">{target.participationGuide}</p>}
+   {target.participationSchedule?.length ? <div className="grid gap-1"><strong>日時・時間帯</strong>{target.participationSchedule.map((item,i)=><p key={i}>{item}</p>)}</div> : null}
    {target.priceText&&<p className="font-medium">{target.priceText}</p>}
    {target.classNames?.map((name,i)=><p key={i}>{name}</p>)}
    <button type="button" disabled className="min-h-11 rounded-lg bg-emerald-800 px-3 py-2 font-medium text-white opacity-70">申し込む</button>
