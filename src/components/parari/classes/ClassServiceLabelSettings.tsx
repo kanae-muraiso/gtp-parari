@@ -2,7 +2,7 @@
 import {useState} from "react";
 import {classRequest} from "@/lib/classRequests";
 import {defaultServiceLabels,serviceLabelKeys,defaultPatternLabels,patternLabelKeys,defaultRoleLabels,roleLabelKeys,allLabelPatch,type ServiceLabels,type PatternLabels,type RoleLabels} from "@/lib/classServiceLabels";
-export default function ClassServiceLabelSettings({labels,patterns,roles,onSaved,preview=false,schoolId}:{labels:ServiceLabels;patterns:PatternLabels;roles:RoleLabels;onSaved:(labels:ServiceLabels,patterns:PatternLabels,roles:RoleLabels)=>void;preview?:boolean;schoolId:string}){
+export default function ClassServiceLabelSettings({labels,patterns,roles,onSaved,preview=false,schoolId}:{labels:ServiceLabels;patterns:PatternLabels;roles:RoleLabels;onSaved:(labels:ServiceLabels,patterns:PatternLabels,roles:RoleLabels)=>void|Promise<void>;preview?:boolean;schoolId:string}){
  const [draft,setDraft]=useState(labels),[patternDraft,setPatternDraft]=useState(patterns),[roleDraft,setRoleDraft]=useState(roles),[busy,setBusy]=useState(false),[message,setMessage]=useState(""),[failed,setFailed]=useState(false);
  const roleTitles={operator:"運営者",learner:"参加者",proxy:"代理申込者",admission:"手続き"};
  const field="min-h-11 w-full min-w-0 rounded-lg border border-neutral-300 px-3 py-2 text-base";
@@ -17,7 +17,7 @@ export default function ClassServiceLabelSettings({labels,patterns,roles,onSaved
    const cleanRoles=Object.fromEntries(roleLabelKeys.map(key=>[key,roleDraft[key].trim()])) as RoleLabels;
    if(preview)sessionStorage.setItem("class-labels:"+schoolId,JSON.stringify(patch));
    else await classRequest("/admissions",{action:"allLabels",labels:clean,patterns:cleanPatterns,roles:cleanRoles});
-   setDraft(clean);setPatternDraft(cleanPatterns);setRoleDraft(cleanRoles);onSaved(clean,cleanPatterns,cleanRoles);setMessage(preview?"このブラウザ内に保存しました。":"保存しました。");
+   setDraft(clean);setPatternDraft(cleanPatterns);setRoleDraft(cleanRoles);await onSaved(clean,cleanPatterns,cleanRoles);setMessage(preview?"このブラウザ内に保存しました。":"保存しました。");
   }catch(e){setFailed(true);setMessage(e instanceof Error?e.message:"保存できませんでした。");}
   finally{setBusy(false);}
  }
