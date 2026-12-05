@@ -28,6 +28,11 @@ export default function ClassServiceLabelSettings({labels,patterns,roles,onSaved
     <div className="grid gap-2 pb-2 pt-2 leading-relaxed">
      <p>ここで変えるのは、画面に表示する言葉です。「コース」「クラス」「短期講習会」「イベント」などを、教室や事業で普段使っている呼び方に合わせられます。</p>
      <p>名称を変えても、サービスの種類や保存済みデータ、料金、申込方法は変わりません。内部では固定の種類として管理し、表示だけを置き換えます。</p>
+     <div className="grid gap-2 rounded-lg border border-sky-100 bg-white p-3">
+      <p><strong>英語教室の例：</strong>「コース・クラス・短期講習会・イベント」という呼び方を使う。</p>
+      <p><strong>美容室の例：</strong>画面上の呼び方を「メニュー・予約枠・講習会・イベント」に合わせる。</p>
+      <p className="text-neutral-600">ここで入力するのは分類名です。「中学英語コース」や「カット」のような個々のサービス名は、各サービスの設計で入力します。</p>
+     </div>
     </div>
    </details>
    {serviceLabelKeys.map(key=><label key={key} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] items-center gap-2 text-base">{defaultServiceLabels[key]}<input required maxLength={24} disabled={busy} value={draft[key]} onChange={e=>setDraft(old=>({...old,[key]:e.target.value}))} className={field}/></label>)}
@@ -44,6 +49,10 @@ export default function ClassServiceLabelSettings({labels,patterns,roles,onSaved
       <li className="list-disc"><strong>単発開催型：</strong>一日程で開催するイベントなどです。</li>
      </ul>
      <p className="font-semibold">「回数固定型」は、回数券を買って好きな日を選ぶチケット制・回数券制ではありません。</p>
+     <div className="grid gap-2 rounded-lg border border-sky-100 bg-white p-3">
+      <p><strong>英語教室の例：</strong>30分の個人レッスンは時間予約型、毎週水曜のクラスは定期受講型、日程が決まった全5回の冬期講習は回数固定型、1日だけの説明会は単発開催型。</p>
+      <p><strong>美容室の例：</strong>カットやカラーの予約は時間予約型。全3回の日程を決めて行うヘアアレンジ講習は回数固定型、1日だけのスタイリングイベントは単発開催型です。毎月来店するお客様も、来店ごとに日時を予約するなら時間予約型で扱います。</p>
+     </div>
     </div>
    </details>
    {patternLabelKeys.map(key=><label key={key} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] items-center gap-2 text-base">{defaultPatternLabels[key]}<input required maxLength={24} disabled={busy} value={patternDraft[key]} onChange={e=>setPatternDraft(old=>({...old,[key]:e.target.value}))} className={field}/></label>)}
@@ -54,6 +63,10 @@ export default function ClassServiceLabelSettings({labels,patterns,roles,onSaved
     <div className="grid gap-2 pb-2 pt-2 leading-relaxed">
      <p>運営者・参加者・代理申込者・手続きの呼び方を、事業で伝わりやすい言葉に合わせる設定です。画面や案内文に表示する名称を整えます。</p>
      <p>名前を変えても、誰が操作できるか、誰が申込めるか、本人と代理申込者の関係、申込や確認の手順は変わりません。実際の権限や手続きの設計は、それぞれの設定で行います。</p>
+     <div className="grid gap-2 rounded-lg border border-sky-100 bg-white p-3">
+      <p><strong>英語教室の例：</strong>運営者を「先生」、参加者を「生徒」、代理申込者を「保護者」、手続きを「入会」と表示する。</p>
+      <p><strong>美容室の例：</strong>運営者を「担当者」、参加者を「お客様」、代理申込者を「代理予約者」、手続きを「予約受付」と表示する。</p>
+     </div>
     </div>
    </details>
    {roleLabelKeys.map(key=><label key={key} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] items-center gap-2 text-base">{roleTitles[key]}<input required maxLength={24} disabled={busy} value={roleDraft[key]} onChange={e=>setRoleDraft(old=>({...old,[key]:e.target.value}))} className={field}/></label>)}
