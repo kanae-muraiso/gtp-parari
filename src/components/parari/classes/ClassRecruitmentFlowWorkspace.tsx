@@ -261,24 +261,32 @@ export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membersh
       const serviceDraft=drafts[rowKey(service)]??initialFlow(service);
       const summary=flowOrder(service,serviceDraft,false).map(step=>stepLabel(step,service,serviceDraft)).join(" → ");
       return <li key={rowKey(service)} className="relative flex flex-wrap items-center gap-2 rounded-lg border border-sky-200 bg-white p-2 before:absolute before:-left-3 before:top-5 before:w-3 before:border-t before:border-sky-300">
-      <span className="min-w-0 flex-1 break-words font-semibold">{service.title}</span>
+      <span className="min-w-0 flex-1 break-words font-semibold">{service.title}{service.kind==="lesson"?" · 個人レッスン":""}</span>
       <button type="button" className={btn} disabled={!ready} onClick={()=>{setOverviewPanel("service");openFlow(service,"page");}}>募集設計を開く</button>
       <p className="w-full text-sm text-neutral-700">{summary}</p>
      </li>;})}
     </ul>}
    </section>
-   <h2 className="text-xl font-bold">申込方法を設計する</h2>
-   <div className="grid gap-2 rounded-xl border border-sky-200 bg-sky-50 p-4 text-sm">
-    <p><strong>直接申込</strong>　募集案内からそのままサービスに申し込みます。</p>
-    <p><strong>入会手続き後に申込</strong>　体験入学・説明会・テストなどを終えてから申し込みます。</p>
-   </div></>}
+   <h2 className="text-xl font-bold">まず、申込の流れを選びます</h2>
+   <p className="text-sm text-neutral-700">サービスごとに申込方法を決めます。申込前に体験・説明会・テストなどの入会手続きが必要なら、入会受付を作ってサービスに結び付けます。</p></>}
   <p className="text-sm text-neutral-600">{preview?"ブラウザ内の設計案です。実際の受付・公開・決済は変更しません。":"フロー設計は事業設定に保存されます。申込受付・募集公開・決済への反映は別途接続が必要です。"}</p>
-  {!configuring&&!target&&<div className="grid grid-cols-2 gap-2" aria-label="募集の設計メニュー">
-   {([["intake","入会受付を設計する"],["service","サービス手続きを設計する"]] as const).map(([id,label])=>
-    <button key={id} type="button" className={btn+(overviewPanel===id?" border-sky-700 bg-sky-50 text-sky-950":"")}
-     aria-expanded={overviewPanel===id} aria-controls={"class-recruitment-"+id}
-     onClick={()=>setOverviewPanel(current=>current===id?null:id)}>{label}</button>)}
+  {!configuring&&!target&&<div className="grid gap-3 sm:grid-cols-2" aria-label="申込の流れを選ぶ">
+   <button type="button" className={"grid min-h-24 content-start gap-2 rounded-xl border p-4 text-left "+(overviewPanel==="service"?"border-sky-700 bg-sky-50":"border-sky-200 bg-white")}
+     aria-expanded={overviewPanel==="service"} aria-controls="class-recruitment-service"
+     onClick={()=>setOverviewPanel("service")}>
+    <span className="font-bold">サービスの申込方法を決める</span>
+    <span className="text-sm text-neutral-700">直接申し込むか、入会手続き後に申し込むかをサービスごとに選びます。</span>
+    <span className="text-sm font-semibold text-sky-900">まずはこちら ›</span>
+   </button>
+   <button type="button" className={"grid min-h-24 content-start gap-2 rounded-xl border p-4 text-left "+(overviewPanel==="intake"?"border-sky-700 bg-sky-50":"border-neutral-200 bg-white")}
+     aria-expanded={overviewPanel==="intake"} aria-controls="class-recruitment-intake"
+     onClick={()=>setOverviewPanel("intake")}>
+    <span className="font-bold">入会受付を作る</span>
+    <span className="text-sm text-neutral-700">体験・説明会・テストなど、サービス申込より前に必要な手続きを設計します。</span>
+    <span className="text-sm font-semibold text-sky-900">入会手続きが必要な場合 ›</span>
+   </button>
   </div>}
+  {!configuring&&!target&&<p className="text-sm text-neutral-600">サービスごとに異なる申込方法を設定できます。入会受付が必要なサービスは、受付を作ってから各サービスに結び付けます。</p>}
   {!configuring&&!target&&overviewPanel&&<section id={"class-recruitment-"+overviewPanel} className="min-w-0 grid gap-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
   <h3 className="text-lg font-bold">{overviewPanel==="intake"?"入会受付":"サービス手続き"}</h3>
   {overviewPanel==="intake"&&  <form className="flex flex-wrap gap-2" onSubmit={event=>{event.preventDefault();void createIntake();}}>
@@ -353,8 +361,8 @@ export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membersh
    const service=(target??configuring)!;
    const pages=getPublication(service);
    return <section className="grid gap-3 rounded-xl border border-sky-200 bg-sky-50 p-4">
-    <h3 className="text-lg font-bold">生徒・保護者に送る募集ページのURL</h3>
-    {!pages.length&&<p className="text-sm">未公開</p>}
+    <h3 className="text-lg font-bold">{service.kind==="lesson"?"個人レッスンの募集案内":"生徒・保護者に送る募集ページのURL"}</h3>
+    {service.kind==="lesson"?<p className="text-sm text-neutral-700">個人レッスンの募集ページ公開は未接続です。この画面では申込導線とプレビューを設計できます。</p>:!pages.length&&<p className="text-sm">未公開</p>}
     {pages.map(page=><div key={page.id} className="grid gap-2">
      <p className="font-medium">{page.title} · {page.status}</p>
      {page.path&&<div className="flex flex-wrap items-center gap-2">
@@ -494,16 +502,16 @@ export default function ClassRecruitmentFlowWorkspace({schoolId,targets,membersh
    {stepMode==="edit"&&editCourseDesignStep&&<div className="grid gap-2 rounded-lg border border-sky-200 bg-sky-50 p-3"><p>申込条件・規約・開催クラスはコース設計を正本として表示しています。変更すると募集フローにも反映されます。</p><button type="button" className={btn+" w-fit"} onClick={()=>onOpenDesign(target)}>コース設計で編集</button></div>}
    {stepMode==="edit"&&step==="booking"&&<>
      {bookingSettings}
-     <ClassRecruitmentMailPreview data={mailPreview} serviceKey={(target.kind==="course"?"product":"event")+":"+target.id} kind="booking"/>
+     <ClassRecruitmentMailPreview data={mailPreview} serviceKey={(target.kind==="course"?"product":target.kind==="lesson"?"lesson":"event")+":"+target.id} kind="booking"/>
    </>}
    {stepMode==="edit"&&step==="confirmation"&&target.kind!=="membership"&&<ClassRecruitmentMailPreview data={mailPreview}
-     serviceKey={(target.kind==="course"?"product":"event")+":"+target.id} kind="confirmation"/>}
+     serviceKey={(target.kind==="course"?"product":target.kind==="lesson"?"lesson":"event")+":"+target.id} kind="confirmation"/>}
    {stepMode==="simulate"?<ClassRecruitmentStepSimulator key={rowKey(target)+":"+step+":sim"} step={step} target={target} draft={draft} result={simulationResults[rowKey(target)+":"+step]} applicantValues={applicantValues} initialClassName={previouslySelectedClass} nextStep={nextFlowStep} onComplete={result=>setSimulationResults(old=>({...old,[rowKey(target)+":"+step]:result}))} onReset={()=>setSimulationResults(old=>Object.fromEntries(Object.entries(old).filter(([key])=>!key.startsWith(rowKey(target)+":"))))} onNavigate={nextStep=>{setSelection({id:rowKey(target),step:nextStep});setStepMode("simulate");}}/>:<>
     {!editCourseDesignStep&&<ClassRecruitmentStepEditor key={rowKey(target)+":"+step+":edit"} step={step} target={target} draft={draft} onChange={update} onCommon={()=>openChecklist(shared)}/>}
     {step!=="common"&&!editCourseDesignStep&&<div className="flex flex-wrap gap-2"><button type="button" className={primary} disabled={saving} onClick={()=>void save()}>{saving?"保存中…":"変更を保存して動作確認へ戻る"}</button></div>}
     {step==="page"&&<details className="rounded-lg border p-3"><summary className="min-h-11 cursor-pointer py-2 text-base font-medium">募集内容を改善する（16項目）</summary><ClassSalesPanel key={rowKey(target)+":sales"} schoolId={schoolId} answers={emptySalesAnswers} revision={0} onSaved={()=>{}} draftKey={"class-page-sales:"+schoolId+":"+rowKey(target)} pageTitle={target.title}/></details>}
     {!preview&&target.kind==="course"&&step==="page"&&<button type="button" className={btn+" w-fit"} onClick={()=>onOpenLegacy(target,step)}>実際の受付設定を開く</button>}
-    {step!=="common"&&(target.kind!=="membership"||target.id===schoolId)&&(preview||target.kind!=="course"||step!=="page")&&<details className="text-sm text-neutral-600"><summary className="min-h-11 cursor-pointer py-2">{step==="page"?"既存ページの編集・公開設定":"移行前の設定を確認する"}</summary><button type="button" className={btn} onClick={()=>onOpenLegacy(target,step)}>既存の設定を開く</button></details>}
+    {target.kind!=="lesson"&&step!=="common"&&(target.kind!=="membership"||target.id===schoolId)&&(preview||target.kind!=="course"||step!=="page")&&<details className="text-sm text-neutral-600"><summary className="min-h-11 cursor-pointer py-2">{step==="page"?"既存ページの編集・公開設定":"移行前の設定を確認する"}</summary><button type="button" className={btn} onClick={()=>onOpenLegacy(target,step)}>既存の設定を開く</button></details>}
    </>}
         </div>}
        </div>
