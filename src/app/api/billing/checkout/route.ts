@@ -24,6 +24,7 @@ import {
   getWritersBJapanPriceId,
 } from "@/lib/billing/writersPricing";
 
+import { videoSalesAvailability,videoCheckoutPrice,videoPriceAmount,videoCheckoutOrigin,videoCheckoutReturn } from "@/lib/billing/videoMixerPricing";
 export const runtime = "nodejs";
 
 function getBearerToken(request: NextRequest): string | null {
@@ -94,12 +95,14 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const video = body?.source === "video-mixer";
     const currency = body?.currency;
-    if (currency !== "jpy") {
+    if (currency !== "jpy" && !(video && currency === "usd")) {
       return NextResponse.json({ error: "Unsupported currency" }, { status: 400 });
     }
 
-    const priceId = getWritersBJapanPriceId();
+    const sales = videoSalesAvailability(process.env);
+    const priceId = video ? videoCheckoutPrice(currency,process.env) : getWritersBJapanPriceId();
     const appUrl = getAppUrl();
 
     if (!priceId) {
@@ -116,12 +119,15 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const origin = video ? videoCheckoutOrigin(appUrl,request.nextUrl.origin) : appUrl;
+    if (!origin) return NextResponse.json({error:"CHECKOUT_ORIGIN_MISMATCH",message:"Checkout is not configured for this site."},{status:503});
     const planPrice = await stripe.prices.retrieve(priceId);
     const isExpectedPrice =
       planPrice.active &&
       (process.env.VERCEL_ENV !== "production" || planPrice.livemode) &&
       planPrice.currency === currency &&
-      planPrice.unit_amount === WRITERS_B_MONTHLY_PRICE_JPY &&
+      planPrice.unit_amount === (video ? videoPriceAmount(currency) : WRITERS_B_MONTHLY_PRICE_JPY) &&
+      (!video || planPrice.livemode === (sales.mode === "live")) &&
       planPrice.type === "recurring" &&
       planPrice.recurring?.interval === "month" &&
       planPrice.recurring.interval_count === 1;
@@ -160,6 +166,12 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    if (video) {
+      const {data:profile,error}=await supabaseAdmin.from("profiles").select("is_monitor").eq("user_id",user.id).maybeSingle();
+      if(error)return NextResponse.json({error:"PLAN_CHECK_FAILED"},{status:503});
+      if(profile?.is_monitor===true)return NextResponse.json({error:"ALREADY_SUBSCRIBED",message:"Monitor access is already available."},{status:409});
+      if(["past_due","unpaid","incomplete","paused"].includes(String(billing.billing_status)))return NextResponse.json({error:"EXISTING_BILLING",message:"Please check your existing subscription in Billing before purchasing again."},{status:409});
+    }
     let stripeCustomerId = billing.stripe_customer_id;
 
     /*
@@ -207,11 +219,12 @@ export async function POST(request: NextRequest) {
       });
     }
 
+    const videoReturn=video?videoCheckoutReturn(origin):null;
     const checkoutSession = await stripe.checkout.sessions.create({
       mode: "subscription",
       customer: stripeCustomerId,
       currency,
-      locale: "ja",
+      locale: video && currency === "usd" ? "en" : "ja",
       adaptive_pricing: { enabled: false },
       line_items: [
         {
@@ -219,8 +232,8 @@ export async function POST(request: NextRequest) {
           quantity: 1,
         },
       ],
-      success_url: `${appUrl}/billing?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${appUrl}/billing?checkout=cancel`,
+      success_url: videoReturn?.success ?? `${appUrl}/billing?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: videoReturn?.cancel ?? `${appUrl}/billing?checkout=cancel`,
       client_reference_id: user.id,
       metadata: {
         supabase_user_id: user.id,
