@@ -183,10 +183,14 @@ export async function restoreLocalAssets(scope:StorageScope,files:Partial<Record
 /** Only committed superseded assets are eligible for explicit cleanup.
  * Never classify arbitrary unreferenced files as safe: they might be in-flight
  * writes by another tab or leftovers from a pre-ledger release. */
+export function supersededAssets(old:LocalProject["assets"],next:LocalProject["assets"]):LocalAsset[]{
+  const activeIds=new Set(Object.values(next).map(a=>a?.id));
+  return ROLES.flatMap(role=>{const asset=old[role];return asset&&!activeIds.has(asset.id)?[asset]:[];});
+}
 function recordRetired(tx:IDBTransaction,scope:StorageScope,old:LocalProject["assets"],next:LocalProject["assets"]){
-  for(const role of ROLES){const asset=old[role];if(asset&&asset.id!==next[role]?.id&&!Object.values(next).some(a=>a?.id===asset.id)){
+  for(const asset of supersededAssets(old,next)){
     tx.objectStore("retired").put({...asset,key:assetKey(scope,asset.id),scope:{ownerId:scope.ownerId.toLowerCase(),workId:scope.workId.toLowerCase()},retiredAt:new Date().toISOString()} satisfies RetiredAsset);
-  }}
+  }
 }
 export function projectBytes(p:LocalProject|null|undefined){return Object.values(p?.assets??{}).reduce((sum,a)=>sum+(a?.size??0),0);}
 export async function ownerStorageSummary(ownerId:string){
