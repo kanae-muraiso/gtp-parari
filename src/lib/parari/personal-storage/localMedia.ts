@@ -121,3 +121,52 @@ export async function localStorageEstimate(){
   const result=await navigator.storage.estimate();
   return {usage:result.usage??null,quota:result.quota??null,persistent:await navigator.storage.persisted().catch(()=>false)};
 }
+
+
+/** Replace the complete asset manifest atomically, after every new file has
+ * been copied and verified. Unchanged files can be reused by the caller.
+ * Old assets are retained; failed staging never replaces a working project. */
+export async function restoreLocalAssets(scope:StorageScope,files:Partial<Record<MediaRole,File>>,expectedRevision:number,reuse:Partial<Record<MediaRole,LocalAsset>>={}):Promise<LocalProject>{
+  const key=scopeKey(scope);
+  if(!Number.isSafeInteger(expectedRevision)||expectedRevision<0||(!files.videoA&&!reuse.videoA))throw Error("Invalid restore request.");
+  const nextAssets:Partial<Record<MediaRole,LocalAsset>>={};
+  const staged:LocalAsset[]=[];
+  let committed=false;
+  async function clean(asset:LocalAsset){
+    if(asset.backend==="opfs"){try{await (await mediaDirectory(scope)).removeEntry(asset.id)}catch{}}
+    else await transaction(["blobs"],"readwrite",tx=>tx.objectStore("blobs").delete(assetKey(scope,asset.id))).catch(()=>{});
+  }
+  try{
+    for(const role of ROLES){
+      const file=files[role],old=reuse[role];
+      if(old){if(old.role!==role||file)throw Error("Invalid restore role.");await readLocalAsset(scope,old);nextAssets[role]=old;continue;}
+      if(!file)continue;
+      if(!file.size)throw Error("Empty backup asset.");
+      const id=crypto.randomUUID(),backend=(await canWriteOPFS(scope))?"opfs":"idb";
+      const asset:LocalAsset={id,role,name:file.name,type:file.type||"application/octet-stream",size:file.size,backend,createdAt:new Date().toISOString(),sampleHash:await fingerprint(file)};
+      staged.push(asset);
+      if(backend==="opfs"){
+        const h=await (await mediaDirectory(scope)).getFileHandle(id,{create:true});
+        const w=await h.createWritable();
+        try{for(let offset=0;offset<file.size;offset+=4*1024*1024)await w.write(file.slice(offset,offset+4*1024*1024));await w.close();}
+        catch(e){await w.abort().catch(()=>{});throw e}
+        await verifyCopy(file,await h.getFile());
+      }else{
+        await transaction(["blobs"],"readwrite",tx=>tx.objectStore("blobs").add({id:assetKey(scope,id),blob:file}));
+        await verifyCopy(file,await readLocalAsset(scope,asset));
+      }
+      nextAssets[role]=asset;
+    }
+    const db=await openDB();
+    try{
+      const next=await new Promise<LocalProject>((resolve,reject)=>{
+        const tx=db.transaction(["projects"],"readwrite"),store=tx.objectStore("projects"),q=store.get(key);
+        let conflict=false;
+        const row:LocalProject={key,scope:{ownerId:scope.ownerId.toLowerCase(),workId:scope.workId.toLowerCase()},revision:expectedRevision+1,assets:nextAssets};
+        q.onsuccess=()=>{if((q.result?.revision??0)!==expectedRevision){conflict=true;tx.abort();return;}store.put(row)};
+        tx.oncomplete=()=>resolve(row);tx.onabort=tx.onerror=()=>reject(conflict?Error("Project changed in another tab. Reopen before restoring."):tx.error||Error("Restore commit failed."));
+      });
+      committed=true;return next;
+    }finally{db.close()}
+  }finally{if(!committed)for(const asset of staged)await clean(asset);}
+}
