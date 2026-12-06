@@ -34,6 +34,7 @@ export default function MyVideosPreview(){
   useEffect(()=>{
     let cancelled=false;active.current=true;
     async function boot(){try{
+      if(!supabase)throw Error("PARARI connection is unavailable.");
       const {data:{user},error}=await supabase.auth.getUser();
       if(error||!user)throw Error("Sign in to PARARI first.");
       const [profile,billing,list]=await Promise.all([
@@ -48,10 +49,10 @@ export default function MyVideosPreview(){
     }catch(e){if(!cancelled)setStatus(e instanceof Error?e.message:String(e));}
     finally{if(!cancelled)setBusy(false)}}
     void boot();
-    const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,session)=>{
+    const authListener=supabase?.auth.onAuthStateChange((_event,session)=>{
       if(ownerRef.current&&session?.user.id!==ownerRef.current){ownerRef.current="";setOwner("");setSelected(null);setDraft("");setTitle("");setAllowed(false);setWorks([]);setStatus("Account changed. Reload this page.");}
     });
-    return()=>{cancelled=true;active.current=false;subscription.unsubscribe()};
+    return()=>{cancelled=true;active.current=false;authListener?.data.subscription.unsubscribe()};
   },[]);
   useEffect(()=>{if(!dirty)return;const handler=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue=""};window.addEventListener("beforeunload",handler);return()=>window.removeEventListener("beforeunload",handler)},[dirty]);
   async function token(){
