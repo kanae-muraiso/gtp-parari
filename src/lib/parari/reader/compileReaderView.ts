@@ -46,7 +46,7 @@ export type SafeReaderBlock =
   | { kind: "qa"; type: "yesno" | "select" | "text" | "order"; question: string; options: { text: string; correct: boolean }[]; answer: string; guide: string; placeholder: string; style: PanelVisualStyle; gap: "default" | "zero" }
   | { kind: "image"; src: string; caption: string; link: string; imageWidth: ImageWidthMode; style: PanelVisualStyle; gap: "default" | "zero" }
   | { kind: "button"; label: string; url: string; variant?: string; align: ButtonAlign; style: PanelVisualStyle; gap: "default" | "zero" }
-  | { kind: "panel"; tag: "VIDEO" | "AUDIO" | "YOUTUBE" | "INSTAGRAM" | "APPLICATION" | "CALENDAR" | "MEMBERSHIP" | "FORM" | "MENU" | "MARKDOWN" | "ETTEXT"; data: Record<string, unknown>; style: PanelVisualStyle; gap: "default" | "zero" }
+  | { kind: "panel"; tag: "VIDEO" | "VIDEO_MIXER" | "AUDIO" | "YOUTUBE" | "INSTAGRAM" | "APPLICATION" | "CALENDAR" | "MEMBERSHIP" | "FORM" | "MENU" | "MARKDOWN" | "ETTEXT"; data: Record<string, unknown>; style: PanelVisualStyle; gap: "default" | "zero" }
   | { kind: "carousel"; cards: { id: string; blocks: SafeReaderBlock[] }[]; style: PanelVisualStyle; gap: "default" | "zero" }
   | { kind: "toc"; style: PanelVisualStyle; gap: "default" | "zero" }
   | { kind: "unknown"; tag: string; style: PanelVisualStyle; gap: "default" | "zero" };
@@ -169,6 +169,10 @@ function compileBlocks(body: string, depth = 0): SafeReaderBlock[] | null {
         output.push({ kind: "button", label: data.label, url: safeReaderLink(data.url,"button"), variant: data.variant, align: data.align, ...frame });
         break;
       }
+      case "VIDEO_MIXER":
+        // Private tool: no settings or local media references reach the reader.
+        output.push({kind:"panel",tag:"VIDEO_MIXER",...frame,data:{}});
+        break;
       case "VIDEO": {
         const data = parseVideoPanel(contentRaw, contentPanel);
         output.push({kind:"panel",tag:"VIDEO",...frame,data:{
