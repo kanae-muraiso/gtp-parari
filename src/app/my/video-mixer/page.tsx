@@ -114,6 +114,6 @@ export default function MyVideosPreview(){
         <VideoMixerOwnerContext.Provider value={{ownerId:owner,workId:selected.id}}><Editor block={block} data={definition.parse(block.raw,block)} onChangeRaw={raw=>setDraft(previous=>{const p=mixerBlock(previous);return p?previous.slice(0,p.start)+raw+"\n"+previous.slice(p.end):previous})}/></VideoMixerOwnerContext.Provider>
       </div>}
     </>}
-    <p className="text-xs text-neutral-500">This preview does not activate STUDIO or publish your work. Do not use important originals as your only copy. Export and automatic backup are not connected yet.</p>
+    <p className="text-xs text-neutral-500">This preview does not activate STUDIO or publish your work. Do not use important originals as your only copy. Automatic backup is not connected yet. Fast MP4 export requires compatible browser codecs.</p>
   </div></main>;
 }
