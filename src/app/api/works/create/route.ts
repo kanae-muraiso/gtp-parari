@@ -1,5 +1,7 @@
 import { workKind, workUsage, contentIssues } from "@/lib/parari/limits/workLimits";
 import { loadOwnedWorks } from "@/lib/parari/limits/loadOwnedWorks";
+import { parseBlocks } from "@/lib/parari/ssot-v2/parseBlocks";
+import { parseVideoMixer } from "@/lib/parari/video-mixer/videoMixerSsot";
 // src/app/api/works/create/route.ts
 // 2026-07-11 JST
 //
@@ -29,6 +31,7 @@ type CreateWorkBody = {
     initialTitle?: unknown;
     ssot?: unknown;
     privateImport?: unknown;
+    videoComposition?: unknown;
   };
 };
 
@@ -276,6 +279,18 @@ export async function POST(request: NextRequest) {
         message: "PDFインポートは有料会員向け機能です。",
       }, { status: 403 });
     }
+    const composition = body?.template?.videoComposition === true;
+    // The first VIDEO COMPOSITION release is owner-private and exactly PAGE + one mixer.
+    // Do not expose a public/general-purpose media editor through generic creation.
+    const blocks = parseBlocks(ssot).filter(block => block.kind !== "text" || block.raw.trim());
+    const mixers = blocks.filter(block => block.kind === "panel" && block.tag === "VIDEO_MIXER");
+    if (composition || mixers.length) {
+      if (!composition || kind !== "page" || blocks.length !== 2 || blocks[0].kind !== "panel" || blocks[0].tag !== "PAGE" || mixers.length !== 1 || blocks[1] !== mixers[0] || !/^visibility:\s*private\s*$/im.test(blocks[0].raw)) {
+        return NextResponse.json({ok:false,message:"VIDEO COMPOSITION requires one private PAGE and one VIDEO MIXER."},{status:400});
+      }
+      try { parseVideoMixer(mixers[0].raw); } catch { return NextResponse.json({ok:false,message:"Invalid VIDEO MIXER settings."},{status:400}); }
+      if (!isMonitor && effectivePlan === "free") return NextResponse.json({ok:false,message:"VIDEO MIXER requires PARARI PLUS."},{status:403});
+    }
     const workLimit = isMonitor ? null : limits.workLimit;
 
     if (kind === "web") {
@@ -484,7 +499,7 @@ export async function POST(request: NextRequest) {
           stable_slug: stableSlug,
           create_request_id: createRequestId,
           content: ssot,
-          visibility: body?.template?.privateImport === true ? "private" : "unlisted",
+          visibility: composition || body?.template?.privateImport === true ? "private" : "unlisted",
           is_public: false,
           is_deleted: false,
           render_mode: kind === "book" ? "page" : "scroll",
