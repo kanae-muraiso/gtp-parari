@@ -6,9 +6,11 @@ import type { PanelEditorProps, PanelRendererProps } from "../panelDefinitionTyp
 import { initialVideoMixerSettings, serializeVideoMixer, type VideoMixerLayout, type VideoMixerSettings } from "@/lib/parari/video-mixer/videoMixerSsot";
 import { analyzeMedia, compactLayout, layoutFor, layoutLabels, previewWav } from "@/lib/parari/video-mixer/engine";
 import { exportMp4, exportEstimateBytes, type ExportResult } from "@/lib/parari/video-mixer/exportMp4";
-import { loadLocalProject, readLocalAsset, saveLocalAsset, type LocalProject, type MediaRole, type StorageScope } from "@/lib/parari/personal-storage/localMedia";
+import { makeBackup, parseBackup, backupDigest, downloadBackup, folderSupported, chooseBackupFolder, savedBackupFolder, writeBackupFolder } from "@/lib/parari/personal-storage/projectBackup";
+import { loadLocalProject, readLocalAsset, saveLocalAsset, restoreLocalAssets, type LocalProject, type MediaRole, type StorageScope } from "@/lib/parari/personal-storage/localMedia";
 
-export const VideoMixerOwnerContext = createContext<StorageScope|null>(null);
+type MixerScope=StorageScope & {title?:string;onRestoreTitle?:(title:string)=>void;onBusy?:(busy:boolean)=>void};
+export const VideoMixerOwnerContext = createContext<MixerScope|null>(null);
 const action="rounded-full bg-emerald-800 px-5 py-3 text-sm font-semibold text-white disabled:opacity-40";
 const secondary="rounded-full border border-neutral-300 bg-white px-4 py-2 text-sm font-medium disabled:opacity-40";
 type VideoSize={width:number;height:number};
@@ -50,7 +52,7 @@ export function VideoMixerPanelEditor(props:PanelEditorProps<VideoMixerSettings|
   if(!scope)return <VideoMixerRenderer block={props.block} data={props.data}/>;
   return <Workspace key={scope.ownerId+"/"+scope.workId} scope={scope} initial={props.data} onChangeRaw={props.onChangeRaw}/>;
 }
-function Workspace({scope,initial,onChangeRaw}:{scope:StorageScope;initial:VideoMixerSettings;onChangeRaw?: (raw:string)=>void}){
+function Workspace({scope,initial,onChangeRaw}:{scope:MixerScope;initial:VideoMixerSettings;onChangeRaw?: (raw:string)=>void}){
   const [settings,setSettings]=useState(initial);
   const settingsRef=useRef(initial);
   const [project,setProject]=useState<LocalProject|null>(null);
@@ -63,6 +65,14 @@ function Workspace({scope,initial,onChangeRaw}:{scope:StorageScope;initial:Video
   const [sizeB,setSizeB]=useState({width:960,height:540});
   const [message,setMessage]=useState("Opening local project…");
   const [busy,setBusy]=useState(true);
+  const [backupMessage,setBackupMessage]=useState("");
+  const [preparedBackup,setPreparedBackup]=useState<File|null>(null);
+  const [restoreFile,setRestoreFile]=useState<File|null>(null);
+  const [folder,setFolder]=useState<Awaited<ReturnType<typeof savedBackupFolder>>>(null);
+  const [folderAccess,setFolderAccess]=useState(false);
+  useEffect(()=>{scope.onBusy?.(busy);return()=>scope.onBusy?.(false)},[busy,scope.onBusy]);
+  useEffect(()=>{let cancelled=false;setFolderAccess(folderSupported());void savedBackupFolder(scope.ownerId).then(f=>{if(!cancelled)setFolder(f)}).catch(()=>{});return()=>{cancelled=true}},[scope.ownerId]);
+  useEffect(()=>{setPreparedBackup(null)},[scope.title]);
   const [ready,setReady]=useState(false);
   const [playing,setPlaying]=useState(false);
   const [time,setTime]=useState(0);
@@ -77,7 +87,7 @@ function Workspace({scope,initial,onChangeRaw}:{scope:StorageScope;initial:Video
   const layout=layoutFor(settings.layout,sizeA,media.videoB?sizeB:undefined);
   const compact=compactLayout(layout);
   function update(next:VideoMixerSettings){
-    setExported(null);settingsRef.current=next;setSettings(next);onChangeRaw?.(serializeVideoMixer(next));
+    setExported(null);setPreparedBackup(null);settingsRef.current=next;setSettings(next);onChangeRaw?.(serializeVideoMixer(next));
   }
   function stop(){audio.current?.pause();a.current?.pause();b.current?.pause();setPlaying(false)}
   function invalidate(next:VideoMixerSettings){stop();masterBuffer.current=null;setMasterUrl("");setReady(false);setTime(0);update({...next,sync:null});}
@@ -185,6 +195,52 @@ function Workspace({scope,initial,onChangeRaw}:{scope:StorageScope;initial:Video
       await navigator.share({files:[exported.file]});
     }catch(e){if(!(e instanceof DOMException&&e.name==="AbortError"))setMessage(e instanceof Error?e.message:String(e));}
   }
+  async function selectBackupFolder(){
+    if(lock.current)return;lock.current=true;setBusy(true);
+    try{const next=await chooseBackupFolder(scope.ownerId);if(live.current){setFolder(next);setBackupMessage("Folder connected: "+next.name);}}
+    catch(e){if(live.current)setBackupMessage(e instanceof Error?e.message:String(e));}
+    finally{lock.current=false;if(live.current)setBusy(false);}
+  }
+  async function prepareBackup(toFolder:boolean){
+    if(lock.current||!projectRef.current?.assets.videoA)return;
+    lock.current=true;setBusy(true);setPreparedBackup(null);
+    try{
+      if(toFolder){if(!folder)throw Error("Choose a project folder first.");
+        if(await folder.requestPermission({mode:"readwrite"})!=="granted")throw Error("Folder permission was not granted.");}
+      const file=await makeBackup({ownerId:scope.ownerId,workId:scope.workId},projectRef.current,scope.title??"Untitled video",settingsRef.current,msg=>{if(live.current)setBackupMessage(msg)});
+      if(!live.current)return;
+      setPreparedBackup(file);
+      if(toFolder&&folder){await writeBackupFolder(folder,file,{ownerId:scope.ownerId,workId:scope.workId},msg=>{if(live.current)setBackupMessage(msg)});if(live.current)setBackupMessage("Verified backup saved to "+folder.name+". Your cloud provider handles synchronization.");}
+      else setBackupMessage("Backup ready · "+(file.size/1e6).toFixed(1)+" MB. Download it to your Files or cloud folder.");
+    }catch(e){if(live.current)setBackupMessage("Backup failed: "+(e instanceof Error?e.message:String(e)));}
+    finally{lock.current=false;if(live.current)setBusy(false);}
+  }
+  async function restoreBackup(){
+    if(lock.current||!restoreFile)return;lock.current=true;setBusy(true);stop();
+    try{
+      const backup=await parseBackup(restoreFile,scope,msg=>{if(live.current)setBackupMessage(msg)});
+      if(!live.current)return;
+      const current=await loadLocalProject(scope),reuse:LocalProject["assets"]={},files={...backup.files};
+      for(const entry of backup.entries){
+        const existing=current?.assets[entry.role];
+        if(existing&&existing.size===entry.size){try{if(await backupDigest(await readLocalAsset(scope,existing))===entry.digest){reuse[entry.role]=existing;delete files[entry.role];}}catch{}}
+      }
+      if(!live.current)return;
+      const changed=Object.keys(files).length>0||Object.keys(current?.assets??{}).some(role=>!backup.entries.some(e=>e.role===role));
+      if(current&&changed&&!window.confirm("Replace this device's active project sources with this backup? Older local media files will be retained.")){setBackupMessage("Restore cancelled.");return;}
+      if(!window.confirm("Restore this backup's layout, mirrors and synchronization settings? Save Project afterwards to update PARARI.")){setBackupMessage("Restore cancelled.");return;}
+      const next=changed||!current?await restoreLocalAssets(scope,files,current?.revision??0,reuse):current;
+      if(!live.current)return;
+      const loaded:Media={};for(const {role} of roles){const asset=next.assets[role];if(asset)loaded[role]=await readLocalAsset(scope,asset);}
+      if(!live.current)return;
+      projectRef.current=next;setProject(next);mediaRef.current=loaded;setMedia(loaded);
+      stop();masterBuffer.current=null;setMasterUrl("");setReady(false);setTime(0);
+      update(backup.settings);scope.onRestoreTitle?.(backup.title);setRestoreFile(null);
+      setBackupMessage("Restored to this same project. Press Auto-sync to preview and Save Project to save settings.");
+      setMessage("Local sources restored.");
+    }catch(e){if(live.current)setBackupMessage("Restore failed: "+(e instanceof Error?e.message:String(e)));}
+    finally{lock.current=false;if(live.current)setBusy(false);}
+  }
   function videoStyle(i:number):CSSProperties{
     const r=layout.rects[i]??[0,0,0,0];
     return {position:"absolute",left:r[0]*100+"%",top:r[1]*100+"%",width:r[2]*100+"%",height:r[3]*100+"%",objectFit:layout.cover?"cover":"contain",transform:(i===0?settings.mirrorA:settings.mirrorB)?"scaleX(-1)":"none"};
@@ -240,5 +296,21 @@ function Workspace({scope,initial,onChangeRaw}:{scope:StorageScope;initial:Video
       {exported&&<p className="text-sm font-medium text-emerald-800">{(exported.file.size/1e6).toFixed(1)} MB · {exported.seconds.toFixed(1)} s encoding · {exported.speed.toFixed(2)}× real-time</p>}
       <p className="text-xs text-neutral-500">Encoding is local and uses your master audio timeline. Actual speed and size depend on the device and footage. Save the PARARI project separately to keep editing settings. Share only content you have permission to use.</p>
     </div>
+    <details className="rounded-xl border border-neutral-200 p-4 space-y-3">
+      <summary className="cursor-pointer font-semibold">Project backup & restore</summary>
+      <p className="text-xs text-neutral-500">A .parari project contains the source videos, optional audio, current editing settings and the last locally saved MP4 (if present, possibly from earlier settings). It is a private, unencrypted file. Keep it in your own storage.</p>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className={secondary} disabled={busy||!project?.assets.videoA} onClick={()=>void prepareBackup(false)}>Prepare backup</button>
+        <button type="button" className={secondary} disabled={busy||!preparedBackup} onClick={()=>preparedBackup&&downloadBackup(preparedBackup)}>Download backup</button>
+        {folderAccess&&<button type="button" className={secondary} disabled={busy} onClick={()=>void selectBackupFolder()}>Choose project folder</button>}
+        {folderAccess&&<button type="button" className={secondary} disabled={busy||!folder||!project?.assets.videoA} onClick={()=>void prepareBackup(true)}>Save to project folder</button>}
+      </div>
+      {folderAccess&&<p className="text-xs text-neutral-500">{folder?"Folder: "+folder.name:"Choose an iCloud Drive or other synced folder on your computer."}</p>}
+      <label className="block text-sm font-semibold">Restore this project from .parari<input type="file" disabled={busy} className="mt-2 block w-full text-sm" onChange={e=>{setRestoreFile(e.target.files?.[0]??null);e.target.value=""}}/></label>
+      {restoreFile&&<p className="break-all text-xs">{restoreFile.name}</p>}
+      <button type="button" className={secondary} disabled={busy||!restoreFile} onClick={()=>void restoreBackup()}>Restore project</button>
+      <p role="status" aria-live="polite" className="break-words text-sm text-neutral-600">{backupMessage}</p>
+      <p className="text-xs text-neutral-500">On another device, sign in, open the same video in My Videos, then select the backup from Files. Automatic synchronization is not enabled.</p>
+    </details>
   </section>;
 }
