@@ -8,7 +8,7 @@ export type MediaRole = "videoA" | "videoB" | "masterAudio" | "export";
 export type StorageScope = { ownerId: string; workId: string };
 export type LocalAsset = {
   id: string; role: MediaRole; name: string; type: string; size: number;
-  backend: "opfs" | "idb"; createdAt: string;
+  backend: "opfs" | "idb"; createdAt: string; sampleHash: string;
 };
 export type LocalProject = { key: string; scope: StorageScope; revision: number; assets: Partial<Record<MediaRole, LocalAsset>> };
 type ProjectRow = LocalProject;
@@ -74,19 +74,19 @@ export async function readLocalAsset(scope:StorageScope,asset:LocalAsset):Promis
   }else if(asset.backend==="idb"){
     file=(await transaction<BlobRow|undefined>(["blobs"],"readonly",tx=>tx.objectStore("blobs").get(key)))?.blob;
   }
-  if(!file||file.size!==asset.size)throw new Error("Local media is missing or incomplete. Restore from your backup.");
+  if(!file||file.size!==asset.size||await fingerprint(file)!==asset.sampleHash)throw new Error("Local media is missing or incomplete. Restore from your backup.");
   return file.type===asset.type?file:new Blob([file],{type:asset.type});
 }
 /**
  * Save a replacement under an immutable asset ID, verify it, then update
- * the manifest in one compare-and-set transaction. Prior good revisions
- * remain recoverable. No automatic removal of old assets in v1.
+ * the manifest in one compare-and-set transaction. Prior assets remain on disk
+ * until an explicit cleanup policy is implemented; revision history is not yet exposed.
  */
 export async function saveLocalAsset(scope:StorageScope,role:MediaRole,file:File,expectedRevision:number):Promise<LocalProject>{
   const key=scopeKey(scope);
   if(!ROLES.includes(role)||!file.size||!Number.isSafeInteger(expectedRevision)||expectedRevision<0)throw new Error("Invalid media or revision.");
   const id=crypto.randomUUID(), backend=(await canWriteOPFS(scope))?"opfs":"idb";
-  const asset:LocalAsset={id,role,name:file.name,type:file.type||"application/octet-stream",size:file.size,backend,createdAt:new Date().toISOString()};
+  const asset:LocalAsset={id,role,name:file.name,type:file.type||"application/octet-stream",size:file.size,backend,createdAt:new Date().toISOString(),sampleHash:await fingerprint(file)};
   let staged=false;
   try{
     if(backend==="opfs"){
