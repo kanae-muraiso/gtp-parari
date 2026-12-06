@@ -45,6 +45,29 @@ try {
   assert.deepEqual(fitRect(1920,1080,0,0,480,540,false),{x:0,y:135,w:480,h:270});
   assert.deepEqual(fitRect(1920,1080,0,0,480,540,true),{x:-240,y:0,w:960,h:540});
   console.log("PASS: VIDEO COMPOSITION SSOT, alignment, export timestamp count, size estimate and crop/fit geometry.");
+
+  const local = require("../src/lib/parari/personal-storage/localMedia.ts");
+  const {makeBackup,parseBackup,backupDigest}=require("../src/lib/parari/personal-storage/projectBackup.ts");
+  (async()=>{
+    const ownerId="11111111-1111-4111-8111-111111111111",workId="22222222-2222-4222-8222-222222222222",scope={ownerId,workId};
+    const media = {videoA:new File([new Uint8Array(1024*1024).fill(7)],"a.mp4",{type:"video/mp4"}),videoB:new File(["source b"],"b.mp4",{type:"video/mp4"}),masterAudio:new File(["source audio"],"a.m4a",{type:"audio/mp4"})};
+    const savedRead=local.readLocalAsset;local.readLocalAsset=async(_scope,asset)=>media[asset.role];
+    try{
+      const project={scope,assets:Object.fromEntries(Object.entries(media).map(([role,blob])=>[role,{role,name:blob.name,type:blob.type}]))};
+      const file=await makeBackup(scope,project,"Test",state);
+      const restored=await parseBackup(file,scope);
+      assert.equal(restored.title,"Test");assert.deepEqual(restored.settings,state);
+      assert.deepEqual(Object.keys(restored.files),["videoA","videoB","masterAudio"]);
+      assert.equal(await backupDigest(restored.files.videoA),await backupDigest(media.videoA));
+      await assert.rejects(parseBackup(file,{...scope,workId:ownerId}),/original video project/);
+      await assert.rejects(parseBackup(file,{...scope,ownerId:workId}),/different PARARI account/);
+      await assert.rejects(parseBackup(file.slice(0,file.size-1),scope));
+      const bytes=new Uint8Array(await file.arrayBuffer());bytes[500000]^=1;
+      await assert.rejects(parseBackup(new Blob([bytes]),scope),/integrity check failed/);
+      console.log("PASS: portable project backup roundtrip, all-byte integrity and cross-account/work rejection.");
+    }finally{local.readLocalAsset=savedRead;}
+  })().catch(e=>{console.error(e);process.exitCode=1;});
+
 } finally {
   if(original) require.extensions[".ts"]=original; else delete require.extensions[".ts"];
 }
