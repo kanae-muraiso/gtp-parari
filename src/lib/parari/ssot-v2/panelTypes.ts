@@ -58,6 +58,7 @@ export const DEFAULT_IMPLEMENTED_PANEL_TAGS = [
   "MARKDOWN",
   "IMAGE",
   "VIDEO",
+  "VIDEO_MIXER",
   "AUDIO",
   "YOUTUBE",
   "QA",
@@ -122,6 +123,7 @@ export const RESERVED_CHILD_TAGS = new Set([
  * [APPLICATION id: 00000000-0000-0000-0000-000000000000]
  */
 export const SINGLE_LINE_PANEL_TAGS = new Set([
+  "VIDEO_MIXER",
   "BUTTON",
   "APPLICATION",
   "CALENDAR",
