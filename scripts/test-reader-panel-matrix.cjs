@@ -24,6 +24,7 @@ const fixtures={
  QA:["[QA:select]","[Q] Question","[A]","*Correct","Wrong","[ANS] Correct"],
  IMAGE:["[IMAGE] https://example.com/image.png","[CAPTION] Caption"],
  VIDEO:["[VIDEO] https://example.com/video.mp4","[TITLE] Video"],
+ VIDEO_MIXER:["[VIDEO_MIXER]"],
  AUDIO:["[AUDIO] https://example.com/audio.mp3","[TITLE] Audio"],
  YOUTUBE:["[YOUTUBE] https://www.youtube.com/watch?v=abcDEF12345","[TITLE] YouTube"],
  INSTAGRAM:["[INSTAGRAM] https://www.instagram.com/p/Example123/","[TITLE] Instagram"],
