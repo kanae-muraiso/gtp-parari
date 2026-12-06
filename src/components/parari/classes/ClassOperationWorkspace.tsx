@@ -16,15 +16,15 @@ const panel="grid min-w-0 gap-3 rounded-xl border border-neutral-200 bg-white p-
 const format=(at:string)=>new Intl.DateTimeFormat("ja-JP",{month:"long",day:"numeric",weekday:"short",hour:"2-digit",minute:"2-digit",timeZone:"Asia/Tokyo"}).format(new Date(at));
 type View="home"|"schedule"|"session"|"admissions"|"roster"|"contact"|"communications"|"events"|"workshops";
 type Phase="before"|"during"|"after";
-type Props={schoolId:string;classes:SchoolClass[];roster:ClassRosterMember[];labels:ServiceLabels;preview:boolean;onAccounting:()=>void;onRefresh:()=>void};
+type Props={schoolId:string;classes:SchoolClass[];roster:ClassRosterMember[];labels:ServiceLabels;preview:boolean;initialView?:"communications";onAccounting:()=>void;onRefresh:()=>void};
 const phaseOf=(s:OperationSession):Phase=>Date.parse(s.startsAt)>Date.now()?"before":s.endsAt&&Date.parse(s.endsAt)<Date.now()||!s.endsAt&&s.day<new Date(Date.now()+9*3600000).toISOString().slice(0,10)?"after":"during";
 async function loadPeople(s:OperationSession,signal:AbortSignal){
  if(s.kind==="class")return classRequest<{people:OperationPerson[];historical:boolean;memo?:string}>("/operations?class="+encodeURIComponent(s.serviceId)+"&day="+s.day,undefined,signal);
  const d=await classRequest<{event:ClassEvent;entries:ClassEventEntry[];memo?:string}>("/events?event="+encodeURIComponent(s.serviceId)+"&sessionAt="+encodeURIComponent(s.sessionAt??s.startsAt),undefined,signal);
  return {historical:false,memo:d.memo??"",people:d.entries.map((e):OperationPerson=>({id:e.id,name:e.name,source:"event",absenceReported:false,actual:classEventEntryAttendance(e,s.kind==="workshop"?s.sessionAt:undefined),payment:e.payment_status,ready:classEventEntryReady(e,d.event.payment_method)||e.status==="confirmed"&&d.event.payment_method==="on_site"}))};
 }
-export default function ClassOperationWorkspace({schoolId,classes,roster,labels,preview,onAccounting,onRefresh}:Props){
- const [view,setView]=useState<View>("home"),[sessions,setSessions]=useState<OperationSession[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState(""),[refresh,setRefresh]=useState(0);
+export default function ClassOperationWorkspace({schoolId,classes,roster,labels,preview,initialView,onAccounting,onRefresh}:Props){
+ const [view,setView]=useState<View>(initialView ?? "home"),[sessions,setSessions]=useState<OperationSession[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState(""),[refresh,setRefresh]=useState(0);
  const [nextPeople,setNextPeople]=useState<{id:string;people:OperationPerson[]}|null>(null),[nextPeopleError,setNextPeopleError]=useState("");
  const [selected,setSelected]=useState<OperationSession|null>(null),[phase,setPhase]=useState<Phase>("before"),[people,setPeople]=useState<OperationPerson[]|null>(null),[peopleError,setPeopleError]=useState(""),[historic,setHistoric]=useState(false);
  const [draftAttendance,setDraftAttendance]=useState<Record<string,"present"|"absent"|"clear">>({}),[savingAttendance,setSavingAttendance]=useState(false),[sendingContact,setSendingContact]=useState(false),[memo,setMemo]=useState(""),[message,setMessage]=useState(""),[search,setSearch]=useState(""),[contactIds,setContactIds]=useState<string[]>([]),[contactSubject,setContactSubject]=useState(""),[contactBody,setContactBody]=useState(""),[admissionMode,setAdmissionMode]=useState<"join"|"leave">("join"),[scheduleMode,setScheduleMode]=useState<"list"|"calendar">("list");

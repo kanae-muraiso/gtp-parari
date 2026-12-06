@@ -90,6 +90,7 @@ export default function ClassUnifiedWorkspace(){
   const [details,setDetails]=useState<OwnerDetails|null>(null);
   const [recruitment,setRecruitment]=useState<ClassRecruitmentData|null>(null);
   const [tab,setTab]=useState<Tab>("home");
+  const [initialOperationView,setInitialOperationView]=useState<"communications"|undefined>();
   const initialTabLoaded=useRef(false);
   const [selected,setSelected]=useState<Selection|null>(null);
   const [first,setFirst]=useState<FirstDraft>(firstDraft);
@@ -162,7 +163,11 @@ export default function ClassUnifiedWorkspace(){
 
   useEffect(()=>{
     const requested=new URLSearchParams(window.location.search).get("business")??"";
+    const params=new URLSearchParams(window.location.search);
+    const requestedView=params.get("view")==="communications"?"communications":undefined;
+    setInitialOperationView(requestedView);
     setBusiness(requested);setSelected(requested?{kind:"business",id:requested}:null);
+    if(params.get("tab")==="operation"&&requestedView)setTab("operation");
     const controller=new AbortController();
     void classRequest<{businesses:Business[]}>("?businesses=1",undefined,controller.signal)
       .then(data=>{if(!controller.signal.aborted){const active=data.businesses.filter(item=>!item.archived_at);setBusinesses(active);if(requested&&!active.some(item=>item.id===requested))selectBusiness("");setLoading(false);}})
@@ -1251,7 +1256,7 @@ export default function ClassUnifiedWorkspace(){
       </section>}
       {school&&(tab==="events"||tab==="workshops")&&<ClassEventsPanel schoolId={business} key={business+":"+tab} classes={slots} roster={roster} labels={serviceLabels} kind={tab==="events"?"event":"workshop"} mode="recruit"/>}
 
-      {school&&tab==="operation"&&<ClassOperationWorkspace key={business} schoolId={business} classes={slots} roster={roster} labels={serviceLabels} preview={preview} onAccounting={()=>go("accounting")} onRefresh={refresh}/>}
+      {school&&tab==="operation"&&<ClassOperationWorkspace key={business} schoolId={business} classes={slots} roster={roster} labels={serviceLabels} preview={preview} initialView={initialOperationView} onAccounting={()=>go("accounting")} onRefresh={refresh}/>}
       <footer className="pb-5 text-xs text-neutral-500">
         CLASSの設定・名簿・受付は既存の正本に保存されます。募集ページの文章はPARARI PAGEです。
         未完成の受付や未公開のPAGEは自動公開しません。

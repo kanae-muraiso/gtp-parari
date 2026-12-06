@@ -3,6 +3,7 @@ import { supabaseAdmin as db } from "@/lib/billing/supabaseAdmin";
 import { classBusinessId, canManageClassStudio } from "@/lib/classBusinessScope";
 import { classParticipantMembers } from "@/lib/classCalendarAccess";
 import { classIdPattern } from "@/lib/classes";
+import { classAdmissionMail } from "@/lib/classAdmissionMail";
 import { parseClassCommunicationPanel, stripClassCommunicationAfterContent, type ClassCommunicationData } from "@/components/parari/panels/classcomm/classCommunicationTypes";
 
 export const runtime = "nodejs";
@@ -188,7 +189,7 @@ export async function POST(request: NextRequest) {
       typeof input.panelId !== "string" || !classIdPattern.test(input.panelId)) return fail("申請内容を確認してください。");
     const participants = await classParticipantMembers(user.id, input.schoolId);
     if (!participants.some(row => row.id === input.memberId)) return fail("受講者を確認してください。", 404);
-    const enrollment = await db.from("school_enrollments").select("id,status,ends_on")
+    const enrollment = await db.from("school_enrollments").select("id,name,status,ends_on")
       .eq("school_id", input.schoolId).eq("id", input.memberId).maybeSingle();
     if (enrollment.error) throw enrollment.error;
     if (!enrollment.data || enrollment.data.status !== "active" || enrollment.data.ends_on && enrollment.data.ends_on < todayJst())
@@ -201,7 +202,33 @@ export async function POST(request: NextRequest) {
     }).select("id,panel_key,request_text,status,requested_at,revision").single();
     if (created.error?.code === "23505") return fail("この手続きはすでに回答待ちです。", 409);
     if (created.error) throw created.error;
-    return send({ ok: true, request: created.data }, 201);
+    let notification: "sent" | "preview_suppressed" | "not_sent" = "not_sent";
+    if (process.env.VERCEL_ENV === "preview") {
+      notification = "preview_suppressed";
+    } else {
+      try {
+        const school = await db.from("class_schools").select("name,owner_user_id").eq("id", input.schoolId).maybeSingle();
+        if (school.error) throw school.error;
+        if (school.data?.owner_user_id) {
+          const account = await db.auth.admin.getUserById(school.data.owner_user_id);
+          const email = account.data.user?.email;
+          if (!account.error && email) {
+            const base = process.env.NEXT_PUBLIC_APP_URL?.trim() || "https://www.parari.app";
+            const inbox = new URL("/my/class-onboarding?business=" + encodeURIComponent(input.schoolId) + "&tab=operation&view=communications", base).href;
+            const sent = await classAdmissionMail(
+              email,
+              `【PARARI】${school.data.name}に通信申請が届きました`,
+              `${enrollment.data.name}さんから、通信パネルへの回答待ち申請が届きました。\n\n申請の内容：\n${design.prompt.slice(0, 1500)}\n\nPARARIを開いて回答してください：\n${inbox}`,
+              `class-panel-request-${created.data.id}`,
+            );
+            if (sent) notification = "sent";
+          }
+        }
+      } catch (error) {
+        console.error("[class communications] owner notification failed", error instanceof Error ? error.name : "notification error");
+      }
+    }
+    return send({ ok: true, request: created.data, notification }, 201);
   } catch (error) {
     console.error("[class communications] update failed", error instanceof Error ? error.name : "database error");
     return fail("申請または回答を保存できませんでした。", 500);
