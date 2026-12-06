@@ -126,7 +126,7 @@ export async function localStorageEstimate(){
 /** Replace the complete asset manifest atomically, after every new file has
  * been copied and verified. Unchanged files can be reused by the caller.
  * Old assets are retained; failed staging never replaces a working project. */
-export async function restoreLocalAssets(scope:StorageScope,files:Partial<Record<MediaRole,File>>,expectedRevision:number,reuse:Partial<Record<MediaRole,LocalAsset>>={}):Promise<LocalProject>{
+export async function restoreLocalAssets(scope:StorageScope,files:Partial<Record<MediaRole,File>>,expectedRevision:number,reuse:Partial<Record<MediaRole,LocalAsset>>={},verify?:(source:Blob,stored:Blob)=>Promise<void>):Promise<LocalProject>{
   const key=scopeKey(scope);
   if(!Number.isSafeInteger(expectedRevision)||expectedRevision<0||(!files.videoA&&!reuse.videoA))throw Error("Invalid restore request.");
   const nextAssets:Partial<Record<MediaRole,LocalAsset>>={};
@@ -150,10 +150,10 @@ export async function restoreLocalAssets(scope:StorageScope,files:Partial<Record
         const w=await h.createWritable();
         try{for(let offset=0;offset<file.size;offset+=4*1024*1024)await w.write(file.slice(offset,offset+4*1024*1024));await w.close();}
         catch(e){await w.abort().catch(()=>{});throw e}
-        await verifyCopy(file,await h.getFile());
+        const stored=await h.getFile();await verifyCopy(file,stored);await verify?.(file,stored);
       }else{
         await transaction(["blobs"],"readwrite",tx=>tx.objectStore("blobs").add({id:assetKey(scope,id),blob:file}));
-        await verifyCopy(file,await readLocalAsset(scope,asset));
+        const stored=await readLocalAsset(scope,asset);await verifyCopy(file,stored);await verify?.(file,stored);
       }
       nextAssets[role]=asset;
     }
