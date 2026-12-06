@@ -59,6 +59,7 @@
     "heic-to": "^1.4.2",
     "jszip": "^3.10.1",
     "lexical": "^0.43.0",
+    "mediabunny": "1.66.5",
     "next": "latest",
     "openai": "^6.19.0",
     "pdfjs-dist": "5.4.624",
