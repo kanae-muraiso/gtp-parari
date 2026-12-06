@@ -13,6 +13,7 @@ export type LocalAsset = {
 export type LocalProject = { key: string; scope: StorageScope; revision: number; assets: Partial<Record<MediaRole, LocalAsset>> };
 type ProjectRow = LocalProject;
 type BlobRow = { id: string; blob: Blob };
+export type RetiredAsset = LocalAsset & { key:string; scope:StorageScope; retiredAt:string };
 const DB = "parari-personal-storage-v1";
 const ROLES: MediaRole[] = ["videoA", "videoB", "masterAudio", "export"];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -23,9 +24,9 @@ function scopeKey(scope: StorageScope) { validateScope(scope); return scope.owne
 function assetKey(scope: StorageScope, id: string) { if (!UUID.test(id)) throw new Error("Invalid asset ID."); return scopeKey(scope) + "/" + id; }
 function openDB(): Promise<IDBDatabase> {
   return new Promise((resolve,reject) => {
-    const q=indexedDB.open(DB,1);
-    q.onupgradeneeded=()=>{q.result.createObjectStore("projects",{keyPath:"key"});q.result.createObjectStore("blobs",{keyPath:"id"});};
-    q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);q.onblocked=()=>reject(new Error("Close other PARARI tabs to continue."));
+    const q=indexedDB.open(DB,2);
+    q.onupgradeneeded=()=>{const db=q.result;if(!db.objectStoreNames.contains("projects"))db.createObjectStore("projects",{keyPath:"key"});if(!db.objectStoreNames.contains("blobs"))db.createObjectStore("blobs",{keyPath:"id"});if(!db.objectStoreNames.contains("retired"))db.createObjectStore("retired",{keyPath:"key"});};
+    q.onsuccess=()=>{q.result.onversionchange=()=>q.result.close();resolve(q.result);};q.onerror=()=>reject(q.error);q.onblocked=()=>reject(new Error("Close other PARARI tabs to continue."));
   });
 }
 async function transaction<T>(stores:string[], mode:IDBTransactionMode, callback:(tx:IDBTransaction)=>IDBRequest<T>):Promise<T>{
@@ -85,6 +86,7 @@ export async function readLocalAsset(scope:StorageScope,asset:LocalAsset):Promis
 export async function saveLocalAsset(scope:StorageScope,role:MediaRole,file:File,expectedRevision:number):Promise<LocalProject>{
   const key=scopeKey(scope);
   if(!ROLES.includes(role)||!file.size||!Number.isSafeInteger(expectedRevision)||expectedRevision<0)throw new Error("Invalid media or revision.");
+  await checkStorageRoom(file.size);
   const id=crypto.randomUUID(), backend=(await canWriteOPFS(scope))?"opfs":"idb";
   const asset:LocalAsset={id,role,name:file.name,type:file.type||"application/octet-stream",size:file.size,backend,createdAt:new Date().toISOString(),sampleHash:await fingerprint(file)};
   let staged=false;
@@ -101,12 +103,13 @@ export async function saveLocalAsset(scope:StorageScope,role:MediaRole,file:File
     }
     const db=await openDB();
     try{return await new Promise<LocalProject>((resolve,reject)=>{
-      const tx=db.transaction(["projects"],"readwrite"),store=tx.objectStore("projects"),q=store.get(key);
+      const tx=db.transaction(["projects","retired"],"readwrite"),store=tx.objectStore("projects"),q=store.get(key);
       let next:LocalProject, conflict=false;
       q.onsuccess=()=>{
         const previous=q.result as ProjectRow|undefined;
         if((previous?.revision??0)!==expectedRevision){conflict=true;tx.abort();return}
         next={key,scope:{ownerId:scope.ownerId.toLowerCase(),workId:scope.workId.toLowerCase()},revision:expectedRevision+1,assets:{...previous?.assets,[role]:asset}};
+        recordRetired(tx,scope,previous?.assets??{},next.assets);
         store.put(next);
       };
       tx.oncomplete=()=>resolve(next);
@@ -129,6 +132,7 @@ export async function localStorageEstimate(){
 export async function restoreLocalAssets(scope:StorageScope,files:Partial<Record<MediaRole,File>>,expectedRevision:number,reuse:Partial<Record<MediaRole,LocalAsset>>={},verify?:(source:Blob,stored:Blob)=>Promise<void>):Promise<LocalProject>{
   const key=scopeKey(scope);
   if(!Number.isSafeInteger(expectedRevision)||expectedRevision<0||(!files.videoA&&!reuse.videoA))throw Error("Invalid restore request.");
+  await checkStorageRoom(Object.values(files).reduce((n,f)=>n+(f?.size??0),0));
   const nextAssets:Partial<Record<MediaRole,LocalAsset>>={};
   const staged:LocalAsset[]=[];
   let committed=false;
@@ -160,13 +164,81 @@ export async function restoreLocalAssets(scope:StorageScope,files:Partial<Record
     const db=await openDB();
     try{
       const next=await new Promise<LocalProject>((resolve,reject)=>{
-        const tx=db.transaction(["projects"],"readwrite"),store=tx.objectStore("projects"),q=store.get(key);
+        const tx=db.transaction(["projects","retired"],"readwrite"),store=tx.objectStore("projects"),q=store.get(key);
         let conflict=false;
         const row:LocalProject={key,scope:{ownerId:scope.ownerId.toLowerCase(),workId:scope.workId.toLowerCase()},revision:expectedRevision+1,assets:nextAssets};
-        q.onsuccess=()=>{if((q.result?.revision??0)!==expectedRevision){conflict=true;tx.abort();return;}store.put(row)};
+        q.onsuccess=()=>{
+          const previous=q.result as LocalProject|undefined;
+          if((previous?.revision??0)!==expectedRevision||ROLES.some(role=>reuse[role]&&previous?.assets[role]?.id!==reuse[role]?.id)){conflict=true;tx.abort();return;}
+          recordRetired(tx,scope,previous?.assets??{},row.assets);store.put(row);
+        };
         tx.oncomplete=()=>resolve(row);tx.onabort=tx.onerror=()=>reject(conflict?Error("Project changed in another tab. Reopen before restoring."):tx.error||Error("Restore commit failed."));
       });
       committed=true;return next;
     }finally{db.close()}
   }finally{if(!committed)for(const asset of staged)await clean(asset);}
+}
+
+
+/** Only committed superseded assets are eligible for explicit cleanup.
+ * Never classify arbitrary unreferenced files as safe: they might be in-flight
+ * writes by another tab or leftovers from a pre-ledger release. */
+function recordRetired(tx:IDBTransaction,scope:StorageScope,old:LocalProject["assets"],next:LocalProject["assets"]){
+  for(const role of ROLES){const asset=old[role];if(asset&&asset.id!==next[role]?.id&&!Object.values(next).some(a=>a?.id===asset.id)){
+    tx.objectStore("retired").put({...asset,key:assetKey(scope,asset.id),scope:{ownerId:scope.ownerId.toLowerCase(),workId:scope.workId.toLowerCase()},retiredAt:new Date().toISOString()} satisfies RetiredAsset);
+  }}
+}
+export function projectBytes(p:LocalProject|null|undefined){return Object.values(p?.assets??{}).reduce((sum,a)=>sum+(a?.size??0),0);}
+export async function ownerStorageSummary(ownerId:string){
+  if(!UUID.test(ownerId))throw Error("Invalid owner.");
+  const prefix=ownerId.toLowerCase()+"/";
+  const range=IDBKeyRange.bound(prefix,prefix+"\uffff");
+  const [projects,retired]=await Promise.all([
+    transaction<LocalProject[]>(["projects"],"readonly",tx=>tx.objectStore("projects").getAll(range)),
+    transaction<RetiredAsset[]>(["retired"],"readonly",tx=>tx.objectStore("retired").getAll(range))
+  ]);
+  return {projects,retired,activeBytes:projects.reduce((n,p)=>n+projectBytes(p),0),retiredBytes:retired.reduce((n,a)=>n+a.size,0)};
+}
+export async function removeActiveAsset(scope:StorageScope,role:MediaRole,expectedRevision:number){
+  const key=scopeKey(scope);
+  if(!ROLES.includes(role))throw Error("Invalid media role.");
+  const db=await openDB();
+  try{return await new Promise<LocalProject>((resolve,reject)=>{
+    const tx=db.transaction(["projects","retired"],"readwrite"),store=tx.objectStore("projects"),q=store.get(key);
+    let next:LocalProject,conflict=false;
+    q.onsuccess=()=>{
+      const previous=q.result as LocalProject|undefined;
+      if(!previous||previous.revision!==expectedRevision||!previous.assets[role]){conflict=true;tx.abort();return;}
+      const assets={...previous.assets};delete assets[role];
+      next={...previous,assets,revision:previous.revision+1};
+      recordRetired(tx,scope,previous.assets,assets);store.put(next);
+    };
+    tx.oncomplete=()=>resolve(next);tx.onabort=tx.onerror=()=>reject(conflict?Error("Project changed. Reopen before removing media."):tx.error||Error("Remove failed."));
+  });}finally{db.close()}
+}
+export async function cleanRetiredAsset(ownerId:string,key:string){
+  if(!UUID.test(ownerId)||!key.startsWith(ownerId.toLowerCase()+"/"))throw Error("Invalid cleanup scope.");
+  const row=await transaction<RetiredAsset|undefined>(["retired"],"readonly",tx=>tx.objectStore("retired").get(key));
+  if(!row||row.scope.ownerId!==ownerId.toLowerCase()||assetKey(row.scope,row.id)!==key)throw Error("Retired media is no longer available.");
+  const current=await loadLocalProject(row.scope);
+  if(Object.values(current?.assets??{}).some(a=>a?.id===row.id))throw Error("Media is still active and cannot be removed.");
+  // Retired IDs cannot be promoted by any current write path: restoration
+  // accepts reused IDs only if they are already active at the CAS revision.
+  if(row.backend==="opfs"){
+    try{await (await mediaDirectory(row.scope)).removeEntry(row.id);}
+    catch(e){if(!(e instanceof DOMException&&e.name==="NotFoundError"))throw e;}
+  }else{
+    await transaction(["blobs"],"readwrite",tx=>tx.objectStore("blobs").delete(key));
+  }
+  await transaction(["retired"],"readwrite",tx=>tx.objectStore("retired").delete(key));
+  return row.size;
+}
+export async function requestLocalPersistence(){
+  return typeof navigator.storage?.persist==="function"?navigator.storage.persist():false;
+}
+export async function checkStorageRoom(bytes:number){
+  if(!Number.isFinite(bytes)||bytes<=0)return;
+  const estimate=await localStorageEstimate().catch(()=>null);
+  if(estimate&&estimate.quota!==null&&estimate.usage!==null&&bytes>estimate.quota-estimate.usage)
+    throw Error("Not enough estimated browser storage. Save a backup and free up space before retrying.");
 }
