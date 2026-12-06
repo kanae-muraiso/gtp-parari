@@ -39,7 +39,12 @@ try {
   const layout=compactLayout(layoutFor("native-stack",{width:1920,height:1080},{width:1920,height:1080}));
   assert.deepEqual([layout.w,layout.h],[960,1080]);
   assert.deepEqual(layout.rects,[[0,0,1,.5],[0,.5,1,.5]]);
-  console.log("PASS: VIDEO COMPOSITION SSOT, synthetic audio alignment and uncropped stack geometry.");
+  const { frameCount, exportEstimateBytes, fitRect } = require("../src/lib/parari/video-mixer/exportMp4.ts");
+  assert.equal(frameCount(180),5400);
+  assert.ok(exportEstimateBytes(180)<60e6);
+  assert.deepEqual(fitRect(1920,1080,0,0,480,540,false),{x:0,y:135,w:480,h:270});
+  assert.deepEqual(fitRect(1920,1080,0,0,480,540,true),{x:-240,y:0,w:960,h:540});
+  console.log("PASS: VIDEO COMPOSITION SSOT, alignment, export timestamp count, size estimate and crop/fit geometry.");
 } finally {
   if(original) require.extensions[".ts"]=original; else delete require.extensions[".ts"];
 }
