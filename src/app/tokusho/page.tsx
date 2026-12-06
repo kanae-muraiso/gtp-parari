@@ -4,7 +4,10 @@
 // 免責条項等は、必要に応じて専門家の確認を受けてください。
 
 import type { ReactNode } from "react";
-const LAST_UPDATED = "2026年11月25日";
+import { WRITERS_B_MONTHLY_PRICE_JPY,getWritersBJapanPriceId } from "@/lib/billing/writersPricing";
+import { videoSalesAvailability,videoPriceAmount } from "@/lib/billing/videoMixerPricing";
+export const dynamic="force-dynamic";
+const LAST_UPDATED = "2026年12月7日";
 
 type RowProps = {
   label: string;
@@ -21,6 +24,8 @@ function Row({ label, children }: RowProps) {
 }
 
 export default function TokushoPage() {
+  const japan=!!getWritersBJapanPriceId()&&!!process.env.STRIPE_SECRET_KEY;
+  const video=videoSalesAvailability(process.env);
   return (
     <main className="min-h-screen bg-neutral-100 px-4 py-8 text-neutral-900">
       <article className="mx-auto w-full max-w-3xl rounded-3xl bg-white p-6 shadow-sm sm:p-10">
@@ -62,7 +67,9 @@ export default function TokushoPage() {
             </Row>
 
           <Row label="販売価格">
-            現在、有料プランの新規申込は受け付けていません。既存契約の料金は契約時の条件に従います。
+            {japan ? <>WRITERS B（PLUS）：月額{WRITERS_B_MONTHLY_PRICE_JPY}円。お申し込み画面に表示される料金をご確認ください。</> : <>日本円での新規申込は準備中です。</>}
+            {video.mode==="live"&&video.usd&&<>海外向けPLUS：月額{videoPriceAmount("usd")/100}米ドル。</>}
+            既存契約の料金は契約時の条件に従います。VIDEO MIXERはPLUSに含まれ、専用の追加料金はありません。
           </Row>
 
           <Row label="販売価格以外の費用">
@@ -76,11 +83,11 @@ export default function TokushoPage() {
           </Row>
 
           <Row label="支払時期">
-            既存の有料契約について、契約時に定めた自動更新日に決済されます。
+            新規契約時に初回の利用料金を決済し、その後は契約時に定めた自動更新日に決済されます。
           </Row>
 
           <Row label="サービス提供時期">
-            既存契約は、契約が有効な期間中ご利用いただけます。
+            決済・契約状態の確認後、有効な契約期間中にご利用いただけます。
           </Row>
 
           <Row label="契約期間・自動更新">
