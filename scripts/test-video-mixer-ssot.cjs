@@ -47,6 +47,13 @@ try {
   console.log("PASS: VIDEO COMPOSITION SSOT, alignment, export timestamp count, size estimate and crop/fit geometry.");
 
   const local = require("../src/lib/parari/personal-storage/localMedia.ts");
+  const aa={id:"a",size:100,role:"videoA"},bb={id:"b",size:200,role:"videoB"},cc={id:"c",size:50,role:"export"};
+  assert.equal(local.projectBytes({assets:{videoA:aa,videoB:bb,export:cc}}),350);
+  assert.equal(local.projectBytes(null),0);
+  assert.deepEqual(local.supersededAssets({videoA:aa,videoB:bb,export:cc},{videoA:aa,videoB:{...bb,id:"new"}}),[bb,cc]);
+  assert.deepEqual(local.supersededAssets({videoA:aa,videoB:bb},{videoA:aa,videoB:bb}),[]);
+  assert.deepEqual(local.supersededAssets({videoA:aa,videoB:bb},{videoA:bb,videoB:aa}),[]);
+  console.log("PASS: storage accounting and active asset protection during retirement.");
   const {makeBackup,parseBackup,backupDigest}=require("../src/lib/parari/personal-storage/projectBackup.ts");
   (async()=>{
     const ownerId="11111111-1111-4111-8111-111111111111",workId="22222222-2222-4222-8222-222222222222",scope={ownerId,workId};
