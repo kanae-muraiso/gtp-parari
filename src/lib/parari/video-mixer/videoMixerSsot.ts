@@ -38,5 +38,5 @@ export function parseVideoMixer(raw:string):VideoMixerSettings {
 /** PAGE is the existing PAGEINFO header. No extra text panel. */
 export function createVideoCompositionSsot(title="Untitled video"):string {
   const safeTitle=title.replace(/[\r\n\u0000-\u001f]/g," ").trim().slice(0,160)||"Untitled video";
-  return "[PAGE]\ntitle: "+safeTitle+"\n\n"+serializeVideoMixer(initialVideoMixerSettings())+"\n";
+  return "[PAGE]\ntitle: "+safeTitle+"\nvisibility: private\nworkType: page\n\n"+serializeVideoMixer(initialVideoMixerSettings())+"\n";
 }
