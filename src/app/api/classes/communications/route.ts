@@ -69,8 +69,18 @@ export async function GET(request: NextRequest) {
     const school = request.nextUrl.searchParams.get("school");
     const member = request.nextUrl.searchParams.get("member");
     const panel = request.nextUrl.searchParams.get("panel");
-    if (!school || !classIdPattern.test(school) || !member || !classIdPattern.test(member) || !panel || !classIdPattern.test(panel))
+    const ownerPreview = request.nextUrl.searchParams.get("preview") === "1";
+    if (!school || !classIdPattern.test(school) || (!ownerPreview && (!member || !classIdPattern.test(member))) || !panel || !classIdPattern.test(panel))
       return fail("通信パネルを確認してください。");
+    if (ownerPreview) {
+      const owner = await db.from("class_schools").select("owner_user_id").eq("id", school).maybeSingle();
+      if (owner.error) throw owner.error;
+      if (owner.data?.owner_user_id !== user.id) return fail("通信パネルを確認してください。", 404);
+      const design = await findPanelForSchool(school, panel);
+      if (!design || design.schoolId !== school || design.mode !== "choice") return fail("自動分岐パネルを確認できません。", 404);
+      return send({ ok: true, active: true, mode: "choice", ownerPreview: true,
+        choices: design.choices.map(({ id, label }) => ({ id, label })), selectedChoiceId: null });
+    }
     const participants = await classParticipantMembers(user.id, school);
     if (!participants.some(row => row.id === member)) return fail("受講者を確認してください。", 404);
     const [enrollment, latest] = await Promise.all([
@@ -117,6 +127,21 @@ export async function POST(request: NextRequest) {
     const user = await actor(request);
     if (!user) return fail("ログインが必要です。", 401);
     const input = await request.json().catch(() => null);
+
+    if (input?.action === "choose" && input.preview === true &&
+      typeof input.schoolId === "string" && classIdPattern.test(input.schoolId) &&
+      typeof input.panelId === "string" && classIdPattern.test(input.panelId) &&
+      typeof input.choiceId === "string" && classIdPattern.test(input.choiceId)) {
+      const owner = await db.from("class_schools").select("owner_user_id").eq("id", input.schoolId).maybeSingle();
+      if (owner.error) throw owner.error;
+      if (owner.data?.owner_user_id !== user.id) return fail("通信パネルを確認してください。", 404);
+      const design = await findPanelForSchool(input.schoolId, input.panelId);
+      if (!design || design.schoolId !== input.schoolId || design.mode !== "choice") return fail("自動分岐パネルを確認できません。", 404);
+      const choice = design.choices.find(item => item.id === input.choiceId);
+      if (!choice) return fail("選択肢を確認してください。", 400);
+      return send({ ok: true, ownerPreview: true, selectedChoiceId: choice.id, label: choice.label,
+        bodySsot: stripClassCommunicationAfterContent(choice.bodySsot) });
+    }
 
     if (input?.action === "choose" && typeof input.schoolId === "string" && classIdPattern.test(input.schoolId) &&
       typeof input.memberId === "string" && classIdPattern.test(input.memberId) &&

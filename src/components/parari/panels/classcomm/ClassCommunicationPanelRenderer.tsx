@@ -23,6 +23,7 @@ export function ClassCommunicationPanelRenderer({ data, renderNestedPanelViewer 
   const [selectedChoiceId, setSelectedChoiceId] = useState("");
   const [selectedChoiceLabel, setSelectedChoiceLabel] = useState("");
   const [branchSsot, setBranchSsot] = useState("");
+  const [ownerPreview, setOwnerPreview] = useState(false);
   const [changingChoice, setChangingChoice] = useState(false);
   const [state, setState] = useState<"loading" | "ready" | "login" | "inactive" | "error">("loading");
   const [busy, setBusy] = useState(false);
@@ -34,6 +35,16 @@ export function ClassCommunicationPanelRenderer({ data, renderNestedPanelViewer 
     const { data: { session } } = await supabase.auth.getSession();
     if (!session?.access_token) { setState("login"); return; }
     const auth = { Authorization: `Bearer ${session.access_token}` };
+    const previewResponse = await fetch(`/api/classes/communications?preview=1&school=${encodeURIComponent(data.schoolId)}&panel=${encodeURIComponent(data.panelId)}`, { headers: auth, cache: "no-store" });
+    const previewBody = await previewResponse.json().catch(() => null);
+    if (previewResponse.ok && previewBody?.ok && previewBody.ownerPreview === true) {
+      const available = Array.isArray(previewBody.choices) ? previewBody.choices.filter((item: unknown): item is ChoiceOption =>
+        Boolean(item && typeof item === "object" && typeof (item as ChoiceOption).id === "string" && typeof (item as ChoiceOption).label === "string")) : [];
+      setMode("choice"); setChoices(available); setRecord(null); setMemberOptions([]);
+      setSelectedChoiceId(""); setSelectedChoiceLabel(""); setBranchSsot(""); setOwnerPreview(true); setState("ready");
+      return;
+    }
+    setOwnerPreview(false);
     const membershipResponse = await fetch(`/api/classes?school=${encodeURIComponent(data.schoolId)}${memberId ? `&member=${encodeURIComponent(memberId)}` : ""}`, { headers: auth, cache: "no-store" });
     const membership = await membershipResponse.json().catch(() => null);
     if (!membershipResponse.ok || !membership?.memberId) {
@@ -103,7 +114,7 @@ export function ClassCommunicationPanelRenderer({ data, renderNestedPanelViewer 
       if (!session?.access_token) { setState("login"); return; }
       const response = await fetch("/api/classes/communications", {
         method: "POST", headers: { Authorization: `Bearer ${session.access_token}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "choose", schoolId: data.schoolId, memberId, panelId: data.panelId, choiceId: choice.id }),
+        body: JSON.stringify({ action: "choose", schoolId: data.schoolId, ...(ownerPreview ? { preview: true } : { memberId }), panelId: data.panelId, choiceId: choice.id }),
       });
       const body = await response.json().catch(() => null);
       if (!response.ok || !body?.ok) throw new Error(body?.message || "選択内容を保存できませんでした。");
@@ -120,6 +131,7 @@ export function ClassCommunicationPanelRenderer({ data, renderNestedPanelViewer 
 
   return (
     <section className="space-y-3 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4">
+      {ownerPreview ? <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-950">先生向けの動作シミュレーションです。選択や入力は保存されず、主催者にも送信されません。</p> : null}
       <div className="whitespace-pre-wrap text-sm leading-7 text-neutral-800">{data.prompt}</div>
       {memberOptions.length > 1 ? <label className="block text-sm font-semibold">対象の生徒<select className="mt-1 block min-h-11 w-full rounded-lg border bg-white px-3" value={memberId} onChange={(event) => { setRecord(null); setSelectedChoiceId(""); setBranchSsot(""); setState("loading"); setMemberId(event.target.value); }}>
         {memberOptions.map(member => <option key={member.id} value={member.id}>{member.name}</option>)}
