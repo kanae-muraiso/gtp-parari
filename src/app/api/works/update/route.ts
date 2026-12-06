@@ -1,5 +1,7 @@
 import { characterGrowthIssue, workKind, workUsage, pageCount as countPagePanels } from "@/lib/parari/limits/workLimits";
 import { loadOwnedWorks } from "@/lib/parari/limits/loadOwnedWorks";
+import { parseBlocks } from "@/lib/parari/ssot-v2/parseBlocks";
+import { parseVideoMixer } from "@/lib/parari/video-mixer/videoMixerSsot";
 // src/app/api/works/update/route.ts
 // 2026-07-11 JST
 //
@@ -31,6 +33,7 @@ type CurrentWorkRow = {
   title: string | null;
   content: string | null;
   is_deleted: boolean | null;
+  visibility: string | null;
   stable_slug: string | null;
     revision: number;
 };
@@ -218,7 +221,7 @@ export async function POST(request: NextRequest) {
       await supabaseAdmin
         .from("parari_books")
       .select(
-        "id,owner,title,content,is_deleted,stable_slug,revision",
+        "id,owner,title,content,is_deleted,stable_slug,revision,visibility",
       )
       .eq("id", workId)
         .maybeSingle();
@@ -307,6 +310,17 @@ export async function POST(request: NextRequest) {
         },
         { status: 404 },
       );
+    }
+
+    const nextBlocks = parseBlocks(content).filter(block => block.kind !== "text" || block.raw.trim());
+    const mixers = nextBlocks.filter(block => block.kind === "panel" && block.tag === "VIDEO_MIXER");
+    if (mixers.length) {
+      // Until public composition support exists, only the private owner workspace
+      // can save a standalone PAGE with one mixer. Never infer access from SSOT.
+      if (!isOwner || currentWork.visibility !== "private" || nextBlocks.length !== 2 || nextBlocks[0].kind !== "panel" || nextBlocks[0].tag !== "PAGE" || mixers.length !== 1 || nextBlocks[1] !== mixers[0] || !/^visibility:\s*private\s*$/im.test(nextBlocks[0].raw)) {
+        return NextResponse.json({ok:false,message:"VIDEO COMPOSITION requires one private PAGE and one VIDEO MIXER."},{status:400});
+      }
+      try { parseVideoMixer(mixers[0].raw); } catch { return NextResponse.json({ok:false,message:"Invalid VIDEO MIXER settings."},{status:400}); }
     }
 
     const nextIsWeb = isWebContent(content);
