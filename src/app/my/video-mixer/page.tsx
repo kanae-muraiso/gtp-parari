@@ -5,6 +5,7 @@ import { createVideoCompositionSsot, parseVideoMixer, VIDEO_MIXER_TAG } from "@/
 import { parseBlocks } from "@/lib/parari/ssot-v2/parseBlocks";
 import { getPanelDefinition } from "@/components/parari/panels/registry";
 import { VideoMixerOwnerContext } from "@/components/parari/panels/videoMixer/VideoMixerPanel";
+import { PersonalStorageManager } from "@/components/parari/panels/videoMixer/PersonalStorageManager";
 import { getEffectivePlan } from "@/lib/billing/plan";
 type Work={id:string;title:string;content:string;revision:number;owner:string;visibility:string};
 const action="rounded-full bg-emerald-800 px-5 py-3 text-sm font-semibold text-white disabled:opacity-40";
@@ -25,6 +26,7 @@ export default function MyVideosPreview(){
   const [status,setStatus]=useState("Checking account…");
   const [busy,setBusy]=useState(true);
   const [panelBusy,setPanelBusy]=useState(false);
+  const [storageBusy,setStorageBusy]=useState(false);
   const active=useRef(true),ownerRef=useRef(""),requestId=useRef<string|null>(null),lock=useRef(false);
   const dirty=!!selected&&(draft!==selected.content||title!==selected.title);
   async function loadOwned(id:string){
@@ -67,7 +69,7 @@ export default function MyVideosPreview(){
     setSelected(work);setDraft(work.content);setTitle(work.title??"Untitled video");setStatus("Project opened.");
   }
   async function create(){
-    if(lock.current||panelBusy||!allowed||!owner)return;
+    if(lock.current||panelBusy||storageBusy||!allowed||!owner)return;
     if(dirty&&!window.confirm("Discard unsaved project settings? Your local media will be kept."))return;
     lock.current=true;setBusy(true);
     try{
@@ -84,7 +86,7 @@ export default function MyVideosPreview(){
     finally{lock.current=false;if(active.current)setBusy(false)}
   }
   async function save(){
-    if(lock.current||panelBusy||!selected||!dirty)return;
+    if(lock.current||panelBusy||storageBusy||!selected||!dirty)return;
     lock.current=true;setBusy(true);
     const current=selected,content=draft,cleanTitle=title.trim().replace(/[\r\n\u0000-\u001f]/g," ").slice(0,160)||"Untitled video";
     try{
@@ -106,14 +108,15 @@ export default function MyVideosPreview(){
     <header><p className="text-xs tracking-widest text-emerald-800">PARARI · PREVIEW</p><h1 className="text-3xl font-bold">My Videos</h1><p className="text-sm text-neutral-600">VIDEO COMPOSITION · private project integration test</p></header>
     <p role="status" aria-live="polite" className="break-words rounded-xl bg-white p-3 text-sm">{status}</p>
     {!owner&&!busy&&<a className={secondary} href="/login">Sign in</a>}
-    {owner&&<><div className="flex flex-wrap items-center gap-2"><input value={newTitle} onChange={e=>setNewTitle(e.target.value)} placeholder="New video title" maxLength={160} className="min-w-0 flex-1 rounded-xl border border-neutral-300 p-3"/><button type="button" className={action} disabled={busy||panelBusy||!allowed} onClick={()=>void create()}>Create New Video</button></div>
+    {owner&&<><div className="flex flex-wrap items-center gap-2"><input value={newTitle} onChange={e=>setNewTitle(e.target.value)} placeholder="New video title" maxLength={160} className="min-w-0 flex-1 rounded-xl border border-neutral-300 p-3"/><button type="button" className={action} disabled={busy||panelBusy||storageBusy||!allowed} onClick={()=>void create()}>Create New Video</button></div>
       {!allowed&&<p className="text-sm text-neutral-500">Creating new compositions requires an active paid plan or monitor account.</p>}
-      <div className="grid gap-2 sm:grid-cols-2">{works.map(w=><button key={w.id} type="button" className={secondary+(selected?.id===w.id?" ring-2 ring-emerald-700":"")} disabled={busy||panelBusy} onClick={()=>open(w)}>{w.title||"Untitled video"}</button>)}</div>
-      {selected&&block&&<div key={selected.id} className="space-y-4">
-        <div className="flex flex-wrap items-center gap-2"><input aria-label="Project title" value={title} onChange={e=>setTitle(e.target.value)} maxLength={160} className="min-w-0 flex-1 rounded-xl border border-neutral-300 p-3"/><button type="button" className={action} disabled={busy||panelBusy||!dirty} onClick={()=>void save()}>Save Project</button></div>
+      <div className="grid gap-2 sm:grid-cols-2">{works.map(w=><button key={w.id} type="button" className={secondary+(selected?.id===w.id?" ring-2 ring-emerald-700":"")} disabled={busy||panelBusy||storageBusy} onClick={()=>open(w)}>{w.title||"Untitled video"}</button>)}</div>
+      <PersonalStorageManager key={owner} ownerId={owner} works={works} disabled={busy||panelBusy} revision={selected?.revision??0} onBusy={setStorageBusy}/>
+      {selected&&block&&<fieldset disabled={storageBusy||busy} key={selected.id} className="min-w-0 space-y-4">
+        <div className="flex flex-wrap items-center gap-2"><input aria-label="Project title" value={title} onChange={e=>setTitle(e.target.value)} maxLength={160} className="min-w-0 flex-1 rounded-xl border border-neutral-300 p-3"/><button type="button" className={action} disabled={busy||panelBusy||storageBusy||!dirty} onClick={()=>void save()}>Save Project</button></div>
         {dirty&&<p className="text-sm text-amber-700">Project settings have not been saved. Local source files are saved separately.</p>}
         <VideoMixerOwnerContext.Provider value={{ownerId:owner,workId:selected.id,title,onRestoreTitle:setTitle,onBusy:setPanelBusy}}><Editor block={block} data={definition.parse(block.raw,block)} onChangeRaw={raw=>setDraft(previous=>{const p=mixerBlock(previous);return p?previous.slice(0,p.start)+raw+"\n"+previous.slice(p.end):previous})}/></VideoMixerOwnerContext.Provider>
-      </div>}
+      </fieldset>}
     </>}
     <p className="text-xs text-neutral-500">This preview does not activate STUDIO or publish your work. Do not use important originals as your only copy. Manual project backup is available; automatic synchronization is not connected yet. Fast MP4 export requires compatible browser codecs.</p>
   </div></main>;
