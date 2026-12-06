@@ -57,14 +57,19 @@ export async function GET(request: NextRequest) {
       if (!await canManageClassStudio(user.id)) return fail("事業を確認してください。", 404);
       const schoolId = await classBusinessId(user.id, business);
       if (!schoolId) return fail("事業を確認してください。", 404);
-      const [requests, enrollments] = await Promise.all([
+      const [pendingRequests, completedRequests, enrollments, pending] = await Promise.all([
         db.from("school_class_panel_communications").select("id,enrollment_id,panel_key,request_text,response_text,status,requested_at,decided_at,revision")
-          .eq("school_id", schoolId).order("requested_at", { ascending: false }).limit(300),
+          .eq("school_id", schoolId).eq("status", "pending").order("requested_at", { ascending: false }).limit(300),
+        db.from("school_class_panel_communications").select("id,enrollment_id,panel_key,request_text,response_text,status,requested_at,decided_at,revision")
+          .eq("school_id", schoolId).neq("status", "pending").order("requested_at", { ascending: false }).limit(100),
         db.from("school_enrollments").select("id,name,status").eq("school_id", schoolId),
+        db.from("school_class_panel_communications").select("id", { count: "exact", head: true }).eq("school_id", schoolId).eq("status", "pending"),
       ]);
-      if (requests.error || enrollments.error) throw requests.error ?? enrollments.error;
+      if (pendingRequests.error || completedRequests.error || enrollments.error || pending.error)
+        throw pendingRequests.error ?? completedRequests.error ?? enrollments.error ?? pending.error;
       const names = new Map((enrollments.data ?? []).map(row => [row.id, row.name]));
-      return send({ ok: true, requests: (requests.data ?? []).map(row => ({ ...row, memberName: names.get(row.enrollment_id) ?? "受講者" })) });
+      const requests = [...(pendingRequests.data ?? []), ...(completedRequests.data ?? [])];
+      return send({ ok: true, pendingCount: pending.count ?? 0, requests: requests.map(row => ({ ...row, memberName: names.get(row.enrollment_id) ?? "受講者" })) });
     }
 
     const school = request.nextUrl.searchParams.get("school");
