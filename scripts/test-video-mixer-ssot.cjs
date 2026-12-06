@@ -46,6 +46,21 @@ try {
   assert.deepEqual(fitRect(1920,1080,0,0,480,540,true),{x:-240,y:0,w:960,h:540});
   console.log("PASS: VIDEO COMPOSITION SSOT, alignment, export timestamp count, size estimate and crop/fit geometry.");
 
+  const offline=require("../src/lib/parari/video-mixer/offline.ts");
+  const o="11111111-1111-4111-8111-111111111111",w="22222222-2222-4222-8222-222222222222",now=Date.now();
+  const work={owner:o,id:w,title:"Test",content:raw,revision:1,visibility:"private"};
+  const grant={owner:o,expires:now+86400000,works:[work]};
+  assert.equal(offline.parseOfflineGrant(JSON.stringify(grant),now).works.length,1);
+  assert.equal(offline.parseOfflineGrant(JSON.stringify({...grant,expires:now-1}),now),null);
+  assert.equal(offline.parseOfflineGrant(JSON.stringify({...grant,works:[{...work,owner:w}]}),now),null);
+  assert.equal(offline.parseOfflineGrant(JSON.stringify({...grant,works:[{...work,visibility:"public"}]}),now),null);
+  assert.equal(offline.validComposition(raw+"\n[T]\nUnexpected"),false);
+  const draft={owner:o,id:w,baseRevision:1,title:"Test",content:raw};
+  assert.equal(offline.validDraft(draft,o,w),true);
+  assert.equal(offline.validDraft(draft,w,o),false);
+  assert.equal(offline.draftConflict(draft,work),false);
+  assert.equal(offline.draftConflict(draft,{...work,revision:2}),true);
+  console.log("PASS: offline grant expiry, owner/private composition isolation and server revision conflict detection.");
   const local = require("../src/lib/parari/personal-storage/localMedia.ts");
   const aa={id:"a",size:100,role:"videoA"},bb={id:"b",size:200,role:"videoB"},cc={id:"c",size:50,role:"export"};
   assert.equal(local.projectBytes({assets:{videoA:aa,videoB:bb,export:cc}}),350);
