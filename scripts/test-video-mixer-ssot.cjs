@@ -27,7 +27,19 @@ try {
   assert.throws(()=>serializeVideoMixer({...state,sync:{offsetA:-1,offsetB:null,duration:180}}));
   assert.throws(()=>parseVideoMixer("[VIDEO_MIXER]\n[TEXT]"));
   assert.equal(parseBlocks(createVideoCompositionSsot("x\n[VIDEO_MIXER]")).filter(p=>p.tag===VIDEO_MIXER_TAG).length,1);
-  console.log("PASS: VIDEO COMPOSITION SSOT and validated VIDEO MIXER settings.");
+  assert.equal(panels[1].implemented,true);
+  assert.match(raw,/visibility: private/);
+  const { estimateOffset, layoutFor, compactLayout } = require("../src/lib/parari/video-mixer/engine.ts");
+  let seed=12345;
+  const noise=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+  const master=Float64Array.from({length:1500},noise);
+  const longer=new Float64Array(1700);longer.set(Float64Array.from({length:1700},noise));longer.set(master,100);
+  const offset=estimateOffset(master,longer);
+  assert.equal(offset.offset,2);assert.equal(offset.confidence,true);assert.equal(offset.coverage,true);
+  const layout=compactLayout(layoutFor("native-stack",{width:1920,height:1080},{width:1920,height:1080}));
+  assert.deepEqual([layout.w,layout.h],[960,1080]);
+  assert.deepEqual(layout.rects,[[0,0,1,.5],[0,.5,1,.5]]);
+  console.log("PASS: VIDEO COMPOSITION SSOT, synthetic audio alignment and uncropped stack geometry.");
 } finally {
   if(original) require.extensions[".ts"]=original; else delete require.extensions[".ts"];
 }
