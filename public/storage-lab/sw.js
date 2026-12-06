@@ -1,9 +1,9 @@
 // Storage Lab only. Never intercept PARARI application or API requests.
-const CACHE = "parari-storage-lab-shell-v2";
+const CACHE = "parari-storage-lab-shell-v3";
 const PAGE = new URL("index.html", self.registration.scope);
 const CHECK = new URL("offline-check", self.registration.scope);
 async function valid(response) {
-  return response.ok && !response.redirected && (await response.clone().text()).includes('LAB 0.2');
+  return response.ok && !response.redirected && (await response.clone().text()).includes('LAB 0.3');
 }
 async function cachedPage() {
   return (await caches.open(CACHE)).match(PAGE.href);
@@ -11,7 +11,7 @@ async function cachedPage() {
 self.addEventListener("install", event => {
   event.waitUntil((async () => {
     const response = await fetch(PAGE.href, {cache:"reload"});
-    if (!await valid(response)) throw new Error("Lab shell v0.2 unavailable");
+    if (!await valid(response)) throw new Error("Lab shell v0.3 unavailable");
     await (await caches.open(CACHE)).put(PAGE.href,response);
     await self.skipWaiting();
   })());
@@ -22,7 +22,7 @@ self.addEventListener("fetch",event=>{
   const url=new URL(event.request.url);
   if(url.origin!==PAGE.origin)return;
   if(url.pathname===CHECK.pathname){
-    event.respondWith((async()=>new Response(JSON.stringify({version:2,cached:!!(await cachedPage())}),{headers:{"Content-Type":"application/json","Cache-Control":"no-store"}}))());
+    event.respondWith((async()=>new Response(JSON.stringify({version:3,cached:!!(await cachedPage())}),{headers:{"Content-Type":"application/json","Cache-Control":"no-store"}}))());
     return;
   }
   if(event.request.mode!=="navigate"||url.pathname!==PAGE.pathname)return;
