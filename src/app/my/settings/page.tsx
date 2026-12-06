@@ -202,6 +202,11 @@ export default function SettingsHomePage() {
               <p className="text-sm text-neutral-500">利用できる設定を確認しています…</p>
             )}
           </SettingsGroup>
+          <SettingsCard
+            title="PARARI宣言 / PARARI Manifesto"
+            description="PARARIの理念と目指す世界を、日本語と英語で読むことができます。"
+            href="/my/settings/manifesto"
+          />
         </div>
       </div>
     </main>
