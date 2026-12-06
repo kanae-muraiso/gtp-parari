@@ -7,7 +7,8 @@ import { initialVideoMixerSettings, serializeVideoMixer, type VideoMixerLayout, 
 import { analyzeMedia, compactLayout, layoutFor, layoutLabels, previewWav } from "@/lib/parari/video-mixer/engine";
 import { exportMp4, exportEstimateBytes, type ExportResult } from "@/lib/parari/video-mixer/exportMp4";
 import { makeBackup, parseBackup, backupDigest, downloadBackup, folderSupported, chooseBackupFolder, savedBackupFolder, writeBackupFolder } from "@/lib/parari/personal-storage/projectBackup";
-import { loadLocalProject, readLocalAsset, saveLocalAsset, restoreLocalAssets, type LocalProject, type MediaRole, type StorageScope } from "@/lib/parari/personal-storage/localMedia";
+import { storageSize } from "./PersonalStorageManager";
+import { loadLocalProject, readLocalAsset, saveLocalAsset, restoreLocalAssets, removeActiveAsset, projectBytes, type LocalProject, type MediaRole, type StorageScope } from "@/lib/parari/personal-storage/localMedia";
 
 type MixerScope=StorageScope & {title?:string;onRestoreTitle?:(title:string)=>void;onBusy?:(busy:boolean)=>void};
 export const VideoMixerOwnerContext = createContext<MixerScope|null>(null);
@@ -126,6 +127,24 @@ function Workspace({scope,initial,onChangeRaw}:{scope:MixerScope;initial:VideoMi
       setMessage("Saved on this device. Press Auto-sync.");
     }catch(e){if(live.current)setMessage("Save failed: "+(e instanceof Error?e.message:String(e)));}
     finally{lock.current=false;if(live.current){setBusy(false);setPendingSource(null);}}
+  }
+  async function detach(role:MediaRole){
+    const asset=projectRef.current?.assets[role];if(!asset||lock.current)return;
+    if(!window.confirm("Remove "+asset.name+" from this project? Its local copy will be retained under Personal Storage → Retired media. Cloud backups and original files are unchanged."))return;
+    lock.current=true;setBusy(true);
+    try{
+      const next=await removeActiveAsset(scope,role,projectRef.current!.revision);
+      if(!live.current)return;
+      projectRef.current=next;setProject(next);setPreparedBackup(null);
+      if(role==="export"){setExported(null);setMessage("Last exported MP4 moved to retired media.");}
+      else{
+        const files={...mediaRef.current};delete files[role];mediaRef.current=files;setMedia(files);
+        const s=settingsRef.current;
+        invalidate({...s,audioSource:(role==="videoB"&&s.audioSource==="b")||(role==="masterAudio"&&s.audioSource==="external")?"a":s.audioSource});
+        setMessage("Source removed from project. Its local file is retained in Personal Storage.");
+      }
+    }catch(e){if(live.current)setMessage("Remove failed: "+(e instanceof Error?e.message:String(e)));}
+    finally{lock.current=false;if(live.current)setBusy(false);}
   }
   function metadata(el:HTMLVideoElement|null):Promise<void>{
     if(!el)return Promise.reject(Error("Video is not available."));
@@ -256,6 +275,7 @@ function Workspace({scope,initial,onChangeRaw}:{scope:MixerScope;initial:VideoMi
   }
   return <section className="space-y-4 rounded-2xl border border-neutral-200 bg-white p-4 text-neutral-800 sm:p-6">
     <header><h2 className="text-xl font-bold">VIDEO MIXER</h2><p className="text-sm text-neutral-500">Preview integration · Personal storage</p></header>
+    <p className="text-xs text-neutral-500">Current project media · {storageSize(projectBytes(project))} recorded on this device</p>
     <div className="space-y-3">{roles.map(({role,label,accept})=>{
       const asset=project?.assets[role],pending=pendingSource?.role===role?pendingSource:null,available=!!asset&&!!media[role];
       return <div key={role} className="rounded-xl border border-neutral-200 p-3">
@@ -268,6 +288,7 @@ function Workspace({scope,initial,onChangeRaw}:{scope:MixerScope;initial:VideoMi
           <div className="min-w-0 flex-1" aria-live="polite">
             {pending?<><p className="break-all text-sm font-medium">{pending.name}</p><p className="text-xs text-neutral-500">Saving local copy…</p></>:loadingSources?<p className="text-sm text-neutral-500">Checking local storage…</p>:asset?<><p className="break-all text-sm font-medium">{asset.name}</p><p className={"text-xs "+(available?"text-emerald-800":"text-amber-800")}>{available?"✓ Saved on this device · "+(asset.size/1e6).toFixed(1)+" MB":"Local copy unavailable · replace file"}</p></>:<p className="text-sm text-neutral-500">No file selected</p>}
           </div>
+          {asset&&<button type="button" className="shrink-0 rounded-full px-3 py-2 text-xs text-neutral-500 hover:text-red-700 disabled:opacity-40" disabled={busy} onClick={()=>void detach(role)}>Remove</button>}
         </div>
       </div>;
     })}</div>
@@ -314,6 +335,7 @@ function Workspace({scope,initial,onChangeRaw}:{scope:MixerScope;initial:VideoMi
       </div>
       {exportProgress!==null&&<div><progress className="w-full" max={1} value={exportProgress}/><p role="status" className="text-sm">{exportProgress>=1?"Saving local copy…":Math.floor(exportProgress*100)+"% · Encoding"}</p></div>}
       {!exported&&project?.assets.export&&<button type="button" className={secondary} disabled={busy} onClick={()=>void saveLastExport()}>Save last exported MP4 (previous settings)</button>}
+      {project?.assets.export&&<button type="button" className={secondary} disabled={busy} onClick={()=>void detach("export")}>Remove saved MP4 from project</button>}
       {exported&&!canShare&&<p className="text-xs text-neutral-500">Native sharing is unavailable here. Use Save MP4 to share with other apps.</p>}
       {exported&&<p className="text-sm font-medium text-emerald-800">{(exported.file.size/1e6).toFixed(1)} MB · {exported.seconds.toFixed(1)} s encoding · {exported.speed.toFixed(2)}× real-time</p>}
       <p className="text-xs text-neutral-500">Encoding is local and uses your master audio timeline. Actual speed and size depend on the device and footage. Save the PARARI project separately to keep editing settings. Share only content you have permission to use.</p>
