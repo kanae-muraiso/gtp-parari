@@ -3,13 +3,36 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import type { ChangeEvent, CSSProperties } from "react";
 import type { PanelEditorProps, PanelRendererProps } from "../panelDefinitionTypes";
-import { initialVideoMixerSettings, serializeVideoMixer, VIDEO_LAYOUTS, type VideoMixerSettings } from "@/lib/parari/video-mixer/videoMixerSsot";
+import { initialVideoMixerSettings, serializeVideoMixer, type VideoMixerLayout, type VideoMixerSettings } from "@/lib/parari/video-mixer/videoMixerSsot";
 import { analyzeMedia, compactLayout, layoutFor, layoutLabels, previewWav } from "@/lib/parari/video-mixer/engine";
 import { loadLocalProject, readLocalAsset, saveLocalAsset, type LocalProject, type MediaRole, type StorageScope } from "@/lib/parari/personal-storage/localMedia";
 
 export const VideoMixerOwnerContext = createContext<StorageScope|null>(null);
 const action="rounded-full bg-emerald-800 px-5 py-3 text-sm font-semibold text-white disabled:opacity-40";
 const secondary="rounded-full border border-neutral-300 bg-white px-4 py-2 text-sm font-medium disabled:opacity-40";
+type VideoSize={width:number;height:number};
+const LAYOUT_ORDER:VideoMixerLayout[]=["native-stack","stack","crop","equal","wide","portraitpair","a-main","b-main"];
+/** Use the same geometry and object-fit rule as the live preview, including actual source aspect ratios. */
+function LayoutThumbnail({id,sizeA,sizeB}:{id:VideoMixerLayout;sizeA:VideoSize;sizeB:VideoSize}){
+  const f=layoutFor(id,sizeA,sizeB);
+  const scale=Math.min(116/f.w,72/f.h),w=f.w*scale,h=f.h*scale;
+  const x=(132-w)/2,y=(86-h)/2;
+  return <svg viewBox="0 0 132 86" className="h-[76px] w-full max-w-[132px]" aria-hidden="true" focusable="false">
+    <rect x={x} y={y} width={w} height={h} rx={1} fill="#202622"/>
+    {f.rects.map((r,i)=>{
+      const sx=x+r[0]*w,sy=y+r[1]*h,sw=r[2]*w,sh=r[3]*h;
+      const source=i===0?sizeA:sizeB,ratio=(source.width||960)/(source.height||540);
+      const vw=f.cover?sw:Math.min(sw,sh*ratio),vh=f.cover?sh:Math.min(sh,sw/ratio);
+      const vx=sx+(sw-vw)/2,vy=sy+(sh-vh)/2;
+      return <g key={i}>
+        <rect x={vx} y={vy} width={vw} height={vh} fill={i===0?"#72b9a0":"#91a6df"} stroke="#202622" strokeWidth={.6}/>
+        {Math.min(vw,vh)>=10&&<text x={vx+vw/2} y={vy+vh/2} fill="#142c29" fontSize={Math.min(13,Math.min(vw,vh)*.6)} fontWeight="700" textAnchor="middle" dominantBaseline="central">{i===0?"A":"B"}</text>}
+      </g>;
+    })}
+    <rect x={x} y={y} width={w} height={h} rx={1} fill="none" stroke="#68776f" strokeWidth={.8}/>
+  </svg>;
+}
+
 type Media = Partial<Record<MediaRole,Blob>>;
 const roles: {role:MediaRole; label:string; accept:string}[]=[
   {role:"videoA",label:"Video A",accept:"video/*"},
@@ -141,7 +164,21 @@ function Workspace({scope,initial,onChangeRaw}:{scope:StorageScope;initial:Video
     </label>
     <button type="button" className={action} disabled={busy||!media.videoA} onClick={()=>void sync()}>Auto-sync</button>
     <p role="status" aria-live="polite" className="break-words text-sm text-neutral-600">{message}</p>
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Output layout">{VIDEO_LAYOUTS.map(id=><button type="button" key={id} disabled={busy||!media.videoB} aria-pressed={settings.layout===id} onClick={()=>update({...settingsRef.current,layout:id})} className={secondary+(settings.layout===id?" ring-2 ring-emerald-700":"")}>{layoutLabels[id]}</button>)}</div>
+    <fieldset className="min-w-0 space-y-2">
+      <legend className="text-sm font-semibold">Output layout</legend>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {LAYOUT_ORDER.map(id=>{
+          const selected=settings.layout===id;
+          return <button type="button" key={id} disabled={busy||!media.videoB} aria-pressed={selected} onClick={()=>update({...settingsRef.current,layout:id})} className={"relative flex min-w-0 flex-col items-center gap-1 rounded-xl border p-2 text-center transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:opacity-50 "+(selected?"border-emerald-700 bg-emerald-50 ring-1 ring-emerald-700":"border-neutral-200 bg-white hover:border-emerald-600")}>
+            {selected&&<span aria-hidden="true" className="absolute right-2 top-1 text-sm font-bold text-emerald-800">✓</span>}
+            <LayoutThumbnail id={id} sizeA={sizeA} sizeB={sizeB}/>
+            <span className="text-xs font-semibold leading-tight">{layoutLabels[id]}</span>
+            <span className="text-[11px] leading-tight text-neutral-500">{id==="crop"?"Crop to fill":"No crop"}</span>
+          </button>;
+        })}
+      </div>
+      <p className="text-xs text-neutral-500">{media.videoB?"A = Video A · B = Video B. Select a layout to update the preview.":"Add Video B to select a two-video layout."}</p>
+    </fieldset>
     <div className="relative mx-auto overflow-hidden rounded-xl bg-black" style={{aspectRatio:layout.w+"/"+layout.h,width:"min(100%, "+70*layout.w/layout.h+"vh)"}} onClick={()=>void toggle()}>
       <video ref={a} src={urls.videoA} muted playsInline preload="metadata" style={videoStyle(0)} onLoadedMetadata={e=>setSizeA({width:e.currentTarget.videoWidth,height:e.currentTarget.videoHeight})}/>
       {media.videoB&&<video ref={b} src={urls.videoB} muted playsInline preload="metadata" style={videoStyle(1)} onLoadedMetadata={e=>setSizeB({width:e.currentTarget.videoWidth,height:e.currentTarget.videoHeight})}/>}
