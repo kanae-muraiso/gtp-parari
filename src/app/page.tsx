@@ -193,7 +193,7 @@ export default function HomePage() {
             <p>PARARIは、人々が自らの可能性を発見し、表現し、社会とつながるための環境を提供する。</p>
             <p className="text-lg font-semibold text-neutral-900">創作する自由を。<br />発表する自由を。<br />自らの可能性を実現する自由を。</p>
             <p>それがPARARIの目指す世界である。</p>
-            <p className="text-sm text-neutral-500">2026年12月<br />PARARI</p>
+            <p className="text-sm text-neutral-500">2026年3月<br />PARARI</p>
           </article>
           <article lang="en" aria-label="PARARI Manifesto in English" className="space-y-5 border-t border-neutral-300 pt-8 text-base leading-8 text-neutral-700 md:border-l md:border-t-0 md:pl-8 md:pt-0">
             <p className="text-xl font-semibold text-neutral-900">Everyone is an expert.</p>
@@ -208,7 +208,7 @@ export default function HomePage() {
             <p>PARARI provides an environment in which people can discover their potential, express themselves, and connect with society.</p>
             <p className="text-lg font-semibold text-neutral-900">The freedom to create.<br />The freedom to publish.<br />The freedom to realize our potential.</p>
             <p>That is the world PARARI strives to create.</p>
-            <p className="text-sm text-neutral-500">December 2026<br />PARARI</p>
+            <p className="text-sm text-neutral-500">March 2026<br />PARARI</p>
           </article>
         </div>
       </section>
