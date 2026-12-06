@@ -5,6 +5,7 @@ import type { ChangeEvent, CSSProperties } from "react";
 import type { PanelEditorProps, PanelRendererProps } from "../panelDefinitionTypes";
 import { initialVideoMixerSettings, serializeVideoMixer, type VideoMixerLayout, type VideoMixerSettings } from "@/lib/parari/video-mixer/videoMixerSsot";
 import { analyzeMedia, compactLayout, layoutFor, layoutLabels, previewWav } from "@/lib/parari/video-mixer/engine";
+import { exportMp4, exportEstimateBytes, type ExportResult } from "@/lib/parari/video-mixer/exportMp4";
 import { loadLocalProject, readLocalAsset, saveLocalAsset, type LocalProject, type MediaRole, type StorageScope } from "@/lib/parari/personal-storage/localMedia";
 
 export const VideoMixerOwnerContext = createContext<StorageScope|null>(null);
@@ -65,13 +66,18 @@ function Workspace({scope,initial,onChangeRaw}:{scope:StorageScope;initial:Video
   const [ready,setReady]=useState(false);
   const [playing,setPlaying]=useState(false);
   const [time,setTime]=useState(0);
+  const [exported,setExported]=useState<ExportResult|null>(null);
+  const [exportProgress,setExportProgress]=useState<number|null>(null);
+  const exportAbort=useRef<AbortController|null>(null);
+  const [canShare,setCanShare]=useState(false);
+  useEffect(()=>{setCanShare(typeof navigator.share==="function"&&typeof navigator.canShare==="function")},[]);
   const a=useRef<HTMLVideoElement>(null),b=useRef<HTMLVideoElement>(null),audio=useRef<HTMLAudioElement>(null);
   const masterBuffer=useRef<AudioBuffer|null>(null);
   const live=useRef(true),lock=useRef(false);
   const layout=layoutFor(settings.layout,sizeA,media.videoB?sizeB:undefined);
   const compact=compactLayout(layout);
   function update(next:VideoMixerSettings){
-    settingsRef.current=next;setSettings(next);onChangeRaw?.(serializeVideoMixer(next));
+    setExported(null);settingsRef.current=next;setSettings(next);onChangeRaw?.(serializeVideoMixer(next));
   }
   function stop(){audio.current?.pause();a.current?.pause();b.current?.pause();setPlaying(false)}
   function invalidate(next:VideoMixerSettings){stop();masterBuffer.current=null;setMasterUrl("");setReady(false);setTime(0);update({...next,sync:null});}
@@ -87,7 +93,7 @@ function Workspace({scope,initial,onChangeRaw}:{scope:StorageScope;initial:Video
       setMessage(missing.length?"Missing or damaged local media: "+missing.join(", ")+". Choose the source again.":loaded.videoA?"Local sources restored. Press Auto-sync to reopen the preview.":"Choose Video A to begin.");
     }catch(e){if(!cancelled)setMessage(String(e instanceof Error?e.message:e));}
     finally{if(!cancelled)setBusy(false)}})();
-    return()=>{cancelled=true;live.current=false;audio.current?.pause();a.current?.pause();b.current?.pause();masterBuffer.current=null;};
+    return()=>{cancelled=true;live.current=false;exportAbort.current?.abort();audio.current?.pause();a.current?.pause();b.current?.pause();masterBuffer.current=null;};
   },[scope.ownerId,scope.workId]);
   useEffect(()=>{
     const next:Partial<Record<MediaRole,string>>={};
@@ -149,6 +155,36 @@ function Workspace({scope,initial,onChangeRaw}:{scope:StorageScope;initial:Video
     try{if(audio.current.ended)audio.current.currentTime=0;align(true);await Promise.all([audio.current.play(),a.current?.play(),media.videoB?b.current?.play():undefined]);setPlaying(true);}
     catch(e){stop();setMessage("Playback failed: "+(e instanceof Error?e.message:String(e)));}
   }
+  async function runExport(){
+    const m=mediaRef.current,s=settingsRef.current,buffer=masterBuffer.current;
+    if(lock.current||!ready||!s.sync||!buffer||!m.videoA)return;
+    const controller=new AbortController();exportAbort.current=controller;
+    lock.current=true;setBusy(true);stop();setExportProgress(0);setMessage("Encoding MP4 on this device… Keep this tab open.");
+    try{
+      const result=await exportMp4({a:m.videoA,b:m.videoB,master:buffer,settings:s,layout:compact,signal:controller.signal,progress:f=>{if(live.current)setExportProgress(f)}});
+      if(!live.current||controller.signal.aborted)return;
+      setExported(result);setMessage("MP4 encoded. Saving local copy…");
+      try{
+        const next=await saveLocalAsset(scope,"export",result.file,projectRef.current?.revision??0);
+        if(!live.current)return;
+        projectRef.current=next;setProject(next);
+        setMessage("MP4 ready and saved on this device.");
+      }catch(e){if(live.current)setMessage("MP4 ready. Local copy failed; use Save MP4 now. "+(e instanceof Error?e.message:String(e)))}
+    }catch(e){if(live.current)setMessage(controller.signal.aborted?"Export cancelled.":"Export failed: "+(e instanceof Error?e.message:String(e)))}
+    finally{exportAbort.current=null;lock.current=false;if(live.current){setBusy(false);setExportProgress(null)}}
+  }
+  function saveExport(){
+    if(!exported)return;
+    const url=URL.createObjectURL(exported.file),link=document.createElement("a");
+    link.href=url;link.download=exported.file.name;document.body.appendChild(link);link.click();link.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),60000);
+  }
+  async function shareExport(){
+    if(!exported)return;
+    try{if(!navigator.canShare?.({files:[exported.file]}))throw Error("File sharing is not supported. Use Save MP4.");
+      await navigator.share({files:[exported.file]});
+    }catch(e){if(!(e instanceof DOMException&&e.name==="AbortError"))setMessage(e instanceof Error?e.message:String(e));}
+  }
   function videoStyle(i:number):CSSProperties{
     const r=layout.rects[i]??[0,0,0,0];
     return {position:"absolute",left:r[0]*100+"%",top:r[1]*100+"%",width:r[2]*100+"%",height:r[3]*100+"%",objectFit:layout.cover?"cover":"contain",transform:(i===0?settings.mirrorA:settings.mirrorB)?"scaleX(-1)":"none"};
@@ -191,7 +227,18 @@ function Workspace({scope,initial,onChangeRaw}:{scope:StorageScope;initial:Video
     <audio ref={audio} src={masterUrl||undefined} preload="auto" onTimeUpdate={()=>align()} onSeeking={()=>align(true)} onPause={()=>{a.current?.pause();b.current?.pause();setPlaying(false)}} onEnded={stop}/>
     <input aria-label="Preview position" type="range" className="w-full" min={0} max={ready?settings.sync?.duration??1:1} step={.05} value={time} disabled={!ready||busy} onChange={e=>{if(audio.current){audio.current.currentTime=Number(e.target.value);align(true)}}}/>
     <p className="text-center text-xs text-neutral-500">{time.toFixed(1)} / {ready?settings.sync?.duration.toFixed(1):"—"} s · Compact layout {compact.w} × {compact.h}</p>
-    <div className="flex flex-wrap gap-2"><button type="button" className={action} disabled>Export MP4</button><button type="button" className={secondary} disabled>Share video</button></div>
-    <p className="text-xs text-neutral-500">MP4 export is not connected in this integration build. Media stays on this device. Save the PARARI project to keep its settings.</p>
+    <div className="rounded-xl border border-neutral-200 p-4 space-y-3">
+      <h3 className="font-semibold">Fast MP4 export</h3>
+      <p className="text-xs text-neutral-500">H.264 + AAC · 30 fps · {compact.w} × {compact.h}{ready&&settings.sync?" · Target "+(exportEstimateBytes(settings.sync.duration)/1e6).toFixed(1)+" MB":""}</p>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className={action} disabled={busy||!ready} onClick={()=>void runExport()}>Export MP4</button>
+        <button type="button" className={secondary} disabled={busy||!exported} onClick={saveExport}>Save MP4</button>
+        <button type="button" className={secondary} disabled={busy||!exported||!canShare} onClick={()=>void shareExport()}>Share video</button>
+        {exportProgress!==null&&<button type="button" className={secondary} disabled={exportProgress>=1} onClick={()=>exportAbort.current?.abort()}>Cancel export</button>}
+      </div>
+      {exportProgress!==null&&<div><progress className="w-full" max={1} value={exportProgress}/><p role="status" className="text-sm">{exportProgress>=1?"Saving local copy…":Math.floor(exportProgress*100)+"% · Encoding"}</p></div>}
+      {exported&&<p className="text-sm font-medium text-emerald-800">{(exported.file.size/1e6).toFixed(1)} MB · {exported.seconds.toFixed(1)} s encoding · {exported.speed.toFixed(2)}× real-time</p>}
+      <p className="text-xs text-neutral-500">Encoding is local and uses your master audio timeline. Actual speed and size depend on the device and footage. Save the PARARI project separately to keep editing settings. Share only content you have permission to use.</p>
+    </div>
   </section>;
 }
