@@ -65,6 +65,8 @@ function Workspace({scope,initial,onChangeRaw}:{scope:MixerScope;initial:VideoMi
   const [sizeB,setSizeB]=useState({width:960,height:540});
   const [message,setMessage]=useState("Opening local project…");
   const [busy,setBusy]=useState(true);
+  const [loadingSources,setLoadingSources]=useState(true);
+  const [pendingSource,setPendingSource]=useState<{role:MediaRole;name:string}|null>(null);
   const [backupMessage,setBackupMessage]=useState("");
   const [preparedBackup,setPreparedBackup]=useState<File|null>(null);
   const [restoreFile,setRestoreFile]=useState<File|null>(null);
@@ -102,7 +104,7 @@ function Workspace({scope,initial,onChangeRaw}:{scope:MixerScope;initial:VideoMi
       mediaRef.current=loaded;setMedia(loaded);
       setMessage(missing.length?"Missing or damaged local media: "+missing.join(", ")+". Choose the source again.":loaded.videoA?"Local sources restored. Press Auto-sync to reopen the preview.":"Choose Video A to begin.");
     }catch(e){if(!cancelled)setMessage(String(e instanceof Error?e.message:e));}
-    finally{if(!cancelled)setBusy(false)}})();
+    finally{if(!cancelled){setBusy(false);setLoadingSources(false)}}})();
     return()=>{cancelled=true;live.current=false;exportAbort.current?.abort();audio.current?.pause();a.current?.pause();b.current?.pause();masterBuffer.current=null;};
   },[scope.ownerId,scope.workId]);
   useEffect(()=>{
@@ -114,7 +116,7 @@ function Workspace({scope,initial,onChangeRaw}:{scope:MixerScope;initial:VideoMi
   async function choose(role:MediaRole,event:ChangeEvent<HTMLInputElement>){
     const file=event.currentTarget.files?.[0];event.currentTarget.value="";
     if(!file||lock.current)return;
-    lock.current=true;setBusy(true);setMessage("Saving a local copy…");
+    lock.current=true;setBusy(true);setPendingSource({role,name:file.name});setMessage("Saving a local copy…");
     try{
       const next=await saveLocalAsset(scope,role,file,projectRef.current?.revision??0);
       if(!live.current)return;
@@ -123,7 +125,7 @@ function Workspace({scope,initial,onChangeRaw}:{scope:MixerScope;initial:VideoMi
       invalidate({...settingsRef.current,audioSource:role==="masterAudio"?"external":settingsRef.current.audioSource});
       setMessage("Saved on this device. Press Auto-sync.");
     }catch(e){if(live.current)setMessage("Save failed: "+(e instanceof Error?e.message:String(e)));}
-    finally{lock.current=false;if(live.current)setBusy(false);}
+    finally{lock.current=false;if(live.current){setBusy(false);setPendingSource(null);}}
   }
   function metadata(el:HTMLVideoElement|null):Promise<void>{
     if(!el)return Promise.reject(Error("Video is not available."));
@@ -254,10 +256,21 @@ function Workspace({scope,initial,onChangeRaw}:{scope:MixerScope;initial:VideoMi
   }
   return <section className="space-y-4 rounded-2xl border border-neutral-200 bg-white p-4 text-neutral-800 sm:p-6">
     <header><h2 className="text-xl font-bold">VIDEO MIXER</h2><p className="text-sm text-neutral-500">Preview integration · Personal storage</p></header>
-    <div className="space-y-3">{roles.map(({role,label,accept})=><label key={role} className="block text-sm font-semibold">{label}
-      <span className="block break-all text-xs font-normal text-neutral-500">{project?.assets[role]?.name??"No file selected"}</span>
-      <input type="file" accept={accept} disabled={busy} onChange={e=>void choose(role,e)} className="mt-2 block w-full text-sm file:mr-3 file:rounded-full file:border-0 file:bg-emerald-50 file:px-4 file:py-3 file:font-semibold file:text-emerald-900 disabled:opacity-40"/>
-    </label>)}</div>
+    <div className="space-y-3">{roles.map(({role,label,accept})=>{
+      const asset=project?.assets[role],pending=pendingSource?.role===role?pendingSource:null,available=!!asset&&!!media[role];
+      return <div key={role} className="rounded-xl border border-neutral-200 p-3">
+        <p className="text-sm font-semibold">{label}</p>
+        <div className="mt-2 flex min-w-0 flex-wrap items-center gap-3">
+          <label className={"relative inline-flex shrink-0 items-center rounded-full bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-900 focus-within:ring-2 focus-within:ring-emerald-700 "+(busy?"cursor-not-allowed opacity-40":"cursor-pointer hover:bg-emerald-100")}>
+            <input type="file" aria-label={(asset?"Replace ":"Choose ")+label} accept={accept} disabled={busy} onChange={e=>void choose(role,e)} className="sr-only"/>
+            {asset?"Replace file":"Choose file"}
+          </label>
+          <div className="min-w-0 flex-1" aria-live="polite">
+            {pending?<><p className="break-all text-sm font-medium">{pending.name}</p><p className="text-xs text-neutral-500">Saving local copy…</p></>:loadingSources?<p className="text-sm text-neutral-500">Checking local storage…</p>:asset?<><p className="break-all text-sm font-medium">{asset.name}</p><p className={"text-xs "+(available?"text-emerald-800":"text-amber-800")}>{available?"✓ Saved on this device · "+(asset.size/1e6).toFixed(1)+" MB":"Local copy unavailable · replace file"}</p></>:<p className="text-sm text-neutral-500">No file selected</p>}
+          </div>
+        </div>
+      </div>;
+    })}</div>
     <label className="block text-sm font-semibold">Audio source
       <select disabled={busy} value={settings.audioSource} onChange={e=>invalidate({...settingsRef.current,audioSource:e.target.value as VideoMixerSettings["audioSource"]})} className="mt-2 block w-full rounded-xl border border-neutral-300 p-3"><option value="a">Video A</option><option value="b" disabled={!media.videoB}>Video B</option><option value="external" disabled={!media.masterAudio}>Master audio file</option></select>
     </label>
@@ -315,8 +328,14 @@ function Workspace({scope,initial,onChangeRaw}:{scope:MixerScope;initial:VideoMi
         {folderAccess&&<button type="button" className={secondary} disabled={busy||!folder||!project?.assets.videoA} onClick={()=>void prepareBackup(true)}>Save to project folder</button>}
       </div>
       {folderAccess&&<p className="text-xs text-neutral-500">{folder?"Folder: "+folder.name:"Choose an iCloud Drive or other synced folder on your computer."}</p>}
-      <label className="block text-sm font-semibold">Restore this project from .parari<input type="file" disabled={busy} className="mt-2 block w-full text-sm" onChange={e=>{setRestoreFile(e.target.files?.[0]??null);e.target.value=""}}/></label>
-      {restoreFile&&<p className="break-all text-xs">{restoreFile.name}</p>}
+      <p className="text-sm font-semibold">Restore this project from .parari</p>
+      <div className="flex flex-wrap items-center gap-3">
+        <label className={"relative inline-flex rounded-full border border-neutral-300 bg-white px-4 py-2 text-sm font-medium focus-within:ring-2 focus-within:ring-emerald-700 "+(busy?"opacity-40 cursor-not-allowed":"cursor-pointer")}>
+          <input type="file" aria-label="Choose project backup" disabled={busy} className="sr-only" onChange={e=>{const file=e.target.files?.[0];e.target.value="";if(file)setRestoreFile(file)}}/>
+          {restoreFile?"Replace backup":"Choose backup"}
+        </label>
+        <span aria-live="polite" className="min-w-0 flex-1 break-all text-sm text-neutral-600">{restoreFile?.name??"No backup selected"}</span>
+      </div>
       <button type="button" className={secondary} disabled={busy||!restoreFile} onClick={()=>void restoreBackup()}>Restore project</button>
       <p role="status" aria-live="polite" className="break-words text-sm text-neutral-600">{backupMessage}</p>
       <p className="text-xs text-neutral-500">On another device, sign in, open the same video in My Videos, then select the backup from Files. Automatic synchronization is not enabled.</p>
