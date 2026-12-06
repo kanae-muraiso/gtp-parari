@@ -15,6 +15,7 @@ import { supabaseAdmin } from "@/lib/billing/supabaseAdmin";
 import {
   ensureUserBillingRow,
   saveStripeCustomerIdForUser,
+  getPlanFromPriceId,
 } from "@/lib/billing/supabaseBilling";
 import {
   getEffectivePlan,
@@ -219,6 +220,16 @@ export async function POST(request: NextRequest) {
       });
     }
 
+    if(video){
+      // DB webhook delivery can lag. Verify existing Stripe subscriptions for this
+      // customer too, without treating separate CLASS subscriptions as PLUS.
+      const subscriptions=await stripe.subscriptions.list({customer:stripeCustomerId,status:"all",limit:100});
+      if(subscriptions.has_more||subscriptions.data.some(s=>!["canceled","incomplete_expired"].includes(s.status)&&s.items.data.some(item=>getPlanFromPriceId(item.price.id)!=="free")))
+        return NextResponse.json({error:"EXISTING_BILLING",message:"An existing subscription needs review. Open Billing rather than purchasing again."},{status:409});
+      const sessions=await stripe.checkout.sessions.list({customer:stripeCustomerId,status:"open",limit:100});
+      if(sessions.has_more||sessions.data.some(s=>s.mode==="subscription"&&s.metadata?.plan==="plus"))
+        return NextResponse.json({error:"CHECKOUT_ALREADY_OPEN",message:"A PLUS checkout is already open. Complete or cancel it before starting another."},{status:409});
+    }
     const videoReturn=video?videoCheckoutReturn(origin):null;
     const checkoutSession = await stripe.checkout.sessions.create({
       mode: "subscription",
@@ -238,6 +249,7 @@ export async function POST(request: NextRequest) {
       metadata: {
         supabase_user_id: user.id,
         plan: requestedPlan,
+        ...(video?{source:"video-mixer"}:{}),
       },
       subscription_data: {
         metadata: {
@@ -246,7 +258,7 @@ export async function POST(request: NextRequest) {
         },
       },
       allow_promotion_codes: false,
-    });
+    },video?{idempotencyKey:"video-plus-"+user.id+"-"+currency+"-"+Math.floor(Date.now()/300000)}:undefined);
 
     if (!checkoutSession.url) {
       return NextResponse.json(
