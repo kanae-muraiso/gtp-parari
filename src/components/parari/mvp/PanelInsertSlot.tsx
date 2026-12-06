@@ -34,6 +34,7 @@ export type PanelInsertTag =
   | "APPLICATION"
   | "CALENDAR"
   | "MEMBERSHIP"
+  | "CLASSCOMM"
   | "GATEWAY";
 
 export type PanelInsertItem = {
@@ -43,6 +44,7 @@ export type PanelInsertItem = {
 
 type PanelInsertSlotProps = {
   items: PanelInsertItem[];
+  classMode?: boolean;
   structureItems?: PanelInsertItem[];
   onSelect: (tag: PanelInsertTag) => void;
   placement?: "leading" | "between";
@@ -52,6 +54,7 @@ type InsertMenuName =
   | "media"
   | "panel"
   | "operation"
+  | "class"
   | "structure"
   | null;
 
@@ -85,6 +88,7 @@ const OPERATION_TAGS: PanelInsertTag[] = [
 
 export function PanelInsertSlot({
   items,
+  classMode = false,
   structureItems = [],
   onSelect,
   placement = "between",
@@ -104,9 +108,13 @@ export function PanelInsertSlot({
     PANEL_TAGS.includes(item.tag),
   );
     
-    const operationItems = items.filter((item) =>
-      OPERATION_TAGS.includes(item.tag),
-    );
+  const operationItems = items.filter((item) =>
+    OPERATION_TAGS.includes(item.tag) &&
+      (!classMode || !["FORM", "CALENDAR", "APPLICATION", "CLASSCOMM"].includes(item.tag)),
+  );
+  const classItems = items.filter((item) =>
+    classMode && ["FORM", "CALENDAR", "APPLICATION", "CLASSCOMM"].includes(item.tag),
+  );
 
   const closeAll = () => {
     setOpen(false);
@@ -194,6 +202,16 @@ export function PanelInsertSlot({
                 open={openMenu === "panel"}
                 items={panelItems}
                 onToggle={() => toggleMenu("panel")}
+                onSelect={selectItem}
+              />
+            ) : null}
+
+            {classMode && classItems.length > 0 ? (
+              <InsertDropdown
+                label="CLASS"
+                open={openMenu === "class"}
+                items={classItems}
+                onToggle={() => toggleMenu("class")}
                 onSelect={selectItem}
               />
             ) : null}

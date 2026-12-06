@@ -6,6 +6,7 @@ import { classBusinessFrontLinks, readClassBusinessFront } from "@/lib/classBusi
 import ClassBusinessFrontView from "@/components/parari/classes/ClassBusinessFrontView";
 import ClassBusinessRecruitmentMenu from "@/components/parari/classes/ClassBusinessRecruitmentMenu";
 import { eligibleClassHomePage } from "@/lib/classHomePage";
+import { stripClassCommunicationAfterContent } from "@/components/parari/panels/classcomm/classCommunicationTypes";
 
 export const dynamic = "force-dynamic";
 
@@ -32,7 +33,7 @@ export default async function ClassBusinessPage({ params }: { params: Promise<{ 
   const publicPage = page?.data && !page.data.is_deleted &&
     eligibleClassHomePage(page.data.content, id) &&
     (page.data.visibility === "public" || (page.data.visibility == null && page.data.is_public === true))
-      ? { id: page.data.id, title: page.data.title, content: page.data.content } : null;
+      ? { id: page.data.id, title: page.data.title, content: stripClassCommunicationAfterContent(page.data.content ?? "") } : null;
   const selectedLinks = selectClassBusinessFrontLinks(published.entries, links);
   return <main className="min-h-screen bg-neutral-50 px-5 py-12 sm:py-20">
     {published.standardPage&&!publicPage

@@ -29,6 +29,7 @@ import { carouselDefinition } from "./carousel/carouselDefinition";
 
 import { tableDefinition } from "./table/tableDefinition";
 import {markdownDefinition} from "./markdown/markdownDefinition";
+import { classCommunicationDefinition } from "./classcomm/classCommunicationDefinition";
 
 const panelDefinitions: Record<string, PanelDefinition<any>> = {
   ETTEXT: etTextPanelDefinition,
@@ -55,6 +56,7 @@ const panelDefinitions: Record<string, PanelDefinition<any>> = {
   CALENDAR: calendarDefinition,
   MEMBERSHIP: membershipDefinition,
   CAROUSEL: carouselDefinition,
+  CLASSCOMM: classCommunicationDefinition,
     
 };
 

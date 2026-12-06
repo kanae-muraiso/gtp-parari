@@ -49,6 +49,7 @@ type PagePanelComposerProps = {
   pageLimit?: number | null;
   onLimitMessage?: (message: string) => void;
   publicBasePath?: string;
+  classPanelSchoolId?: string;
   mode?: "page" | "card";
   entitlements?: PlanEntitlements;
   onExtractSelectionToPage?: (payload: {
@@ -100,16 +101,25 @@ const CONTENT_INSERT_ITEMS: PanelInsertItem[] = [
   { tag: "QA", label: "QA" },
   { tag: "CAROUSEL", label: "カルーセル" },
 
-  { tag: "FORM", label: "FORM" },
-  { tag: "APPLICATION", label: "APPLICATION" },
-  { tag: "CALENDAR", label: "CALENDAR" },
+  { tag: "FORM", label: "申込フォーム" },
+  { tag: "APPLICATION", label: "申込・決済" },
+  { tag: "CALENDAR", label: "予約カレンダー" },
   { tag: "MEMBERSHIP", label: "MEMBERSHIP" },
+  { tag: "CLASSCOMM", label: "通信・許可" },
 ];
 
 const CARD_CONTENT_INSERT_ITEMS: PanelInsertItem[] = [
   { tag: "TEXT", label: "文章" },
   { tag: "IMAGE", label: "画像" },
   { tag: "BUTTON", label: "ボタン" },
+];
+
+const CLASS_CARD_CONTENT_INSERT_ITEMS: PanelInsertItem[] = [
+  ...CARD_CONTENT_INSERT_ITEMS,
+  { tag: "FORM", label: "申込フォーム" },
+  { tag: "CALENDAR", label: "予約カレンダー" },
+  { tag: "APPLICATION", label: "申込・決済" },
+  { tag: "CLASSCOMM", label: "通信・許可" },
 ];
 
 const STRUCTURE_INSERT_ITEMS: PanelInsertItem[] = [
@@ -193,6 +203,7 @@ export function PagePanelComposer({
   pageLimit,
   onLimitMessage,
   publicBasePath,
+  classPanelSchoolId,
   mode = "page",
   entitlements = getPlanEntitlements("free"),
   onExtractSelectionToPage,
@@ -217,6 +228,7 @@ export function PagePanelComposer({
       CONTENT_INSERT_ITEMS.filter((item) => {
         if (!panelInSet(item.tag, panelSet)) return false;
         if(item.tag==="MARKDOWN"&&!codeInsertEnabled)return false;
+        if(item.tag==="CLASSCOMM"&&!classPanelSchoolId)return false;
         switch (item.tag) {
           case "FORM":
             return entitlements.canManageForms;
@@ -228,7 +240,7 @@ export function PagePanelComposer({
             return true;
         }
       }),
-    [entitlements, panelSet, codeInsertEnabled],
+    [entitlements, panelSet, codeInsertEnabled, classPanelSchoolId],
   );
 const waitForNextPaint = () =>
     new Promise<void>((resolve) => {
@@ -858,6 +870,26 @@ const waitForNextPaint = () =>
 
           case "CALENDAR":
             return "[CALENDAR]";
+
+          case "CLASSCOMM":
+            return [
+              `[CLASSCOMM id: ${crypto.randomUUID()}]`,
+              classPanelSchoolId ? `schoolId: ${classPanelSchoolId}` : "schoolId:",
+              "requestLabel: 以上の条件で許可を求める",
+              "pendingText: 主催者からの回答をお待ちください。",
+              "approvedText: 許可されました。次の手続きに進んでください。",
+              "deniedText: 今回は許可されませんでした。",
+              "",
+              "[REQUEST]",
+              "この条件で許可を申請します。",
+              "[/REQUEST]",
+              "",
+              "[AFTER]",
+              "[T]",
+              "許可後に表示する内容をここに設計します。",
+              "[/AFTER]",
+              "[/CLASSCOMM]",
+            ].join("\n");
                         
           case "MEMBERSHIP":
             return "[MEMBERSHIP]";
@@ -902,6 +934,7 @@ const waitForNextPaint = () =>
           ) : null}
           {!hideLeadingInsertSlot && canInsertLeadingPageInfo ? (
             <PanelInsertSlot
+              classMode={Boolean(classPanelSchoolId)}
               placement="leading"
               items={visibleContentInsertItems}
               structureItems={[{ tag: "PAGE", label: "PAGEINFO" }]}
@@ -914,8 +947,9 @@ const waitForNextPaint = () =>
           mode === "card" &&
           !firstBlockIsBookInfo ? (
             <PanelInsertSlot
+              classMode={Boolean(classPanelSchoolId)}
               placement="leading"
-              items={CARD_CONTENT_INSERT_ITEMS}
+              items={classPanelSchoolId ? CLASS_CARD_CONTENT_INSERT_ITEMS : CARD_CONTENT_INSERT_ITEMS}
               onSelect={(tag) => {
                 void runLockedMutation(() => insertPanelAt(0, tag));
               }}
@@ -1016,6 +1050,7 @@ const waitForNextPaint = () =>
                                                 onChange={nestedOnChange}
                                                 textPlaceholder="カードの内容"
                                                 publicBasePath={publicBasePath}
+                                                classPanelSchoolId={classPanelSchoolId}
                                                 mode="card"
                                                 authoringSet={panelSet}
                                                 entitlements={entitlements}
@@ -1049,6 +1084,7 @@ const waitForNextPaint = () =>
                                     )}
 
                                <PanelInsertSlot
+                  classMode={Boolean(classPanelSchoolId)}
                                  items={
                 mode === "card"
                   ? CARD_CONTENT_INSERT_ITEMS

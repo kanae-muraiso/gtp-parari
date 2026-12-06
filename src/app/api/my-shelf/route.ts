@@ -5,6 +5,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { protectedSaleWorkIds } from "@/lib/parari/sales/server";
+import { stripClassCommunicationAfterContent } from "@/components/parari/panels/classcomm/classCommunicationTypes";
 import { isExpired } from "../../../lib/parariExpiry";
 import {
   canAccessApplicationDelivery,
@@ -312,7 +313,11 @@ export async function GET(request: Request) {
       const item: ShelfBook = {
         id: book.id,
         title: book.title ?? "",
-        content: protectedIds.has(book.id) && !entitledIds.has(book.id) ? "" : book.content ?? "",
+        content: protectedIds.has(book.id) && !entitledIds.has(book.id)
+          ? ""
+          : book.owner === userId
+            ? book.content ?? ""
+            : stripClassCommunicationAfterContent(book.content ?? ""),
         is_public: Boolean(book.is_public),
         updated_at: book.updated_at ?? null,
         expires_at: book.expires_at ?? null,

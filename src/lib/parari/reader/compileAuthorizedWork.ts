@@ -7,6 +7,7 @@ import { supabaseAdmin } from "@/lib/billing/supabaseAdmin";
 import { protectedSaleWorkIds } from "@/lib/parari/sales/server";
 import { parseBookPageRefs, resolveBookPageRefs } from "@/lib/parari/book/pageRefs";
 import { compileReaderView, type CompiledReaderView } from "./compileReaderView";
+import { stripClassCommunicationAfterContent } from "@/components/parari/panels/classcomm/classCommunicationTypes";
 
 type ReaderOptions = {
   pageSlug?: string | null;
@@ -32,7 +33,8 @@ export async function compileAuthorizedWork(
   userId: string | null,
   options: ReaderOptions = {},
 ): Promise<AuthorizedReaderResult> {
-  const source = String(work.content ?? "");
+  const storedSource = String(work.content ?? "");
+  const source = userId === work.owner ? storedSource : stripClassCommunicationAfterContent(storedSource);
   const refs = parseBookPageRefs(source);
   if (!refs.length) {
     return { reader: compileReaderView(source, work.id, options), missingPageIds: [], error: false };
@@ -57,7 +59,11 @@ export async function compileAuthorizedWork(
   for (const page of pages ?? []) {
     if (page.is_deleted === true || protectedIds.has(page.id) ||
         (page.expires_at && Date.parse(page.expires_at) <= Date.now())) continue;
-    pageContentById.set(page.id, ensurePageSsot(String(page.content ?? ""), String(page.title ?? "")));
+    const pageSource = String(page.content ?? "");
+    pageContentById.set(page.id, ensurePageSsot(
+      userId === work.owner ? pageSource : stripClassCommunicationAfterContent(pageSource),
+      String(page.title ?? ""),
+    ));
   }
   const missingPageIds = uniqueIds.filter(id => !pageContentById.has(id));
   const merged = resolveBookPageRefs(source, pageContentById);

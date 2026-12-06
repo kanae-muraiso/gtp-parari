@@ -39,6 +39,7 @@ const TAIL_VALUE_PANEL_TAGS = new Set([
 
 const EXPLICIT_CONTAINER_PANEL_TAGS = new Set([
   "CAROUSEL",
+  "CLASSCOMM",
   "TABLE",
   "MARKDOWN",
 ]);
@@ -469,12 +470,7 @@ function findProtectedContainerRanges(
   const ranges =
     new Map<number, ProtectedContainerRange>();
 
-  let open:
-    | {
-        startIndex: number;
-        tagInfo: TagInfo;
-      }
-    | null = null;
+  const open: Array<{ startIndex: number; tagInfo: TagInfo }> = [];
 
   for (
     let index = 0;
@@ -483,7 +479,7 @@ function findProtectedContainerRanges(
   ) {
     const line = lines[index];
 
-    if (!open) {
+    if (open.length === 0) {
       const tagInfo = parseAnyTagLine(line.text);
 
       if (
@@ -496,10 +492,10 @@ function findProtectedContainerRanges(
         continue;
       }
 
-      open = {
+      open.push({
         startIndex: index,
         tagInfo,
-      };
+      });
 
       continue;
     }
@@ -507,20 +503,21 @@ function findProtectedContainerRanges(
     const closingTag =
       parseClosingTagLine(line.text);
 
-    if (
-      closingTag !==
-      normalizeTag(open.tagInfo.tag)
-    ) {
+    const top = open[open.length - 1];
+    const candidate = parseAnyTagLine(line.text);
+    if (candidate?.bracket === "square" && EXPLICIT_CONTAINER_PANEL_TAGS.has(normalizeTag(candidate.tag))) {
+      open.push({ startIndex: index, tagInfo: candidate });
       continue;
     }
 
-    ranges.set(open.startIndex, {
-      startIndex: open.startIndex,
-      endIndex: index,
-      tagInfo: open.tagInfo,
-    });
+    if (!top || closingTag !== normalizeTag(top.tagInfo.tag)) continue;
 
-    open = null;
+    ranges.set(top.startIndex, {
+      startIndex: top.startIndex,
+      endIndex: index,
+      tagInfo: top.tagInfo,
+    });
+    open.pop();
   }
 
   return ranges;

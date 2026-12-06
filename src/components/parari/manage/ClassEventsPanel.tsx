@@ -23,7 +23,7 @@ const paymentLabels = { none: "無料", on_site: "当日払い", payment_link: "
 
 type Detail = { event: ClassEvent; entries: ClassEventEntry[]; eventPageId?: string | null };
 
-export default function ClassEventsPanel({ classes, roster, kind, labels=defaultServiceLabels, mode="all", initialCreate=false, initialEventId, initialSessionAt, initialDate, staff, facilities, renderDatePicker, onChanged, onBack, requestLeave, onDraftChange, onDesignSaved, readOnly=false }: { classes: SchoolClass[]; roster: ClassRosterMember[]; kind: ClassEventKind; labels?:ServiceLabels; mode?:"all"|"design"|"recruit"|"operation"; initialCreate?:boolean; initialEventId?:string; initialSessionAt?:string; initialDate?:string; staff?: {id:string;name:string}[]; facilities?: string[]; renderDatePicker?: EventDatePicker; onChanged?:()=>void; onBack?:()=>void; requestLeave?:(action:()=>void)=>void; onDraftChange?:()=>void; onDesignSaved?:()=>void; readOnly?:boolean }) {
+export default function ClassEventsPanel({ classes, roster, kind, schoolId, labels=defaultServiceLabels, mode="all", initialCreate=false, initialEventId, initialSessionAt, initialDate, staff, facilities, renderDatePicker, onChanged, onBack, requestLeave, onDraftChange, onDesignSaved, readOnly=false }: { classes: SchoolClass[]; roster: ClassRosterMember[]; kind: ClassEventKind; schoolId?:string; labels?:ServiceLabels; mode?:"all"|"design"|"recruit"|"operation"; initialCreate?:boolean; initialEventId?:string; initialSessionAt?:string; initialDate?:string; staff?: {id:string;name:string}[]; facilities?: string[]; renderDatePicker?: EventDatePicker; onChanged?:()=>void; onBack?:()=>void; requestLeave?:(action:()=>void)=>void; onDraftChange?:()=>void; onDesignSaved?:()=>void; readOnly?:boolean }) {
   const label = labels[kind];
   const [sessionAt, setSessionAt] = useState("");
   const [events, setEvents] = useState<ClassEvent[]>([]);
@@ -184,7 +184,7 @@ export default function ClassEventsPanel({ classes, roster, kind, labels=default
       {(mode==="all"||mode==="recruit")&&<section className="rounded-xl border border-neutral-200 p-4">
         <h4 className="font-semibold">PARARI作品で魅力を伝える（任意）</h4>
         <p className="mt-1 text-sm text-neutral-600">紹介文・写真を編集できるイベント専用PAGEです。日時・費用・定員・申込はCLASSの設定から自動表示されます。</p>
-        {detail.eventPageId ? <Link href={"/editor-v2/"+detail.eventPageId} className={button+" mt-3 inline-block"}>紹介PAGEを編集する</Link>
+        {detail.eventPageId ? <Link href={"/editor-v2/"+detail.eventPageId+(schoolId?"?classBusiness="+encodeURIComponent(schoolId):"")} className={button+" mt-3 inline-block"}>紹介PAGEを編集する</Link>
           : <button className={button+" mt-3"} disabled={pageBusy||!canCreateEvents} onClick={()=>void createEventPage()}>
             {pageBusy?"作成中…":"このイベントの紹介PAGEを作る"}</button>}
         {detail.eventPageId&&<p className="mt-2 text-xs text-neutral-600">PAGEを一般公開にすると、イベントの申込ページに本文が表示されます。</p>}

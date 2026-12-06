@@ -9,11 +9,12 @@ import ClassCalendarPanel from "@/components/parari/manage/ClassCalendarPanel";
 import ClassAdmissionsPanel from "@/components/parari/manage/ClassAdmissionsPanel";
 import ClassEventsPanel from "@/components/parari/manage/ClassEventsPanel";
 import {ClassWithdrawalOperatorPanel} from "@/components/parari/classes/ClassWithdrawalsPanel";
+import {ClassCommunicationInbox} from "@/components/parari/classes/ClassCommunicationInbox";
 const btn="min-h-11 rounded-lg border border-neutral-300 bg-white px-3 py-2 text-base font-medium";
 const primary="min-h-11 rounded-lg bg-emerald-800 px-4 py-2 text-base font-semibold text-white";
 const panel="grid min-w-0 gap-3 rounded-xl border border-neutral-200 bg-white p-4";
 const format=(at:string)=>new Intl.DateTimeFormat("ja-JP",{month:"long",day:"numeric",weekday:"short",hour:"2-digit",minute:"2-digit",timeZone:"Asia/Tokyo"}).format(new Date(at));
-type View="home"|"schedule"|"session"|"admissions"|"roster"|"contact"|"events"|"workshops";
+type View="home"|"schedule"|"session"|"admissions"|"roster"|"contact"|"communications"|"events"|"workshops";
 type Phase="before"|"during"|"after";
 type Props={schoolId:string;classes:SchoolClass[];roster:ClassRosterMember[];labels:ServiceLabels;preview:boolean;onAccounting:()=>void;onRefresh:()=>void};
 const phaseOf=(s:OperationSession):Phase=>Date.parse(s.startsAt)>Date.now()?"before":s.endsAt&&Date.parse(s.endsAt)<Date.now()||!s.endsAt&&s.day<new Date(Date.now()+9*3600000).toISOString().slice(0,10)?"after":"during";
@@ -79,8 +80,8 @@ export default function ClassOperationWorkspace({schoolId,classes,roster,labels,
  const notArrived=(people??[]).filter(p=>!p.absenceReported&&!actual(p)&&p.ready!==false);
  const eligible=(people??[]).filter(p=>p.ready!==false&&!p.absenceReported&&actual(p)!=="absent");
  const counts=people?{planned:eligible.length,absent:absent.length,unmarked:people.filter(p=>p.ready!==false&&!p.absenceReported&&!actual(p)).length}:null;
- const title=view==="admissions"?"入退会受付":view==="roster"?"名簿一覧":view==="contact"?"参加者への連絡":view==="schedule"?"開催予定":view==="events"?labels.event+"の受付":view==="workshops"?labels.workshop+"の受付":selected?.title;
- const menu=[["admissions","入退会受付","申込・退会の確認"],["roster","名簿一覧","在籍・参加者"],["accounting","会計記録","入金・売上"],["contact","参加者への連絡","個別・一斉連絡"]] as const;
+ const title=view==="admissions"?"入退会受付":view==="roster"?"名簿一覧":view==="contact"?"参加者への連絡":view==="communications"?"通信申請への回答":view==="schedule"?"開催予定":view==="events"?labels.event+"の受付":view==="workshops"?labels.workshop+"の受付":selected?.title;
+ const menu=[["admissions","入退会受付","申込・退会の確認"],["communications","通信申請","許可申請への回答"],["roster","名簿一覧","在籍・参加者"],["accounting","会計記録","入金・売上"],["contact","参加者への連絡","個別・一斉連絡"]] as const;
  const recipientList=selected&&people?people:roster.filter(r=>r.status==="active");
  const withinSession=(view==="contact"||view==="events"||view==="workshops")?selected:null;
  return <div className="grid min-w-0 gap-4">
@@ -128,6 +129,7 @@ export default function ClassOperationWorkspace({schoolId,classes,roster,labels,
    </section>}
    {(view==="events"||view==="workshops")&&selected&&<ClassEventsPanel key={selected.id} classes={classes} roster={roster} labels={labels} kind={selected.kind==="workshop"?"workshop":"event"} mode="operation" initialEventId={selected.serviceId} initialSessionAt={selected.sessionAt} onBack={()=>setView("session")} onChanged={()=>setRefresh(v=>v+1)} readOnly={preview}/>}
    {view==="admissions"&&<section className={panel}><div className="grid grid-cols-2 gap-2"><button type="button" className={btn} aria-pressed={admissionMode==="join"} onClick={()=>setAdmissionMode("join")}>入会受付</button><button type="button" className={btn} aria-pressed={admissionMode==="leave"} onClick={()=>setAdmissionMode("leave")}>退会受付</button></div>{admissionMode==="join"?<ClassAdmissionsPanel key={schoolId+":admissions"} mode="admissions" onRosterChanged={onRefresh}/>:<ClassWithdrawalOperatorPanel onChanged={()=>{setRefresh(v=>v+1);onRefresh();}}/>}</section>}
+   {view==="communications"&&<ClassCommunicationInbox onChanged={onRefresh}/>}
    {view==="roster"&&<section className={panel}><label className="grid gap-1">氏名で検索<input className={btn} value={search} onChange={e=>setSearch(e.target.value)}/></label>{roster.filter(r=>r.name.includes(search)).map(r=><div key={r.id} className="flex flex-wrap justify-between gap-2 border-b py-2"><div><strong>{r.name}</strong><p className="text-sm">{r.status!=="active"?"終了":r.ends_on?"退会予定・最終日 "+r.ends_on:"在籍中"} ・ {(r.assignments??[]).map(a=>classes.find(c=>c.id===a.class_id)?.name).filter(Boolean).join("、")||"開催枠なし"}</p></div>{r.status==="active"&&<button type="button" className={btn} onClick={()=>contact([r.id])}>連絡</button>}</div>)}<p className="text-sm text-neutral-600">継続サービスの名簿です。イベントの参加者は開催画面で確認できます。</p></section>}
    {view==="contact"&&<section className={panel}><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-bold">宛先（{contactIds.length}人）</h3><button type="button" className={btn} onClick={()=>setContactIds(contactIds.length?[]:recipientList.map(p=>p.id))}>{contactIds.length?"選択解除":"全員選択"}</button></div><div className="max-h-56 overflow-y-auto">{recipientList.map(p=><label key={p.id} className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={contactIds.includes(p.id)} onChange={e=>setContactIds(old=>e.target.checked?[...old,p.id]:old.filter(id=>id!==p.id))}/>{p.name}</label>)}</div><label className="grid gap-1">件名<input className={btn} maxLength={200} value={contactSubject} onChange={e=>setContactSubject(e.target.value)}/></label><label className="grid gap-1">本文<textarea className={btn} rows={5} maxLength={4000} value={contactBody} onChange={e=>setContactBody(e.target.value)}/></label><button type="button" className={primary} disabled={preview||sendingContact||!contactIds.length||!contactSubject.trim()||!contactBody.trim()} onClick={()=>void sendContact()}>{sendingContact?"送信中…":"選択した相手にメールを送信"}</button>{preview?<p className="text-sm text-neutral-600">開発プレビューではメール送信できません。本文と宛先選択を確認できます。</p>:<p className="text-sm text-neutral-600">送信先は申込時の本人・保護者メール、または登録会員メールです。送信前に宛先と本文を確認してください。</p>}</section>}
    {message&&<p role="status">{message}</p>}

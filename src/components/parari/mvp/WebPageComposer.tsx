@@ -31,6 +31,7 @@ type WebPageComposerProps = {
   publicBasePath?: string;
   ownerUsername?: string;
   siteSlug?: string;
+  classPanelSchoolId?: string;
   onSiteSlugChange?: (nextSlug: string) => void;
   entitlements?: PlanEntitlements;
 };
@@ -43,6 +44,7 @@ export function WebPageComposer({
   publicBasePath,
   ownerUsername,
   siteSlug,
+  classPanelSchoolId,
   onSiteSlugChange,
   entitlements,
 }: WebPageComposerProps) {
@@ -225,6 +227,7 @@ export function WebPageComposer({
               }}
               textPlaceholder="このWEBPAGEの本文"
               publicBasePath={publicBasePath}
+              classPanelSchoolId={classPanelSchoolId}
               entitlements={entitlements}
             />
           </div>

@@ -981,7 +981,7 @@ export default function ClassUnifiedWorkspace(){
         {chooseCourse&&<section className={panel+" grid gap-2"}><h3 className="text-lg font-bold">どの{serviceLabels.course}に{serviceLabels.class}を追加しますか？</h3>{products.map(product=><button type="button" key={product.id} className={button+" text-left"} onClick={()=>addClassToCourse(product.id)}>{product.name} ›</button>)}</section>}
         {newCourse&&<section className="grid gap-3"><ClassProductPanel onDraftChange={()=>setDesignDirty(true)} labels={serviceLabels} key={business+":new-course"} classes={slots} allowProductSelection={false} onSaved={id=>{backDesign();setNotice("コースを保存しました。構成図のコース名の横からクラスを追加できます。");refresh();}}/></section>}
         {preview&&eventDesign?.kind==="workshop"&&eventDesign.id&&flowTargets.find(t=>t.kind===eventDesign.kind&&t.id===eventDesign.id)&&<ClassServiceQualification key={eventDesign.id} schoolId={business} target={flowTargets.find(t=>t.kind===eventDesign.kind&&t.id===eventDesign.id)!} membership={model.membership}/>}
-        {eventDesign&&<ClassEventsPanel key={business+":"+eventDesign.kind+":"+(eventDesign.id??"new")} labels={serviceLabels} kind={eventDesign.kind} classes={slots} roster={roster} mode="design" requestLeave={leaveDesign} onDraftChange={()=>setDesignDirty(true)} onDesignSaved={()=>setDesignDirty(false)} facilities={facilities} staff={designStaff} initialCreate={!eventDesign.id} initialDate={eventDesign.date} renderDatePicker={(date,select,selectTime,duration,startTime)=><ClassDesignMonth hours={calendarHours} lessonDesign={details?.draft.wizard.personalLessonDesign} onSelectTime={selectTime ? (...args)=>{setDesignDirty(true);selectTime(...args);} : undefined} selectionKind={eventDesign.kind} duration={duration} startTime={startTime}
+        {eventDesign&&<ClassEventsPanel schoolId={business} key={business+":"+eventDesign.kind+":"+(eventDesign.id??"new")} labels={serviceLabels} kind={eventDesign.kind} classes={slots} roster={roster} mode="design" requestLeave={leaveDesign} onDraftChange={()=>setDesignDirty(true)} onDesignSaved={()=>setDesignDirty(false)} facilities={facilities} staff={designStaff} initialCreate={!eventDesign.id} initialDate={eventDesign.date} renderDatePicker={(date,select,selectTime,duration,startTime)=><ClassDesignMonth hours={calendarHours} lessonDesign={details?.draft.wizard.personalLessonDesign} onSelectTime={selectTime ? (...args)=>{setDesignDirty(true);selectTime(...args);} : undefined} selectionKind={eventDesign.kind} duration={duration} startTime={startTime}
           classes={slots} events={[...designWorkshops,...designEvents].filter(event=>event.id!==eventDesign.id&&event.status!=="closed")}
           selectedDate={date} onSelectDate={value=>{setDesignDirty(true);select(value);}}/>} initialEventId={eventDesign.id} onChanged={refresh}/>}
       </>}
@@ -1116,7 +1116,7 @@ export default function ClassUnifiedWorkspace(){
         <p className="text-base text-neutral-600">サービスを選んで、そのサービスの募集・申込を設定します。事業への入会とは別の入口です。</p>
         {recruitService?<><button type="button" className={button} onClick={()=>{setRecruitService(null);setLegacyRecruit(false);}}>← 募集の構成図に戻る</button>
 
-          {recruitService.kind==="course"&&currentCourse?<ClassCourseRecruitmentPanel key={currentCourse.id} product={currentCourse} classes={slots} recruitment={recruitment} onSaved={refresh} preview={preview} designJson={typeof details?.draft.wizard.classRecruitmentFlows==="string"?details.draft.wizard.classRecruitmentFlows:undefined}/>:recruitService.kind!=="course"?<ClassEventsPanel key={recruitService.id} classes={slots} roster={roster} labels={serviceLabels} kind={recruitService.kind} mode="recruit" initialEventId={recruitService.id} onBack={()=>{setRecruitService(null);setLegacyRecruit(false);}} onChanged={refresh}/>:<p>サービスが見つかりません。</p>}
+          {recruitService.kind==="course"&&currentCourse?<ClassCourseRecruitmentPanel key={currentCourse.id} product={currentCourse} classes={slots} recruitment={recruitment} onSaved={refresh} preview={preview} designJson={typeof details?.draft.wizard.classRecruitmentFlows==="string"?details.draft.wizard.classRecruitmentFlows:undefined}/>:recruitService.kind!=="course"?<ClassEventsPanel schoolId={business} key={recruitService.id} classes={slots} roster={roster} labels={serviceLabels} kind={recruitService.kind} mode="recruit" initialEventId={recruitService.id} onBack={()=>{setRecruitService(null);setLegacyRecruit(false);}} onChanged={refresh}/>:<p>サービスが見つかりません。</p>}
         </>:<>
           {designLoading&&<p>サービスを読み込んでいます…</p>}
           {designError&&<p role="alert" className="text-red-800">{designError}</p>}
@@ -1187,7 +1187,7 @@ export default function ClassUnifiedWorkspace(){
           <summary className="min-h-11 cursor-pointer py-2 font-bold">写真やレイアウトを編集する</summary>
           <div className="mt-3 grid gap-3">
             {details?.draft.landing_page_id ?
-              <Link className={button+" w-fit"} href={"/editor-v2/"+details.draft.landing_page_id}>PAGE編集を開く</Link> :
+              <Link className={button+" w-fit"} href={"/editor-v2/"+details.draft.landing_page_id+"?classBusiness="+encodeURIComponent(business)}>PAGE編集を開く</Link> :
               details?.pages.length ?
                 <button type="button" className={button+" w-fit"} disabled={busy} onClick={()=>void linkExistingPage(details.pages[0].id)}>作成済みの紹介PAGEを読み込む</button> :
                 <>
@@ -1249,7 +1249,7 @@ export default function ClassUnifiedWorkspace(){
         {kinds.some(k=>k!=="course")&&<section className="grid gap-2 rounded-xl border p-4"><h3 className="text-lg font-bold">講習会・イベントの参加費</h3>{services.filter(s=>s.kind!=="course").map(s=>{const e=(s.kind==="workshop"?designWorkshops:designEvents).find(e=>e.id===s.id);return <p key={s.id}>{s.title}：{e?.payment_method==="none"?"無料":money(e?.payment_amount)}（設定額）</p>})}<p className="text-sm text-neutral-600">参加者ごとの入金状況は運営の受付画面で確認します。売上集計ではありません。</p></section>}
         <Link href="/my/sales" className={button+" inline-flex items-center"}>販売・売上管理を開く</Link>
       </section>}
-      {school&&(tab==="events"||tab==="workshops")&&<ClassEventsPanel key={business+":"+tab} classes={slots} roster={roster} labels={serviceLabels} kind={tab==="events"?"event":"workshop"} mode="recruit"/>}
+      {school&&(tab==="events"||tab==="workshops")&&<ClassEventsPanel schoolId={business} key={business+":"+tab} classes={slots} roster={roster} labels={serviceLabels} kind={tab==="events"?"event":"workshop"} mode="recruit"/>}
 
       {school&&tab==="operation"&&<ClassOperationWorkspace key={business} schoolId={business} classes={slots} roster={roster} labels={serviceLabels} preview={preview} onAccounting={()=>go("accounting")} onRefresh={refresh}/>}
       <footer className="pb-5 text-xs text-neutral-500">

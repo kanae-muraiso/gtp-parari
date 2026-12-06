@@ -11,6 +11,7 @@ import { eligibleClassEventPage } from "@/lib/classEventPage";
 import { classIdPattern } from "@/lib/classes";
 import { activeEventSchool, isClassEventMember } from "@/lib/classEventAccess";
 import { classEventKind, classEventLabels, classEventScheduleText, maxWorkshopSessions, type ClassEvent, type ClassEventSession, type ClassEventSettings } from "@/lib/classEvents";
+import { stripClassCommunicationAfterContent } from "@/components/parari/panels/classcomm/classCommunicationTypes";
 
 const columns = "id,title,description,status,class_event_school_id,class_event,definition,payment_method,payment_amount,payment_url,payment_currency,payment_confirmation_required,acceptance_mode,version";
 const send = (body: object, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "private, no-store", Vary: "Authorization" } });
@@ -100,7 +101,7 @@ export async function GET(request: NextRequest) {
         if(work.error)throw work.error;
         if(work.data && !work.data.is_deleted && eligibleClassEventPage(work.data.content,id) &&
           (work.data.visibility==="public" || (work.data.visibility==null&&work.data.is_public===true)))
-          authoredPage={id:work.data.id,content:work.data.content};
+          authoredPage={id:work.data.id,content:stripClassCommunicationAfterContent(work.data.content)};
       }
       return send({ ok: true, event: publicEvent(event), authoredPage, schoolName: school.name, registered: Boolean(entry?.data),
         participationGuide: entry?.data?.status === "confirmed" && event.payment_method === "none"

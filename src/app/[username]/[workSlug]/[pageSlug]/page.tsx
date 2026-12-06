@@ -8,6 +8,7 @@ import { workSaleHrefForAuthor } from "@/lib/parari/sales/server";
 import PublicViewerShell from "@/components/parari/PublicViewerShell";
 import { buildPublicReadableText } from "@/lib/parari/seo/publicReadableText";
 import { compileAuthorizedWork } from "@/lib/parari/reader/compileAuthorizedWork";
+import { stripClassCommunicationAfterContent } from "@/components/parari/panels/classcomm/classCommunicationTypes";
 import { supabaseAdmin } from "@/lib/billing/supabaseAdmin";
 
 import {
@@ -76,7 +77,7 @@ export async function generateMetadata(
   const indexable = await isIndexableFreePublicWork(pageData.work);
   return {
     ...buildPublicWorkMetadata({
-    content: pageData.work.content ?? "",
+    content: stripClassCommunicationAfterContent(pageData.work.content ?? ""),
     fallbackTitle: pageData.work.title,
     brandImages: pageData.profile,
     url: publicUrl,
@@ -143,7 +144,7 @@ export default async function PublicWorkPage(props: PublicWorkPageProps) {
         pageSlug={pageSlug}
         publicBasePath={publicBasePath}
         headerLogoUrl={headerLogoUrl}
-        publicReadableText={indexable ? buildPublicReadableText(pageWork.content ?? "", pageWork.id, pageSlug) : null}
+        publicReadableText={indexable ? buildPublicReadableText(stripClassCommunicationAfterContent(pageWork.content ?? ""), pageWork.id, pageSlug) : null}
       />
     );
 }

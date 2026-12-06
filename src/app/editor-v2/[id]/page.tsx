@@ -175,6 +175,11 @@ function removeEmptyTextPanelsBeforeSave(input: string): string {
 export default function BookPanelSequenceEditorPage() {
   const params = useParams<{ id: string }>();
   const workId = decodeURIComponent(params.id);
+  const [classPanelSchoolId, setClassPanelSchoolId] = useState("");
+  useEffect(() => {
+    const query = new URLSearchParams(window.location.search);
+    setClassPanelSchoolId(query.get("classBusiness") ?? "");
+  }, []);
 
   const supabase = useMemo(() => sharedSupabase, []);
 
@@ -1321,6 +1326,7 @@ export default function BookPanelSequenceEditorPage() {
                  publicBasePath={publicPath}
                  ownerUsername={ownerUsername}
                  siteSlug={stableSlugDraft}
+                                       classPanelSchoolId={classPanelSchoolId}
                  onSiteSlugChange={setStableSlugDraft}
                  entitlements={entitlements}
                />
@@ -1332,6 +1338,7 @@ export default function BookPanelSequenceEditorPage() {
                  pageLimit={pageLimit}
                  onLimitMessage={setLimitMessage}
                  publicBasePath={publicPath}
+                 classPanelSchoolId={classPanelSchoolId}
                  entitlements={entitlements}
                />
              )}

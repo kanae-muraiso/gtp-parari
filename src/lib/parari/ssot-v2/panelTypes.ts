@@ -65,6 +65,7 @@ export const DEFAULT_IMPLEMENTED_PANEL_TAGS = [
   "QA_BANK",
   "INSTAGRAM",
   "APPLICATION",
+  "CLASSCOMM",
   "CALENDAR",
   "MEMBERSHIP",
 ] as const;
