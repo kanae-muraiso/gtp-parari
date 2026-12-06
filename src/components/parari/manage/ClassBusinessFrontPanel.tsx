@@ -94,6 +94,19 @@ export default function ClassBusinessFrontPanel({ schoolId, name, products, onOp
   const pendingMenuItems = draftServices.filter(service => !readyMenuKeys.has(service.id));
   const visibleKeys = new Set(chosen.map(link => link.key));
   const publicationIssues = guided ? [...publicationBlockers, ...classFrontPublishIssues(content, links)] : [];
+  const selectedOffering = chosen.some(link => Boolean(link.course) || link.key.startsWith("event:"));
+  const selectedCourseWithoutIntake = chosen.some(link => Boolean(link.course && !link.course.walkIn && !link.course.intakes?.length));
+  const simplePublishBlocker = simple && !menuItems.length
+    ? !links.length
+      ? pendingMenuItems.length
+        ? "サービスは設計されていますが、公開できる申込リンクがありません。募集設計で申込手順を整え、受付を公開してください。"
+        : "公開できるサービス・受付がありません。設計でサービスを作り、募集受付またはイベントを公開してください。"
+      : !selectedOffering
+        ? "掲載するコースやイベントが選ばれていません。「掲載サービスを変更する」で掲載項目にチェックを入れてください。"
+        : selectedCourseWithoutIntake
+          ? "選択したコースに公開済みの入会受付がつながっていません。募集・入会設定で受付を公開し、このコースを対象にしてください。"
+          : "公開できる申込リンクがありません。募集・入会設定とサービスの受付状態を確認してください。"
+    : "";
   const unavailable = content.entries.filter(key => !visibleKeys.has(key));
   return <section className="grid gap-4 rounded-xl border p-4" aria-labelledby="class-front-settings">
     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -169,6 +182,7 @@ export default function ClassBusinessFrontPanel({ schoolId, name, products, onOp
       </>}
       {error && <p role="alert" className="text-sm text-red-700">{error} <button type="button" className="underline" onClick={retry}>再読み込み</button></p>}
       {notice && <p role="status" className="text-sm text-green-800">{notice}</p>}
+      {simplePublishBlocker && <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">{simplePublishBlocker}</p>}
       {publicationIssues.length > 0 && <ul className="grid gap-1 rounded-lg bg-amber-50 p-3 text-sm text-amber-950" aria-label="公開前に必要な設定">
         {publicationIssues.map(issue => <li key={issue}>{issue}</li>)}
       </ul>}
