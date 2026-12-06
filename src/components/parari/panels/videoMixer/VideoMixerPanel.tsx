@@ -173,7 +173,7 @@ function Workspace({scope,initial,onChangeRaw}:{scope:MixerScope;initial:VideoMi
     try{
       const result=await exportMp4({a:m.videoA,b:m.videoB,master:buffer,settings:s,layout:compact,signal:controller.signal,progress:f=>{if(live.current)setExportProgress(f)}});
       if(!live.current||controller.signal.aborted)return;
-      setExported(result);setMessage("MP4 encoded. Saving local copy…");
+      setExported(result);setPreparedBackup(null);setMessage("MP4 encoded. Saving local copy…");
       try{
         const next=await saveLocalAsset(scope,"export",result.file,projectRef.current?.revision??0);
         if(!live.current)return;
@@ -182,6 +182,13 @@ function Workspace({scope,initial,onChangeRaw}:{scope:MixerScope;initial:VideoMi
       }catch(e){if(live.current)setMessage("MP4 ready. Local copy failed; use Save MP4 now. "+(e instanceof Error?e.message:String(e)))}
     }catch(e){if(live.current)setMessage(controller.signal.aborted?"Export cancelled.":"Export failed: "+(e instanceof Error?e.message:String(e)))}
     finally{exportAbort.current=null;lock.current=false;if(live.current){setBusy(false);setExportProgress(null)}}
+  }
+  async function saveLastExport(){
+    const asset=projectRef.current?.assets.export;if(!asset||lock.current)return;
+    lock.current=true;setBusy(true);
+    try{const blob=await readLocalAsset(scope,asset);if(live.current)downloadBackup(new File([blob],asset.name,{type:asset.type}));}
+    catch(e){if(live.current)setMessage("Saved MP4 unavailable: "+(e instanceof Error?e.message:String(e)));}
+    finally{lock.current=false;if(live.current)setBusy(false);}
   }
   function saveExport(){
     if(!exported)return;
@@ -229,7 +236,7 @@ function Workspace({scope,initial,onChangeRaw}:{scope:MixerScope;initial:VideoMi
       const changed=Object.keys(files).length>0||Object.keys(current?.assets??{}).some(role=>!backup.entries.some(e=>e.role===role));
       if(current&&changed&&!window.confirm("Replace this device's active project sources with this backup? Older local media files will be retained.")){setBackupMessage("Restore cancelled.");return;}
       if(!window.confirm("Restore this backup's layout, mirrors and synchronization settings? Save Project afterwards to update PARARI.")){setBackupMessage("Restore cancelled.");return;}
-      const next=changed||!current?await restoreLocalAssets(scope,files,current?.revision??0,reuse):current;
+      const next=changed||!current?await restoreLocalAssets(scope,files,current?.revision??0,reuse,async(source,stored)=>{if(await backupDigest(source)!==await backupDigest(stored))throw Error("Restored media verification failed.");}):current;
       if(!live.current)return;
       const loaded:Media={};for(const {role} of roles){const asset=next.assets[role];if(asset)loaded[role]=await readLocalAsset(scope,asset);}
       if(!live.current)return;
@@ -293,6 +300,8 @@ function Workspace({scope,initial,onChangeRaw}:{scope:MixerScope;initial:VideoMi
         {exportProgress!==null&&<button type="button" className={secondary} disabled={exportProgress>=1} onClick={()=>exportAbort.current?.abort()}>Cancel export</button>}
       </div>
       {exportProgress!==null&&<div><progress className="w-full" max={1} value={exportProgress}/><p role="status" className="text-sm">{exportProgress>=1?"Saving local copy…":Math.floor(exportProgress*100)+"% · Encoding"}</p></div>}
+      {!exported&&project?.assets.export&&<button type="button" className={secondary} disabled={busy} onClick={()=>void saveLastExport()}>Save last exported MP4 (previous settings)</button>}
+      {exported&&!canShare&&<p className="text-xs text-neutral-500">Native sharing is unavailable here. Use Save MP4 to share with other apps.</p>}
       {exported&&<p className="text-sm font-medium text-emerald-800">{(exported.file.size/1e6).toFixed(1)} MB · {exported.seconds.toFixed(1)} s encoding · {exported.speed.toFixed(2)}× real-time</p>}
       <p className="text-xs text-neutral-500">Encoding is local and uses your master audio timeline. Actual speed and size depend on the device and footage. Save the PARARI project separately to keep editing settings. Share only content you have permission to use.</p>
     </div>
