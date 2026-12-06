@@ -52,8 +52,8 @@ export async function exportMp4({a,b,master,settings,layout,signal,progress}:Opt
     if(!ctx)throw Error("Could not initialize the video compositor.");
     const target=new m.BufferTarget();
     output=new m.Output({format:new m.Mp4OutputFormat({fastStart:"in-memory"}),target});
-    const video=new m.CanvasSource(canvas,{codec:"avc",bitrate:VIDEO_BITRATE,hardwareAcceleration:"prefer-hardware",latencyMode:"realtime",keyFrameInterval:2});
-    const audio=new m.AudioBufferSource({codec:"aac",bitrate:AUDIO_BITRATE});
+    const video=new m.CanvasSource(canvas,{codec:"avc",quality:new m.Quality({bitrate:VIDEO_BITRATE}),hardwareAcceleration:"prefer-hardware",latencyMode:"realtime",keyFrameInterval:2});
+    const audio=new m.AudioBufferSource({codec:"aac",quality:new m.Quality({bitrate:AUDIO_BITRATE})});
     output.addVideoTrack(video,{frameRate:EXPORT_FPS});output.addAudioTrack(audio);
     await output.start();
     check();
@@ -76,7 +76,7 @@ export async function exportMp4({a,b,master,settings,layout,signal,progress}:Opt
           if(decoded.some(x=>x.done||!x.value))throw Error("A source video ended before the master audio.");
           ctx.fillStyle="#000";ctx.fillRect(0,0,w,h);
           for(let j=0;j<decoded.length;j++){
-            const source=decoded[j].value.canvas as HTMLCanvasElement|OffscreenCanvas;
+            const source=(decoded[j].value as any).canvas as HTMLCanvasElement|OffscreenCanvas;
             const r=layout.rects[j];
             const x=r[0]*w,y=r[1]*h,rw=r[2]*w,rh=r[3]*h;
             const f=fitRect(source.width,source.height,x,y,rw,rh,!!layout.cover);
@@ -101,7 +101,7 @@ export async function exportMp4({a,b,master,settings,layout,signal,progress}:Opt
   }finally{
     signal.removeEventListener("abort",abort);
     if(output&&!finished)await output.cancel().catch(()=>{});
-    for(const it of iterators)await it.return().catch(()=>{});
     for(const input of inputs)input.dispose();
+    for(const it of iterators)await it.return().catch(()=>{});
   }
 }
