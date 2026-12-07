@@ -7,6 +7,7 @@
 "use client";
 
 import useParariExperience from "@/components/parari/hooks/useParariExperience";
+import {useUiLanguage} from "./UiLanguage";
 import ParariTabs from "@/components/parari/navigation/ParariTabs";
 
 export type SettingsTab =
@@ -44,13 +45,14 @@ const PLAN_ITEM: Item = {
 
 export default function SettingsTabs({ active }: SettingsTabsProps) {
   const { studioEnabled } = useParariExperience();
-  const items: Item[] = [BASIC_ITEM];
+  const {t}=useUiLanguage();
+  const items: Item[] = [{...BASIC_ITEM,label:t("基本設定","Basic settings")}];
 
   if (studioEnabled || active === "public") {
-    items.push(PUBLIC_ITEM);
+    items.push({...PUBLIC_ITEM,label:t("公開プロフィール","Public profile")});
   }
 
-  items.push(PLAN_ITEM);
+  items.push({...PLAN_ITEM,label:t("プラン","Plan")});
 
   return <ParariTabs items={items} active={active} />;
 }
