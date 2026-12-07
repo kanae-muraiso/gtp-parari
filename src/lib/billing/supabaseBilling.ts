@@ -79,7 +79,7 @@ function getCurrentPeriodEndFromSubscription(
 export function getPlanFromPriceId(priceId: string | null | undefined): BillingPlan {
   if (!priceId) return "free";
 
-  if (priceId === process.env.STRIPE_PLUS_PRICE_ID || priceId === getWritersBJapanPriceId()) {
+  if (priceId === process.env.STRIPE_PLUS_PRICE_ID || priceId === process.env.STRIPE_VIDEO_USD_PRICE_ID || priceId === getWritersBJapanPriceId()) {
     return "plus";
   }
 
