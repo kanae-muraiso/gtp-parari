@@ -17,7 +17,7 @@ import {
   isAtOrOverLimit,
 } from "@/lib/billing/plan";
 import {isVideoMixerMonitor} from "@/lib/billing/productMonitor";
-import {getVideoAccess} from "@/lib/billing/videoAccess";
+import {getVideoAccess,isScopedMonitorComposition} from "@/lib/billing/videoAccess";
 import { supabaseAdmin } from "@/lib/billing/supabaseAdmin";
 import { getUserBillingByUserId } from "@/lib/billing/supabaseBilling";
 
@@ -434,7 +434,7 @@ export async function POST(request: NextRequest) {
     // 2026-10-31 JST — PART: Books and contained PAGEs have independent quotas.
     const owned = await loadOwnedWorks(user.id);
     const usage = workUsage(owned);
-    const currentWorkCount = usage.standaloneCount;
+    const currentWorkCount = videoMonitor ? workUsage(owned.filter(w=>!isScopedMonitorComposition(w))).standaloneCount : usage.standaloneCount;
     const actualKind = workKind(ssot);
     if (actualKind !== kind) return NextResponse.json({ok:false,message:"作品形式が本文と一致しません。"},{status:400});
       if (createRequestId) {
@@ -491,7 +491,7 @@ export async function POST(request: NextRequest) {
           return NextResponse.json({ok:false,code:"BOOK_LIMIT_REACHED",message:`BOOKは${limits.bookLimit}冊まで作成できます。既存のBOOKはそのまま保持されます。`},{status:403});
         if (!(composition&&videoMonitor) && kind !== "book" && !internalPage && isAtOrOverLimit(currentWorkCount, workLimit))
           return NextResponse.json({ok:false,code:"WORK_LIMIT_REACHED",message:`独立したPAGE・WEBは合計${workLimit}作品までです。BOOK内のPAGEは含みません。`},{status:403});
-        if (!(composition&&videoMonitor) && kind === "page" && isAtOrOverLimit(usage.pageCount, pool))
+        if (kind === "page" && isAtOrOverLimit(usage.pageCount, pool))
           return NextResponse.json({ok:false,code:"PAGE_POOL_LIMIT_REACHED",message:"保存できるPAGEの総数に達しました。不要な独立PAGEを整理してください。"},{status:403});
       }
 
