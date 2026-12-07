@@ -6,6 +6,7 @@
 import React from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../../lib/supabaseClient";
+import {rememberVideoHome} from "@/lib/parari/workspace/videoHome";
 
 export default function AuthCallbackPage() {
   const router = useRouter();
@@ -81,6 +82,10 @@ export default function AuthCallbackPage() {
           );
         }
 
+        const targetPath=new URL(returnTo,window.location.origin);
+        if(targetPath.origin===window.location.origin&&(targetPath.pathname==="/video-mixer"||targetPath.pathname==="/my/video-mixer"||targetPath.pathname.startsWith("/my/video-mixer/"))){
+          try{await rememberVideoHome();}catch(error){console.warn("VIDEO startup preference will be retried on entry",error);}
+        }
         router.replace(returnTo);
       } catch (e) {
         setStatus("認証失敗");
