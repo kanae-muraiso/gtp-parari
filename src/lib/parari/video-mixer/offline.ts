@@ -3,7 +3,7 @@ import { parseBlocks } from "../ssot-v2/parseBlocks";
 import { parseVideoMixer } from "./videoMixerSsot";
 export type VideoWork={id:string;title:string;content:string;revision:number;owner:string;visibility:string};
 export type VideoDraft={owner:string;id:string;baseRevision:number;title:string;content:string};
-const KEY="parari-video-offline-v1",DRAFT="parari-video-local-draft-v1:", DAYS=30*86400000;
+const KEY="parari-video-offline-v2",DRAFT="parari-video-local-draft-v1:", DAYS=30*86400000;
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function validComposition(content:string){
   try{
@@ -25,14 +25,17 @@ export function parseOfflineGrant(raw:string|null,now=Date.now()):Grant|null{
   }catch{return null}
 }
 export function readOfflineGrant(){return parseOfflineGrant(localStorage.getItem(KEY));}
-export function writeOfflineGrant(owner:string,works:VideoWork[],enable=false){
+export function writeOfflineGrant(owner:string,works:VideoWork[],enable=false,accessUntil?:number){
   const existing=readOfflineGrant();
   if(!enable&&existing?.owner!==owner)return;
   if(!uuid.test(owner))throw Error("Invalid offline account.");
-  const next:Grant={owner,expires:enable?Date.now()+DAYS:existing!.expires,works:works.filter(w=>validWork(w,owner)).slice(0,500).map(w=>({id:w.id,title:w.title,content:w.content,revision:w.revision,owner:w.owner,visibility:"private"}))};
+  if(enable&&(!Number.isFinite(accessUntil)||accessUntil!<=Date.now()))throw Error("Active VIDEO access is required.");
+  const expires=Math.min(enable?Date.now()+DAYS:existing!.expires,accessUntil??Infinity);
+  if(expires<=Date.now()){revokeOfflineGrant();return;}
+  const next:Grant={owner,expires,works:works.filter(w=>validWork(w,owner)).slice(0,500).map(w=>({id:w.id,title:w.title,content:w.content,revision:w.revision,owner:w.owner,visibility:"private"}))};
   localStorage.setItem(KEY,JSON.stringify(next));
 }
-export function revokeOfflineGrant(){try{localStorage.removeItem(KEY)}catch{}}
+export function revokeOfflineGrant(){try{localStorage.removeItem(KEY);localStorage.removeItem("parari-video-offline-v1")}catch{}}
 export function reconcileOfflineAccount(owner:string|null){
   try{const g=readOfflineGrant();if(!owner||g&&g.owner!==owner)revokeOfflineGrant();}catch{}
 }
