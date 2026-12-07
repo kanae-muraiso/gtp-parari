@@ -10,7 +10,9 @@ import { supabase } from "@/lib/supabaseClient";
 import { VideoMixerOwnerContext } from "@/components/parari/panels/videoMixer/VideoMixerPanel";
 import {canEditVideoWork,videoOfflineExpiry} from "@/lib/billing/videoAccess";
 import {loadVideoAccess} from "@/lib/billing/loadVideoAccess";
-import { UiLanguageSwitch,useUiLanguage } from "@/components/parari/settings/UiLanguage";
+import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
+import PublicLocaleSelect from "@/components/parari/settings/PublicLocaleSelect";
+
 import { PagePanelComposer } from "@/components/parari/mvp/PagePanelComposer";
 import WritingSsotSurface from "@/components/parari/writing/WritingSsotSurface";
 import { parseBlocks } from "@/lib/parari/ssot-v2/parseBlocks";
@@ -30,7 +32,7 @@ export default function WritingWorkPage() {
   const params = useParams<{ id: string }>();
   const workId = decodeURIComponent(params.id);
 
-  const {t}=useUiLanguage();
+  const {t,locale}=usePreferredUiLocale("ja");
   const [mixerAllowed,setMixerAllowed]=useState(false);
   const [mixerAccessUntil,setMixerAccessUntil]=useState(0);
   const fromVideo=usePathname().startsWith("/my/video-mixer/edit/");
@@ -67,7 +69,7 @@ export default function WritingWorkPage() {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user || cancelled) {
         setState("error");
-        setMessage(t("ログインが必要です。","Sign in to continue."));
+        setMessage(t("library.loginNeeded"));
         return;
       }
 
@@ -82,11 +84,11 @@ export default function WritingWorkPage() {
 
       if (error || !data || data.owner !== user.id) {
         setState("error");
-        setMessage(t("この原稿を開けませんでした。","Could not open this work."));
+        setMessage(t("studio.openFailed"));
         return;
       }
 
-      if(fromVideo&&!isVideoPage(data.content)){setState("error");setMessage(t("動画作品を開けませんでした。","This is not a video PAGE."));return;}
+      if(fromVideo&&!isVideoPage(data.content)){setState("error");setMessage(t("studio.notVideo"));return;}
       if (isLegacyBookSsot(data.content ?? "")) {
         router.replace(`/editor-v2/${encodeURIComponent(data.id)}`);
         return;
@@ -208,7 +210,7 @@ export default function WritingWorkPage() {
         setMessage("");
         try {
           const { data: { session } } = await supabase.auth.getSession();
-          if (!session?.access_token) throw new Error(t("ログインを確認できませんでした。","Could not verify your session."));
+          if (!session?.access_token) throw new Error(t("studio.verifySession"));
 
           const response = await fetch("/api/works/update", {
             method: "POST",
@@ -225,7 +227,7 @@ export default function WritingWorkPage() {
           });
           const result = await response.json().catch(() => null);
           if (!response.ok || !result?.ok || typeof result.revision !== "number") {
-            throw new Error(result?.message ?? t("保存できませんでした。","Could not save the work."));
+            throw new Error(result?.message ?? t("studio.saveFailed"));
           }
 
           const nextWork: WorkRow = {
@@ -243,7 +245,7 @@ export default function WritingWorkPage() {
           }
         } catch (error) {
           setState("error");
-          setMessage(error instanceof Error ? error.message : t("保存できませんでした。","Could not save the work."));
+          setMessage(error instanceof Error ? error.message : t("studio.saveFailed"));
           return false;
         }
       }
@@ -335,13 +337,13 @@ export default function WritingWorkPage() {
   }
 
   async function makePrivateForMixer(){
-    if(!workRef.current||mixerBusy||privatizing||!window.confirm(t("このPAGEを非公開にしますか？現在の公開URLからは閲覧できなくなります。","Make this PAGE private? It will no longer be accessible through public links.")))return;
+    if(!workRef.current||mixerBusy||privatizing||!window.confirm(t("studio.privateConfirm")))return;
     setPrivatizing(true);
     try{
       if(!await flushSave())return;
       const current=workRef.current;
       const {data:{session}}=await supabase.auth.getSession();
-      if(!session||session.user.id!==current.owner)throw Error(t("ログインを確認してください。","Please sign in again."));
+      if(!session||session.user.id!==current.owner)throw Error(t("local.signAgain"));
       const response=await fetch("/api/works/visibility",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token},body:JSON.stringify({workId:current.id,visibility:"private"})});
       const result=await response.json();
       if(!response.ok||result.visibility!=="private")throw Error(result.message||"Visibility change failed.");
@@ -377,7 +379,7 @@ export default function WritingWorkPage() {
       } = await supabase.auth.getSession();
 
       if (!session?.access_token) {
-        throw new Error(t("ログインを確認できませんでした。","Could not verify your session."));
+        throw new Error(t("studio.verifySession"));
       }
 
       const pageDraft = createPageFromSelection({
@@ -453,7 +455,7 @@ export default function WritingWorkPage() {
 
       if (!session?.access_token) {
         throw new Error(
-          t("ログインを確認できませんでした。","Could not verify your session."),
+          t("studio.verifySession"),
         );
       }
 
@@ -559,9 +561,9 @@ export default function WritingWorkPage() {
   const statusText = useMemo(
     () =>
       state === "saving"
-        ? t("保存中…","Saving…")
+        ? t("studio.saveInProgress")
         : state === "saved"
-          ? t("保存済み","Saved")
+          ? t("studio.saved")
           : state === "error"
             ? message
             : "",
@@ -575,10 +577,10 @@ export default function WritingWorkPage() {
   return (
     <main className="min-h-screen bg-white" onClickCapture={handleNavigationClick}>
       <ParariOwnerTopBar
-        title={title || t("作品編集","Edit work")}
+        title={title || t("studio.editWork")}
         suppressParticipationReturn={fromVideo}
         leftHref={fromVideo?"/my/video-mixer":"/my/works"}
-        leftLabel={fromVideo?"My LOCAL":t("作品一覧","My WORKS")}
+        leftLabel={fromVideo?"My LOCAL":t("studio.myWorks")}
         actions={
           <>
             <span className="hidden text-xs text-white/60 sm:inline" aria-live="polite">
@@ -586,11 +588,11 @@ export default function WritingWorkPage() {
             </span>
             {!fromVideo&&<div className="flex items-center gap-1.5">
               <span className="hidden text-xs font-medium text-white/65 lg:inline">
-                {t("作業画面","Workspace")}
+                {t("studio.workspace")}
               </span>
               <div
                 role="group"
-                aria-label="作業画面の切り替え"
+                aria-label={t("studio.switchWorkspace")}
                 className="inline-flex items-center gap-0.5 rounded-lg border border-white/25 bg-white/10 p-0.5"
               >
                 <button
@@ -604,7 +606,7 @@ export default function WritingWorkPage() {
                   }`}
                 >
                   <span aria-hidden="true">✎</span>
-                  {t("本文を書く","Writing")}
+                  {t("studio.writing")}
                 </button>
                 <button
                   type="button"
@@ -617,7 +619,7 @@ export default function WritingWorkPage() {
                   }`}
                 >
                   <span aria-hidden="true">▦</span>
-                  {t("パネル編集","Editing")}
+                  {t("studio.editing")}
                 </button>
               </div>
             </div>}
@@ -625,7 +627,7 @@ export default function WritingWorkPage() {
             <ParariTopBarButton href={hasMixer?`/my/video-mixer?view=${encodeURIComponent(workId)}`:`/p/${workId}`}>
               <span className="inline-flex items-center gap-1.5">
                 <span aria-hidden="true">◉</span>
-                {t("表示確認","View")}
+                {t("studio.view")}
               </span>
             </ParariTopBarButton>
           </>
@@ -635,8 +637,8 @@ export default function WritingWorkPage() {
         {!hasMixer&&<WorkLimitsNotice source={ssot} />}
         {showInternalSsotUi && work ? (
           <details className="mt-4 rounded-xl border border-neutral-300 bg-neutral-50 p-3">
-            <summary className="cursor-pointer text-sm font-semibold text-neutral-700">管理者用：SSOT編集</summary>
-            <p className="mt-2 text-xs text-neutral-500">変更は自動保存されます。</p>
+            <summary className="cursor-pointer text-sm font-semibold text-neutral-700">{t("studio.adminSsot")}</summary>
+            <p className="mt-2 text-xs text-neutral-500">{t("studio.autoSave")}</p>
             <textarea value={ssot} onChange={(event) => scheduleSave(event.target.value)} spellCheck={false}
               aria-label="SSOT（管理者編集）"
               className="mt-3 h-64 w-full resize-y rounded-lg border border-neutral-200 bg-white p-3 font-mono text-xs text-neutral-800" />
@@ -647,23 +649,23 @@ export default function WritingWorkPage() {
           <p className="mt-12 text-sm text-red-600">{message}</p>
         ) : editingActive && work ? (
           <section className="mt-8 flex-1 rounded-2xl bg-neutral-100 p-3 sm:p-5">
-            {!hasMixer&&<div className="mb-3"><div className="text-xs font-bold tracking-[0.16em] text-neutral-400">{t("構成","Composition")}</div></div>}
+            {!hasMixer&&<div className="mb-3"><div className="text-xs font-bold tracking-[0.16em] text-neutral-400">{t("studio.composition")}</div></div>}
 
             {lastExtractedPageId ? (
               <div className="mb-3 flex items-center justify-between gap-3 rounded-xl bg-white px-3 py-2 text-[11px] text-neutral-500 ring-1 ring-neutral-200">
-                <span>派生PAGEを作成しました。元PAGEはそのまま残っています。</span>
+                <span>{t("studio.derived")}</span>
                 <a
                   href={`/writing/${lastExtractedPageId}`}
                   className="font-bold text-neutral-800 hover:underline"
                 >
-                  PAGEを開く
+                  {t("studio.openPage")}
                 </a>
               </div>
             ) : null}
 
-            <UiLanguageSwitch />
+            <PublicLocaleSelect locale={locale} inPlace/>
             {hasMixer&&<a className="ml-3 text-sm underline" href="/my/video-mixer">My LOCAL</a>}
-            {work.visibility!=="private"&&!hasMixer&&mixerAllowed&&!hasPageBodyContent(ssot)&&<div className="my-2 flex flex-wrap items-center gap-2 text-xs text-neutral-500">{t("VIDEO MIXERを追加するには非公開のPAGEにしてください。","VIDEO MIXER currently requires a private PAGE.")}<button type="button" className="rounded-full border px-3 py-2 font-semibold" disabled={privatizing||mixerBusy} onClick={()=>void makePrivateForMixer()}>{t("非公開にする","Make private")}</button></div>}
+            {work.visibility!=="private"&&!hasMixer&&mixerAllowed&&!hasPageBodyContent(ssot)&&<div className="my-2 flex flex-wrap items-center gap-2 text-xs text-neutral-500">{t("studio.privateRequired")}<button type="button" className="rounded-full border px-3 py-2 font-semibold" disabled={privatizing||mixerBusy} onClick={()=>void makePrivateForMixer()}>{t("studio.makePrivate")}</button></div>}
             <VideoMixerOwnerContext.Provider value={work.visibility==="private"&&(mixerAllowed||hasMixer)?{ownerId:work.owner,workId:work.id,title,accessUntil:mixerAccessUntil,onRestoreTitle:changeTitle,onBusy:setMixerBusy}:null}>
             <PagePanelComposer
               allowVideoMixer={mixerAllowed&&work.visibility==="private"}
@@ -681,7 +683,7 @@ export default function WritingWorkPage() {
               <input
                 value={title}
                 onChange={(event) => changeTitle(event.target.value)}
-                placeholder={t("タイトル","Title")}
+                placeholder={t("studio.title")}
                 className="mb-7 w-full border-0 bg-transparent p-0 text-3xl font-bold leading-tight text-neutral-950 outline-none placeholder:text-neutral-300"
               />
             ) : (
@@ -690,7 +692,7 @@ export default function WritingWorkPage() {
                 onClick={() => setShowTitle(true)}
                 className="mb-5 text-xs font-bold text-neutral-300 transition hover:text-neutral-600"
               >
-                {t("＋ タイトル","+ Title")}
+                {t("studio.addTitle")}
               </button>
             )}
 
@@ -717,7 +719,7 @@ export default function WritingWorkPage() {
                   }}
                   className="mt-2 text-xs text-neutral-300 hover:text-neutral-600"
                 >
-                  {t("画像を外す","Remove image")}
+                  {t("studio.removeImage")}
                 </button>
               </div>
             ) : null}

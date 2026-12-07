@@ -1,6 +1,8 @@
 "use client";
 
 import React from "react";
+import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
+
 import { parseBlocks } from "@/lib/parari/ssot-v2/parseBlocks";
 import type { SsotBlock } from "@/lib/parari/ssot-v2/panelTypes";
 import { RichTextField } from "@/components/parari/panels/richText/RichTextField";
@@ -21,8 +23,10 @@ const STRUCTURE_TAGS = new Set(["PAGE", "PAGEINFO", "BOOK", "BOOKINFO", "CHAPTER
 export default function WritingSsotSurface({
   value,
   onChange,
-  placeholder = "書き始める…",
+  placeholder: suppliedPlaceholder,
 }: Props) {
+  const {t}=usePreferredUiLocale("ja");
+  const placeholder=suppliedPlaceholder??t("studio.startWriting");
   const blocks = React.useMemo(() => parseBlocks(value), [value]);
   const contentBlocks = blocks.filter((block) => {
     if (block.kind === "text") return true;
