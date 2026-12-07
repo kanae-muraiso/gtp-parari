@@ -57,6 +57,9 @@ export default function HomePage() {
         return;
       }
 
+      const {data:{user}}=await supabase.auth.getUser();
+      if(cancelled)return;
+      if(user?.id===userId&&user.user_metadata?.parari_home_workspace==="video"){router.replace("/my/video-mixer");return;}
       const { data, error } = await supabase
         .from("user_workspace_preferences")
         .select("start_destination, last_workspace")
@@ -82,7 +85,7 @@ export default function HomePage() {
     return () => {
       cancelled = true;
     };
-  }, [userId, loading]);
+  }, [userId, loading,router]);
 
   const preferredWorkspace =
     workspacePreference?.start_destination === "last"
