@@ -8,7 +8,7 @@ import {isVideoPage} from "@/lib/parari/video/videoPage";
 import { useParticipationLeaveGuard } from "@/components/parari/navigation/ParticipationProvider";
 import { supabase } from "@/lib/supabaseClient";
 import { VideoMixerOwnerContext } from "@/components/parari/panels/videoMixer/VideoMixerPanel";
-import { getEffectivePlan } from "@/lib/billing/plan";
+import {getVideoAccess,videoOfflineExpiry} from "@/lib/billing/videoAccess";
 import { UiLanguageSwitch,useUiLanguage } from "@/components/parari/settings/UiLanguage";
 import { PagePanelComposer } from "@/components/parari/mvp/PagePanelComposer";
 import WritingSsotSurface from "@/components/parari/writing/WritingSsotSurface";
@@ -31,6 +31,7 @@ export default function WritingWorkPage() {
 
   const {t}=useUiLanguage();
   const [mixerAllowed,setMixerAllowed]=useState(false);
+  const [mixerAccessUntil,setMixerAccessUntil]=useState(0);
   const fromVideo=usePathname().startsWith("/my/video-mixer/edit/");
   const [mixerBusy,setMixerBusy]=useState(false);
   const [privatizing,setPrivatizing]=useState(false);
@@ -92,7 +93,8 @@ export default function WritingWorkPage() {
 
       const [profile,billing]=await Promise.all([supabase.from("profiles").select("is_monitor").eq("user_id",user.id).maybeSingle(),supabase.from("user_billing").select("plan,billing_status").eq("user_id",user.id).maybeSingle()]);
       if(cancelled)return;
-      setMixerAllowed(!profile.error&&!billing.error&&(profile.data?.is_monitor===true||getEffectivePlan(billing.data)!=="free"));
+      const access=getVideoAccess(billing.data,profile.data?.is_monitor===true,user.created_at);
+      setMixerAllowed(!profile.error&&!billing.error&&access.allowed);setMixerAccessUntil(!profile.error&&!billing.error?videoOfflineExpiry(access):0);
       const parsed = parsePageMeta(data.content ?? "");
       const resolvedTitle =
         parsed.title ||
@@ -660,10 +662,10 @@ export default function WritingWorkPage() {
             <UiLanguageSwitch />
             {hasMixer&&<a className="ml-3 text-sm underline" href="/my/video-mixer">My VIDEO</a>}
             {work.visibility!=="private"&&!hasMixer&&mixerAllowed&&!hasPageBodyContent(ssot)&&<div className="my-2 flex flex-wrap items-center gap-2 text-xs text-neutral-500">{t("VIDEO MIXERを追加するには非公開のPAGEにしてください。","VIDEO MIXER currently requires a private PAGE.")}<button type="button" className="rounded-full border px-3 py-2 font-semibold" disabled={privatizing||mixerBusy} onClick={()=>void makePrivateForMixer()}>{t("非公開にする","Make private")}</button></div>}
-            <VideoMixerOwnerContext.Provider value={work.visibility==="private"&&(mixerAllowed||hasMixer)?{ownerId:work.owner,workId:work.id,title,onRestoreTitle:changeTitle,onBusy:setMixerBusy}:null}>
+            <VideoMixerOwnerContext.Provider value={work.visibility==="private"&&(mixerAllowed||hasMixer)?{ownerId:work.owner,workId:work.id,title,accessUntil:mixerAccessUntil,onRestoreTitle:changeTitle,onBusy:setMixerBusy}:null}>
             <PagePanelComposer
               allowVideoMixer={mixerAllowed&&work.visibility==="private"}
-              videoTitleDisabled={mixerBusy}
+              videoTitleDisabled={mixerBusy||(hasMixer&&!mixerAllowed)}
               value={ssot}
               onChange={scheduleSave}
               onExtractSelectionToPage={fromVideo?undefined:extractSelectionToPage}
