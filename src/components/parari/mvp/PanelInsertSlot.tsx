@@ -11,6 +11,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
+import {translatePanelLabel} from "@/lib/parari/i18n/panelLabels";
 
 
 export type PanelInsertTag =
@@ -95,7 +96,7 @@ export function PanelInsertSlot({
   onSelect,
   placement = "between",
 }: PanelInsertSlotProps) {
-  const {t}=usePreferredUiLocale("ja");
+  const {t,locale}=usePreferredUiLocale("ja");
   const [open, setOpen] = useState(false);
   const [openMenu, setOpenMenu] = useState<InsertMenuName>(null);
 
@@ -181,7 +182,7 @@ export function PanelInsertSlot({
                 onClick={() => selectItem(item.tag)}
                 className="rounded-full border border-neutral-200 bg-white px-2 py-1 text-[10px] font-semibold text-neutral-500 shadow-sm hover:bg-neutral-100 hover:text-neutral-800"
               >
-                {item.label}
+                {translatePanelLabel(locale,item.label)}
               </button>
             ))}
 
@@ -246,6 +247,7 @@ function InsertDropdown({
   onToggle,
   onSelect,
 }: InsertDropdownProps) {
+  const {locale}=usePreferredUiLocale("ja");
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState({ left: 0, top: 0, maxHeight: 0, ready: false });
@@ -316,7 +318,7 @@ function InsertDropdown({
               onClick={() => onSelect(item.tag)}
               className="block w-full rounded-lg px-3 py-2 text-left text-[11px] font-semibold text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900"
             >
-              {item.label}
+              {translatePanelLabel(locale,item.label)}
             </button>
           ))}
         </div>,

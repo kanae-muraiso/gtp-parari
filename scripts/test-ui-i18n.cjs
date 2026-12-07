@@ -24,5 +24,8 @@ try{
  const list=fs.readFileSync("src/components/parari/works/MyWorksList.tsx","utf8");assert.match(list,/msg\("works.localDescription"\)/);assert.match(list,/isLocalToolPage\(w.content\)/);
  const toolbar=fs.readFileSync("src/components/parari/viewer-v2/ReaderToolbar.tsx","utf8");assert.match(toolbar,/reader\.pageTurn/);assert.match(toolbar,/PublicLocaleSelect locale=\{locale\} inPlace/);assert.match(toolbar,/onChangeDisplayMode\("page-turn"\)/);
  const shelf=fs.readFileSync("src/app/my/bookshelf/Bookshelf.tsx","utf8");assert.match(shelf,/t\("shelf\.reading"\)/);assert.match(shelf,/value="to_read"/);assert.match(shelf,/user_shelf_items/);
+ const panels=require("../src/lib/parari/i18n/panelLabels.ts");assert.equal(panels.translatePanelLabel("ko","文章"),"글");assert.equal(panels.translatePanelLabel("es","VIDEO MIXER"),"VIDEO MIXER");assert.equal(panels.translatePanelLabel("en","constructor"),"constructor");
+ const editor=fs.readFileSync("src/app/writing/[id]/page.tsx","utf8");assert.match(editor,/t\("studio\.writing"\)/);assert.match(editor,/t\("studio\.editing"\)/);assert.match(editor,/flushSave/);
+ const surface=fs.readFileSync("src/components/parari/writing/WritingSsotSurface.tsx","utf8");assert.match(surface,/parseBlocks\(value\)/);assert.match(surface,/onChange\(before \+ body \+ boundary \+ after\.replace/);
  console.log("PASS: seven UI locales, negotiation, complete starter dictionaries, English fallback, legacy adapter and safe localized links.");
 }finally{if(original)require.extensions[".ts"]=original;else delete require.extensions[".ts"];}

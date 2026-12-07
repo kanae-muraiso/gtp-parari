@@ -1050,7 +1050,7 @@ const waitForNextPaint = () =>
                                               <PagePanelComposer
                                                 value={nestedValue}
                                                 onChange={nestedOnChange}
-                                                textPlaceholder="カードの内容"
+                                                textPlaceholder={t("panel.cardBody")}
                                                 publicBasePath={publicBasePath}
                                                 mode="card"
                                                 authoringSet={panelSet}
