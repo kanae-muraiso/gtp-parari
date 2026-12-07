@@ -7,6 +7,7 @@ import LectureWorkspace from "./LectureWorkspace";
 type Account="loading"|"guest"|"free"|"paid"|"billing"|"error";
 const RETURN="/lecture-extractor";
 export default function LectureMembership({availability,requireMembership}:{availability:{mode:string;jpy:boolean};requireMembership:boolean}){
+ const [ownerId,setOwnerId]=useState("preview-guest");
  const [account,setAccount]=useState<Account>("loading"),[message,setMessage]=useState(""),[accepted,setAccepted]=useState(false),[busy,setBusy]=useState(false),[pending,setPending]=useState(false);
  const lock=useRef(false),generation=useRef(0);
  async function refresh(sync=false){
@@ -20,6 +21,7 @@ export default function LectureMembership({availability,requireMembership}:{avai
    const [profile,billing]=await Promise.all([supabase.from("profiles").select("is_monitor").eq("user_id",user.id).maybeSingle(),supabase.from("user_billing").select("plan,billing_status").eq("user_id",user.id).maybeSingle()]);
    if(profile.error||billing.error)throw Error("契約状態を確認できませんでした。");
    if(ticket!==generation.current)return;
+   setOwnerId(user.id);
    const allowed=profile.data?.is_monitor===true||getEffectivePlan(billing.data)!=="free";
    setAccount(allowed?"paid":["past_due","unpaid","incomplete","paused"].includes(billing.data?.billing_status??"")?"billing":"free");
    if(allowed){setPending(false);sessionStorage.removeItem("parari-lecture-checkout-pending");}
@@ -65,5 +67,5 @@ export default function LectureMembership({availability,requireMembership}:{avai
   <div className="mt-4 flex flex-wrap gap-4 text-xs"><a className="underline" href="/billing">契約・解約管理</a><a className="underline" href="/tokusho?lang=ja">特定商取引法に基づく表記</a><a className="underline" href="/privacy?lang=ja">プライバシー</a></div>
  </section>;
  if(requireMembership&&account!=="paid"&&account!=="free")return <main className="min-h-screen bg-[#f5f7f4] p-6"><div className="mx-auto mb-6 max-w-3xl"><a href="/" className="font-bold tracking-widest">PARARI</a><h1 className="mt-6 text-4xl font-bold text-emerald-950">LECTURE EXTRACTOR</h1><p className="mt-3">動画を選ぶだけ。スライド単位で講義を視聴し、メモを取れます。動画・画像・メモは端末内に保存されます。</p></div>{control}</main>;
- return <><LectureWorkspace limit={account==="free"?1:null}/><div className="bg-[#f5f7f4] px-4 pb-8">{control}</div></>;
+ return <><LectureWorkspace key={ownerId} ownerId={ownerId} limit={account==="free"?1:null}/><div className="bg-[#f5f7f4] px-4 pb-8">{control}</div></>;
 }
