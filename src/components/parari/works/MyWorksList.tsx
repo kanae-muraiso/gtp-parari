@@ -13,6 +13,7 @@ import Link from "next/link";
 import {isVideoPage,hasLocalVideoMixer,videoPageTool} from "@/lib/parari/video/videoPage";
 import {readVideoDraft} from "@/lib/parari/video-mixer/offline";
 import useParariExperience from "@/components/parari/hooks/useParariExperience";
+import {getVideoAccess,type VideoAccess} from "@/lib/billing/videoAccess";
 import {rememberVideoHome} from "@/lib/parari/workspace/videoHome";
 import VideoHeader from "@/components/parari/panels/videoMixer/VideoHeader";
 import {useUiLanguage} from "@/components/parari/settings/UiLanguage";
@@ -99,6 +100,7 @@ let ownerListCache: {
 export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
   const {t}=useUiLanguage();
   const {studioEnabled,loading:studioLoading}=useParariExperience();
+  const [videoAccess,setVideoAccess]=React.useState<VideoAccess|null>(null);
   const [allWorks,setWorks]=React.useState<WorkRow[]>([]);
   const works=React.useMemo(()=>videoOnly?allWorks.filter(w=>isVideoPage(w.content)):allWorks,[allWorks,videoOnly]);
   const listTabKey=(id:string)=>videoOnly?workTabKey(id)+":video":workTabKey(id);
@@ -263,6 +265,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
         if (profile.error) console.warn("[my/works] monitor profile load failed:", profile.error);
         if (billing.error) console.warn("[my/works] billing load failed:", billing.error);
         const plan = getEffectivePlan(billing.data);
+        if(!profile.error&&!billing.error)setVideoAccess(getVideoAccess(billing.data,profile.data?.is_monitor===true,user.created_at));
         setCanUseCollaboration(profile.data?.is_monitor === true || plan === "plus" || plan === "pro");
         setCanExportPublishing(getPlanEntitlements(plan, profile.data?.is_monitor === true).canExportEpub);
       }
@@ -1336,6 +1339,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
                 {videoOnly?t("同じPARARI作品のうち、動画を含むPAGEを表示します。","Video PAGE works from your PARARI library."):t("作品を編集したり、表示確認用のURLをコピーしたりできます。","Edit your works or copy their viewing URLs.")}
               </p>
 
+            {videoOnly&&videoAccess&&<div className="mt-3 rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm"><span className="font-semibold">{videoAccess.kind==="trial"?t("無料体験中","Free trial"):videoAccess.kind==="free"?t("無料会員・閲覧と保存済み素材の取り出し","Free · access saved files"):videoAccess.kind==="monitor"?"Monitor":"PLUS / Paid"}</span>{videoAccess.expiresAt&&<span className="ml-2 text-neutral-600">{t("終了日","Ends")} {new Date(videoAccess.expiresAt).toLocaleDateString()}</span>}{videoAccess.kind==="free"&&<Link href="/video-mixer" className="ml-3 font-bold underline">{t("プランを確認","View membership")}</Link>}</div>}
             {videoOnly&&<div className="mt-3 flex flex-wrap items-center gap-3 text-xs"><a href="/my/video-mixer?offline=1" className="font-semibold underline underline-offset-4">{t("端末内ストレージ・オフライン利用","Personal Storage & offline access")}</a>{!studioEnabled&&<Link href="/my/video-mixer/settings" className="font-semibold underline">{t("設定","Settings")}</Link>}</div>}
             {status === "ready" ? (
               <div className="mt-4 border-t border-neutral-100 pt-4">
