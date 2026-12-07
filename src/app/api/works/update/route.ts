@@ -304,16 +304,6 @@ export async function POST(request: NextRequest) {
         );
       }
 
-    if (!currentWork || currentWork.is_deleted === true) {
-      return NextResponse.json(
-        {
-          ok: false,
-          message: "保存対象の作品が見つかりませんでした。",
-        },
-        { status: 404 },
-      );
-    }
-
     const nextBlocks = parseBlocks(content).filter(block => block.kind !== "text" || block.raw.trim());
     const mixers = nextBlocks.filter(block => block.kind === "panel" && block.tag === "VIDEO_MIXER");
     if (mixers.length) {
