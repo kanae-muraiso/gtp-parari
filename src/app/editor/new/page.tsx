@@ -8,6 +8,7 @@
 "use client";
 
 import React from "react";
+import {UiLanguageSwitch,useUiLanguage} from "@/components/parari/settings/UiLanguage";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import { ParticipationReturn } from "@/components/parari/navigation/ParticipationNav";
@@ -34,6 +35,7 @@ type CreateWorkResponse = {
 
 export default function EditorNewPage() {
   const router = useRouter();
+  const {t}=useUiLanguage();
   const [state, setState] = React.useState<CreateState>({
     type: "idle",
     message: "",
@@ -94,6 +96,7 @@ export default function EditorNewPage() {
           kind: template.kind,
           initialTitle: template.initialTitle,
           ssot: template.ssot,
+          ...(template.id==="video-composition"?{videoComposition:true}:{}),
         },
       }),
     });
@@ -134,7 +137,7 @@ export default function EditorNewPage() {
     router.push(
       template.kind === "book"
         ? `/editor/book/${result.id}`
-        : `/writing/${result.id}`,
+        : `/writing/${result.id}${template.id==="video-composition"?"?mode=editing":""}`,
     );
   };
 
@@ -223,8 +226,9 @@ export default function EditorNewPage() {
             href="/my/works"
             className="text-xs font-bold text-neutral-400 transition hover:text-neutral-700"
           >
-            ← 作品リストへ
+            {t("← 作品リストへ","← My WORKS")}
           </a>
+          <UiLanguageSwitch />
           <ParticipationReturn />
         </div>
 
@@ -234,7 +238,7 @@ export default function EditorNewPage() {
               PARARI · STUDIO · 新しい作品
             </div>
             <h1 className="mt-2 text-2xl font-bold text-neutral-950">
-              新規作成
+              {t("新規作成","New work")}
             </h1>
             <p className="mt-3 text-sm leading-7 text-neutral-500">
               PARARIの新規作成は、目的に合ったテンプレートを作品としてインストールします。
@@ -261,10 +265,10 @@ export default function EditorNewPage() {
                 className="rounded-3xl border border-neutral-200 bg-white p-5 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-neutral-300 hover:shadow-md disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <div className="text-sm font-bold text-neutral-950">
-                  {template.title}
+                  {template.id==="page-basic"?t(template.title,"Create a PAGE"):template.id==="book-basic"?t(template.title,"Create a BOOK"):template.title}
                 </div>
                 <div className="mt-2 text-xs leading-6 text-neutral-500">
-                  {template.description}
+                  {template.id==="video-composition"?t(template.description,"A private PAGE with the VIDEO MIXER panel (PLUS)."):template.description}
                 </div>
               </button>
             ))}
