@@ -1,18 +1,15 @@
-// Shared VIDEO entitlement. Account creation is a trusted Auth timestamp;
-// user-editable metadata is never used to authorize paid features.
+// VIDEO product quota is independent of ordinary VIDEO panels and total PAGE limits.
 import {getEffectivePlan,type BillingLike} from "./plan";
-export const VIDEO_TRIAL_MS=30*86400000;
-export type VideoAccess={kind:"paid"|"monitor"|"trial"|"free";expiresAt:number|null;allowed:boolean};
-export function getVideoAccess(billing:BillingLike|null|undefined,isMonitor:boolean,createdAt:string|null|undefined,now=Date.now()):VideoAccess{
- if(isMonitor)return {kind:"monitor",expiresAt:null,allowed:true};
- if(getEffectivePlan(billing)!=="free")return {kind:"paid",expiresAt:null,allowed:true};
- // An ended or delinquent paid contract must not create a new trial.
- if(billing?.plan&&billing.plan!=="free"||["past_due","unpaid","canceled","incomplete","paused"].includes(String(billing?.billing_status)))return {kind:"free",expiresAt:null,allowed:false};
- const registered=Date.parse(createdAt??"");
- const expires=registered+VIDEO_TRIAL_MS;
- if(Number.isFinite(registered)&&registered<=now&&expires>now)return {kind:"trial",expiresAt:expires,allowed:true};
- return {kind:"free",expiresAt:null,allowed:false};
+import {hasLocalVideoMixer} from "../parari/video/videoPage";
+export const FREE_VIDEO_MIXER_LIMIT=1;
+export const VIDEO_OFFLINE_LEASE_MS=30*86400000;
+export type VideoQuotaWork={id:string;content:string|null;created_at?:string|null;is_deleted?:boolean|null};
+export type VideoAccess={kind:"paid"|"monitor"|"free";limit:number|null;count:number;editableWorkId:string|null;canCreate:boolean};
+export function getVideoAccess(billing:BillingLike|null|undefined,isMonitor:boolean,works:readonly VideoQuotaWork[]):VideoAccess{
+ const mixers=works.filter(w=>!w.is_deleted&&hasLocalVideoMixer(w.content)).sort((a,b)=>(a.created_at??"").localeCompare(b.created_at??"")||a.id.localeCompare(b.id));
+ const kind=isMonitor?"monitor":getEffectivePlan(billing)!=="free"?"paid":"free";
+ const limit=kind==="free"?FREE_VIDEO_MIXER_LIMIT:null;
+ return {kind,limit,count:mixers.length,editableWorkId:kind==="free"?mixers[0]?.id??null:null,canCreate:limit===null||mixers.length<limit};
 }
-export function videoOfflineExpiry(access:VideoAccess,now=Date.now()){
- return access.allowed?Math.min(now+VIDEO_TRIAL_MS,access.expiresAt??Infinity):0;
-}
+export function canEditVideoWork(access:VideoAccess,workId:string){return access.limit===null||access.editableWorkId===workId;}
+export function videoOfflineExpiry(now=Date.now()){return now+VIDEO_OFFLINE_LEASE_MS;}
