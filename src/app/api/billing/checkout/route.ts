@@ -271,7 +271,7 @@ export async function POST(request: NextRequest) {
         },
       },
       allow_promotion_codes: false,
-    },video?{idempotencyKey:"video-plus-"+user.id+"-"+currency+"-"+interval+"-"+uiLocale+"-"+Math.floor(Date.now()/300000)}:undefined);
+    },video?{idempotencyKey:"video-plus-"+user.id+"-"+currency+"-"+interval+"-"+Math.floor(Date.now()/300000)}:undefined);
 
     if (!checkoutSession.url) {
       return NextResponse.json(
