@@ -14,7 +14,7 @@ import {
   getEffectivePlan,
   getPlanLimits,
 } from "@/lib/billing/plan";
-import {getVideoAccess} from "@/lib/billing/videoAccess";
+import {getVideoAccess,canEditVideoWork} from "@/lib/billing/videoAccess";
 import { supabaseAdmin } from "@/lib/billing/supabaseAdmin";
 import { getUserBillingByUserId } from "@/lib/billing/supabaseBilling";
 
@@ -383,7 +383,7 @@ export async function POST(request: NextRequest) {
       const billing = await getUserBillingByUserId(ownerUserId);
     const effectivePlan = getEffectivePlan(billing);
     const limits = getPlanLimits(effectivePlan);
-    if(mixers.length&&!getVideoAccess(billing,isMonitor,user.created_at).allowed)return NextResponse.json({ok:false,code:"VIDEO_ACCESS_REQUIRED",message:"VIDEO MIXER requires an active trial or PARARI PLUS."},{status:403});
+    if(mixers.length){const access=getVideoAccess(billing,isMonitor,await loadOwnedWorks(ownerUserId));const already=parseBlocks(currentWork.content??"").some(b=>b.kind==="panel"&&b.tag==="VIDEO_MIXER");if(!(already?canEditVideoWork(access,workId):access.canCreate))return NextResponse.json({ok:false,code:"VIDEO_LIMIT_REACHED",message:"FREE includes one editable VIDEO MIXER work. Upgrade to PLUS to edit additional works."},{status:403});}
     // 2026-10-31 JST — PART: Preserve existing oversize content; block only growth.
     if (!isMonitor) {
       const issue = characterGrowthIssue(currentWork.content ?? "", content, limits);

@@ -283,7 +283,7 @@ function Workspace({scope,initial,onChangeRaw}:{scope:MixerScope;initial:VideoMi
   return <section className="space-y-4 rounded-2xl border border-neutral-200 bg-white p-4 text-neutral-800 sm:p-6">
     <header><h2 className="text-xl font-bold">VIDEO MIXER</h2><p className="text-sm text-neutral-500">{t("端末内ストレージ","Preview integration · Personal storage")}</p></header>
     <p className="text-xs text-neutral-500">{t("作品の素材容量","Current project media")} · {storageSize(projectBytes(project))} {t("（端末内）","recorded on this device")}</p>
-    {readOnly&&<div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm"><p>{t("無料期間または有料契約が終了しました。保存済みMP4とバックアップは取り出せます。新しい編集・出力にはPLUSが必要です。","Your trial or membership has ended. Saved MP4 files and backups remain available. Renew PLUS to edit or export new videos.")}</p><a className="mt-2 inline-block font-bold underline" href={"/video-mixer?lang="+language}>{t("プランを確認","View membership")}</a></div>}
+    {readOnly&&<div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm"><p>{t("この作品は現在の編集枠の対象外です。保存済みMP4とバックアップは取り出せます。編集枠を確認するかPLUSをご利用ください。","This work is outside your current editing allowance. Saved MP4 files and backups remain available. Check your allowance or upgrade to PLUS.")}</p><a className="mt-2 inline-block font-bold underline" href={"/video-mixer?lang="+language}>{t("プランを確認","View membership")}</a></div>}
     <fieldset disabled={readOnly} className="min-w-0 space-y-3"><div className="space-y-3">{roles.map(({role,label,accept})=>{
       const asset=project?.assets[role],pending=pendingSource?.role===role?pendingSource:null,available=!!asset&&!!media[role];
       return <div key={role} className="rounded-xl border border-neutral-200 p-3">

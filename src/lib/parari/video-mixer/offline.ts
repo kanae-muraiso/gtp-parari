@@ -3,7 +3,7 @@ import { parseBlocks } from "../ssot-v2/parseBlocks";
 import { parseVideoMixer } from "./videoMixerSsot";
 export type VideoWork={id:string;title:string;content:string;revision:number;owner:string;visibility:string};
 export type VideoDraft={owner:string;id:string;baseRevision:number;title:string;content:string};
-const KEY="parari-video-offline-v2",DRAFT="parari-video-local-draft-v1:", DAYS=30*86400000;
+const KEY="parari-video-offline-v3",DRAFT="parari-video-local-draft-v1:", DAYS=30*86400000;
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function validComposition(content:string){
   try{
@@ -35,7 +35,7 @@ export function writeOfflineGrant(owner:string,works:VideoWork[],enable=false,ac
   const next:Grant={owner,expires,works:works.filter(w=>validWork(w,owner)).slice(0,500).map(w=>({id:w.id,title:w.title,content:w.content,revision:w.revision,owner:w.owner,visibility:"private"}))};
   localStorage.setItem(KEY,JSON.stringify(next));
 }
-export function revokeOfflineGrant(){try{localStorage.removeItem(KEY);localStorage.removeItem("parari-video-offline-v1")}catch{}}
+export function revokeOfflineGrant(){try{localStorage.removeItem(KEY);localStorage.removeItem("parari-video-offline-v1");localStorage.removeItem("parari-video-offline-v2")}catch{}}
 export function reconcileOfflineAccount(owner:string|null){
   try{const g=readOfflineGrant();if(!owner||g&&g.owner!==owner)revokeOfflineGrant();}catch{}
 }

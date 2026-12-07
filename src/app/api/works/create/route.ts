@@ -290,7 +290,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ok:false,message:"VIDEO COMPOSITION requires one private PAGE and one VIDEO MIXER."},{status:400});
       }
       try { parseVideoMixer(mixers[0].raw); } catch { return NextResponse.json({ok:false,message:"Invalid VIDEO MIXER settings."},{status:400}); }
-      if (!getVideoAccess(billing,isMonitor,user.created_at).allowed) return NextResponse.json({ok:false,code:"VIDEO_ACCESS_REQUIRED",message:"VIDEO MIXER requires an active trial or PARARI PLUS."},{status:403});
+
     }
     const workLimit = isMonitor ? null : limits.workLimit;
 
@@ -475,6 +475,7 @@ export async function POST(request: NextRequest) {
         }
       }
 
+      if (composition && !getVideoAccess(billing,isMonitor,owned).canCreate) return NextResponse.json({ok:false,code:"VIDEO_LIMIT_REACHED",message:"FREE includes one VIDEO MIXER work. Edit or delete it, or upgrade to PLUS."},{status:403});
       if (!isMonitor) {
         const issues = contentIssues(ssot, limits);
         if (issues.length) return NextResponse.json({ok:false,code:"CONTENT_LIMIT_REACHED",message:issues.join("\n")},{status:403});

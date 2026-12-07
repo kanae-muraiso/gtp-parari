@@ -1,12 +1,13 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
-import { createVideoCompositionSsot, parseVideoMixer, VIDEO_MIXER_TAG } from "@/lib/parari/video-mixer/videoMixerSsot";
+import { parseVideoMixer, VIDEO_MIXER_TAG } from "@/lib/parari/video-mixer/videoMixerSsot";
 import { parseBlocks } from "@/lib/parari/ssot-v2/parseBlocks";
 import { getPanelDefinition } from "@/components/parari/panels/registry";
 import { VideoMixerOwnerContext } from "@/components/parari/panels/videoMixer/VideoMixerPanel";
 import { PersonalStorageManager } from "@/components/parari/panels/videoMixer/PersonalStorageManager";
-import {getVideoAccess,videoOfflineExpiry} from "@/lib/billing/videoAccess";
+import {canEditVideoWork,videoOfflineExpiry,type VideoAccess} from "@/lib/billing/videoAccess";
+import {loadVideoAccess} from "@/lib/billing/loadVideoAccess";
 import {UiLanguageSwitch,useUiLanguage} from "@/components/parari/settings/UiLanguage";
 
 
@@ -22,13 +23,12 @@ export default function VideoOfflineWorkspace(){
   const {t}=useUiLanguage();
 
   const [owner,setOwner]=useState("");
-  const [allowed,setAllowed]=useState(false);
+  const [access,setAccess]=useState<VideoAccess|null>(null);
   const [accessUntil,setAccessUntil]=useState(0);
   const [works,setWorks]=useState<Work[]>([]);
   const [selected,setSelected]=useState<Work|null>(null);
   const [draft,setDraft]=useState("");
   const [title,setTitle]=useState("");
-  const [newTitle,setNewTitle]=useState("");
   const [status,setStatus]=useState("Checking account…");
   const [busy,setBusy]=useState(true);
   const [panelBusy,setPanelBusy]=useState(false);
@@ -39,7 +39,8 @@ export default function VideoOfflineWorkspace(){
   const [editorVersion,setEditorVersion]=useState(0);
   const [localSaved,setLocalSaved]=useState(false);
   const [offlineBusy,setOfflineBusy]=useState(false);
-  const active=useRef(true),ownerRef=useRef(""),requestId=useRef<string|null>(null),lock=useRef(false);
+  const active=useRef(true),ownerRef=useRef(""),lock=useRef(false);
+  const editable=!!selected&&(offline||!!access&&canEditVideoWork(access,selected.id));
   const dirty=!!selected&&(draft!==selected.content||title!==selected.title);
   async function loadOwned(id:string){
     const result=await supabase.from("parari_books").select("id,title,content,revision,owner,visibility").eq("owner",id).eq("visibility","private").or("is_deleted.is.null,is_deleted.eq.false").order("updated_at",{ascending:false}).limit(500);
@@ -52,7 +53,7 @@ export default function VideoOfflineWorkspace(){
       if(!navigator.onLine){
         const grant=readOfflineGrant();
         if(!grant)throw Error("Offline access is not enabled or has expired. Open My Videos online first.");
-        ownerRef.current=grant.owner;setOwner(grant.owner);setWorks(grant.works);setOffline(true);setOfflineEnabled(true);setAllowed(true);setAccessUntil(grant.expires);
+        ownerRef.current=grant.owner;setOwner(grant.owner);setWorks(grant.works);setOffline(true);setOfflineEnabled(true);setAccessUntil(grant.expires);
         setStatus("Offline · this trusted device only. Save changes locally; reconnect to sync.");
         const requested=new URLSearchParams(location.search).get("work"),match=grant.works.find(w=>w.id===requested);if(match)open(match);
         return;
@@ -60,16 +61,11 @@ export default function VideoOfflineWorkspace(){
       if(!supabase)throw Error("PARARI connection is unavailable.");
       const {data:{user},error}=await supabase.auth.getUser();
       if(error||!user)throw Error("Sign in to PARARI first.");
-      const [profile,billing,list]=await Promise.all([
-        supabase.from("profiles").select("is_monitor").eq("user_id",user.id).maybeSingle(),
-        supabase.from("user_billing").select("plan,billing_status").eq("user_id",user.id).maybeSingle(),
-        loadOwned(user.id)
-      ]);
+      const [quota,list]=await Promise.all([loadVideoAccess(),loadOwned(user.id)]);
       if(cancelled)return;
-      if(profile.error||billing.error)throw Error("Could not verify your plan.");
-      const access=getVideoAccess(billing.data,profile.data?.is_monitor===true,user.created_at),until=videoOfflineExpiry(access);
-      ownerRef.current=user.id;setOwner(user.id);setAllowed(access.allowed);setAccessUntil(until);setWorks(list);
-      try{const grant=readOfflineGrant();if(grant?.owner===user.id&&access.allowed){writeOfflineGrant(user.id,list,false,until);setOfflineEnabled(true)}else if(grant)revokeOfflineGrant();}catch{}
+      const until=videoOfflineExpiry();
+      ownerRef.current=user.id;setOwner(user.id);setAccess(quota);setAccessUntil(until);setWorks(list);
+      try{const grant=readOfflineGrant();if(grant?.owner===user.id){writeOfflineGrant(user.id,list.filter(w=>canEditVideoWork(quota,w.id)),false,until);setOfflineEnabled(true)}else if(grant)revokeOfflineGrant();}catch{}
       setStatus("Private preview. Media is saved on this device.");
       const requested=new URLSearchParams(location.search).get("work"),match=list.find(w=>w.id===requested);if(match)open(match);
     }catch(e){if(!cancelled)setStatus(e instanceof Error?e.message:String(e));}
@@ -77,7 +73,7 @@ export default function VideoOfflineWorkspace(){
     void boot();
     const authListener=navigator.onLine?supabase?.auth.onAuthStateChange((event,session)=>{
       if(event==="INITIAL_SESSION"&&!session)return;
-      if(ownerRef.current&&session?.user.id!==ownerRef.current){ownerRef.current="";setOwner("");setSelected(null);setDraft("");setTitle("");setAllowed(false);setWorks([]);setStatus("Account changed. Reload this page.");revokeOfflineGrant();}
+      if(ownerRef.current&&session?.user.id!==ownerRef.current){ownerRef.current="";setOwner("");setSelected(null);setDraft("");setTitle("");setAccess(null);setWorks([]);setStatus("Account changed. Reload this page.");revokeOfflineGrant();}
     }):undefined;
     return()=>{cancelled=true;active.current=false;authListener?.data.subscription.unsubscribe()};
   },[]);
@@ -100,31 +96,14 @@ export default function VideoOfflineWorkspace(){
     writeVideoDraft({owner:selected.owner,id:selected.id,baseRevision:conflict&&existing?existing.baseRevision:selected.revision,title:nextTitle,content});
   }
   async function enableOffline(){
-    if(offline||offlineBusy||!owner||!allowed||accessUntil<=Date.now()||!window.confirm("Enable offline access on this trusted device for 30 days? Private video project settings and locally saved media can be opened without a network login. Do not enable on a shared device."))return;
+    if(offline||offlineBusy||!owner||!access||accessUntil<=Date.now()||!window.confirm("Enable offline access on this trusted device? Refresh authorization online every 30 days; this is not a FREE membership expiry. Private video project settings and locally saved media can be opened without a network login. Do not enable on a shared device."))return;
     setOfflineBusy(true);
-    try{await token();await prepareVideoOffline();if(!active.current||ownerRef.current!==owner)return;writeOfflineGrant(owner,works,true,accessUntil);setOfflineEnabled(true);setStatus("Offline app shell prepared. Test by reloading in airplane mode.");}
+    try{await token();const quota=await loadVideoAccess();await prepareVideoOffline();if(!active.current||ownerRef.current!==owner)return;setAccess(quota);writeOfflineGrant(owner,works.filter(w=>canEditVideoWork(quota,w.id)),true,videoOfflineExpiry());setOfflineEnabled(true);setStatus("Offline app shell prepared. Test by reloading in airplane mode.");}
     catch(e){setStatus("Offline setup failed: "+(e instanceof Error?e.message:String(e)));}
     finally{if(active.current)setOfflineBusy(false)}
   }
-  async function create(){
-    if(lock.current||panelBusy||storageBusy||offlineBusy||offline||!allowed||!owner)return;
-    if(dirty&&!localSaved&&!window.confirm("Discard unsaved project settings? Your local media will be kept."))return;
-    lock.current=true;setBusy(true);
-    try{
-      const t=newTitle.trim().replace(/[\r\n\u0000-\u001f]/g," ").slice(0,160)||"Untitled video";
-      if(!requestId.current)requestId.current=crypto.randomUUID();
-      const response=await fetch("/api/works/create",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+await token()},body:JSON.stringify({createRequestId:requestId.current,stableSlug:"video-"+requestId.current,template:{kind:"page",initialTitle:t,ssot:createVideoCompositionSsot(t),videoComposition:true}})});
-      const result=await response.json();
-      if(!response.ok||!result.ok||!result.id)throw Error(result.message||"Unable to create project.");
-      const list=await loadOwned(owner);
-      const work=list.find(x=>x.id===result.id);if(!work)throw Error("Created project could not be verified.");
-      if(!active.current||ownerRef.current!==owner)return;
-      requestId.current=null;setWorks(list);try{writeOfflineGrant(owner,list)}catch{}setNewTitle("");setSelected(work);setTitle(work.title);setDraft(work.content);setConflict(false);setLocalSaved(false);setStatus("Private PARARI work created.");
-    }catch(e){if(active.current)setStatus("Create failed: "+(e instanceof Error?e.message:String(e)));}
-    finally{lock.current=false;if(active.current)setBusy(false)}
-  }
   async function save(){
-    if(lock.current||panelBusy||storageBusy||!selected||!dirty||!allowed||accessUntil<=Date.now())return;
+    if(lock.current||panelBusy||storageBusy||!selected||!dirty||!editable||accessUntil<=Date.now())return;
     lock.current=true;setBusy(true);
     const current=selected,content=draft,cleanTitle=title.trim().replace(/[\r\n\u0000-\u001f]/g," ").slice(0,160)||"Untitled video";
     try{
@@ -139,7 +118,7 @@ export default function VideoOfflineWorkspace(){
       if(!active.current||ownerRef.current!==owner)return;
       const saved={...current,title:cleanTitle,content:next,revision:result.revision};
       setSelected(saved);setDraft(previous=>previous===content?next:previous);setTitle(previous=>previous===title?cleanTitle:previous);
-      const list=works.map(w=>w.id===saved.id?saved:w);setWorks(list);try{writeOfflineGrant(owner,list);clearVideoDraft(owner,saved.id)}catch{}setConflict(false);setLocalSaved(false);setStatus("Project settings saved to PARARI.");
+      const list=works.map(w=>w.id===saved.id?saved:w);setWorks(list);try{if(access)writeOfflineGrant(owner,list.filter(w=>canEditVideoWork(access,w.id)));clearVideoDraft(owner,saved.id)}catch{}setConflict(false);setLocalSaved(false);setStatus("Project settings saved to PARARI.");
     }catch(e){if(active.current)setStatus("Save failed: "+(e instanceof Error?e.message:String(e)));}
     finally{lock.current=false;if(active.current)setBusy(false)}
   }
@@ -155,15 +134,15 @@ export default function VideoOfflineWorkspace(){
     {!owner&&!busy&&<a className={secondary} href="/login?returnTo=%2Fmy%2Fvideo-mixer">Sign in</a>}
     {owner&&<div className="rounded-xl border border-neutral-200 bg-white p-3 space-y-2"><p className="text-sm font-semibold">{offline?"Offline mode":offlineEnabled?"Offline access enabled · this device":"Offline access not enabled"}</p><p className="text-xs text-neutral-600">Previously created private projects only. Offline edits stay local until you explicitly save online. Device access is not an encryption boundary.</p><div className="flex flex-wrap gap-2">{!offline&&<button type="button" className={secondary} disabled={busy||panelBusy||storageBusy||offlineBusy} onClick={()=>void enableOffline()}>{offlineEnabled?"Refresh offline access":"Enable offline access"}</button>}{offlineEnabled&&<button type="button" className={secondary} disabled={offlineBusy||busy||panelBusy||storageBusy} onClick={()=>{revokeOfflineGrant();setOfflineEnabled(false);if(offline){ownerRef.current="";setOwner("");setWorks([]);setSelected(null);setStatus("Offline access disabled. Reconnect to sign in.");}else setStatus("Offline access disabled. Local media and drafts retained.");}}>Disable offline access</button>}{offline&&<button type="button" className={secondary} disabled={busy||panelBusy||storageBusy} onClick={()=>{if(dirty&&!localSaved&&!window.confirm("Unsaved settings will be lost. Continue?"))return;location.reload();}}>Reconnect / reload</button>}</div></div>}
     {owner&&<>
-      {!allowed&&!offline&&<p className="text-sm text-neutral-500">Editing requires an active 30-day trial or paid plan. Existing files and backups remain available. <a className="font-semibold underline" href="/video-mixer">See membership options</a></p>}
+      {!offline&&access?.kind==="free"&&<p className="text-sm text-neutral-500">{t("FREEは1作品を期限なく編集できます。追加作品は閲覧・取り出し専用です。","FREE includes one editable work with no time limit. Additional works are read-only / recovery.")} <a className="font-semibold underline" href="/video-mixer">{t("プランを確認","See membership options")}</a></p>}
       {offline&&<p className="text-xs text-neutral-500">Create new works from My VIDEO when online.</p>}
       <div className="grid gap-2 sm:grid-cols-2">{works.map(w=><button key={w.id} type="button" className={secondary+(selected?.id===w.id?" ring-2 ring-emerald-700":"")} disabled={busy||panelBusy||storageBusy} onClick={()=>open(w)}>{w.title||"Untitled video"}</button>)}</div>
       <PersonalStorageManager key={owner} ownerId={owner} works={works} disabled={busy||panelBusy} revision={selected?.revision??0} onBusy={setStorageBusy}/>
       {selected&&block&&<fieldset disabled={storageBusy||busy||offlineBusy} key={selected.id+":"+editorVersion} className="min-w-0 space-y-4">
-        <div className="flex flex-wrap items-center gap-2"><input aria-label="Project title" value={title} disabled={!allowed} onChange={e=>{setTitle(e.target.value);setLocalSaved(false)}} maxLength={160} className="min-w-0 flex-1 rounded-xl border border-neutral-300 p-3"/><button type="button" className={action} disabled={!allowed||busy||panelBusy||storageBusy||!dirty} onClick={()=>void save()}>{offline?t("端末に保存","Save on this device"):t("作品を保存","Save Project")}</button>{!offline&&<button type="button" className={secondary} disabled={busy||panelBusy||storageBusy||offlineBusy||dirty} onClick={openVideoEditor}>{t("動画編集を開く","Open video editor")}</button>}</div>
+        <div className="flex flex-wrap items-center gap-2"><input aria-label="Project title" value={title} disabled={!editable} onChange={e=>{setTitle(e.target.value);setLocalSaved(false)}} maxLength={160} className="min-w-0 flex-1 rounded-xl border border-neutral-300 p-3"/><button type="button" className={action} disabled={!editable||busy||panelBusy||storageBusy||!dirty} onClick={()=>void save()}>{offline?t("端末に保存","Save on this device"):t("作品を保存","Save Project")}</button>{!offline&&<button type="button" className={secondary} disabled={busy||panelBusy||storageBusy||offlineBusy||dirty} onClick={openVideoEditor}>{t("動画編集を開く","Open video editor")}</button>}</div>
         {dirty&&<p className="text-sm text-amber-700">{localSaved?"Local draft saved. Server sync is pending.":"Project settings have not been saved. Local source files are saved separately."}</p>}
         {conflict&&<div className="rounded-xl border border-amber-200 p-3 text-sm"><p>The server has a newer revision. Back up your local project before choosing the server version. No automatic overwrite.</p><button type="button" className={secondary} disabled={panelBusy||storageBusy||busy} onClick={()=>{if(!window.confirm("Discard the local settings draft and use the server settings? Local source files are retained."))return;clearVideoDraft(selected.owner,selected.id);setConflict(false);setLocalSaved(false);setDraft(selected.content);setTitle(selected.title);setEditorVersion(v=>v+1);setStatus("Server settings loaded.");}}>Use server settings</button></div>}
-        <VideoMixerOwnerContext.Provider value={{ownerId:owner,workId:selected.id,title,accessUntil,onRestoreTitle:t=>{setTitle(t);setLocalSaved(false)},onBusy:setPanelBusy}}><Editor block={block} data={definition.parse(block.raw,block)} onChangeRaw={raw=>{setLocalSaved(false);setDraft(previous=>{const p=mixerBlock(previous);return p?previous.slice(0,p.start)+raw+"\n"+previous.slice(p.end):previous})}}/></VideoMixerOwnerContext.Provider>
+        <VideoMixerOwnerContext.Provider value={{ownerId:owner,workId:selected.id,title,accessUntil:editable?accessUntil:0,onRestoreTitle:t=>{setTitle(t);setLocalSaved(false)},onBusy:setPanelBusy}}><Editor block={block} data={definition.parse(block.raw,block)} onChangeRaw={raw=>{setLocalSaved(false);setDraft(previous=>{const p=mixerBlock(previous);return p?previous.slice(0,p.start)+raw+"\n"+previous.slice(p.end):previous})}}/></VideoMixerOwnerContext.Provider>
       </fieldset>}
     </>}
     <p className="text-xs text-neutral-500">My VIDEO does not publish your work. STUDIO activation is optional. Do not use important originals as your only copy. Manual project backup is available; automatic synchronization is not connected yet. Fast MP4 export requires compatible browser codecs. Offline access is optional and device-local.</p>
