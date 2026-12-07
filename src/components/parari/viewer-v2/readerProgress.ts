@@ -1,3 +1,5 @@
+import {translate} from "@/lib/parari/i18n/messages";
+import type {UiLocale} from "@/lib/parari/i18n/locale";
 // src/components/parari/viewer-v2/readerProgress.ts
 // 2026-10-07 20:15 JST
 // PART: Shared display mode and reading progress with legacy BOOK restoration
@@ -198,4 +200,14 @@ function formatChapterLabel(number: string | undefined): string {
   }
 
   return normalized;
+}
+
+/** Display-only localization; does not alter sheet IDs, titles or stored positions. */
+export function translateReaderSheetLabel(sheet:BookSheet,pageCount:number,locale:UiLocale):string{
+ if(locale==="ja")return sheetCenterLabel(sheet,pageCount);
+ if(sheet.kind==="cover")return translate(locale,"reader.cover");
+ if(sheet.kind==="titlePage")return translate(locale,"reader.titlePage");
+ if(sheet.kind==="toc")return translate(locale,"reader.contents");
+ if(sheet.kind==="chapter"){const n=String(sheet.chapterNumber??"").trim();return /^\d+$/.test(n)?translate(locale,"reader.chapterNumber").replace("{number}",n):n||translate(locale,"reader.chapter");}
+ return sheetCenterLabel(sheet,pageCount);
 }

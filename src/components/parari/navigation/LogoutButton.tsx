@@ -3,12 +3,13 @@
 
 "use client";
 
-import {useUiLanguage} from "@/components/parari/settings/UiLanguage";
+import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
+
 import { useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 
 export default function LogoutButton({returnTo="/"}:{returnTo?:string}={}) {
-  const {language,t}=useUiLanguage();
+  const {locale:language,t}=usePreferredUiLocale("ja");
   const [loggingOut, setLoggingOut] = useState(false);
 
   async function handleLogout() {
@@ -31,7 +32,7 @@ export default function LogoutButton({returnTo="/"}:{returnTo?:string}={}) {
       disabled={loggingOut}
       className="rounded-full bg-white px-4 py-2 text-xs font-bold text-neutral-500 shadow-sm ring-1 ring-neutral-200 transition hover:bg-neutral-50 disabled:opacity-50"
     >
-      {loggingOut ? "..." : t("ログアウト","Sign out")}
+      {loggingOut ? "..." : t("local.signOut")}
     </button>
   );
 }

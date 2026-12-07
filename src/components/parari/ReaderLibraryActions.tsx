@@ -1,6 +1,8 @@
 "use client";
 
 import React from "react";
+import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
+
 import Link from "next/link";
 import BookSaveButton from "./BookSaveButton";
 import { supabase } from "@/lib/supabaseClient";
@@ -8,6 +10,7 @@ import {useRouter} from "next/navigation";
 
 type Props = {workId:string;ownerId:string|null};
 export default function ReaderLibraryActions({workId,ownerId}:Props){
+ const {t,locale}=usePreferredUiLocale("ja");
  const [userId,setUserId]=React.useState<string|null>(null);
  const router=useRouter();
  const completedIntent=React.useRef(false);
@@ -43,19 +46,20 @@ export default function ReaderLibraryActions({workId,ownerId}:Props){
    const returnTo=window.location.pathname+window.location.search+window.location.hash;
    const query=new URLSearchParams({action:action==="follow"?"follow":"star",workId});
    if(action==="follow"&&ownerId)query.set("authorId",ownerId);
+   query.set("lang",locale);
    window.location.href="/join/library?"+query.toString();return;
   }
   setBusy(true);setMessage("");
   try{
    const {data:{session}}=await supabase.auth.getSession();
-   if(!session){setMessage("ログインが必要です。");return;}
+   if(!session){setMessage(t("library.loginNeeded"));return;}
    const payload=action==="follow"?{action,authorId:ownerId}:{action,workId};
    const res=await fetch("/api/library-v2",{
     method:enabled?"POST":"DELETE",
     headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token},
     body:JSON.stringify(payload),
    });
-   if(!res.ok){setMessage("保存できませんでした。");return;}
+   if(!res.ok){setMessage(t("library.saveFailed"));return;}
    if(action==="star")setStarred(enabled);
    if(action==="follow")setFollowing(enabled);
   }finally{setBusy(false);}
@@ -84,8 +88,8 @@ export default function ReaderLibraryActions({workId,ownerId}:Props){
     body:JSON.stringify({action:"follow",authorId:ownerId}),
    });
    if(!alive)return;
-   if(response.ok){setFollowing(true);setMessage("ファン登録しました。作者の書棚を開けます。");}
-   else setMessage("ファン登録を完了できませんでした。もう一度お試しください。");
+   if(response.ok){setFollowing(true);setMessage(t("library.followDone"));}
+   else setMessage(t("library.followFailed"));
    router.replace(window.location.pathname,{scroll:false});
   }
   void complete();return()=>{alive=false;};
@@ -93,10 +97,10 @@ export default function ReaderLibraryActions({workId,ownerId}:Props){
  const button="rounded-full border border-neutral-300 bg-white px-3 py-2 text-sm font-medium text-neutral-900 disabled:opacity-50";
  return <div className="mx-auto w-full max-w-[620px] rounded-2xl border border-neutral-200 bg-neutral-50 px-4 py-6">
   <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-center gap-3">
-   <BookSaveButton bookId={workId} type="read_later" idleLabel="あとで読む" activeLabel="あとで読む済み" appearance="light" />
-   <button type="button" className={button} disabled={busy} aria-pressed={starred} onClick={()=>void change("star",!starred)}>{starred?"★ お気に入り済み":"☆ お気に入り"}</button>
-   {ownerId && ownerId!==userId&&<button type="button" className={button} disabled={busy} aria-pressed={following} onClick={()=>void change("follow",!following)}>{following?"♡ ファン登録済み":"♡ 作者のファンになる"}</button>}
-   {following&&username&&<Link href={"/"+encodeURIComponent(username)+"/library"} className="text-sm underline">作者の書棚を見る</Link>}
+   <BookSaveButton bookId={workId} type="read_later" idleLabel="あとで読む" activeLabel={t("library.laterSaved")} appearance="light" />
+   <button type="button" className={button} disabled={busy} aria-pressed={starred} onClick={()=>void change("star",!starred)}>{starred?"★ "+t("library.favoriteSaved"):"☆ "+t("library.favorite")}</button>
+   {ownerId && ownerId!==userId&&<button type="button" className={button} disabled={busy} aria-pressed={following} onClick={()=>void change("follow",!following)}>{following?"♡ "+t("library.following"):"♡ "+t("library.follow")}</button>}
+   {following&&username&&<Link href={"/"+encodeURIComponent(username)+"/library"} className="text-sm underline">{t("library.authorShelf")}</Link>}
    <Link href="/my/bookshelf" className="text-sm underline">LIBRARY</Link>
   </div>
   {message&&<p role="status" className="mx-auto mt-2 max-w-5xl text-sm text-red-700">{message}</p>}

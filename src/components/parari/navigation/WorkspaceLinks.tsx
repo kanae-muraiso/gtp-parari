@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { useRef } from "react";
-import { UiLanguageSwitch,useUiLanguage } from "@/components/parari/settings/UiLanguage";
+import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
+import PublicLocaleSelect from "@/components/parari/settings/PublicLocaleSelect";
+
 import LogoutButton from "./LogoutButton";
 
 import useParariExperience from "@/components/parari/hooks/useParariExperience";
@@ -24,7 +26,7 @@ function menuLinkClass(active: boolean) {
 
 export default function WorkspaceLinks({ area }: WorkspaceLinksProps) {
   const { studioEnabled } = useParariExperience();
-  const {t}=useUiLanguage();
+  const {t,locale}=usePreferredUiLocale("ja");
   const { isStaff } = useParariStaff();
   const accountMenu = useRef<HTMLDetailsElement>(null);
 
@@ -47,12 +49,12 @@ export default function WorkspaceLinks({ area }: WorkspaceLinksProps) {
           }
           title={
             area === "library" && studioEnabled
-              ? "STUDIO・作品リストへ"
+              ? t("studio.toStudio")
               : area === "studio"
-                ? "LIBRARYへ"
+                ? t("studio.toLibrary")
                 : studioEnabled
-                  ? "STUDIO・作品リストへ"
-                  : "LIBRARYへ"
+                  ? t("studio.toStudio")
+                  : t("studio.toLibrary")
           }
           className={[
             "inline-flex items-center rounded-lg px-2 py-1.5 text-sm font-black tracking-[0.18em] transition",
@@ -73,11 +75,11 @@ export default function WorkspaceLinks({ area }: WorkspaceLinksProps) {
       </div>
 
       <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
-        <UiLanguageSwitch />
+        <PublicLocaleSelect locale={locale} inPlace/>
         <div className="relative shrink-0">
           <details ref={accountMenu}>
             <summary className="cursor-pointer list-none rounded-full bg-white px-3 py-2 text-xs font-bold text-neutral-600 ring-1 ring-neutral-200 transition hover:bg-neutral-50">
-              {t("アカウント","Account")} <span aria-hidden="true">▾</span>
+              {t("local.account")} <span aria-hidden="true">▾</span>
             </summary>
             <div className="absolute right-0 top-full z-[10000] mt-2 w-44 rounded-2xl border border-neutral-200 bg-white p-2 shadow-xl">
               <Link
@@ -86,7 +88,7 @@ export default function WorkspaceLinks({ area }: WorkspaceLinksProps) {
                 className={menuLinkClass(area === "settings")}
                 aria-current={area === "settings" ? "page" : undefined}
               >
-                {t("設定","Settings")}
+                {t("common.settings")}
               </Link>
               {isStaff && area !== "library" ? (
                 <Link

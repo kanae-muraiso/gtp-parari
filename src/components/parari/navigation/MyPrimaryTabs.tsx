@@ -2,6 +2,7 @@
 // PART: LIBRARY navigation grows as each person starts using features.
 "use client";
 
+import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
 import useParariExperience from "@/components/parari/hooks/useParariExperience";
 import ParariTabs from "@/components/parari/navigation/ParariTabs";
 import { AffiliationMenu } from "@/components/parari/navigation/ParticipationNav";
@@ -40,6 +41,7 @@ const CALENDAR_ITEM: Item = { key: "calendar", label: "カレンダー", href: "
 const MESSAGES_ITEM: Item = { key: "messages", label: "メッセージ", href: "/my/messages" };
 
 export default function MyPrimaryTabs({ active, embedded = false }: MyPrimaryTabsProps) {
+  const {t}=usePreferredUiLocale("ja");
   const {
     hasOpenSpace,
     hasParticipationPurchase,
@@ -56,19 +58,19 @@ export default function MyPrimaryTabs({ active, embedded = false }: MyPrimaryTab
 
   const items: Item[] = [HOME_ITEM];
   if (hasOpenSpace || activeKey === "open-space") {
-    items.push(OPEN_SPACE_ITEM);
+    items.push({...OPEN_SPACE_ITEM,label:t("library.openSpace")});
   }
-  items.push(BOOKSHELF_ITEM);
+  items.push({...BOOKSHELF_ITEM,label:t("library.shelf")});
 
   // Keep a deep-linked current section visible while experience data is loading.
   if (hasParticipationPurchase || activeKey === "records") {
-    items.push(RECORDS_ITEM);
+    items.push({...RECORDS_ITEM,label:t("library.records")});
   }
   if (hasCalendar || activeKey === "calendar") {
-    items.push(CALENDAR_ITEM);
+    items.push({...CALENDAR_ITEM,label:t("library.calendar")});
   }
   if (hasMessages || activeKey === "messages") {
-    items.push(MESSAGES_ITEM);
+    items.push({...MESSAGES_ITEM,label:t("library.messages")});
   }
 
   return (

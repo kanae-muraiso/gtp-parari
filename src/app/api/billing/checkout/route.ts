@@ -1,3 +1,4 @@
+import {isUiLocale,legacyUiLanguage} from "@/lib/parari/i18n/locale";
 // src/app/api/billing/checkout/route.ts
 // 2026-05-16 19:15 JST
 
@@ -238,7 +239,9 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({error:"CHECKOUT_ALREADY_OPEN",message:"A PLUS checkout is already open. Complete or cancel it before starting another."},{status:409});
     }
     const videoLanguage=body?.language==="ja"?"ja":body?.language==="en"?"en":currency==="usd"?"en":"ja";
-    const standardReturn=video?videoCheckoutReturn(origin,videoLanguage):null;
+    const baseReturn=video?videoCheckoutReturn(origin,videoLanguage):null;
+    const uiLocale=isUiLocale(body?.uiLocale)&&legacyUiLanguage(body.uiLocale)===videoLanguage?body.uiLocale:videoLanguage;
+    const standardReturn=baseReturn?{success:baseReturn.success.replace(/&lang=(ja|en)$/,"&lang="+uiLocale),cancel:baseReturn.cancel.replace(/&lang=(ja|en)$/,"&lang="+uiLocale)}:null;
     const videoReturn=lecture&&standardReturn?{success:standardReturn.success.replace("/video-mixer?","/lecture?"),cancel:standardReturn.cancel.replace("/video-mixer?","/lecture?")}:writers&&standardReturn?{success:standardReturn.success.replace("/video-mixer?","/packages?"),cancel:standardReturn.cancel.replace("/video-mixer?","/packages?")}:standardReturn;
     const checkoutSession = await stripe.checkout.sessions.create({
       mode: "subscription",

@@ -7,6 +7,8 @@
 // - parari_books.content をSSOTとして読み、保存時もcontentへ戻す
 
 "use client";
+import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
+
 
 import { BookSsotInspector } from "@/components/parari/BookSsotInspector";
 import { isLegacyBookSsot } from "@/lib/parari/book/pageRefs";
@@ -173,6 +175,7 @@ function removeEmptyTextPanelsBeforeSave(input: string): string {
 }
 
 export default function BookPanelSequenceEditorPage() {
+  const {t,locale}=usePreferredUiLocale("ja");
   const params = useParams<{ id: string }>();
   const workId = decodeURIComponent(params.id);
 
@@ -1079,16 +1082,16 @@ export default function BookPanelSequenceEditorPage() {
           
           <EnglishAuthoringProvider>
             <ParariOwnerTopBar
-  title="STUDIO · 編集中"
+  title={t("editor.editingTitle")}
               leftHref="/my/works"
-              leftLabel="作品リストへ"
+              leftLabel={t("editor.backWorks")}
               actions={
                 <div className="flex items-center gap-2">
                   <a href="/my/settings#english-authoring" target="_blank" rel="noopener noreferrer" className="rounded-full border border-neutral-300 bg-white px-3 py-1.5 text-xs font-bold text-neutral-600">
-                    編集設定
+                    {t("editor.settings")}
                   </a>
                   <ParariTopBarButton href={publicPath}>
-                    表示確認
+                    {t("studio.view")}
                   </ParariTopBarButton>
 
                   {entitlements.canExportEpub ? (
@@ -1103,10 +1106,10 @@ export default function BookPanelSequenceEditorPage() {
                       }
                       title={
                         isWebLikeSsot(ssot)
-                          ? "WEB作品はEPUB3出力の対象外です"
+                          ? t("editor.epubWeb")
                           : isDirty
-                            ? "未保存の変更があります。先に保存してください"
-                            : "保存済みSSOTからEPUB3を書き出します"
+                            ? t("editor.saveFirst")
+                            : t("editor.epubHint")
                       }
                       className={[
                         "rounded-full border px-4 py-1.5 text-xs font-bold transition",
@@ -1118,7 +1121,7 @@ export default function BookPanelSequenceEditorPage() {
                           : "border-violet-300 bg-white text-violet-700 hover:bg-violet-50",
                       ].join(" ")}
                     >
-                      {isExportingEpub ? "EPUB生成中…" : "EPUB3出力"}
+                      {isExportingEpub ? t("editor.epubLoading") : t("editor.epubExport")}
                     </button>
                   ) : null}
                   
@@ -1133,7 +1136,7 @@ export default function BookPanelSequenceEditorPage() {
             />
 
           
-    <main className="min-h-screen bg-neutral-100">
+    <main lang={locale} className="min-h-screen bg-neutral-100">
       {status.type === "error" ? (
         <div className="mx-auto max-w-6xl px-4 py-6">
           <div className="rounded-3xl border border-rose-200 bg-rose-50 p-5 text-sm leading-6 text-rose-800">
@@ -1146,7 +1149,7 @@ export default function BookPanelSequenceEditorPage() {
               href={backHref}
               className="rounded-full bg-neutral-900 px-4 py-2 text-sm font-semibold text-white"
             >
-              作品リストへ戻る
+              {t("editor.backWorksFull")}
             </a>
           </div>
         </div>
@@ -1159,11 +1162,11 @@ export default function BookPanelSequenceEditorPage() {
              <div className="mb-5 rounded-3xl border border-amber-200 bg-amber-50 p-5 text-sm leading-7 text-amber-900">
                <div>
                  {editLockState === "claiming"
-                   ? "編集権を確認しています..."
+                   ? t("editor.checkEdit")
                    : editLockState === "blocked"
                      ? `現在 ${editLockHolderName} さんが編集中です。保存が終わってから最新版を開いてください。`
                      : editLockMessage ||
-                       "現在この作品は編集できません。"}
+                       t("editor.cannotEdit")}
                </div>
 
                {editLockState === "idle" || editLockState === "lost" ? (
@@ -1172,7 +1175,7 @@ export default function BookPanelSequenceEditorPage() {
                    onClick={handleResumeEditing}
                    className="mt-3 rounded-full bg-amber-900 px-4 py-2 text-xs font-bold text-white transition hover:bg-amber-800"
                  >
-                   編集権を再取得
+                   {t("editor.reacquire")}
                  </button>
                ) : null}
              </div>
@@ -1195,7 +1198,7 @@ export default function BookPanelSequenceEditorPage() {
                      rel="noreferrer"
                      className="rounded-full bg-neutral-900 px-4 py-2 text-xs font-bold text-white"
                    >
-                     公開ページを開く
+                     {t("editor.openPublic")}
                    </a>
 
                    <button
@@ -1203,7 +1206,7 @@ export default function BookPanelSequenceEditorPage() {
                      onClick={handleCopyPublicUrl}
                      className="rounded-full border border-neutral-300 bg-white px-4 py-2 text-xs font-bold text-neutral-700"
                    >
-                     URLをコピー
+                     {t("works.copyURL")}
                    </button>
                  </div>
 
@@ -1230,7 +1233,7 @@ export default function BookPanelSequenceEditorPage() {
                    href="/billing"
                    className="mt-3 inline-flex rounded-full bg-amber-900 px-4 py-2 text-xs font-bold text-white transition hover:bg-amber-800"
                  >
-                   プランを確認する
+                   {t("local.viewPlan")}
                  </a>
                </div>
              ) : null}
@@ -1242,7 +1245,7 @@ export default function BookPanelSequenceEditorPage() {
              {showInternalSsotUi ? (
                <details className="mb-6 rounded-3xl border border-neutral-200 bg-white p-4 shadow-sm">
                  <summary className="cursor-pointer text-sm font-bold text-neutral-700">
-                   管理者用：SSOT一括編集
+                   {t("studio.adminSsot")}
                  </summary>
 
                  <p className="mt-2 text-xs leading-5 text-neutral-400">
@@ -1253,7 +1256,7 @@ export default function BookPanelSequenceEditorPage() {
                    <div className="mt-3 rounded-2xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900">
                      <div>
                        {editLockState === "claiming"
-                         ? "編集権を確認しています..."
+                         ? t("editor.checkEdit")
                          : editLockState === "blocked"
                            ? `現在 ${editLockHolderName} さんが編集中です。編集権が空いてから変更できます。`
                            : editLockMessage || "SSOTを変更するには編集権が必要です。"}
@@ -1264,7 +1267,7 @@ export default function BookPanelSequenceEditorPage() {
                          onClick={handleResumeEditing}
                          className="mt-2 rounded-full bg-amber-900 px-3 py-1.5 font-bold text-white transition hover:bg-amber-800"
                        >
-                         編集権を再取得
+                         {t("editor.reacquire")}
                        </button>
                      ) : null}
                    </div>
@@ -1328,7 +1331,7 @@ export default function BookPanelSequenceEditorPage() {
                   <PagePanelComposer
                     value={ssot}
                     onChange={handleSsotChange}
-                 textPlaceholder="本文"
+                 textPlaceholder={t("editor.body")}
                  pageLimit={pageLimit}
                  onLimitMessage={setLimitMessage}
                  publicBasePath={publicPath}
@@ -1361,11 +1364,12 @@ function EditorSaveButton({
   const isLoading = status.type === "loading";
   const isDisabled = isSaving || isLoading || !canSave;
 
-  const label = getSaveButtonLabel({
+  const {t}=usePreferredUiLocale("ja");
+  const label = t(getSaveButtonLabel({
     status,
     isDirty,
     canSave,
-  });
+  }));
 
   const colorClass = getSaveButtonColorClass({
     status,
@@ -1398,28 +1402,28 @@ function getSaveButtonLabel({
   status: LoadStatus;
   isDirty: boolean;
   canSave: boolean;
-}): string {
+}) {
   if (status.type === "loading") {
-    return "読込中";
+    return "editor.loading";
   }
 
   if (status.type === "saving") {
-    return "保存中…";
+    return "studio.saveInProgress";
   }
 
   if (!canSave) {
-    return "保存不可";
+    return "editor.saveUnavailable";
   }
 
   if (status.type === "error" && isDirty) {
-    return "再試行";
+    return "editor.retry";
   }
 
   if (isDirty) {
-    return "保存";
+    return "common.save";
   }
 
-  return "保存済み ✓";
+  return "editor.savedCheck";
 }
 
 function getSaveButtonColorClass({

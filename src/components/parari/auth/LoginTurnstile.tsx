@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import Script from "next/script";
-import {useUiLanguage} from "@/components/parari/settings/UiLanguage";
+import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
+import {legacyUiLanguage} from "@/lib/parari/i18n/locale";
 
 type TurnstileClient = {
   render: (container: HTMLElement, settings: {
@@ -35,7 +36,8 @@ export default function LoginTurnstile({
   onToken: (token: string | null) => void;
   resetNonce: number;
 }) {
-  const {t,language}=useUiLanguage();
+  const {t,locale}=usePreferredUiLocale("ja");
+  const language=legacyUiLanguage(locale);
   const container = useRef<HTMLDivElement>(null);
   const widget = useRef<string | null>(null);
   const tokenCallback = useRef(onToken);
@@ -71,7 +73,7 @@ export default function LoginTurnstile({
     turnstileApi()?.reset(widget.current);
   }, [resetNonce]);
 
-  return <div className="mt-4 space-y-2" aria-label={t("BOT対策の確認","Security check")}>
+  return <div className="mt-4 space-y-2" aria-label={t("auth.security")}>
     <Script
       src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
       strategy="afterInteractive"
@@ -79,9 +81,9 @@ export default function LoginTurnstile({
       onError={() => { setFailed(true); onToken(null); }}
     />
     <div ref={container} className="min-h-16" />
-    {!ready && <p role="status" className="text-xs text-neutral-600">{t("セキュリティ確認を読み込んでいます…","Loading security check…")}</p>}
+    {!ready && <p role="status" className="text-xs text-neutral-600">{t("auth.securityLoading")}</p>}
     {failed && <p role="alert" className="text-xs text-red-700">
-      {t("セキュリティ確認を完了できません。ページを再読み込みしてください。","Security check could not be completed. Reload this page.")}
+      {t("auth.securityFailed")}
     </p>}
   </div>;
 }

@@ -321,7 +321,7 @@ try {
  assert.match(membership,/!lecture&&!writers&&isVideoMixerMonitor/);
  assert.match(membership,/lecture\?"\/lecture":writers\?"\/packages":"\/video-mixer"/);
  assert.match(read("src/app/lecture-extractor/LectureMembership.tsx"),/source="lecture-extractor"/);
- assert.match(read("src/app/extension/page.tsx"),/tool.description.ja:tool.description.en/);
+ assert.match(read("src/app/extension/page.tsx"),/t\(tool.descriptionKey\)/);
  console.log("PASS: shared LECTURE PLUS checkout, currency routing, monitor isolation and localized catalog descriptions.");
 }
 

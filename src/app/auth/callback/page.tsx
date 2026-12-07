@@ -6,22 +6,25 @@
 import React from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../../lib/supabaseClient";
-import {useUiLanguage,setUiLanguage} from "@/components/parari/settings/UiLanguage";
+import {usePreferredUiLocale,setPreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
+import {normalizeUiLocale} from "@/lib/parari/i18n/locale";
+import {translate,type MessageKey} from "@/lib/parari/i18n/messages";
 import {rememberVideoHome} from "@/lib/parari/workspace/videoHome";
 
 export default function AuthCallbackPage() {
   const router = useRouter();
-  const {t}=useUiLanguage();
-  const [status, setStatus] = React.useState("認証中…");
+  const {t,locale}=usePreferredUiLocale("ja");
+  const [status, setStatus] = React.useState("");
 
   React.useEffect(() => {
     const run = async () => {
       try {
         const url = new URL(window.location.href);
         const code = url.searchParams.get("code");
-        const lang=url.searchParams.get("lang");if(lang==="ja"||lang==="en")setUiLanguage(lang);
-        const msg=(ja:string,en:string)=>lang==="en"?en:lang==="ja"?ja:t(ja,en);
-        setStatus(msg("認証中…","Signing in…"));
+        const lang=normalizeUiLocale(url.searchParams.get("lang"))??locale;
+        if(normalizeUiLocale(url.searchParams.get("lang")))setPreferredUiLocale(lang);
+        const msg=(key:MessageKey)=>translate(lang,key);
+        setStatus(msg("auth.signing"));
 
         // returnTo / next が明示されている場合は、その導線を優先する。
         // 通常ログインは / に戻し、起動画面設定をそこで解決する。
@@ -38,26 +41,26 @@ export default function AuthCallbackPage() {
         if (code) {
           const { error } = await supabase.auth.exchangeCodeForSession(code);
           if (error) {
-            setStatus(msg("認証失敗: ","Sign-in failed: ") + error.message);
+            setStatus(msg("auth.failed")+": " + error.message);
             return;
           }
         }
 
         const { data, error } = await supabase.auth.getSession();
         if (error) {
-          setStatus(msg("認証失敗: ","Sign-in failed: ") + error.message);
+          setStatus(msg("auth.failed")+": " + error.message);
           return;
         }
 
         if (!data.session) {
-          setStatus(msg("セッションが見つかりません（リンク期限切れの可能性）","No session found. The link may have expired."));
+          setStatus(msg("auth.noSession"));
           return;
         }
 
         // Magic Linkでメール所有が確認された後にだけ、
         // 同じメールで申し込まれたゲストAPPLICATIONをこのユーザーへ紐付ける。
         // claimに失敗してもログイン自体は成功させる。
-        setStatus(msg("過去の参加履歴を確認しています…","Checking your account…"));
+        setStatus(msg("auth.checking"));
 
         try {
           const claimResponse = await fetch(
@@ -93,7 +96,7 @@ export default function AuthCallbackPage() {
         }
         router.replace(returnTo);
       } catch (e) {
-        setStatus(t("認証失敗","Sign-in failed"));
+        setStatus(t("auth.failed"));
       }
     };
 
@@ -101,8 +104,8 @@ export default function AuthCallbackPage() {
   }, [router]);
 
   return (
-    <main className="min-h-screen p-6">
-      <div className="text-sm opacity-70">{status}</div>
+    <main lang={locale} className="min-h-screen p-6">
+      <div className="text-sm opacity-70">{status||t("auth.signing")}</div>
     </main>
   );
 }

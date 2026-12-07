@@ -13,7 +13,8 @@ import type {
   TextBlock,
 } from "@/lib/parari/ssot-v2/panelTypes";
 import {useLectureExtension} from "@/components/parari/settings/LectureExtensionOption";
-import { useUiLanguage } from "@/components/parari/settings/UiLanguage";
+import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
+
 import { VideoMixerPanelEditor } from "@/components/parari/panels/videoMixer/VideoMixerPanel";
 import { getPanelDefinition } from "@/components/parari/panels/registry";
 import { PanelBlockCard } from "@/components/parari/editor-v2/PanelBlockCard";
@@ -201,7 +202,7 @@ export function PagePanelComposer({
   value,
   authoringSet,
   onChange,
-  textPlaceholder = "ここから本文",
+  textPlaceholder: suppliedPlaceholder,
   pageLimit,
   onLimitMessage,
   publicBasePath,
@@ -211,7 +212,8 @@ export function PagePanelComposer({
   onInsertBookChapter,
   onSplitPageToBook,
 }: PagePanelComposerProps) {
-  const {t}=useUiLanguage();
+  const {t}=usePreferredUiLocale("ja");
+  const textPlaceholder=suppliedPlaceholder??t("editor.bodyPlaceholder");
   const {enabled:lectureEnabled}=useLectureExtension();
   const panelSet = authoringSet ?? readPanelSet(value);
   const showPanelSetControls =
@@ -902,7 +904,7 @@ const waitForNextPaint = () =>
     return <div className="space-y-3">
       <section className="rounded-2xl border border-neutral-200 bg-white p-4 sm:p-5" data-page-info-title>
         <label className="block text-xs font-semibold tracking-wider text-neutral-500">PAGEINFO</label>
-        <input aria-label={t("作品タイトル","Work title")} value={title} disabled={videoTitleDisabled} maxLength={160} placeholder={t("作品タイトル","Title")} className="mt-2 w-full min-w-0 border-0 bg-transparent text-xl font-bold outline-none placeholder:text-neutral-300" onChange={event=>{
+        <input aria-label={t("lecture.work.title")} value={title} disabled={videoTitleDisabled} maxLength={160} placeholder={t("studio.title")} className="mt-2 w-full min-w-0 border-0 bg-transparent text-xl font-bold outline-none placeholder:text-neutral-300" onChange={event=>{
           const next=event.target.value.replace(/[\r\n\u0000-\u001f]/g," ");
           const raw=/^title:.*$/im.test(videoHeader.raw)?videoHeader.raw.replace(/^title:.*$/im,()=> "title: "+next):videoHeader.raw.trimEnd()+"\ntitle: "+next+"\n";
           replaceBlockRaw(videoHeader.id,raw);
@@ -913,12 +915,12 @@ const waitForNextPaint = () =>
   }
   return (
     <div className={`relative space-y-0 ${bookPage ? "[&_[data-page-info-title]]:text-lg" : ""}`}>
-      {mode==="page" ? <details className="mb-1 text-right text-xs text-neutral-500"><summary className="inline-flex cursor-pointer select-none px-2 py-1">編集オプション</summary><label className="mt-1 flex items-center justify-end gap-2 rounded-lg bg-neutral-50 px-3 py-2"><input type="checkbox" checked={codeInsertEnabled} onChange={e=>toggleCodeInsertion(e.target.checked)}/> ＋メニューに「コード挿入」を表示する</label></details> : null}
+      {mode==="page" ? <details className="mb-1 text-right text-xs text-neutral-500"><summary className="inline-flex cursor-pointer select-none px-2 py-1">{t("editor.options")}</summary><label className="mt-1 flex items-center justify-end gap-2 rounded-lg bg-neutral-50 px-3 py-2"><input type="checkbox" checked={codeInsertEnabled} onChange={e=>toggleCodeInsertion(e.target.checked)}/> {t("editor.codeInsert")}</label></details> : null}
       {showPanelSetControls ? <PanelSetControls value={panelSet} source={value} onChange={authoringSet ? undefined : next => onChange(writePanelSet(value, next))} /> : null}
                    {isMutating ? (
                      <div className="absolute inset-0 z-50 flex items-start justify-center rounded-3xl bg-white/70 pt-10 backdrop-blur-sm">
                        <div className="rounded-2xl border border-neutral-200 bg-white px-5 py-4 text-sm font-bold text-neutral-700 shadow-lg">
-                         処理中です。しばらくお待ちください…
+                         {t("editor.processing")}
                        </div>
                      </div>
                    ) : null}
@@ -931,14 +933,14 @@ const waitForNextPaint = () =>
               <button
                 type="button"
                 onClick={() => {
-                  if (!window.confirm("PAGEINFOの前にBOOKINFOパネルを挿入します。よろしいですか？")) {
+                  if (!window.confirm(t("editor.bookConfirm"))) {
                     return;
                   }
                   void runLockedMutation(() => insertPanelAt(0, "BOOK"));
                 }}
                 className="pointer-events-auto absolute left-1/2 top-1/2 grid h-6 w-6 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-violet-200 bg-violet-50 text-sm leading-none text-violet-700 shadow-sm transition hover:border-violet-400 hover:bg-violet-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-500"
-                aria-label="BOOKINFOパネルを追加"
-                title="BOOKINFOパネルを先頭に追加"
+                aria-label={t("editor.addBook")}
+                title={t("editor.addBookFirst")}
               >
                 ＋
               </button>
@@ -1048,7 +1050,7 @@ const waitForNextPaint = () =>
                                               <PagePanelComposer
                                                 value={nestedValue}
                                                 onChange={nestedOnChange}
-                                                textPlaceholder="カードの内容"
+                                                textPlaceholder={t("panel.cardBody")}
                                                 publicBasePath={publicBasePath}
                                                 mode="card"
                                                 authoringSet={panelSet}

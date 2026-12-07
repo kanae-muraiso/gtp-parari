@@ -10,6 +10,8 @@
 // - edit中だけ操作ボタンを表示する
 
 "use client";
+import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
+import {translatePanelLabel} from "@/lib/parari/i18n/panelLabels";
 
 import { useMemo, useRef, useState } from "react";
 import { useEnglishAuthoring } from "@/components/parari/english/EnglishAuthoringProvider";
@@ -94,7 +96,7 @@ export function RichTextPanelEditor({
   toolbarControls,
   ssotText,
   panelSet = "standard",
-  placeholder = "ここから本文",
+  placeholder: suppliedPlaceholder,
   onChangeSsotText,
   onReplacePanel,
   onDelete,
@@ -105,15 +107,17 @@ export function RichTextPanelEditor({
   onSplitText,
   onSplitPageAtCursor,
 }: RichTextPanelEditorProps) {
+  const {t,locale}=usePreferredUiLocale("ja");
+  const placeholder=suppliedPlaceholder??t("editor.bodyPlaceholder");
   const [mode, setMode] = useState<RichTextPanelMode>("view");
   const [englishMenuContainer, setEnglishMenuContainer] = useState<HTMLDivElement | null>(null);
   const englishAuthoring = useEnglishAuthoring();
 
-  const availablePanelizeActions = panelizeActions.filter(action => panelInSet(action.tag, panelSet));
+  const availablePanelizeActions = panelizeActions.filter(action => panelInSet(action.tag, panelSet)).map(action=>({...action,label:translatePanelLabel(locale,action.label)}));
   const resolvedPanelizeActions = onExtractSelectionToPage
     ? availablePanelizeActions.map((action) =>
         action.tag === "PAGE"
-          ? { ...action, label: "派生PAGE" }
+          ? { ...action, label: t("panel.derivedPage") }
           : action,
       )
     : availablePanelizeActions;
@@ -129,7 +133,7 @@ export function RichTextPanelEditor({
 
       if (markerIndex < 0) {
         window.alert(
-          "PAGE分割位置を取得できませんでした。",
+          t("panel.splitError"),
         );
         return;
       }
@@ -150,7 +154,7 @@ export function RichTextPanelEditor({
         !hasVisibleRichText(afterTextSsot)
       ) {
         window.alert(
-          "PAGEを分割する位置にカーソルを置いてください。\n先頭または末尾では分割できません。",
+          t("panel.splitHint"),
         );
         return;
       }
@@ -219,10 +223,10 @@ export function RichTextPanelEditor({
           <button
             type="button"
             onClick={onDelete}
-            aria-label="空のTEXTパネルを削除"
+            aria-label={t("panel.deleteEmpty")}
             className="absolute right-2 top-2 z-10 rounded-full bg-white px-3 py-1 text-xs font-bold text-neutral-500 ring-1 ring-neutral-200 hover:bg-rose-50 hover:text-rose-600"
           >
-            削除
+            {t("works.delete")}
           </button>
         ) : null}
       <div
@@ -237,9 +241,9 @@ export function RichTextPanelEditor({
           }
         }}
         className={`cursor-text rounded-xl border bg-white px-4 py-3 text-base leading-8 text-neutral-900 transition hover:bg-neutral-50/60 ${framed ? "border-neutral-200" : "border-transparent"}`}
-        title="クリックして本文を編集"
+        title={t("panel.clickEdit")}
       >
-        {framed ? <div className="mb-1 text-xs font-semibold text-neutral-500">テキスト</div> : null}
+        {framed ? <div className="mb-1 text-xs font-semibold text-neutral-500">{t("panel.textLabel")}</div> : null}
         {hasVisibleRichText(ssotText) ? (
           <div className="px-0 py-0">
             {readingSupport && hasTextReadingSupport(readingSupport) ? (
@@ -270,7 +274,7 @@ export function RichTextPanelEditor({
           </span>
 
           <span className="min-w-0 truncate text-[12px] font-semibold text-neutral-600">
-            本文編集中
+            {t("panel.editingText")}
           </span>
         </div>
 
@@ -286,7 +290,7 @@ export function RichTextPanelEditor({
             onClick={() => setMode("view")}
             className="rounded-full bg-neutral-900 px-3 py-1 text-[10px] font-bold text-white transition hover:bg-neutral-700"
           >
-            完了
+            {t("panel.done")}
           </button>
           
           {onDelete ? (
@@ -295,7 +299,7 @@ export function RichTextPanelEditor({
               onClick={onDelete}
               className="rounded-full bg-white px-3 py-1 text-[10px] font-bold text-neutral-400 ring-1 ring-neutral-200 transition hover:bg-rose-50 hover:text-rose-600 hover:ring-rose-100"
             >
-              削除
+              {t("works.delete")}
             </button>
           ) : null}
           
@@ -453,6 +457,7 @@ function LongTextFallbackEditor({
   placeholder?: string;
   onChangeSsotText: (nextValue: string) => void;
 }) {
+  const {t}=usePreferredUiLocale("ja");
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   const splitAtCursor = () => {
@@ -497,11 +502,10 @@ function LongTextFallbackEditor({
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
           <div className="text-xs font-bold text-orange-800">
-            長い文章の編集モード
+            {t("panel.longMode")}
           </div>
           <p className="mt-1 text-[11px] leading-5 text-orange-700">
-            この文章は長いため、安定性を優先してシンプルな編集画面で表示しています。
-            ページ分割は、カーソルを置いた位置で行います。
+            {t("panel.longHint")}
           </p>
         </div>
 
@@ -510,7 +514,7 @@ function LongTextFallbackEditor({
           onClick={splitAtCursor}
           className="rounded-xl border border-orange-300 bg-white px-3 py-2 text-xs font-bold text-orange-800 shadow-sm hover:bg-orange-100"
         >
-          ここでページを分ける
+          {t("panel.splitHere")}
         </button>
       </div>
 

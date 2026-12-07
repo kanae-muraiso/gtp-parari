@@ -11,7 +11,9 @@ import React from "react";
 import type {VideoAccess} from "@/lib/billing/videoAccess";
 import {loadVideoAccess} from "@/lib/billing/loadVideoAccess";
 import {isVideoPage} from "@/lib/parari/video/videoPage";
-import {UiLanguageSwitch,useUiLanguage} from "@/components/parari/settings/UiLanguage";
+import {useUiLanguage,UiLanguageSwitch} from "@/components/parari/settings/UiLanguage";
+import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
+import PublicLocaleSelect from "@/components/parari/settings/PublicLocaleSelect";
 import { useRouter,usePathname } from "next/navigation";
 import {rememberVideoHome} from "@/lib/parari/workspace/videoHome";
 import { supabase } from "@/lib/supabaseClient";
@@ -40,6 +42,7 @@ type CreateWorkResponse = {
 export default function EditorNewPage() {
   const router = useRouter();
   const {t}=useUiLanguage();
+  const {t:msg,locale}=usePreferredUiLocale("ja");
   const videoOnly=usePathname()==="/my/video-mixer/new";
   const [videoAccess,setVideoAccess]=React.useState<VideoAccess|null>(null);
   React.useEffect(()=>{let live=true;void loadVideoAccess().then(a=>{if(live)setVideoAccess(a)}).catch(()=>{});return()=>{live=false};},[]);
@@ -237,7 +240,7 @@ export default function EditorNewPage() {
           >
             {videoOnly?"← My LOCAL":t("← 作品リストへ","← My WORKS")}
           </a>
-          <UiLanguageSwitch />
+          {videoOnly?<PublicLocaleSelect locale={locale} inPlace/>:<UiLanguageSwitch />}
           {!videoOnly&&<ParticipationReturn />}
         </div>
 
@@ -247,10 +250,10 @@ export default function EditorNewPage() {
               {videoOnly?"PARARI · LOCAL":t("PARARI · STUDIO · 新しい作品","PARARI · STUDIO · New work")}
             </div>
             <h1 className="mt-2 text-2xl font-bold text-neutral-950">
-              {t("新規作成","New work")}
+              {msg("create.title")}
             </h1>
             <p className="mt-3 text-sm leading-7 text-neutral-500">
-              {t("PARARIの新規作成は、目的に合ったテンプレートを作品としてインストールします。","Choose a template to create your PARARI work.")}
+              {msg("create.intro")}
             </p>
           </div>
 
@@ -264,7 +267,7 @@ export default function EditorNewPage() {
             </a>
           </div>}
 
-          {videoOnly&&videoAccess&&!videoAccess.canCreate&&<p className="mb-4 text-sm text-neutral-600">{t("FREEではVIDEO MIXER作品を1つ作成できます。既存作品を編集するか、PLUSをご利用ください。","FREE includes one VIDEO MIXER work. Edit your existing work or upgrade to PLUS.")} <a href="/video-mixer" className="font-bold underline">{t("プランを確認","View membership")}</a></p>}
+          {videoOnly&&videoAccess&&!videoAccess.canCreate&&<p className="mb-4 text-sm text-neutral-600">{msg("create.freeLimit")} <a href={"/video-mixer?lang="+locale} className="font-bold underline">{msg("local.viewPlan")}</a></p>}
           <div className="grid gap-3 md:grid-cols-3">
             {defaultParariTemplates.filter((template) => template.kind !== "web" && template.id !== "blank-basic" && (videoOnly?isVideoPage(template.ssot):template.id!=="lecture"&&template.id!=="video-composition")).map((template) => (
               <button
@@ -278,7 +281,7 @@ export default function EditorNewPage() {
                   {template.id==="page-basic"?t(template.title,"Create a PAGE"):template.id==="book-basic"?t(template.title,"Create a BOOK"):template.title}
                 </div>
                 <div className="mt-2 text-xs leading-6 text-neutral-500">
-                  {template.id==="video-composition"?t("動画を編集・出力します（FREEは1作品、利用期限なし）。","Mix and export videos (one work on FREE, no time limit)."):template.id==="lecture"?t("講義のスライド・音声を端末に保存します。","Extract lecture slides and audio locally."):template.description}
+                  {template.id==="video-composition"?msg("create.video"):template.id==="lecture"?msg("create.lecture"):template.description}
                 </div>
               </button>
             ))}
@@ -291,10 +294,10 @@ export default function EditorNewPage() {
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-sm font-bold">DANCE PAD</span>
-                <span className="rounded-full bg-neutral-200 px-2 py-0.5 text-[10px] font-semibold text-neutral-500">{t("開発中","Coming soon")}</span>
+                <span className="rounded-full bg-neutral-200 px-2 py-0.5 text-[10px] font-semibold text-neutral-500">{msg("packages.soon")}</span>
               </div>
               <div className="mt-2 text-xs leading-6">
-                {t("音楽に合わせてパッドを押し、振り付け動画を作ります。","Create choreography videos by playing pads in time with music.")}
+                {msg("create.dance")}
               </div>
             </button>}
 

@@ -7,7 +7,8 @@
 "use client";
 
 import useParariExperience from "@/components/parari/hooks/useParariExperience";
-import { useUiLanguage } from "@/components/parari/settings/UiLanguage";
+import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
+
 import ParariTabs from "@/components/parari/navigation/ParariTabs";
 
 export type ManagementTab =
@@ -55,7 +56,7 @@ const SALES_ITEM: Item = {
 
 export default function ManagementTabs({ active, embedded = false }: ManagementTabsProps) {
   const { studioEnabled } = useParariExperience();
-  const {t}=useUiLanguage();
+  const {t}=usePreferredUiLocale("ja");
   const items: Item[] = [];
 
   if (studioEnabled || active === "home") {
@@ -63,16 +64,16 @@ export default function ManagementTabs({ active, embedded = false }: ManagementT
   }
 
   if (studioEnabled || active === "works") {
-    items.push({...WORKS_ITEM,label:t("作品","My WORKS")});
+    items.push({...WORKS_ITEM,label:t("studio.myWorks")});
   }
 
   if (studioEnabled || active === "video") items.push({key:"video",label:"My LOCAL",href:"/my/video-mixer"});
 
   if (studioEnabled || active === "manage") {
-    items.push({...MANAGE_ITEM,label:t("運営","Manage")});
+    items.push({...MANAGE_ITEM,label:t("studio.manage")});
   }
 
-  items.push({...SALES_ITEM,label:t("販売","Sales")});
+  items.push({...SALES_ITEM,label:t("studio.sales")});
 
   return <ParariTabs items={items} active={active} embedded={embedded} color="studio" />;
 }
