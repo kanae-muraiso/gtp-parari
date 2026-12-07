@@ -57,6 +57,13 @@ try {
   assert.deepEqual(parseBlocks(createLecturePage()).map(b=>b.tag),["PAGE","LECTURE"]);
   assert.ok(parseBlocks(lectureRaw+"\n\n[T]\nnext").some(b=>b.kind==="text"&&b.raw.trim()==="next"));
   console.log("PASS: LECTURE local reference SSOT, strict field allowlist and panel boundary.");
+  const lectureWorkspace=fs.readFileSync("src/app/lecture-extractor/LectureWorkspace.tsx","utf8");
+  const lecturePanel=fs.readFileSync("src/components/parari/panels/lecture/LecturePanel.tsx","utf8");
+  assert.match(lecturePanel,/<Workspace key=\{reset\} boundProjectId=\{data.projectId\?\?undefined\} embedded limit=\{access.limit\} onProjectSaved=\{bind\}/);
+  assert.doesNotMatch(lecturePanel,/href="\/lecture-extractor"/);
+  assert.match(lectureWorkspace,/callbacks.current.onProjectSaved\?\.\(projectId\)/);
+  assert.match(lectureWorkspace,/writeLocal\(projectKey,\{version:1,projectId,title,slides,crop,interval,threshold\},limit\)/);
+  console.log("PASS: inline LECTURE workspace, binding after local save and shared FREE limit.");
   const raw = createVideoCompositionSsot("Test video");
   const panels = parseBlocks(raw);
   assert.deepEqual(panels.map(p=>p.tag), ["PAGE","VIDEO_MIXER"]);
