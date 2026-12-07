@@ -108,6 +108,19 @@ try {
   assert.equal(videoPricing.videoCheckoutOrigin("https://preview.example.com","https://preview.example.com"),"https://preview.example.com");
   assert.equal(videoPricing.videoCheckoutReturn("https://preview.example.com").success,"https://preview.example.com/video-mixer?checkout=success&session_id={CHECKOUT_SESSION_ID}");
   console.log("PASS: VIDEO MIXER sales gates, existing PLUS pricing, test/live separation and checkout return origin.");
+  assert.equal(videoPricing.videoCurrencyForLanguage("ja"),"jpy");
+  assert.equal(videoPricing.videoCurrencyForLanguage("en"),"usd");
+  assert.equal(videoPricing.videoCheckoutOrigin("https://parari.app","https://www.parari.app"),"https://www.parari.app");
+  assert.equal(videoPricing.videoCheckoutOrigin("https://www.parari.app","https://parari.app"),"https://parari.app");
+  assert.equal(videoPricing.videoCheckoutOrigin("https://parari.app","https://parari.app.evil.example"),null);
+  assert.equal(videoPricing.videoCheckoutOrigin("https://parari.app","https://www.parari.app/other"),null);
+  const membership=read("src/components/parari/billing/VideoMembership.tsx");
+  assert.match(membership,/const currency=videoCurrencyForLanguage\(language\)/);
+  assert.doesNotMatch(membership,/name="video-currency"|setCurrency/);
+  assert.match(membership,/intent=subscribe/);
+  assert.match(read("src/app/api/billing/checkout/route.ts"),/currency!==videoCurrencyForLanguage\(body\.language\)/);
+  console.log("PASS: localized fixed-currency VIDEO checkout, subscription entry and canonical production host checks.");
+
   const {getVideoAccess,canEditVideoWork,isScopedMonitorComposition,VIDEO_OFFLINE_LEASE_MS,videoOfflineExpiry}=require("../src/lib/billing/videoAccess.ts");
   const free={plan:"free",billing_status:"none"},paid={plan:"plus",billing_status:"active"};
   const first={id:"first",content:raw,created_at:"2020-01-01T00:00:00Z"},second={id:"second",content:raw,created_at:"2026-01-01T00:00:00Z"},ordinary={id:"ordinary",content:"[PAGE]\ntitle: Video\n\n[VIDEO] https://example.com/video.mp4"};
