@@ -108,6 +108,27 @@ try {
   assert.equal(videoPricing.videoCheckoutOrigin("https://preview.example.com","https://preview.example.com"),"https://preview.example.com");
   assert.equal(videoPricing.videoCheckoutReturn("https://preview.example.com").success,"https://preview.example.com/video-mixer?checkout=success&session_id={CHECKOUT_SESSION_ID}");
   console.log("PASS: VIDEO MIXER sales gates, existing PLUS pricing, test/live separation and checkout return origin.");
+  const {getVideoAccess,VIDEO_TRIAL_MS,videoOfflineExpiry}=require("../src/lib/billing/videoAccess.ts");
+  const instant=Date.parse("2026-12-07T00:00:00Z"),created=new Date(instant-VIDEO_TRIAL_MS+1000).toISOString();
+  const free={plan:"free",billing_status:"none"},paid={plan:"plus",billing_status:"active"};
+  const trial=getVideoAccess(free,false,created,instant);
+  assert.deepEqual(trial,{kind:"trial",expiresAt:instant+1000,allowed:true});
+  assert.equal(videoOfflineExpiry(trial,instant),instant+1000);
+  assert.equal(getVideoAccess(free,false,created,instant+1000).allowed,false);
+  assert.equal(getVideoAccess(free,false,"invalid",instant).allowed,false);
+  assert.equal(getVideoAccess(free,false,new Date(instant+1).toISOString(),instant).allowed,false);
+  assert.equal(getVideoAccess(paid,false,"invalid",instant).kind,"paid");
+  assert.equal(getVideoAccess({plan:"plus",billing_status:"canceled"},false,created,instant).allowed,false);
+  assert.equal(getVideoAccess({plan:"plus",billing_status:"past_due"},false,created,instant).allowed,false);
+  assert.equal(getVideoAccess(free,true,"invalid",instant).kind,"monitor");
+  assert.equal(videoOfflineExpiry(getVideoAccess(free,false,"invalid",instant),instant),0);
+  assert.match(read("src/app/api/works/create/route.ts"),/getVideoAccess\(billing,isMonitor,user\.created_at\)\.allowed/);
+  assert.match(read("src/app/api/works/update/route.ts"),/getVideoAccess\(billing,isMonitor,user\.created_at\)\.allowed/);
+  assert.match(read("src/components/parari/panels/videoMixer/VideoMixerPanel.tsx"),/scope\.accessUntil>Date\.now\(\)/);
+  assert.match(read("src/components/parari/panels/videoMixer/VideoOfflineWorkspace.tsx"),/writeOfflineGrant\(owner,works,true,accessUntil\)/);
+  assert.match(read("src/components/parari/navigation/ParticipationProvider.tsx"),/parari-video-offline-v2/);
+  console.log("PASS: FREE trial boundaries, paid and expired access, server guards and bounded offline grant.");
+
   const local = require("../src/lib/parari/personal-storage/localMedia.ts");
   const aa={id:"a",size:100,role:"videoA"},bb={id:"b",size:200,role:"videoB"},cc={id:"c",size:50,role:"export"};
   assert.equal(local.projectBytes({assets:{videoA:aa,videoB:bb,export:cc}}),350);
