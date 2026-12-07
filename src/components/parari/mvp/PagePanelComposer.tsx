@@ -12,6 +12,9 @@ import type {
   SsotBlock,
   TextBlock,
 } from "@/lib/parari/ssot-v2/panelTypes";
+import { useUiLanguage } from "@/components/parari/settings/UiLanguage";
+import { VideoMixerPanelEditor } from "@/components/parari/panels/videoMixer/VideoMixerPanel";
+import { getPanelDefinition } from "@/components/parari/panels/registry";
 import { PanelBlockCard } from "@/components/parari/editor-v2/PanelBlockCard";
 import { RichTextPanelEditor } from "@/components/parari/panels/richText/RichTextPanelEditor";
 import { PanelFrame } from "@/components/parari/panels/shared/PanelFrame";
@@ -42,6 +45,7 @@ import { PanelSetControls } from "@/components/parari/editor-v2/PanelSetControls
 type PagePanelComposerProps = {
   bookPage?: boolean;
   allowVideoMixer?: boolean;
+  videoTitleDisabled?: boolean;
   hideLeadingInsertSlot?: boolean;
   authoringSet?: PanelSet;
   value: string;
@@ -189,6 +193,7 @@ function normalizePageHeadersFromTitle(ssot: string): string {
 export function PagePanelComposer({
   bookPage = false,
   allowVideoMixer = false,
+  videoTitleDisabled = false,
   hideLeadingInsertSlot = false,
   value,
   authoringSet,
@@ -203,6 +208,7 @@ export function PagePanelComposer({
   onInsertBookChapter,
   onSplitPageToBook,
 }: PagePanelComposerProps) {
+  const {t}=useUiLanguage();
   const panelSet = authoringSet ?? readPanelSet(value);
   const showPanelSetControls =
     !bookPage &&
@@ -882,6 +888,23 @@ const waitForNextPaint = () =>
       }
     }
 
+  // A composition is an ordinary PAGE with a compact PAGEINFO presentation.
+  // Keep the original PAGE metadata and VIDEO_MIXER SSOT untouched.
+  const videoHeader=videoBlocks[0],videoBody=videoBlocks[1];
+  if(!bookPage&&mode==="page"&&videoBlocks.length===2&&videoHeader?.kind==="panel"&&videoHeader.tag==="PAGE"&&videoBody?.kind==="panel"&&videoBody.tag==="VIDEO_MIXER"){
+    const title=videoHeader.raw.match(/^title:[ \t]*(.*)$/im)?.[1]??"";
+    return <div className="space-y-3">
+      <section className="rounded-2xl border border-neutral-200 bg-white p-4 sm:p-5" data-page-info-title>
+        <label className="block text-xs font-semibold tracking-wider text-neutral-500">PAGEINFO</label>
+        <input aria-label={t("作品タイトル","Work title")} value={title} disabled={videoTitleDisabled} maxLength={160} placeholder={t("作品タイトル","Title")} className="mt-2 w-full min-w-0 border-0 bg-transparent text-xl font-bold outline-none placeholder:text-neutral-300" onChange={event=>{
+          const next=event.target.value.replace(/[\r\n\u0000-\u001f]/g," ");
+          const raw=/^title:.*$/im.test(videoHeader.raw)?videoHeader.raw.replace(/^title:.*$/im,()=> "title: "+next):videoHeader.raw.trimEnd()+"\ntitle: "+next+"\n";
+          replaceBlockRaw(videoHeader.id,raw);
+        }}/>
+      </section>
+      <VideoMixerPanelEditor block={videoBody} data={getPanelDefinition("VIDEO_MIXER").parse(videoBody.raw,videoBody) as Parameters<typeof VideoMixerPanelEditor>[0]["data"]} onChangeRaw={raw=>replaceBlockRaw(videoBody.id,raw)}/>
+    </div>;
+  }
   return (
     <div className={`relative space-y-0 ${bookPage ? "[&_[data-page-info-title]]:text-lg" : ""}`}>
       {mode==="page" ? <details className="mb-1 text-right text-xs text-neutral-500"><summary className="inline-flex cursor-pointer select-none px-2 py-1">編集オプション</summary><label className="mt-1 flex items-center justify-end gap-2 rounded-lg bg-neutral-50 px-3 py-2"><input type="checkbox" checked={codeInsertEnabled} onChange={e=>toggleCodeInsertion(e.target.checked)}/> ＋メニューに「コード挿入」を表示する</label></details> : null}
