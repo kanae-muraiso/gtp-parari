@@ -1,0 +1,11 @@
+import type {UiLocale} from "./locale";
+import en from "./messages/en";
+import ja from "./messages/ja";
+import ko from "./messages/ko";
+import zhCN from "./messages/zh-CN";
+import zhTW from "./messages/zh-TW";
+import es from "./messages/es";
+import ptBR from "./messages/pt-BR";
+export type MessageKey=keyof typeof en;
+export const dictionaries:Record<UiLocale,Partial<Record<MessageKey,string>>>={en,ja,ko,"zh-CN":zhCN,"zh-TW":zhTW,es,"pt-BR":ptBR};
+export function translate(locale:UiLocale,key:MessageKey):string{return dictionaries[locale][key]??en[key];}
