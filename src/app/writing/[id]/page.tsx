@@ -30,6 +30,7 @@ export default function WritingWorkPage() {
 
   const {t}=useUiLanguage();
   const [mixerAllowed,setMixerAllowed]=useState(false);
+  const [fromVideo,setFromVideo]=useState(false);
   const [mixerBusy,setMixerBusy]=useState(false);
   const [privatizing,setPrivatizing]=useState(false);
   const [work, setWork] = useState<WorkRow | null>(null);
@@ -101,7 +102,7 @@ export default function WritingWorkPage() {
       // A new, genuinely blank PAGE opens in Writing. Existing work with
       // written text, media or other content opens straight in Editing.
       // Explicit ?mode=writing remains available for a requested focus view.
-      const requestedMode = new URLSearchParams(window.location.search).get("mode");
+      const query=new URLSearchParams(window.location.search);const requestedMode=query.get("mode");setFromVideo(query.get("from")==="video");
       setEditingPinned(requestedMode==="editing"||(hasPageBodyContent(loadedSsot) && requestedMode !== "writing"));
 
       workRef.current = data;
@@ -568,8 +569,8 @@ export default function WritingWorkPage() {
     <main className="min-h-screen bg-white" onClickCapture={handleNavigationClick}>
       <ParariOwnerTopBar
         title={title || "作品編集"}
-        leftHref="/my/works"
-        leftLabel="作品一覧"
+        leftHref={fromVideo?"/my/video-mixer":"/my/works"}
+        leftLabel={fromVideo?"My VIDEO":t("作品一覧","My WORKS")}
         actions={
           <>
             <span className="hidden text-xs text-white/60 sm:inline" aria-live="polite">
@@ -613,7 +614,7 @@ export default function WritingWorkPage() {
               </div>
             </div>
             <span className="mx-0.5 hidden h-6 w-px bg-white/25 sm:block" aria-hidden="true" />
-            <ParariTopBarButton href={`/p/${workId}`}>
+            <ParariTopBarButton href={hasMixer?`/my/video-mixer?view=${encodeURIComponent(workId)}`:`/p/${workId}`}>
               <span className="inline-flex items-center gap-1.5">
                 <span aria-hidden="true">◉</span>
                 {t("表示確認","View")}
@@ -638,11 +639,7 @@ export default function WritingWorkPage() {
           <p className="mt-12 text-sm text-red-600">{message}</p>
         ) : editingActive && work ? (
           <section className="mt-8 flex-1 rounded-2xl bg-neutral-100 p-3 sm:p-5">
-            <div className="mb-3">
-              <div className="text-xs font-bold tracking-[0.16em] text-neutral-400">
-                構成
-              </div>
-            </div>
+            {!hasMixer&&<div className="mb-3"><div className="text-xs font-bold tracking-[0.16em] text-neutral-400">{t("構成","Composition")}</div></div>}
 
             {lastExtractedPageId ? (
               <div className="mb-3 flex items-center justify-between gap-3 rounded-xl bg-white px-3 py-2 text-[11px] text-neutral-500 ring-1 ring-neutral-200">
@@ -657,11 +654,12 @@ export default function WritingWorkPage() {
             ) : null}
 
             <UiLanguageSwitch />
-            {hasMixer&&<a className="ml-3 text-sm underline" href={"/my/video-mixer?work="+encodeURIComponent(work.id)}>My VIDEO</a>}
+            {hasMixer&&<a className="ml-3 text-sm underline" href="/my/video-mixer">My VIDEO</a>}
             {work.visibility!=="private"&&!hasMixer&&mixerAllowed&&!hasPageBodyContent(ssot)&&<div className="my-2 flex flex-wrap items-center gap-2 text-xs text-neutral-500">{t("VIDEO MIXERを追加するには非公開のPAGEにしてください。","VIDEO MIXER currently requires a private PAGE.")}<button type="button" className="rounded-full border px-3 py-2 font-semibold" disabled={privatizing||mixerBusy} onClick={()=>void makePrivateForMixer()}>{t("非公開にする","Make private")}</button></div>}
             <VideoMixerOwnerContext.Provider value={work.visibility==="private"&&(mixerAllowed||hasMixer)?{ownerId:work.owner,workId:work.id,title,onRestoreTitle:changeTitle,onBusy:setMixerBusy}:null}>
             <PagePanelComposer
               allowVideoMixer={mixerAllowed&&work.visibility==="private"}
+              videoTitleDisabled={mixerBusy}
               value={ssot}
               onChange={scheduleSave}
               onExtractSelectionToPage={extractSelectionToPage}
