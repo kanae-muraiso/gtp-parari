@@ -57,6 +57,7 @@ const BTN = "rounded-lg border border-emerald-900/25 px-4 py-2 text-sm font-semi
 const PRIMARY = BTN + " bg-emerald-900 text-white";
 export default function LectureExtractor() {
   const video = useRef<HTMLVideoElement>(null), scan = useRef<AbortController | null>(null), urlRef = useRef(""), busy = useRef(false);
+  const [ready, setReady] = useState(false);
   const [url, setUrl] = useState(""), [name, setName] = useState(""), [title, setTitle] = useState(""), [duration, setDuration] = useState(0);
   const [slides, setSlides] = useState<Slide[]>([]), [crop, setCrop] = useState<Crop>(FULL), [interval, setInterval] = useState(2), [threshold, setThreshold] = useState(0.025);
   const [running, setRunning] = useState(false), [saving, setSaving] = useState(false), [progress, setProgress] = useState(0), [status, setStatus] = useState(""), [error, setError] = useState("");
@@ -69,10 +70,10 @@ export default function LectureExtractor() {
     if (!file || busy.current) return;
     video.current?.pause(); if (urlRef.current) URL.revokeObjectURL(urlRef.current);
     const u = URL.createObjectURL(file); urlRef.current = u; setUrl(u); setName(file.name); setTitle(file.name.replace(/\.[^.]+$/, ""));
-    setDuration(0); setTime(0); setSlides([]); setCrop(FULL); setOriginal(false); setStatus(""); setError(""); setConsent(false); setProgress(0);
+    setReady(false); setDuration(0); setTime(0); setSlides([]); setCrop(FULL); setOriginal(false); setStatus(""); setError(""); setConsent(false); setProgress(0);
   }
   async function extract() {
-    const v = video.current; if (!v || !duration || busy.current) return;
+    const v = video.current; if (!v || !ready || !duration || busy.current) return;
     busy.current = true; const controller = new AbortController(); scan.current = controller;
     setRunning(true); setError(""); setStatus(""); setProgress(0); setSlides([]); v.pause();
     const analysis = document.createElement("canvas"), capture = document.createElement("canvas");
@@ -96,8 +97,9 @@ export default function LectureExtractor() {
     finally { if (scan.current === controller) scan.current = null; busy.current = false; setRunning(false); v.pause(); v.currentTime = 0; setTime(0); }
   }
   function jump(at: number) { const v = video.current; if (!v || disabled) return; v.currentTime = Math.max(0, Math.min(duration, at)); setTime(v.currentTime); }
-  async function play() { const v = video.current; if (!v || disabled) return; try { if (v.paused) { if (v.ended) jump(0); await v.play(); } else v.pause(); } catch (e) { setError(fail(e)); } }
-  function remove(i: number) { setSlides(old => old.length <= 1 ? old : old.filter((_, j) => j !== i).map((s, j) => j === 0 ? { ...s, start: 0 } : s)); }
+  async function play() { const v = video.current; if (!v || disabled) return; try { if (v.paused) { if (v.ended || (slides.length && v.currentTime < slides[0].start)) jump(slides[0]?.start ?? 0); await v.play(); } else v.pause(); } catch (e) { setError(fail(e)); } }
+  function remove(i: number) { if (slides.length <= 1) return; const next = slides.filter((_, j) => j !== i); setSlides(next); if (i === 0 && time < next[0].start) jump(next[0].start); }
+  function addFrame() { const v=video.current; if (!v || disabled || v.seeking || v.readyState < 2) return; v.pause(); const at=v.currentTime; if (slides.some(s=>Math.abs(s.start-at)<0.1)) return; try { const canvas=document.createElement("canvas"); draw(v,canvas,crop,1920); setSlides(old=>[...old,{id:crypto.randomUUID(),start:at,image:canvas.toDataURL("image/jpeg",0.86),script:""}].sort((a,b)=>a.start-b.start)); } catch(e) {setError(fail(e));} }
   async function exportZip() {
     if (!slides.length || busy.current) return; busy.current = true; setSaving(true); setError("");
     try {
@@ -128,8 +130,8 @@ export default function LectureExtractor() {
       submitted = true;
       const res = await fetch("/api/works/create", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token }, body: JSON.stringify({ createRequestId: requestId, stableSlug: "lecture-" + requestId.slice(0, 8), template: { kind: "page", initialTitle: title.replace(/[\r\n]/g, " ").trim().slice(0, 200) || "Lecture", ssot: ssot(title, slides, urls, duration), privateImport: true } }) });
       const result = await res.json().catch(() => null);
-      if (!res.ok || !result?.ok || !result.id) { if (result?.ok === false || (res.status >= 400 && res.status < 500)) submitted = false; throw new Error(result?.message || t("作品を保存できませんでした。","Could not save the work.")); }
-      setStatus(t("作品を保存しました。別タブで開きます。","Work saved. Open it in a new tab."));
+      if (!res.ok || !result?.ok || !result.id) { if (res.status >= 400 && res.status < 500) submitted = false; throw new Error(result?.message || t("作品を保存できませんでした。","Could not save the work.")); }
+      setStatus(t("作品を保存しました。下のリンクから開けます。","Work saved. Open it using the link below."));
       setSavedId(String(result.id));
     } catch (e) {
       if (!submitted && uploaded.length) { try { await supabase.storage.from("parari-images").remove(uploaded); } catch { /* library can manage unused images */ } }
@@ -149,7 +151,7 @@ export default function LectureExtractor() {
         {url && <div className="mt-4">
           <p className="text-xs break-all">{name} · {clock(duration)}</p>
           <div className="relative mt-2 overflow-hidden rounded-lg bg-neutral-900">
-            <video ref={video} src={url} preload="auto" playsInline className={current && !original && !running ? "absolute h-px w-px opacity-0 pointer-events-none" : "block w-full max-h-[60vh] object-contain"} onLoadedMetadata={e => { const v=e.currentTarget; if (Number.isFinite(v.duration) && v.duration>0) setDuration(v.duration); else setError(t("動画の再生時間が取得できません。","Unknown video duration.")); v.playbackRate=rate; }} onTimeUpdate={e => setTime(e.currentTarget.currentTime)} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)} onError={() => setError(t("この動画をブラウザで再生できません。H.264のMP4などをお試しください。","This video cannot be decoded. Try an H.264 MP4."))}/>
+            <video ref={video} src={url} preload="auto" playsInline className={current && !original && !running ? "absolute h-px w-px opacity-0 pointer-events-none" : "block w-full max-h-[60vh] object-contain"} onLoadedMetadata={e => { const v=e.currentTarget; if (Number.isFinite(v.duration) && v.duration>0) setDuration(v.duration); else setError(t("動画の再生時間が取得できません。","Unknown video duration.")); v.playbackRate=rate; }} onLoadedData={()=>setReady(true)} onTimeUpdate={e => setTime(e.currentTarget.currentTime)} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)} onError={() => setError(t("この動画をブラウザで再生できません。H.264のMP4などをお試しください。","This video cannot be decoded. Try an H.264 MP4."))}/>
             {current && !original && !running ? <img src={current.image} alt={"Slide "+(index+1)} className="mx-auto block max-h-[60vh] w-full object-contain"/> : null}
           </div>
           <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
@@ -167,12 +169,12 @@ export default function LectureExtractor() {
             <div className="relative mt-2 aspect-video overflow-hidden rounded bg-neutral-200"><div className="absolute border-2 border-dashed border-emerald-700 bg-emerald-100/50" style={{left:crop.left+"%",right:crop.right+"%",top:crop.top+"%",bottom:crop.bottom+"%"}}/></div>
             <div className="mt-3 flex flex-wrap gap-4"><label className="text-sm">{t("解析間隔","Sample interval")} <select className={BTN} disabled={disabled} value={interval} onChange={e=>setInterval(Number(e.target.value))}>{[1,2,3,5].map(n=><option key={n} value={n}>{n}s</option>)}</select></label><label className="text-sm">{t("感度","Sensitivity")} <select className={BTN} disabled={disabled} value={threshold} onChange={e=>setThreshold(Number(e.target.value))}><option value={0.012}>{t("高","High")}</option><option value={0.025}>{t("標準","Normal")}</option><option value={0.05}>{t("低","Low")}</option></select></label></div>
           </details>
-          <div className="mt-4 flex flex-wrap items-center gap-3"><button className={PRIMARY} disabled={disabled||!duration} onClick={()=>void extract()}>{t("スライド抽出","Extract slides")}</button>{running&&<><button className={BTN} onClick={()=>scan.current?.abort()}>{t("中止","Cancel")}</button><progress value={progress} max={100}/><span className="text-sm">{progress}%</span></>}</div>
+          <div className="mt-4 flex flex-wrap items-center gap-3"><button className={PRIMARY} disabled={disabled||!duration||!ready} onClick={()=>void extract()}>{t("スライド抽出","Extract slides")}</button>{running&&<><button className={BTN} onClick={()=>scan.current?.abort()}>{t("中止","Cancel")}</button><progress value={progress} max={100}/><span className="text-sm">{progress}%</span></>}</div>
         </div>}
         {status && <p role="status" className="mt-3 text-sm">{status}</p>}{error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
       </section>
       {slides.length>0&&<section className="mt-6 rounded-2xl border bg-white p-4 sm:p-6"><h2 className="text-xl font-bold">{t("スライド一覧","Slides")} · {slides.length}</h2><p className="mt-2 text-xs">{t("画像を選ぶと該当時刻に移動。不要な候補を削除できます。","Select an image to jump to its time. Remove unwanted candidates.")}</p>
-        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{slides.map((s,i)=><article key={s.id} className={"rounded-lg border p-2 "+(index===i?"border-emerald-700 ring-1 ring-emerald-700":"border-neutral-200")}><button className="block w-full text-left" disabled={disabled} onClick={()=>jump(s.start)}><img src={s.image} alt={"Slide "+(i+1)} className="aspect-video w-full rounded object-contain bg-neutral-100"/><span className="mt-1 block text-xs tabular-nums">{i+1}. {clock(s.start)}</span></button><button className="mt-1 text-xs underline text-neutral-600" disabled={disabled||slides.length<=1} onClick={()=>remove(i)}>{t("削除","Remove")}</button></article>)}</div>
+        <button className={BTN+" mt-3"} disabled={disabled} onClick={addFrame}>{t("現在位置の画像を追加","Add frame at current time")}</button><div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{slides.map((s,i)=><article key={s.id} className={"rounded-lg border p-2 "+(index===i?"border-emerald-700 ring-1 ring-emerald-700":"border-neutral-200")}><button className="block w-full text-left" disabled={disabled} onClick={()=>jump(s.start)}><img src={s.image} alt={"Slide "+(i+1)} className="aspect-video w-full rounded object-contain bg-neutral-100"/><span className="mt-1 block text-xs tabular-nums">{i+1}. {clock(s.start)}</span></button><button className="mt-1 text-xs underline text-neutral-600" disabled={disabled||slides.length<=1} onClick={()=>remove(i)}>{t("削除","Remove")}</button></article>)}</div>
         {current&&<label className="mt-5 block text-sm font-semibold">{t("現在のスライドの原稿（任意）","Script for current slide (optional)")}<textarea className="mt-2 w-full rounded border p-3 font-normal" rows={4} disabled={disabled} value={current.script} onChange={e=>setSlides(old=>old.map(s=>s.id===current.id?{...s,script:e.target.value}:s))}/></label>}
         <label className="mt-5 block text-sm font-semibold">{t("作品タイトル","Work title")}<input className="mt-1 block w-full rounded border p-2 font-normal" value={title} maxLength={200} disabled={disabled} onChange={e=>setTitle(e.target.value)}/></label>
         <button className={BTN+" mt-4"} disabled={disabled} onClick={()=>void exportZip()}>{t("画像・タイムライン・SSOTをZIP保存","Save images, timeline and SSOT as ZIP")}</button>
