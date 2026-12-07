@@ -18,7 +18,7 @@ self.addEventListener("message",event=>{
       const response=await fetch(PAGE,{credentials:"omit",cache:"reload",redirect:"error"});
       if(!response.ok||!response.headers.get("content-type")?.includes("text/html"))throw Error("Anonymous app shell unavailable.");
       const html=await response.clone().text();
-      if(!html.includes(MARKER)||!html.includes("My Videos"))throw Error("Incorrect app shell.");
+      if(!html.includes(MARKER)||!html.includes("My VIDEO"))throw Error("Incorrect app shell.");
       const urls=new Set((Array.isArray(event.data.assets)?event.data.assets:[]).map(staticAsset).filter(Boolean));
       for(const match of html.matchAll(/(?:src|href)="([^"]+)"/g)){const asset=staticAsset(match[1].replace(/&amp;/g,"&"));if(asset)urls.add(asset);}
       if(!urls.size||urls.size>500)throw Error("Unexpected app resource list.");
