@@ -5,7 +5,12 @@
 
 import React from "react";
 import Link from "next/link";
-import {useUiLanguage,UiLanguageSwitch} from "@/components/parari/settings/UiLanguage";
+import {useUiLanguage} from "@/components/parari/settings/UiLanguage";
+import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
+import {translate,type MessageKey} from "@/lib/parari/i18n/messages";
+import {legacyUiLanguage,localizedHref,type UiLocale} from "@/lib/parari/i18n/locale";
+import PublicLocaleSelect from "@/components/parari/settings/PublicLocaleSelect";
+
 import ParariManifesto from "@/components/parari/Manifesto";
 import { useRouter } from "next/navigation";
 import { useParticipations } from "@/components/parari/navigation/ParticipationProvider";
@@ -14,7 +19,9 @@ import { supabase } from "@/lib/supabaseClient";
 
 export default function HomePage() {
   const router = useRouter();
-  const {t,language}=useUiLanguage();
+  const {t}=useUiLanguage();
+  const {locale,t:msg}=usePreferredUiLocale("ja");
+  const legacy=legacyUiLanguage(locale);
   const { userId, items, loading, error, refresh, navigate } = useParticipations();
   const [checkedOwner, setCheckedOwner] = React.useState<{ userId: string; school: { name: string } | null } | null>(null);
   const [workspacePreference, setWorkspacePreference] = React.useState<{
@@ -134,50 +141,50 @@ export default function HomePage() {
   }
 
   return (
-    <main className="min-h-screen bg-[#f7f4ee] text-neutral-900">
+    <main lang={locale} className="min-h-screen bg-[#f7f4ee] text-neutral-900">
       <section className="mx-auto flex min-h-screen max-w-3xl flex-col justify-center px-6 py-16">
         <p className="mb-4 text-sm tracking-[0.28em] text-neutral-500">
           PARARI
         </p>
 
         <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">
-          {t("PARARI（ぱらり）","PARARI")}
+          {msg("home.title")}
         </h1>
 
         <p className="mt-6 text-lg leading-8 text-neutral-700">
-          {t("写真と文章でページを作り、束ねて1冊の本にできるデジタル・コミュニケーションツールです。","Create pages with photos and text, and bring them together into a book. A digital communication platform.")}
+          {msg("home.intro")}
         </p>
 
         <p className="mt-4 text-base leading-8 text-neutral-600">
-          {t("ぱらりと読めて、きちんと届く。SNSでは流れてしまう想いや案内を、ひとつのURLにまとめて届けられます。","Share your thoughts and information in a single URL, without losing them in a social media feed.")}
+          {msg("home.share")}
         </p>
 
-        <div className="mt-6"><UiLanguageSwitch/></div>
+        <div className="mt-6"><PublicLocaleSelect locale={locale}/></div>
         <div className="mt-10 flex flex-wrap gap-3">
           <Link
-            href={"/login?lang="+language}
+            href={localizedHref("/login",legacy)}
             className="rounded-full bg-neutral-900 px-6 py-3 text-sm font-medium text-white"
           >
-            {t("ログイン・登録","Sign in / Create account")}
+            {msg("common.signIn")}
           </Link>
 
           <Link
-            href={"/extension?lang="+language}
+            href={localizedHref("/extension",locale)}
             className="rounded-full border border-neutral-300 bg-white px-6 py-3 text-sm font-medium text-neutral-800"
           >
             PARARI EXTENSIONS
           </Link>
           <Link
-            href="/packages"
+            href={localizedHref("/packages",legacy)}
             className="rounded-full border border-neutral-300 bg-white px-6 py-3 text-sm font-medium text-neutral-800"
           >
-            {t("パッケージを見る","View packages")}
+            {msg("home.packages")}
           </Link>
           <Link
             href="https://parari.cpp.co.jp/"
             className="rounded-full border border-neutral-300 bg-white px-6 py-3 text-sm font-medium text-neutral-800"
           >
-            {t("ぱらりとは？","About PARARI")}
+            {msg("home.about")}
           </Link>
         </div>
         <a href="#manifesto" className="mt-8 w-fit text-sm font-medium text-neutral-700 underline decoration-neutral-400 underline-offset-4">

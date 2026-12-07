@@ -13,5 +13,18 @@ export default {
   "extensions.tagline": "나에게 필요한 도구를 찾아보세요.",
   "extensions.tools": "도구",
   "extensions.videoMixer.description": "두 동영상을 하나의 음악에 맞춰 동기화하고 합성한 뒤 MP4로 내보낼 수 있습니다.",
-  "extensions.lecture.description": "강의 영상에서 슬라이드와 음성을 추출하고, 메모를 남기며 원하는 속도로 복습할 수 있습니다."
+  "extensions.lecture.description": "강의 영상에서 슬라이드와 음성을 추출하고, 메모를 남기며 원하는 속도로 복습할 수 있습니다.",
+  "home.title": "PARARI",
+  "home.intro": "사진과 글로 페이지를 만들고 한 권의 책으로 묶는 디지털 소통 도구입니다.",
+  "home.share": "SNS 피드에 묻히기 쉬운 생각과 소식을 하나의 URL로 전달하세요.",
+  "home.packages": "패키지 보기",
+  "home.about": "PARARI 소개",
+  "landing.pricing": "요금제",
+  "landing.startFree": "무료로 시작하고 필요할 때 PLUS로 업그레이드하세요.",
+  "landing.getStarted": "시작하기",
+  "landing.legacyNotice": "요금 상세, 가입, 결제 및 판매 약관은 현재 일본어 또는 영어로 제공됩니다.",
+  "lecture.title": "강의 영상을 내 속도에 맞춰.",
+  "lecture.intro": "녹화 강의에서 슬라이드와 음성을 추출하세요. 슬라이드 사이를 이동하고 메모를 남기며 원하는 속도로 복습할 수 있습니다.",
+  "lecture.storage": "기기 내 저장",
+  "lecture.storageBody": "슬라이드, 음성, 메모는 기기에 저장되며 공개되지 않습니다. 브라우저 데이터를 삭제하면 사라질 수 있으니 중요한 자료는 백업하세요."
 } as const;

@@ -13,5 +13,18 @@ export default {
   "extensions.tagline": "Encontre as ferramentas de que você precisa.",
   "extensions.tools": "Ferramentas",
   "extensions.videoMixer.description": "Sincronize dois vídeos com a mesma trilha de áudio, combine-os e exporte em MP4.",
-  "extensions.lecture.description": "Extraia slides e áudio de aulas gravadas, adicione anotações e revise no seu ritmo."
+  "extensions.lecture.description": "Extraia slides e áudio de aulas gravadas, adicione anotações e revise no seu ritmo.",
+  "home.title": "PARARI",
+  "home.intro": "Crie páginas com fotos e textos e reúna-as em um livro. Uma plataforma de comunicação digital.",
+  "home.share": "Compartilhe suas ideias e informações em uma única URL, sem que se percam nas redes sociais.",
+  "home.packages": "Ver planos",
+  "home.about": "Sobre o PARARI",
+  "landing.pricing": "Preços",
+  "landing.startFree": "Comece grátis. Faça upgrade para PLUS quando precisar.",
+  "landing.getStarted": "Começar",
+  "landing.legacyNotice": "Os detalhes dos preços, o cadastro, o pagamento e os termos de venda estão disponíveis por enquanto em japonês ou inglês.",
+  "lecture.title": "Suas aulas, no seu ritmo.",
+  "lecture.intro": "Extraia slides e áudio de aulas gravadas. Navegue entre os slides, faça anotações e revise no seu ritmo.",
+  "lecture.storage": "Armazenamento local",
+  "lecture.storageBody": "Slides, áudio e anotações ficam no dispositivo e não são publicados. Os dados do navegador podem ser apagados; faça backup do material importante."
 } as const;

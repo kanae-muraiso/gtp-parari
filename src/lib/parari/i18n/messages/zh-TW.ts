@@ -13,5 +13,18 @@ export default {
   "extensions.tagline": "探索您需要的工具。",
   "extensions.tools": "工具",
   "extensions.videoMixer.description": "將兩段影片與同一音軌同步並合成，匯出為 MP4 檔案。",
-  "extensions.lecture.description": "從錄製的課程中擷取投影片和音訊，新增筆記，依自己的步調複習。"
+  "extensions.lecture.description": "從錄製的課程中擷取投影片和音訊，新增筆記，依自己的步調複習。",
+  "home.title": "PARARI",
+  "home.intro": "用照片和文字建立頁面，並將它們集結成一本書的數位溝通工具。",
+  "home.share": "將容易淹沒在社群媒體動態中的想法與資訊匯集至單一網址，分享給他人。",
+  "home.packages": "查看方案",
+  "home.about": "關於 PARARI",
+  "landing.pricing": "價格方案",
+  "landing.startFree": "免費開始，依需求升級至 PLUS。",
+  "landing.getStarted": "開始使用",
+  "landing.legacyNotice": "價格詳情、註冊、付款與銷售條款目前提供日文或英文版本。",
+  "lecture.title": "依自己的步調觀看課程。",
+  "lecture.intro": "從錄製的課程中擷取投影片與音訊。切換投影片、新增筆記，依自己的步調複習。",
+  "lecture.storage": "本機儲存",
+  "lecture.storageBody": "投影片、音訊與筆記儲存在裝置中，不會公開。清除瀏覽器資料可能造成遺失，請備份重要資料。"
 } as const;

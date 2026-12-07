@@ -13,5 +13,18 @@ export default {
   "extensions.tagline": "あなたに必要な道具を見つける。",
   "extensions.tools": "ツール",
   "extensions.videoMixer.description": "2本の動画を音楽に合わせて同期・合成し、MP4に書き出せます。",
-  "extensions.lecture.description": "講義動画からスライドと音声を抽出。メモを取りながら自分のペースで復習できます。"
+  "extensions.lecture.description": "講義動画からスライドと音声を抽出。メモを取りながら自分のペースで復習できます。",
+  "home.title": "PARARI（ぱらり）",
+  "home.intro": "写真と文章でページを作り、束ねて1冊の本にできるデジタル・コミュニケーションツールです。",
+  "home.share": "ぱらりと読めて、きちんと届く。SNSでは流れてしまう想いや案内を、ひとつのURLにまとめて届けられます。",
+  "home.packages": "パッケージを見る",
+  "home.about": "ぱらりとは？",
+  "landing.pricing": "料金プラン",
+  "landing.startFree": "まずは無料で。必要に応じてPLUSへ。",
+  "landing.getStarted": "始める",
+  "landing.legacyNotice": "料金表・登録・決済・販売条件は現在日本語または英語でご案内しています。",
+  "lecture.title": "講義動画を、もっと見やすく。",
+  "lecture.intro": "録画した講義からスライドと音声を抽出。スライド単位で移動し、メモを残しながら自分のペースで復習できます。",
+  "lecture.storage": "端末内保存",
+  "lecture.storageBody": "講義の画像・音声・メモは端末内に保存され、公開されません。ブラウザのデータを消去すると失われる場合があります。重要な資料はバックアップしてください。"
 } as const;

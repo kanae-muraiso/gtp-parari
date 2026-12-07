@@ -13,5 +13,18 @@ export default {
   "extensions.tagline": "Find the tools you need.",
   "extensions.tools": "Tools",
   "extensions.videoMixer.description": "Sync two videos to one soundtrack and export a combined MP4.",
-  "extensions.lecture.description": "Extract slides and audio from lectures, add notes and review at your own pace."
+  "extensions.lecture.description": "Extract slides and audio from lectures, add notes and review at your own pace.",
+  "home.title": "PARARI",
+  "home.intro": "Create pages with photos and text, and bring them together into a book. A digital communication platform.",
+  "home.share": "Share your thoughts and information in a single URL, without losing them in a social media feed.",
+  "home.packages": "View packages",
+  "home.about": "About PARARI",
+  "landing.pricing": "Pricing",
+  "landing.startFree": "Start free. Upgrade to PLUS when you need it.",
+  "landing.getStarted": "Get started",
+  "landing.legacyNotice": "Pricing details, registration, checkout and sales terms are currently available in Japanese or English.",
+  "lecture.title": "Your lecture. At your own pace.",
+  "lecture.intro": "Extract slides and audio from recorded lectures. Jump between slides, add notes and review at your own pace.",
+  "lecture.storage": "Local storage",
+  "lecture.storageBody": "Slides, audio and notes remain on your device and are not published. Browser data can be cleared; back up important material."
 } as const;

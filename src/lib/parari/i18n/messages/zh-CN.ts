@@ -13,5 +13,18 @@ export default {
   "extensions.tagline": "发现您需要的工具。",
   "extensions.tools": "工具",
   "extensions.videoMixer.description": "将两段视频与同一音轨同步并合成，导出为 MP4 文件。",
-  "extensions.lecture.description": "从录制的课程中提取幻灯片和音频，添加笔记，按自己的节奏复习。"
+  "extensions.lecture.description": "从录制的课程中提取幻灯片和音频，添加笔记，按自己的节奏复习。",
+  "home.title": "PARARI",
+  "home.intro": "用照片和文字创建页面，并将它们汇集成一本书的数字交流工具。",
+  "home.share": "将容易淹没在社交媒体动态中的想法和信息汇集到一个网址中，与他人分享。",
+  "home.packages": "查看套餐",
+  "home.about": "关于 PARARI",
+  "landing.pricing": "价格方案",
+  "landing.startFree": "免费开始，按需升级至 PLUS。",
+  "landing.getStarted": "开始使用",
+  "landing.legacyNotice": "价格详情、注册、付款及销售条款目前提供日文或英文版本。",
+  "lecture.title": "按自己的节奏观看课程。",
+  "lecture.intro": "从录制的课程中提取幻灯片和音频。按幻灯片跳转、添加笔记，按照自己的节奏复习。",
+  "lecture.storage": "本地存储",
+  "lecture.storageBody": "幻灯片、音频和笔记保存在设备上，不会公开。清除浏览器数据可能导致丢失，请备份重要资料。"
 } as const;
