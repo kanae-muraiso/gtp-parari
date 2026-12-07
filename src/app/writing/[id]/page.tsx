@@ -31,6 +31,7 @@ export default function WritingWorkPage() {
   const {t}=useUiLanguage();
   const [mixerAllowed,setMixerAllowed]=useState(false);
   const [mixerBusy,setMixerBusy]=useState(false);
+  const [privatizing,setPrivatizing]=useState(false);
   const [work, setWork] = useState<WorkRow | null>(null);
   const [title, setTitle] = useState("");
   const [mainImageUrl, setMainImageUrl] = useState("");
@@ -248,7 +249,7 @@ export default function WritingWorkPage() {
   }
 
   // The participation switcher uses its own navigation guard.
-  useParticipationLeaveGuard(flushSave);
+  useParticipationLeaveGuard(async()=>!mixerBusy&&await flushSave());
 
   // Browser refresh/close cannot wait for a network save; protect dirty work.
   useEffect(() => {
@@ -303,7 +304,7 @@ export default function WritingWorkPage() {
          destination.search === window.location.search &&
          destination.hash)) return;
     event.preventDefault();
-    if (navigationLockRef.current) return;
+    if (navigationLockRef.current||mixerBusy) return;
     navigationLockRef.current = true;
     try {
       if (await flushSave()) window.location.assign(destination.href);
@@ -325,6 +326,22 @@ export default function WritingWorkPage() {
     scheduleSave(nextSsot);
   }
 
+  async function makePrivateForMixer(){
+    if(!workRef.current||mixerBusy||privatizing||!window.confirm(t("このPAGEを非公開にしますか？現在の公開URLからは閲覧できなくなります。","Make this PAGE private? It will no longer be accessible through public links.")))return;
+    setPrivatizing(true);
+    try{
+      if(!await flushSave())return;
+      const current=workRef.current;
+      const {data:{session}}=await supabase.auth.getSession();
+      if(!session||session.user.id!==current.owner)throw Error(t("ログインを確認してください。","Please sign in again."));
+      const response=await fetch("/api/works/visibility",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token},body:JSON.stringify({workId:current.id,visibility:"private"})});
+      const result=await response.json();
+      if(!response.ok||result.visibility!=="private")throw Error(result.message||"Visibility change failed.");
+      // Reload the verified row, including any revision increment.
+      location.reload();
+    }catch(e){setMessage(e instanceof Error?e.message:String(e));setState("error");}
+    finally{setPrivatizing(false)}
+  }
   async function extractSelectionToPage({
     selectedText,
   }: {
@@ -641,7 +658,7 @@ export default function WritingWorkPage() {
 
             <UiLanguageSwitch />
             {hasMixer&&<a className="ml-3 text-sm underline" href="/my/video-mixer">My VIDEO</a>}
-            {work.visibility!=="private"&&!hasMixer&&mixerAllowed&&<p className="my-2 text-xs text-neutral-500">{t("VIDEO MIXERを追加するには作品一覧で非公開に設定してください。","Set this work to Private in My WORKS to add VIDEO MIXER.")}</p>}
+            {work.visibility!=="private"&&!hasMixer&&mixerAllowed&&!hasPageBodyContent(ssot)&&<div className="my-2 flex flex-wrap items-center gap-2 text-xs text-neutral-500">{t("VIDEO MIXERを追加するには非公開のPAGEにしてください。","VIDEO MIXER currently requires a private PAGE.")}<button type="button" className="rounded-full border px-3 py-2 font-semibold" disabled={privatizing||mixerBusy} onClick={()=>void makePrivateForMixer()}>{t("非公開にする","Make private")}</button></div>}
             <VideoMixerOwnerContext.Provider value={work.visibility==="private"&&(mixerAllowed||hasMixer)?{ownerId:work.owner,workId:work.id,title,onRestoreTitle:changeTitle,onBusy:setMixerBusy}:null}>
             <PagePanelComposer
               allowVideoMixer={mixerAllowed&&work.visibility==="private"}
