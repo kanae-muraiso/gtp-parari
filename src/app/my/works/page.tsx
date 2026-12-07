@@ -10,6 +10,8 @@
 
 import React from "react";
 import Link from "next/link";
+import {parseBlocks} from "@/lib/parari/ssot-v2/parseBlocks";
+import {useUiLanguage} from "@/components/parari/settings/UiLanguage";
 import { EpubExportButton } from "@/components/parari/EpubExportButton";
 import { KindlePublishingGuide } from "@/components/parari/KindlePublishingGuide";
 
@@ -91,6 +93,7 @@ let ownerListCache: {
 } | null = null;
 
 export default function MyWorksPage() {
+  const {t}=useUiLanguage();
   const [works, setWorks] = React.useState<WorkRow[]>([]);
   const [registeredSaleIds, setRegisteredSaleIds] = React.useState<Set<string> | null>(null);
     const [sharedWorks, setSharedWorks] = React.useState<WorkRow[]>([]);
@@ -1294,7 +1297,7 @@ export default function MyWorksPage() {
       <main className="min-h-screen bg-neutral-100">
         <div className="mx-auto w-full max-w-[768px] px-4 py-6 sm:px-6 sm:py-8">
           {/* HEADER */}
-          <MyAreaHeader title="作品" area="studio" navigation={<ManagementTabs active="works" embedded />} />
+          <MyAreaHeader title={t("作品","My WORKS")} area="studio" navigation={<ManagementTabs active="works" embedded />} />
 
           {/* WORKS CONTENT */}
           <div className="mt-6 w-full">
@@ -1304,7 +1307,7 @@ export default function MyWorksPage() {
               </div>
               <div className="mt-2 flex items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-2.5">
-                  <h2 className="text-xl font-bold text-neutral-950">自分の作品</h2>
+                  <h2 className="text-xl font-bold text-neutral-950">{t("自分の作品","My WORKS")}</h2>
                   <StatusBadge
                     status={status}
                     count={works.length - hiddenBookPageIds.size + sharedWorks.length}
@@ -1318,7 +1321,7 @@ export default function MyWorksPage() {
                     href="/editor/new"
                     className={`inline-flex rounded-full px-4 py-2 text-xs font-bold transition ${WORKSPACE_PALETTE.studio.button}`}
                   >
-                    ＋ 新規作成
+                    {t("＋ 新規作成","+ New work")}
                   </Link>
                 </div>
               </div>
@@ -1634,11 +1637,12 @@ export default function MyWorksPage() {
                     : [];
 
 
+                const videoWork=parseBlocks(work.content??"").some(b=>b.kind==="panel"&&b.tag==="VIDEO_MIXER");
                 const editHref = isReferenceBookSsot(work.content ?? "")
                   ? `/editor/book/${work.id}`
                   : isLegacyBookSsot(work.content ?? "")
                     ? `/editor-v2/${encodeURIComponent(work.id)}`
-                    : `/writing/${work.id}${kind === "Web" ? "?mode=editing" : ""}`;
+                    : `/writing/${work.id}${kind === "Web" || videoWork ? "?mode=editing" : ""}`;
                 const detailItem = "block w-full rounded-lg px-3 py-2 text-left text-xs font-semibold text-neutral-700 hover:bg-neutral-100 disabled:opacity-50";
 
                 return (
@@ -1651,6 +1655,7 @@ export default function MyWorksPage() {
                         <span className="rounded-full bg-neutral-100 px-2.5 py-1 text-[11px] font-bold text-neutral-600">
                           {kind.toUpperCase()}
                         </span>
+                        {videoWork&&<Link href={"/my/video-mixer?work="+encodeURIComponent(work.id)} className="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-800">VIDEO</Link>}
                         <select
                           value={
                             work.visibility === "private" ||
@@ -1665,7 +1670,7 @@ export default function MyWorksPage() {
                               event.target.value as Visibility,
                             )
                           }
-                          disabled={changingVisibilityWorkId === work.id}
+                          disabled={changingVisibilityWorkId === work.id || videoWork}
                           className="rounded-full border-0 bg-neutral-100 px-2.5 py-1 text-[11px] font-bold text-neutral-500 outline-none disabled:cursor-not-allowed disabled:opacity-50"
                           aria-label={`${title}の公開設定`}
                         >
