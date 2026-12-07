@@ -126,6 +126,17 @@ try {
   assert.match(read("src/app/api/billing/checkout/route.ts"),/payment_method_types:\["card" as const\]/);
   console.log("PASS: dedicated USD VIDEO price, legacy PLUS recognition and card-only checkout.");
   console.log("PASS: localized fixed-currency VIDEO checkout, subscription entry and canonical production host checks.");
+  const og=read("src/app/video-mixer/page.tsx");
+  assert.match(og,/openGraph:\{title,description,url/);
+  assert.match(og,/twitter:\{card:"summary_large_image"/);
+  assert.match(og,/https:\/\/www\.parari\.app\/ogp\/video-mixer-ogp\.jpg/);
+  assert.match(og,/width:1200,height:630,type:"image\/jpeg"/);
+  assert.match(og,/Sync two videos with one master audio track/);
+  const ogp=fs.readFileSync("public/ogp/video-mixer-ogp.jpg");
+  assert.equal(ogp.subarray(0,3).toString("hex"),"ffd8ff");
+  assert.ok(ogp.length>30000&&ogp.length<1000000);
+  console.log("PASS: VIDEO MIXER independent Open Graph and Twitter metadata, English copy, local JPEG asset.");
+
 
   const {getVideoAccess,canEditVideoWork,isScopedMonitorComposition,VIDEO_OFFLINE_LEASE_MS,videoOfflineExpiry}=require("../src/lib/billing/videoAccess.ts");
   const free={plan:"free",billing_status:"none"},paid={plan:"plus",billing_status:"active"};
