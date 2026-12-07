@@ -181,7 +181,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
           setWorks([]);
           setSharedWorks([]);
         setStatus("login-required");
-        setMessage("作品リストを見るにはログインが必要です。");
+        setMessage(t("作品リストを見るにはログインが必要です。","Sign in to view your works."));
         return;
       }
 
@@ -226,7 +226,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
         if (cancelled) return;
 
         if (owner.error) {
-          setMessage(`作品リストの取得に失敗しました: ${owner.error.message}`);
+          setMessage(t(`作品リストの取得に失敗しました: ${owner.error.message}`,`Could not load works: ${owner.error.message}`));
           if (!cached) setStatus("error");
           return;
         }
@@ -321,7 +321,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
         setCopiedWorkId((current) => (current === workId ? null : current));
       }, 1600);
     } catch {
-      window.prompt("このURLをコピーしてください", url);
+      window.prompt(t("このURLをコピーしてください","Copy this URL"), url);
     }
   }, []);
 
@@ -331,7 +331,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
         nextVisibility: Visibility,
       ) => {
         if (!currentUserId) {
-          window.alert("公開設定を変更するにはログインが必要です。");
+          window.alert(t("公開設定を変更するにはログインが必要です。","Sign in to change visibility."));
           return;
         }
 
@@ -366,7 +366,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
           const accessToken = session?.access_token;
 
           if (!accessToken) {
-            window.alert("ログイン情報を確認できませんでした。");
+            window.alert(t("ログイン情報を確認できませんでした。","Could not verify your session."));
             return;
           }
 
@@ -394,7 +394,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
 
           if (!response.ok || !result?.ok || !result.visibility) {
             window.alert(
-              result?.message ?? "公開設定を変更できませんでした。",
+              result?.message ?? t("公開設定を変更できませんでした。","Could not change visibility."),
             );
             return;
           }
@@ -413,7 +413,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
           );
         } catch (error) {
           console.error("[my/works] visibility update failed:", error);
-          window.alert("公開設定の変更中にエラーが発生しました。");
+          window.alert(t("公開設定の変更中にエラーが発生しました。","An error occurred while changing visibility."));
         } finally {
           setChangingVisibilityWorkId(null);
         }
@@ -424,12 +424,12 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
   const onDelete = React.useCallback(
     async (workId: string, title: string) => {
       if (!currentUserId) {
-        window.alert("削除するにはログインが必要です。");
+        window.alert(t("削除するにはログインが必要です。","Sign in to delete a work."));
         return;
       }
 
       const ok = window.confirm(
-        `「${title}」を削除しますか？\n\nこの操作は取り消せません。`,
+        t(`「${title}」を削除しますか？\n\nこの操作は取り消せません。`,`Delete "${title}"?\n\nThis cannot be undone.`),
       );
 
       if (!ok) {
@@ -447,7 +447,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
         .eq("owner", currentUserId);
 
       if (error) {
-        window.alert(`削除に失敗しました: ${error.message}`);
+        window.alert(t(`削除に失敗しました: ${error.message}`,`Delete failed: ${error.message}`));
         setDeletingWorkIds((current) =>
           current.filter((id) => id !== workId),
         );
@@ -540,7 +540,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
         const accessToken = session?.access_token;
 
         if (!accessToken) {
-          window.alert("ログイン情報を確認できませんでした。");
+          window.alert(t("ログイン情報を確認できませんでした。","Could not verify your session."));
           return;
         }
 
@@ -616,7 +616,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
         const accessToken = session?.access_token;
 
         if (!accessToken) {
-          window.alert("ログイン情報を確認できませんでした。");
+          window.alert(t("ログイン情報を確認できませんでした。","Could not verify your session."));
           return;
         }
 
@@ -1020,13 +1020,13 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
     const onCreateCategory = async (workId?: string) => {
       if (!currentUserId) {
         window.alert(
-          "テーマを作成するにはログインが必要です。",
+          t("テーマを作成するにはログインが必要です。","Sign in to create a category."),
         );
         return;
       }
 
       const input = window.prompt(
-        "新しいテーマ名を入力してください。",
+        t("新しいテーマ名を入力してください。","Enter a new category name."),
       );
 
       const name = input?.trim() ?? "";
@@ -1037,7 +1037,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
 
       if (name.length > 80) {
         window.alert(
-          "テーマ名は80文字以内で入力してください。",
+          t("テーマ名は80文字以内で入力してください。","Use no more than 80 characters."),
         );
         return;
       }
@@ -1065,7 +1065,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
       if (error || !data) {
         window.alert(
           error?.code === "23505"
-            ? "同じ名前のテーマがあります。"
+            ? t("同じ名前のテーマがあります。","A category with this name already exists.")
             : `テーマを作成できませんでした: ${
                 error?.message ?? "unknown error"
               }`,
@@ -1100,13 +1100,13 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
     ) => {
       if (!currentUserId) {
         window.alert(
-          "テーマ名を変更するにはログインが必要です。",
+          t("テーマ名を変更するにはログインが必要です。","Sign in to rename a category."),
         );
         return;
       }
 
       const input = window.prompt(
-        "テーマ名を変更してください。",
+        t("テーマ名を変更してください。","Enter the new category name."),
         category.name,
       );
 
@@ -1118,14 +1118,14 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
 
       if (!name) {
         window.alert(
-          "テーマ名を入力してください。",
+          t("テーマ名を入力してください。","Enter a category name."),
         );
         return;
       }
 
       if (name.length > 80) {
         window.alert(
-          "テーマ名は80文字以内で入力してください。",
+          t("テーマ名は80文字以内で入力してください。","Use no more than 80 characters."),
         );
         return;
       }
@@ -1143,7 +1143,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
 
       if (duplicateExists) {
         window.alert(
-          "同じ名前のテーマがあります。",
+          t("同じ名前のテーマがあります。","A category with this name already exists."),
         );
         return;
       }
@@ -1173,8 +1173,8 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
 
           window.alert(
             error?.code === "23505"
-              ? "同じ名前のテーマがあります。"
-              : "テーマ名を変更できませんでした。",
+              ? t("同じ名前のテーマがあります。","A category with this name already exists.")
+              : t("テーマ名を変更できませんでした。","Could not rename the category."),
           );
 
           return;
@@ -1231,7 +1231,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
             error,
           );
           window.alert(
-            "テーマを設定できませんでした。",
+            t("テーマを設定できませんでした。","Could not assign the category."),
           );
           return;
         }
@@ -1283,7 +1283,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
             error,
           );
           window.alert(
-            "テーマを外せませんでした。",
+            t("テーマを外せませんでした。","Could not remove the category."),
           );
           return;
         }
@@ -1343,17 +1343,17 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
                   <div className="flex min-w-0 flex-wrap gap-2">
                     <details name="my-works-filter" className="relative min-w-0">
                       <summary className={WORK_FILTER_BUTTON}>
-                        <span className="truncate">テーマ：{
+                        <span className="truncate">{t("テーマ：","Category: ")}{
                           activeCategoryId === "uncategorized"
-                            ? "未設定"
-                            : categories.find((category) => category.id === activeCategoryId)?.name ?? "すべて"
+                            ? t("未設定","Uncategorized")
+                            : categories.find((category) => category.id === activeCategoryId)?.name ?? t("すべて","All")
                         }</span>
                         <span aria-hidden="true">▾</span>
                       </summary>
                       <div className={WORK_FILTER_DROPDOWN}>
                         {[
-                          { id: "all", name: "すべて", count: works.length - hiddenBookPageIds.size },
-                          { id: "uncategorized", name: "未設定", count: visibleUncategorizedCount },
+                          { id: "all", name: t("すべて","All"), count: works.length - hiddenBookPageIds.size },
+                          { id: "uncategorized", name: t("未設定","Uncategorized"), count: visibleUncategorizedCount },
                           ...categories.map((category) => ({
                             id: category.id,
                             name: category.name,
@@ -1383,7 +1383,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
                               void onCreateCategory();
                             }}
                           >
-                            ＋ テーマを追加
+                            {t("＋ テーマを追加","+ Add category")}
                           </button>
                           {categories.length > 0 ? (
                             <button
@@ -1395,7 +1395,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
                                 setCategoryManagementOpen((current) => !current);
                               }}
                             >
-                              {categoryManagementOpen ? "テーマ管理を閉じる" : "テーマを管理"}
+                              {categoryManagementOpen ? t("テーマ管理を閉じる","Close categories") : t("テーマを管理","Manage categories")}
                             </button>
                           ) : null}
                         </div>
@@ -1404,7 +1404,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
 
                     <details name="my-works-filter" className="relative">
                       <summary className={WORK_FILTER_BUTTON}>
-                        形式：{activeWorkKind === "All" ? "すべて" : activeWorkKind.toUpperCase()}
+                        {t("形式：","Type: ")}{activeWorkKind === "All" ? t("すべて","All") : activeWorkKind.toUpperCase()}
                         <span aria-hidden="true">▾</span>
                       </summary>
                       <div className={WORK_FILTER_DROPDOWN}>
@@ -1425,7 +1425,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
                               }
                             }}
                           >
-                            <span>{kind === "All" ? "すべて" : kind.toUpperCase()}</span>
+                            <span>{kind === "All" ? t("すべて","All") : kind.toUpperCase()}</span>
                             <span className="text-neutral-500">{worksByKind[kind].length}</span>
                           </button>
                         ))}
@@ -1435,7 +1435,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
 
                   {works.length > 0 ? (
                     <select
-                      aria-label="並べ替え"
+                      aria-label={t("並べ替え","Sort by")}
                       value={
                         sortModeByKind[activeWorkKind]
                       }
@@ -1450,15 +1450,15 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
                       }}
                       className="rounded-xl border border-neutral-200 bg-white px-3 py-2 text-xs font-bold text-neutral-600 outline-none"
                     >
-                      <option value="updated-desc">更新：新しい順</option>
+                      <option value="updated-desc">{t("更新：新しい順","Recently updated")}</option>
                       <option value="created-desc">
-                        作成：新しい順
+                        {t("作成：新しい順","Newest created")}
                       </option>
                       <option value="created-asc">
-                        作成：古い順
+                        {t("作成：古い順","Oldest created")}
                       </option>
                       <option value="title-asc">
-                        タイトル順
+                        {t("タイトル順","Title")}
                       </option>
                     </select>
                   ) : null}
@@ -1468,7 +1468,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
                 categories.length > 0 ? (
                   <div className="mt-3 rounded-2xl border border-neutral-200 bg-neutral-50 p-3">
                     <div className="mb-2 text-[11px] font-bold text-neutral-500">
-                      テーマ管理
+                      {t("テーマ管理","Manage categories")}
                     </div>
 
                     <div className="space-y-2">
@@ -1496,8 +1496,8 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
                           >
                             {renamingCategoryId ===
                             category.id
-                              ? "変更中..."
-                              : "名前を変更"}
+                              ? t("変更中...","Renaming…")
+                              : t("名前を変更","Rename")}
                           </button>
                         </div>
                       ))}
@@ -1524,7 +1524,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
           {videoOnly&&status==="login-required"&&<a href="/login?returnTo=%2Fmy%2Fvideo-mixer" className="mb-4 block rounded-full bg-neutral-900 px-5 py-3 text-center text-sm font-bold text-white">{t("ログイン・登録","Sign in / Create account")}</a>}
           {status === "loading" ? (
             <div className="rounded-3xl bg-white p-6 text-sm text-neutral-500 shadow-sm">
-              作品リストを読み込んでいます...
+              {t("作品リストを読み込んでいます...","Loading your works…")}
             </div>
           ) : null}
 
@@ -1533,10 +1533,10 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
           sharedWorks.length === 0 ? (
             <div className="rounded-3xl bg-white p-8 text-center shadow-sm">
               <div className="text-lg font-bold text-neutral-900">
-                まだ作品がありません
+                {t("まだ作品がありません","No works yet")}
               </div>
               <p className="mt-2 text-sm leading-7 text-neutral-500">
-                上の「＋ 新規作成」から最初の作品を作れます。
+                {t("上の「＋ 新規作成」から最初の作品を作れます。","Select + New work to create your first work.")}
               </p>
             </div>
           ) : null}
@@ -1545,8 +1545,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
           works.length > 0 &&
           visibleWorks.length === 0 ? (
             <div className="rounded-3xl bg-white p-8 text-center text-sm text-neutral-400 shadow-sm">
-              選択中の条件に一致する
-              {activeWorkKind === "All" ? "作品" : activeWorkKind.toUpperCase()}がありません。
+              {t("選択中の条件に一致する作品がありません。","No works match the selected filters.")}
             </div>
           ) : null}
 
@@ -1686,9 +1685,9 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
                           className="rounded-full border-0 bg-neutral-100 px-2.5 py-1 text-[11px] font-bold text-neutral-500 outline-none disabled:cursor-not-allowed disabled:opacity-50"
                           aria-label={`${title}の公開設定`}
                         >
-                          <option value="private">非公開</option>
-                          <option value="unlisted">限定公開</option>
-                          <option value="public">公開</option>
+                          <option value="private">{t("非公開","Private")}</option>
+                          <option value="unlisted">{t("限定公開","Unlisted")}</option>
+                          <option value="public">{t("公開","Public")}</option>
                         </select>
                       </div>
 
@@ -1709,13 +1708,13 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
                             onClick={() => setOpenWorkDetails(activeDetails === "category" ? null : { workId: work.id, section: "category" })}
                             className="whitespace-nowrap rounded-full border border-neutral-200 px-3 py-1.5 text-xs font-bold text-neutral-700 hover:bg-neutral-50"
                           >
-                            テーマ{workCategories.length > 0 ? ` ${workCategories.length}` : ""} {activeDetails === "category" ? "▴" : "▾"}
+                            {t("テーマ","Categories")}{workCategories.length > 0 ? ` ${workCategories.length}` : ""} {activeDetails === "category" ? "▴" : "▾"}
                           </button>
                           {activeDetails === "category" ? (
-                            <section aria-label="テーマ" id={`work-themes-${work.id}`} className="absolute right-0 z-20 mt-1 max-h-72 w-64 max-w-[calc(100vw-3rem)] space-y-3 overflow-y-auto rounded-xl border border-neutral-200 bg-white p-3 shadow-lg">
-                              <h3 className="text-xs font-bold text-neutral-700">テーマ</h3>
+                            <section aria-label={t("テーマ","Categories")} id={`work-themes-${work.id}`} className="absolute right-0 z-20 mt-1 max-h-72 w-64 max-w-[calc(100vw-3rem)] space-y-3 overflow-y-auto rounded-xl border border-neutral-200 bg-white p-3 shadow-lg">
+                              <h3 className="text-xs font-bold text-neutral-700">{t("テーマ","Categories")}</h3>
                               {workCategories.length === 0 ? (
-                                <p className="text-xs text-neutral-500">テーマはまだ付いていません。</p>
+                                <p className="text-xs text-neutral-500">{t("テーマはまだ付いていません。","No categories assigned.")}</p>
                               ) : null}
                               <div className="flex flex-wrap gap-2">
                                 {workCategories.map((category) => (
@@ -1733,7 +1732,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
                               </div>
                               {availableCategories.length > 0 ? (
                                 <select
-                                  aria-label="追加するテーマ"
+                                  aria-label={t("追加するテーマ","Add category")}
                                   value=""
                                   disabled={changingWorkCategoryKey !== null}
                                   onChange={(event) => {
@@ -1741,7 +1740,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
                                   }}
                                   className="max-w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs text-neutral-700"
                                 >
-                                  <option value="">テーマを選ぶ…</option>
+                                  <option value="">{t("テーマを選ぶ…","Choose a category…")}</option>
                                   {availableCategories.map((category) => (
                                     <option key={category.id} value={category.id}>{category.name}</option>
                                   ))}
@@ -1753,7 +1752,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
                                 onClick={() => void onCreateCategory(work.id)}
                                 className="block rounded-lg border border-neutral-200 px-3 py-1.5 text-xs font-bold text-neutral-700 hover:bg-neutral-50 disabled:opacity-50"
                               >
-                                ＋ 新しいテーマを作って付ける
+                                {t("＋ 新しいテーマを作って付ける","+ Create and assign a category")}
                               </button>
                             </section>
                           ) : null}
@@ -1769,12 +1768,12 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
                           }}
                           className="rounded-full border border-neutral-200 px-3 py-1.5 text-xs font-bold text-neutral-700 hover:bg-neutral-50"
                         >
-                          {activeDetails && activeDetails !== "category" ? "詳細を閉じる ▴" : "詳細 ▾"}
+                          {activeDetails && activeDetails !== "category" ? t("詳細を閉じる ▴","Close ▴") : t("詳細 ▾","Details ▾")}
                         </button>
                         {activeDetails === "menu" ? (
                         <div className="absolute right-0 z-20 mt-1 w-48 rounded-xl border border-neutral-200 bg-white p-1 shadow-lg">
                           {!localMixer&&<button type="button" className={detailItem} onClick={() => void onCopyPublicUrl(work.id)}>
-                            {copiedWorkId === work.id ? "URLをコピーしました" : "URLをコピー"}
+                            {copiedWorkId === work.id ? t("URLをコピーしました","URL copied") : t("URLをコピー","Copy URL")}
                           </button>}
                           {!videoOnly&&showCollaborationButton&&!localMixer ? (
                             <button
@@ -1782,13 +1781,13 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
                               className={detailItem}
                               onClick={() => setOpenWorkDetails({ workId: work.id, section: "collaboration" })}
                             >
-                              共同編集
+                              {t("共同編集","Collaborators")}
                             </button>
                           ) : null}
                           {!videoOnly&&kind !== "Web" && !localMixer ? (
                             <button type="button" className={detailItem}
                               onClick={() => setOpenWorkDetails({ workId: work.id, section: "export" })}>
-                              出版する（EPUB3・PDF）
+                              {t("出版する（EPUB3・PDF）","Publish (EPUB3 / PDF)")}
                             </button>
                           ) : null}
                           {!videoOnly&&kind !== "Web" && !localMixer ? (
@@ -1808,7 +1807,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
                               className={detailItem}
                               onClick={() => setOpenWorkDetails({ workId: work.id, section: "page" })}
                             >
-                              PAGE詳細
+                              {t("PAGE詳細","PAGE details")}
                             </button>
                           ) : null}
                           <div className="mt-1 border-t border-neutral-100 pt-1">
@@ -1818,7 +1817,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
                               disabled={isDeleting}
                               className="block w-full rounded-lg px-3 py-2 text-left text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50"
                             >
-                              {isDeleting ? "削除中…" : "削除"}
+                              {isDeleting ? t("削除中…","Deleting…") : t("削除","Delete")}
                             </button>
                           </div>
                         </div>
@@ -1830,7 +1829,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
                         <h2 className="break-words text-base font-bold text-neutral-950">{title}</h2>
-                        <div className="mt-1 text-xs text-neutral-400">更新: {formatDate(work.updated_at)}</div>
+                        <div className="mt-1 text-xs text-neutral-400">{t("更新: ","Updated: ")}{formatDate(work.updated_at)}</div>
                       </div>
                       <div className="flex shrink-0 gap-2">
                         <Link href={editHref} className={`rounded-full px-3 py-1.5 text-xs font-bold transition ${WORKSPACE_PALETTE.studio.button}`}>{t("編集","Edit")}</Link>
@@ -1897,7 +1896,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
                               PAGE DETAILS
                             </div>
                             <div className="mt-1 text-sm font-bold text-neutral-900">
-                              PAGE詳細
+                              {t("PAGE詳細","PAGE details")}
                             </div>
                           </div>
 
@@ -2268,9 +2267,9 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
                             className="rounded-full border-0 bg-neutral-100 px-2.5 py-1 text-[11px] font-bold text-neutral-500 outline-none disabled:cursor-not-allowed disabled:opacity-50"
                             aria-label={`${title}の公開設定`}
                           >
-                            <option value="private">非公開</option>
-                            <option value="unlisted">限定公開</option>
-                            <option value="public">公開</option>
+                            <option value="private">{t("非公開","Private")}</option>
+                            <option value="unlisted">{t("限定公開","Unlisted")}</option>
+                            <option value="public">{t("公開","Public")}</option>
                           </select>
 
                             <span className="rounded-full bg-blue-50 px-2.5 py-1 text-[11px] font-bold text-blue-700">
@@ -2314,7 +2313,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
                             onClick={() => void onCopyPublicUrl(work.id)}
                             className="inline-flex w-full justify-center rounded-full bg-white px-2.5 py-1.5 text-[11px] font-bold text-neutral-700 ring-1 ring-neutral-200 transition hover:bg-neutral-50 sm:w-auto"
                           >
-                            {copiedWorkId === work.id ? "コピー済" : "URL"}
+                            {copiedWorkId === work.id ? t("コピー済","Copied") : "URL"}
                           </button>
                         </div>
                       </div>
@@ -2338,14 +2337,8 @@ function StatusBadge({
   status: LoadStatus;
   count: number;
 }) {
-  const label =
-    status === "loading"
-      ? "読み込み中"
-      : status === "ready"
-        ? `${count}件`
-        : status === "login-required"
-          ? "ログインが必要"
-          : "エラー";
+  const {t}=useUiLanguage();
+  const label = status==="loading"?t("読み込み中","Loading"):status==="ready"?t(`${count}件`,`${count} works`):status==="login-required"?t("ログインが必要","Sign in required"):t("エラー","Error");
 
   return (
     <div className="rounded-full bg-neutral-100 px-3 py-1 text-xs font-bold text-neutral-500">
