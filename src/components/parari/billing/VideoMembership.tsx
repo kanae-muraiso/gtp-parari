@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
 import {supabase} from "@/lib/supabaseClient";
+import {rememberVideoHome} from "@/lib/parari/workspace/videoHome";
 import {getEffectivePlan} from "@/lib/billing/plan";
 import { WRITERS_B_MONTHLY_PRICE_JPY } from "@/lib/billing/writersPricing";
 import { PLAN_ENTITLEMENTS } from "@/lib/billing/plan";
@@ -25,6 +26,7 @@ export default function VideoMembership({availability,language="en"}:{availabili
      if(!session){if(mounted.current&&ticket===generation.current)setAccount("guest");return;}
      const {data:{user},error}=await supabase.auth.getUser();
      if(error||!user||user.id!==session.user.id)throw Error("Session unavailable");
+     await rememberVideoHome();
      if(sync){
        const res=await fetch("/api/billing/sync",{method:"POST",headers:{Authorization:"Bearer "+session.access_token},cache:"no-store"});
        if(!res.ok)throw Error("Billing sync failed");
@@ -65,11 +67,11 @@ export default function VideoMembership({availability,language="en"}:{availabili
    finally{lock.current=false;if(mounted.current)setBusy(false)}
  }
  return <div className="space-y-3">
-   {account==="loading"?<p role="status" className="text-sm text-neutral-600">{pending?t.checkingPayment:t.checking}</p>:account==="guest"?<a href={"/login?returnTo="+encodeURIComponent(returnPath)} className={primary}>{t.sign}</a>:account==="paid"||account==="monitor"?<a href="/my/video-mixer" className={primary}>{t.open}</a>:account==="error"?<><button type="button" className={secondary} onClick={()=>void check(pending)}>{t.retry}</button><a className={secondary} href={"/login?returnTo="+encodeURIComponent(returnPath)}>{t.sign}</a></>:pending?<><p className="text-sm text-amber-800">{t.pending}</p><button type="button" className={secondary} onClick={()=>void check(true)}>{t.retry}</button><a className={secondary} href="/billing">{t.billing}</a></>:account==="billing"?<a className={secondary} href="/billing">{t.billing}</a>:<>
+   {account==="loading"?<p role="status" className="text-sm text-neutral-600">{pending?t.checkingPayment:t.checking}</p>:account==="guest"?<a href={"/login?returnTo="+encodeURIComponent(returnPath)} className={primary}>{t.sign}</a>:account==="paid"||account==="monitor"?<a href="/my/video-mixer" className={primary}>{t.open}</a>:account==="error"?<><button type="button" className={secondary} onClick={()=>void check(pending)}>{t.retry}</button><a className={secondary} href={"/login?returnTo="+encodeURIComponent(returnPath)}>{t.sign}</a></>:pending?<><p className="text-sm text-amber-800">{t.pending}</p><button type="button" className={secondary} onClick={()=>void check(true)}>{t.retry}</button><a className={secondary} href="/my/video-mixer/settings">{t.billing}</a></>:account==="billing"?<a className={secondary} href="/my/video-mixer/settings">{t.billing}</a>:<>
       {availability.mode==="test"&&<p className="text-sm font-semibold text-amber-800">{t.test}</p>}
       {availability.jpy||availability.usd?<><fieldset className="space-y-2"><legend className="text-sm font-semibold">{t.price}</legend><label className="flex items-center gap-2 text-sm"><input type="radio" name="video-currency" checked={currency==="jpy"} disabled={!availability.jpy||busy} onChange={()=>setCurrency("jpy")}/> JPY ¥{WRITERS_B_MONTHLY_PRICE_JPY} / {ja?"月":"month"}</label><label className="flex items-center gap-2 text-sm"><input type="radio" name="video-currency" checked={currency==="usd"} disabled={!availability.usd||busy} onChange={()=>setCurrency("usd")}/> USD {"$"+PLAN_ENTITLEMENTS.plus.monthlyPriceUsd} / {ja?"月":"month"}{!availability.usd&&" · "+t.currencyClosed}</label></fieldset><label className="flex items-start gap-2 text-xs leading-6"><input className="mt-1" type="checkbox" checked={checked} onChange={e=>setChecked(e.target.checked)}/>{t.consent}</label><button type="button" className={primary} disabled={busy||!checked||!availability[currency]} onClick={()=>void buy()}>{busy?t.preparing:t.subscribe}</button></>:<p className="text-sm text-neutral-600">{t.closed}</p>}
    </>}
    {message&&<p role="status" aria-live="polite" className="break-words text-sm text-neutral-600">{message}</p>}
-   <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-neutral-600"><a href="/billing" className="underline">{t.billing}</a><a href="/tokusho" className="underline">{ja?"特定商取引法に基づく表記":"Sales & cancellation terms"}</a><a href="/privacy" className="underline">{ja?"プライバシー":"Privacy"}</a></div>
+   <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-neutral-600"><a href="/my/video-mixer/settings" className="underline">{t.billing}</a><a href="/tokusho" className="underline">{ja?"特定商取引法に基づく表記":"Sales & cancellation terms"}</a><a href="/privacy" className="underline">{ja?"プライバシー":"Privacy"}</a></div>
  </div>;
 }
