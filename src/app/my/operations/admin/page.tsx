@@ -4,6 +4,7 @@ import Link from "next/link";
 import { FormEvent, useState } from "react";
 
 import useParariStaff from "@/components/parari/hooks/useParariStaff";
+import VideoMonitorAccess from "@/components/parari/operations/VideoMonitorAccess";
 import MyAreaHeader from "@/components/parari/navigation/MyAreaHeader";
 import { supabase } from "@/lib/supabaseClient";
 
@@ -193,7 +194,7 @@ export default function OperationsAdminPage() {
               SUPERUSER
             </div>
             <p className="mt-1 text-xs leading-6 text-neutral-500">
-              メールアドレスでユーザーを呼び出し、PARARIとCPPの運営資格を設定します。
+              メールアドレスでユーザーを呼び出し、PARARIとCPPの運営資格、商品別モニター権限を設定します。
             </p>
           </div>
 
@@ -279,6 +280,7 @@ export default function OperationsAdminPage() {
                   />
                 </div>
               </div>
+              <VideoMonitorAccess key={user.user_id} userId={user.user_id}/>
             </section>
           ) : null}
 
