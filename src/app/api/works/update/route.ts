@@ -391,6 +391,7 @@ export async function POST(request: NextRequest) {
       const billing = await getUserBillingByUserId(ownerUserId);
     const effectivePlan = getEffectivePlan(billing);
     const limits = getPlanLimits(effectivePlan);
+    if(mixers.length&&!isMonitor&&effectivePlan==="free"&&!parseBlocks(currentWork.content??"").some(b=>b.kind==="panel"&&b.tag==="VIDEO_MIXER"))return NextResponse.json({ok:false,message:"VIDEO MIXER requires PARARI PLUS."},{status:403});
     // 2026-10-31 JST — PART: Preserve existing oversize content; block only growth.
     if (!isMonitor) {
       const issue = characterGrowthIssue(currentWork.content ?? "", content, limits);
