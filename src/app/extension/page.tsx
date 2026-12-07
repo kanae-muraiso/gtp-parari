@@ -23,7 +23,6 @@ export default async function ExtensionsPage({searchParams}:{searchParams:Promis
    <section aria-label={t("extensions.tools")} className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
     {extensionCatalog.map(tool=><a key={tool.id} href={localizedHref(tool.path,supportedPageLocale(language,tool.languages))} aria-label={tool.name} className="block overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-800"><img src={tool.ogp} alt={tool.alt} width={1200} height={630} className="block h-auto w-full aspect-[1200/630] object-cover"/><div className="px-4 py-3"><h2 className="text-sm font-bold">{tool.name}</h2><p className="mt-1 text-sm leading-6 text-neutral-600">{t(tool.descriptionKey)}</p></div></a>)}
    </section>
-   {language!=="ja"&&language!=="en"&&<p className="mt-4 text-xs text-neutral-500">{t("common.fallbackEnglish")}</p>}
    <footer className="mt-16 border-t border-neutral-200 py-6 text-xs text-neutral-500">© PARARI · <a className="underline" href={localizedHref("/privacy",legacy)}>{t("common.privacy")}</a> · <a className="underline" href={localizedHref("/tokusho",legacy)}>{t("common.salesTerms")}</a></footer>
   </div>
  </main>;
