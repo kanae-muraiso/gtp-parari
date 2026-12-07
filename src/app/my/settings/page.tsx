@@ -134,28 +134,28 @@ export default function SettingsHomePage() {
                 description={t("作品の発表方法や、作者としての見え方を設定します。","Manage publishing and your author profile.")}
               >
                 <section aria-labelledby="publish-work" className="rounded-2xl border border-neutral-200 p-4">
-                  <h3 id="publish-work" className="text-sm font-bold text-neutral-950">作品を発表する</h3>
+                  <h3 id="publish-work" className="text-sm font-bold text-neutral-950">{t("作品を発表する","Publish your works")}</h3>
                   <p className="mt-1 text-xs leading-6 text-neutral-600">
-                    作品のURLを知らせる方法や、PARARIで見つけてもらうための設定を確認できます。
+                    {t("作品のURLを知らせる方法や、PARARIで見つけてもらうための設定を確認できます。","Learn how to share your work URLs and make them discoverable on PARARI.")}
                   </p>
                   <details className="mt-2">
-                    <summary className="cursor-pointer text-sm font-semibold text-neutral-800">作品を読んでもらう方法を見る</summary>
+                    <summary className="cursor-pointer text-sm font-semibold text-neutral-800">{t("作品を読んでもらう方法を見る","How readers discover your work")}</summary>
                     <ol className="mt-4 list-decimal space-y-4 pl-5 text-sm">
-                      <GuideStep title="作品のURLを知らせる" action={{ label: "作品一覧でURLを確認する", href: "/my/works" }}>
-                        作品を「限定公開」にして、URLをメッセージで送ったり、自分のサイトに載せたりできます。URLを知っている人なら誰でも読めます。
+                      <GuideStep title={t("作品のURLを知らせる","Share your work URL")} action={{ label: t("作品一覧でURLを確認する","View URLs in My WORKS"), href: "/my/works" }}>
+                        {t("作品を「限定公開」にして、URLをメッセージで送ったり、自分のサイトに載せたりできます。URLを知っている人なら誰でも読めます。","Set a work to Unlisted and share its URL in a message or on your website. Anyone with the URL can read it.")}
                       </GuideStep>
-                      <GuideStep title="ユーザーネームを決める" action={{ label: "ユーザーネームを設定する", href: "/my/profile?returnTo=/my/settings" }}>
-                        ユーザーネームを決めると、www.parari.app/あなたのユーザーネーム/ が公開ページのURLになります。初期設定では、公開作品の一覧が表示されます。
+                      <GuideStep title={t("ユーザーネームを決める","Choose a username")} action={{ label: t("ユーザーネームを設定する","Set username"), href: "/my/profile?returnTo=/my/settings" }}>
+                        {t("ユーザーネームを決めると、www.parari.app/あなたのユーザーネーム/ が公開ページのURLになります。初期設定では、公開作品の一覧が表示されます。","Your username creates a public page at www.parari.app/your-username/. It initially lists your public works.")}
                       </GuideStep>
-                      <GuideStep title="PARARIで作品を見つけてもらう" action={{ label: "作品の公開設定を開く", href: "/my/works" }}>
-                        公開プロフィールに掲載した作品は、LIBRARYの「作品・作者を探す」で作品名から検索できます。
+                      <GuideStep title={t("PARARIで作品を見つけてもらう","Make your work discoverable")} action={{ label: t("作品の公開設定を開く","Open publishing settings"), href: "/my/works" }}>
+                        {t("公開プロフィールに掲載した作品は、LIBRARYの「作品・作者を探す」で作品名から検索できます。","Works listed in your public profile can be found by title through LIBRARY.")}
                       </GuideStep>
-                      <GuideStep title="ファンになってもらう">
-                        公開作品を読んだ人が「ファンになる」を押すと、その読者の本棚から、あなたの作品をまとめて見られるようになります。
+                      <GuideStep title={t("ファンになってもらう","Connect with fans")}>
+                        {t("公開作品を読んだ人が「ファンになる」を押すと、その読者の本棚から、あなたの作品をまとめて見られるようになります。","Readers who become your fans can see your works together in their bookshelves.")}
                       </GuideStep>
                     </ol>
                     <Link className="mt-4 inline-block text-sm font-semibold text-sky-800 underline underline-offset-4" href="/my/profile/public">
-                      公開プロフィールを編集する
+                      {t("公開プロフィールを編集する","Edit public profile")}
                     </Link>
                   </details>
                 </section>
@@ -197,12 +197,12 @@ export default function SettingsHomePage() {
             ) : !loading ? (
               <div className={`rounded-2xl border p-4 ${WORKSPACE_PALETTE.studio.header}`}>
                 <p className="mb-4 text-sm leading-7 text-blue-950/80">
-                  PARARIのSTUDIOは、作品をつくる人もクラスを開く人も使う、共通の制作・運営環境です。無料で利用を開始できます。
+                  {t("PARARIのSTUDIOは、作品をつくる人もクラスを開く人も使う、共通の制作・運営環境です。無料で利用を開始できます。","STUDIO is the shared workspace for creators and class organizers. You can start for free.")}
                 </p>
                 <StudioCreateEntry />
               </div>
             ) : (
-              <p className="text-sm text-neutral-500">利用できる設定を確認しています…</p>
+              <p className="text-sm text-neutral-500">{t("利用できる設定を確認しています…","Checking available settings…")}</p>
             )}
           </SettingsGroup>
           <SettingsCard
