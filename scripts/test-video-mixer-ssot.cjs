@@ -215,6 +215,24 @@ try {
   console.log("PASS: storage accounting and active asset protection during retirement.");
   const {makeBackup,parseBackup,backupDigest}=require("../src/lib/parari/personal-storage/projectBackup.ts");
   (async()=>{
+    // Run the real lecture read path with an isolated mock of Personal Storage.
+    const lectureStorageCode=read("src/lib/parari/lecture/localLecture.ts");
+    const lectureStorage={exports:{}}, lectureRows=new Map([["owner-a/lecture/source-key",{title:"A private lecture"}]]);
+    const lectureMockDB={transaction:(store,mode)=>{
+      assert.equal(store,"lectures");assert.equal(mode,"readonly");
+      return {objectStore:name=>{assert.equal(name,"lectures");return {get:key=>{const req={};queueMicrotask(()=>{req.result=lectureRows.get(key);req.onsuccess();});return req;}};}};
+    },close:()=>{}};
+    const lectureCompiled=ts.transpileModule(lectureStorageCode,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
+    new Function("module","exports","require",lectureCompiled)(lectureStorage,lectureStorage.exports,name=>{
+      if(name==="./lectureSsot")return {isLectureProjectId:()=>false};
+      if(name==="../personal-storage/localMedia")return {openPersonalStorageDB:async()=>lectureMockDB,checkStorageRoom:async()=>{}};
+      throw Error("Unexpected lecture module: "+name);
+    });
+    assert.equal((await lectureStorage.exports.readLocal("owner-a","source-key")).title,"A private lecture");
+    assert.equal(await lectureStorage.exports.readLocal("owner-b","source-key"),undefined);
+    assert.equal(await lectureStorage.exports.readLocal("owner-b","source-key",true),undefined);
+    assert.doesNotMatch(lectureStorageCode,/parari-lecture-local/);
+    console.log("PASS: LECTURE restoration is scoped to the current owner; no unowned legacy lookup.");
     // Execute the real admin route against an isolated Auth/RPC mock; never mutate real users.
     const targetId="33333333-3333-4333-8333-333333333333";
     let actorAllowed=false,validToken=true,reads=0,writes=0,rpcFails=false,meta={provider:"email",unrelated:"keep"};
