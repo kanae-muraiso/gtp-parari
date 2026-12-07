@@ -8,8 +8,8 @@ import { VideoMixerOwnerContext } from "@/components/parari/panels/videoMixer/Vi
 import { PersonalStorageManager } from "@/components/parari/panels/videoMixer/PersonalStorageManager";
 import { getEffectivePlan } from "@/lib/billing/plan";
 import {UiLanguageSwitch,useUiLanguage} from "@/components/parari/settings/UiLanguage";
-import useParariExperience from "@/components/parari/hooks/useParariExperience";
-import {activateStudioForCurrentUser} from "@/lib/parari/workspace/activateStudio";
+
+
 import { readOfflineGrant,writeOfflineGrant,revokeOfflineGrant,readVideoDraft,writeVideoDraft,clearVideoDraft,draftConflict,prepareVideoOffline,type VideoWork as Work } from "@/lib/parari/video-mixer/offline";
 const action="rounded-full bg-emerald-800 px-5 py-3 text-sm font-semibold text-white disabled:opacity-40";
 const secondary="rounded-full border border-neutral-300 bg-white px-4 py-2 text-sm font-medium disabled:opacity-40";
@@ -20,7 +20,7 @@ function mixerBlock(content:string){
 }
 export default function VideoOfflineWorkspace(){
   const {t}=useUiLanguage();
-  const {studioEnabled,reload}=useParariExperience();
+
   const [owner,setOwner]=useState("");
   const [allowed,setAllowed]=useState(false);
   const [works,setWorks]=useState<Work[]>([]);
@@ -141,20 +141,14 @@ export default function VideoOfflineWorkspace(){
     }catch(e){if(active.current)setStatus("Save failed: "+(e instanceof Error?e.message:String(e)));}
     finally{lock.current=false;if(active.current)setBusy(false)}
   }
-  async function enterStudio(edit:boolean){
-    if(offline||!owner||busy||panelBusy||storageBusy||offlineBusy)return;
-    if(dirty){setStatus(t("STUDIOに移動する前に作品の設定を保存してください。","Save the project settings before opening STUDIO."));return;}
-    if(!studioEnabled&&!window.confirm(t("無料のSTUDIOを有効にしますか？同じPARARI作品を開きます。","Enable the free STUDIO workspace? Your existing PARARI works will be available there.")))return;
-    setBusy(true);
-    try{if(!studioEnabled){await activateStudioForCurrentUser();await reload();}
-      location.assign(edit&&selected?"/writing/"+encodeURIComponent(selected.id)+"?mode=editing":"/my/works");
-    }catch(e){if(active.current)setStatus(e instanceof Error?e.message:String(e));}
-    finally{if(active.current)setBusy(false)}
+  function openVideoEditor(){
+    if(!selected||offline||dirty||busy||panelBusy||storageBusy||offlineBusy)return;
+    location.assign("/my/video-mixer/edit/"+encodeURIComponent(selected.id));
   }
   const block=selected?mixerBlock(draft):null;
   const definition=getPanelDefinition(VIDEO_MIXER_TAG),Editor=definition.Editor;
   return <main className="min-h-screen bg-neutral-50 p-4 text-neutral-900 sm:p-8"><div className="mx-auto max-w-4xl space-y-5">
-    <header className="space-y-2"><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs tracking-widest text-emerald-800">PARARI · PREVIEW</p><UiLanguageSwitch /></div><h1 className="text-3xl font-bold">{t("端末内ストレージ・オフライン編集","Personal Storage & offline editing")}</h1><a href="/my/video-mixer" className="text-sm font-semibold underline">← My VIDEO</a><p className="text-sm text-neutral-600">{t("PARARI作品のうち動画作品を表示します。","Your video compositions from the same PARARI works library.")}</p>{owner&&!offline&&<div className="flex flex-wrap gap-2"><button type="button" className={secondary} disabled={busy||panelBusy||storageBusy||offlineBusy} onClick={()=>void enterStudio(false)}>{studioEnabled?"STUDIO · My WORKS":t("STUDIOを始める","Start STUDIO")}</button><a className={secondary} href="/my/settings">{t("設定","Settings")}</a></div>}</header>
+    <header className="space-y-2"><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs tracking-widest text-emerald-800">PARARI · PREVIEW</p><UiLanguageSwitch /></div><h1 className="text-3xl font-bold">{t("端末内ストレージ・オフライン編集","Personal Storage & offline editing")}</h1><a href="/my/video-mixer" className="text-sm font-semibold underline">← My VIDEO</a><p className="text-sm text-neutral-600">{t("PARARI作品のうち動画作品を表示します。","Your video compositions from the same PARARI works library.")}</p>{owner&&!offline&&<a className={secondary} href="/my/video-mixer/settings">{t("設定","Settings")}</a>}</header>
     <p role="status" aria-live="polite" className="break-words rounded-xl bg-white p-3 text-sm">{status}</p>
     {!owner&&!busy&&<a className={secondary} href="/login?returnTo=%2Fmy%2Fvideo-mixer">Sign in</a>}
     {owner&&<div className="rounded-xl border border-neutral-200 bg-white p-3 space-y-2"><p className="text-sm font-semibold">{offline?"Offline mode":offlineEnabled?"Offline access enabled · this device":"Offline access not enabled"}</p><p className="text-xs text-neutral-600">Previously created private projects only. Offline edits stay local until you explicitly save online. Device access is not an encryption boundary.</p><div className="flex flex-wrap gap-2">{!offline&&<button type="button" className={secondary} disabled={busy||panelBusy||storageBusy||offlineBusy} onClick={()=>void enableOffline()}>{offlineEnabled?"Refresh offline access":"Enable offline access"}</button>}{offlineEnabled&&<button type="button" className={secondary} disabled={offlineBusy||busy||panelBusy||storageBusy} onClick={()=>{revokeOfflineGrant();setOfflineEnabled(false);if(offline){ownerRef.current="";setOwner("");setWorks([]);setSelected(null);setStatus("Offline access disabled. Reconnect to sign in.");}else setStatus("Offline access disabled. Local media and drafts retained.");}}>Disable offline access</button>}{offline&&<button type="button" className={secondary} disabled={busy||panelBusy||storageBusy} onClick={()=>{if(dirty&&!localSaved&&!window.confirm("Unsaved settings will be lost. Continue?"))return;location.reload();}}>Reconnect / reload</button>}</div></div>}
@@ -164,7 +158,7 @@ export default function VideoOfflineWorkspace(){
       <div className="grid gap-2 sm:grid-cols-2">{works.map(w=><button key={w.id} type="button" className={secondary+(selected?.id===w.id?" ring-2 ring-emerald-700":"")} disabled={busy||panelBusy||storageBusy} onClick={()=>open(w)}>{w.title||"Untitled video"}</button>)}</div>
       <PersonalStorageManager key={owner} ownerId={owner} works={works} disabled={busy||panelBusy} revision={selected?.revision??0} onBusy={setStorageBusy}/>
       {selected&&block&&<fieldset disabled={storageBusy||busy||offlineBusy} key={selected.id+":"+editorVersion} className="min-w-0 space-y-4">
-        <div className="flex flex-wrap items-center gap-2"><input aria-label="Project title" value={title} onChange={e=>{setTitle(e.target.value);setLocalSaved(false)}} maxLength={160} className="min-w-0 flex-1 rounded-xl border border-neutral-300 p-3"/><button type="button" className={action} disabled={busy||panelBusy||storageBusy||!dirty} onClick={()=>void save()}>{offline?t("端末に保存","Save on this device"):t("作品を保存","Save Project")}</button>{!offline&&<button type="button" className={secondary} disabled={busy||panelBusy||storageBusy||offlineBusy||dirty} onClick={()=>void enterStudio(true)}>{t("STUDIOで編集","Edit in STUDIO")}</button>}</div>
+        <div className="flex flex-wrap items-center gap-2"><input aria-label="Project title" value={title} onChange={e=>{setTitle(e.target.value);setLocalSaved(false)}} maxLength={160} className="min-w-0 flex-1 rounded-xl border border-neutral-300 p-3"/><button type="button" className={action} disabled={busy||panelBusy||storageBusy||!dirty} onClick={()=>void save()}>{offline?t("端末に保存","Save on this device"):t("作品を保存","Save Project")}</button>{!offline&&<button type="button" className={secondary} disabled={busy||panelBusy||storageBusy||offlineBusy||dirty} onClick={openVideoEditor}>{t("動画編集を開く","Open video editor")}</button>}</div>
         {dirty&&<p className="text-sm text-amber-700">{localSaved?"Local draft saved. Server sync is pending.":"Project settings have not been saved. Local source files are saved separately."}</p>}
         {conflict&&<div className="rounded-xl border border-amber-200 p-3 text-sm"><p>The server has a newer revision. Back up your local project before choosing the server version. No automatic overwrite.</p><button type="button" className={secondary} disabled={panelBusy||storageBusy||busy} onClick={()=>{if(!window.confirm("Discard the local settings draft and use the server settings? Local source files are retained."))return;clearVideoDraft(selected.owner,selected.id);setConflict(false);setLocalSaved(false);setDraft(selected.content);setTitle(selected.title);setEditorVersion(v=>v+1);setStatus("Server settings loaded.");}}>Use server settings</button></div>}
         <VideoMixerOwnerContext.Provider value={{ownerId:owner,workId:selected.id,title,onRestoreTitle:t=>{setTitle(t);setLocalSaved(false)},onBusy:setPanelBusy}}><Editor block={block} data={definition.parse(block.raw,block)} onChangeRaw={raw=>{setLocalSaved(false);setDraft(previous=>{const p=mixerBlock(previous);return p?previous.slice(0,p.start)+raw+"\n"+previous.slice(p.end):previous})}}/></VideoMixerOwnerContext.Provider>
