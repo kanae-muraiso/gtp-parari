@@ -17,7 +17,9 @@
 import React from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../lib/supabaseClient";
-import {UiLanguageSwitch,useUiLanguage,setUiLanguage} from "@/components/parari/settings/UiLanguage";
+import {usePreferredUiLocale,setPreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
+import {normalizeUiLocale,localizedHref} from "@/lib/parari/i18n/locale";
+import PublicLocaleSelect from "@/components/parari/settings/PublicLocaleSelect";
 import LoginTurnstile from "@/components/parari/auth/LoginTurnstile";
 
 const RESEND_COOLDOWN_SEC = 60;
@@ -26,8 +28,8 @@ const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim() ||
 
 export default function LoginPage() {
     const router = useRouter();
-    const {t,language}=useUiLanguage();
-    React.useEffect(()=>{const lang=new URLSearchParams(location.search).get("lang");if(lang==="ja"||lang==="en")setUiLanguage(lang)},[]);
+    const {t,locale}=usePreferredUiLocale("ja");
+    React.useEffect(()=>{const lang=normalizeUiLocale(new URLSearchParams(location.search).get("lang"));if(lang)setPreferredUiLocale(lang)},[]);
 
 
     /**
@@ -47,7 +49,9 @@ export default function LoginPage() {
         return "/";
       }
 
-      return raw;
+      // Preserve the chosen language only on migrated internal destinations.
+      const path=new URL(raw,window.location.origin).pathname;
+      return ["/","/extension","/lecture","/video-mixer","/packages","/my/video-mixer","/my/video-mixer/settings"].includes(path)?localizedHref(raw,locale):raw;
     }
 
   const [email, setEmail] = React.useState("");
@@ -135,23 +139,23 @@ export default function LoginPage() {
     if (isSending) return;
     if (cooldown > 0) return;
     if (TURNSTILE_SITE_KEY && !captchaToken) {
-      setStatus(t("セキュリティ確認の完了後にメールを送信してください。","Complete the security check before sending your sign-in email."));
+      setStatus(t("login.securityRequired"));
       return;
     }
 
     setIsSending(true);
-    setStatus(t("送信中…","Sending…"));
+    setStatus(t("login.sending"));
 
     const { error } = await supabase.auth.signInWithOtp({
       email: normalizedEmail,
       options: {
-          emailRedirectTo: `${window.location.origin}/auth/callback?returnTo=${encodeURIComponent(getReturnTo())}&lang=${language}`,
+          emailRedirectTo: `${window.location.origin}/auth/callback?returnTo=${encodeURIComponent(getReturnTo())}&lang=${encodeURIComponent(locale)}`,
           ...(TURNSTILE_SITE_KEY ? { captchaToken: captchaToken! } : {}),
       },
     });
 
     if (error) {
-      setStatus(t("送信失敗: ","Could not send: ") + error.message);
+      setStatus(t("login.sendFailed") + error.message);
       setIsSending(false);
       if (TURNSTILE_SITE_KEY) setCaptchaResetNonce(n => n + 1);
       return;
@@ -159,7 +163,7 @@ export default function LoginPage() {
 
     setHasSent(true);
     setCooldown(RESEND_COOLDOWN_SEC);
-    setStatus(t("ログイン用メールを送信しました。受信箱をご確認ください。","Sign-in email sent. Please check your inbox."));
+    setStatus(t("login.sent"));
     setIsSending(false);
   };
 
@@ -196,35 +200,35 @@ export default function LoginPage() {
    */
   if (!authChecked) {
     return (
-      <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center p-6">
+      <main lang={locale} className="mx-auto flex min-h-screen max-w-md flex-col justify-center p-6">
         <div className="rounded-2xl border p-6 text-sm opacity-70">
-          {t("確認中…","Checking your session…")}
+          {t("login.checkSession")}
         </div>
       </main>
     );
   }
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center p-6">
+    <main lang={locale} className="mx-auto flex min-h-screen max-w-md flex-col justify-center p-6">
       <div className="rounded-2xl border p-6">
-        <div className="flex items-center justify-between gap-2"><div className="text-lg font-semibold">PARARI</div><UiLanguageSwitch/></div>
+        <div className="flex items-center justify-between gap-2"><div className="text-lg font-semibold">PARARI</div><PublicLocaleSelect locale={locale} inPlace disabled={isSending}/></div>
 
         {!hasSent ? (
           <>
                      <div className="mt-2 space-y-2 text-sm leading-6 opacity-75">
                        <p>
-                         {t("PARARIでは、パスワードを使わずにメールアドレスでログインします。","Sign in or create an account with your email address. No password is required.")}
+                         {t("login.intro")}
                        </p>
                        <p>
-                         {t("入力したメールアドレスにログイン用リンクを送ります。メールアドレスは、あなたの本棚・あとで読む・参加BOOKを保存するために使います。","We will email you a secure sign-in link. Your email identifies your account and saved works.")}
+                         {t("login.explain")}
                        </p>
                        <p>
-                         {t("メールアドレスが公開されることはありません。","Your email address is not made public.")}
+                         {t("login.privacy")}
                        </p>
                      </div>
 
             <form onSubmit={handleSubmit}>
-              <label className="mt-5 block text-xs opacity-70">Email</label>
+              <label className="mt-5 block text-xs opacity-70">{t("login.email")}</label>
               <input
                 className="mt-1 w-full rounded-xl border px-3 py-2 text-sm"
                 value={email}
@@ -245,19 +249,19 @@ export default function LoginPage() {
                 className="mt-4 w-full rounded-xl bg-black px-3 py-2 text-sm text-white disabled:opacity-40"
                 disabled={!canSubmit}
               >
-                {isSending ? t("送信中…","Sending…") : t("ログイン用メールを送る","Send sign-in link")}
+                {isSending ? t("login.sending") : t("login.send")}
               </button>
             </form>
 
             <div className="mt-3 text-xs opacity-60">
-              {t("ボタンを押すと、ログイン用リンクをメールで送信します。","Select the button to receive a sign-in link by email.")}
+              {t("login.sendHint")}
             </div>
 
             {status ? <div className="mt-3 text-xs opacity-70">{status}</div> : null}
           </>
         ) : (
           <>
-            <div className="mt-2 text-base font-medium">{t("メールを送信しました","Check your inbox")}</div>
+            <div className="mt-2 text-base font-medium">{t("login.inbox")}</div>
 
             <div className="mt-3 break-all text-sm opacity-80">
               {maskedEmail}
@@ -265,16 +269,16 @@ export default function LoginPage() {
 
              <div className="mt-4 space-y-2 text-sm leading-6 opacity-80">
                <p>
-                 {t("受信箱を開いて、ログイン用リンクをクリックしてください。","Open your email and select the sign-in link.")}
+                 {t("login.openLink")}
                </p>
                <p>
-                 {t("リンクを開くと、PARARIにログインできます。新しいタブで開くことがあります。","The link signs you in to PARARI. It may open in a new tab.")}
+                 {t("login.newTab")}
                </p>
                <p>
-                 {t("ログイン後は、この画面は閉じても大丈夫です。","You can close this page after signing in.")}
+                 {t("login.closePage")}
                </p>
                <p>
-                 {t("見つからない場合は、迷惑メールフォルダもご確認ください。","If you cannot find the message, check your spam folder.")}
+                 {t("login.spam")}
                </p>
              </div>
             <button
@@ -284,7 +288,7 @@ export default function LoginPage() {
                   setHasSent(false);
                   setCaptchaToken(null);
                   setCaptchaResetNonce(n => n + 1);
-                  setStatus(t("セキュリティ確認を完了してから、もう一度送信してください。","Complete the security check and try again."));
+                  setStatus(t("login.securityRetry"));
                 } else {
                   void sendMagicLink();
                 }
@@ -293,10 +297,10 @@ export default function LoginPage() {
               disabled={isSending || cooldown > 0}
             >
               {isSending
-                ? t("再送中…","Resending…")
+                ? t("login.resending")
                 : cooldown > 0
-                  ? t(`再送は ${cooldown} 秒後`,`Resend in ${cooldown}s`)
-                  : t("もう一度送る","Send again")}
+                  ? t("login.resendIn").replace("{seconds}",String(cooldown))
+                  : t("login.resend")}
             </button>
 
             <button
@@ -305,7 +309,7 @@ export default function LoginPage() {
               className="mt-3 w-full rounded-xl border px-3 py-2 text-sm"
               disabled={isSending}
             >
-              {t("メールアドレスを修正する","Change email address")}
+              {t("login.changeEmail")}
             </button>
 
             {status ? <div className="mt-3 text-xs opacity-70">{status}</div> : null}
