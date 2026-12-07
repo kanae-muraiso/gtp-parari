@@ -21,6 +21,7 @@ export type PanelInsertTag =
   | "YOUTUBE"
   | "INSTAGRAM"
   | "AUDIO"
+  | "VIDEO_MIXER"
   | "NOTICE"
   | "TABLE"
   | "MARKDOWN"
@@ -61,6 +62,7 @@ const MEDIA_TAGS: PanelInsertTag[] = [
   "YOUTUBE",
   "INSTAGRAM",
   "AUDIO",
+  "VIDEO_MIXER",
 ];
 
 const PANEL_TAGS: PanelInsertTag[] = [
