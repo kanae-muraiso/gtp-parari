@@ -5,12 +5,12 @@ import {activateStudioForCurrentUser} from "@/lib/parari/workspace/activateStudi
 import useParariExperience from "@/components/parari/hooks/useParariExperience";
 import {UiLanguageSwitch,useUiLanguage} from "@/components/parari/settings/UiLanguage";
 import VideoHeader from "@/components/parari/panels/videoMixer/VideoHeader";
-import {getEffectivePlan} from "@/lib/billing/plan";
+import {getVideoAccess} from "@/lib/billing/videoAccess";
 export default function VideoSettingsPage(){
  const {t,language}=useUiLanguage(),{studioEnabled,loading}=useParariExperience();
  const [email,setEmail]=useState(""),[membership,setMembership]=useState(""),[auth,setAuth]=useState<"loading"|"guest"|"ready">("loading"),[busy,setBusy]=useState(false),[message,setMessage]=useState("");
  const btn="inline-flex rounded-full border border-neutral-300 bg-white px-4 py-2 text-sm font-semibold disabled:opacity-50";
- useEffect(()=>{let live=true;void(async()=>{try{const {data:{user},error}=await supabase.auth.getUser();if(!live)return;if(error||!user){setAuth("guest");return;}setEmail(user.email??"");setAuth("ready");const [p,b]=await Promise.all([supabase.from("profiles").select("is_monitor").eq("user_id",user.id).maybeSingle(),supabase.from("user_billing").select("plan,billing_status").eq("user_id",user.id).maybeSingle()]);if(live){if(p.error||b.error)setMessage("Could not verify membership.");else setMembership(p.data?.is_monitor?"Monitor":getEffectivePlan(b.data)==="free"?"Free":getEffectivePlan(b.data).toUpperCase());}}catch{if(live)setAuth("guest");}})();return()=>{live=false};},[]);
+ useEffect(()=>{let live=true;void(async()=>{try{const {data:{user},error}=await supabase.auth.getUser();if(!live)return;if(error||!user){setAuth("guest");return;}setEmail(user.email??"");setAuth("ready");const [p,b]=await Promise.all([supabase.from("profiles").select("is_monitor").eq("user_id",user.id).maybeSingle(),supabase.from("user_billing").select("plan,billing_status").eq("user_id",user.id).maybeSingle()]);if(live){if(p.error||b.error)setMessage("Could not verify membership.");else {const access=getVideoAccess(b.data,p.data?.is_monitor===true,user.created_at);setMembership(access.kind==="trial"?"Free trial · "+new Date(access.expiresAt!).toLocaleDateString():access.kind==="free"?"Free":access.kind==="monitor"?"Monitor":"Paid / PLUS");}}}catch{if(live)setAuth("guest");}})();return()=>{live=false};},[]);
  async function portal(){
    if(busy)return;setBusy(true);setMessage("");
    try{const {data:{session}}=await supabase.auth.getSession();if(!session)throw Error(t("再ログインしてください。","Sign in again."));
