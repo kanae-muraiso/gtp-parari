@@ -15,6 +15,7 @@ import { useRouter } from "next/navigation";
 import { supabase as sharedSupabase } from "@/lib/supabaseClient";
 import {useUiLanguage} from "@/components/parari/settings/UiLanguage";
 import SettingsTabs from "@/components/parari/settings/SettingsTabs";
+import VideoHeader from "@/components/parari/panels/videoMixer/VideoHeader";
 import MyAreaHeader from "@/components/parari/navigation/MyAreaHeader";
 import useParariExperience from "@/components/parari/hooks/useParariExperience";
 
@@ -329,11 +330,11 @@ export default function MyProfilePage() {
       <main className="min-h-screen bg-neutral-50">
         <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-8">
           {/* HEADER */}
-          <MyAreaHeader title={t("基本設定","Basic settings")} area="settings" />
+          {returnTo==="/my/video-mixer/settings"?<VideoHeader title={t("基本設定","Basic settings")} settings/>:<MyAreaHeader title={t("基本設定","Basic settings")} area="settings" />}
 
           {/* Common account settings are not a STUDIO workspace. */}
           <div className="mx-auto mt-4 max-w-3xl">
-            {!experienceLoading && studioEnabled ? <SettingsTabs active={activeTab} /> : null}
+            {!experienceLoading && studioEnabled && returnTo!=="/my/video-mixer/settings" ? <SettingsTabs active={activeTab} /> : null}
 
             {activeTab === "basic" ? (
               <div className="mt-3 flex justify-end">
