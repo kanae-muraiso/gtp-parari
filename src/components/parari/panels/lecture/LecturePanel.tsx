@@ -1,5 +1,6 @@
 "use client";
 import {useEffect,useRef,useState,lazy,Suspense} from "react";
+import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
 import type {PanelEditorProps,PanelRendererProps} from "../panelDefinitionTypes";
 import {serializeLecture,isLectureProjectId,type LectureSettings} from "@/lib/parari/lecture/lectureSsot";
 import {supabase} from "@/lib/supabaseClient";
@@ -9,10 +10,12 @@ const Workspace=lazy(()=>import("@/app/lecture-extractor/LectureWorkspace"));
 const button="rounded-lg border px-3 py-2 text-sm font-semibold";
 type Access={status:"loading"|"error"|"guest"}|{status:"ready";limit:number|null;ownerId:string};
 export function LectureRenderer({data}:PanelRendererProps<(LectureSettings & {privateOwnerId?:string})|null>){
- if(typeof data?.privateOwnerId==="string"&&isLectureProjectId(data.projectId))return <Suspense fallback={<p>LECTUREを読み込み中…</p>}><PersonalViewer key={data.privateOwnerId+"/"+data.projectId} ownerId={data.privateOwnerId} projectId={data.projectId}/></Suspense>;
- return <div className="rounded-lg border p-4 text-sm text-neutral-600"><strong>LECTURE</strong><p className="mt-1">講義の画像・音声・メモは端末内にあります。共有ビューには表示されません。</p></div>;
+ const {t}=usePreferredUiLocale("ja");
+ if(typeof data?.privateOwnerId==="string"&&isLectureProjectId(data.projectId))return <Suspense fallback={<p>{t("lecture.panel.loading")}</p>}><PersonalViewer key={data.privateOwnerId+"/"+data.projectId} ownerId={data.privateOwnerId} projectId={data.projectId}/></Suspense>;
+ return <div className="rounded-lg border p-4 text-sm text-neutral-600"><strong>LECTURE</strong><p className="mt-1">{t("lecture.panel.private")}</p></div>;
 }
 export function LecturePanelEditor({data,block,onChangeRaw}:PanelEditorProps<LectureSettings|null>){
+ const {t}=usePreferredUiLocale("ja");
  const [access,setAccess]=useState<Access>({status:"loading"}),[retry,setRetry]=useState(0),[reset,setReset]=useState(0);
  const current=useRef({data,onChangeRaw});current.current={data,onChangeRaw};
  useEffect(()=>{
@@ -38,11 +41,11 @@ export function LecturePanelEditor({data,block,onChangeRaw}:PanelEditorProps<Lec
  function unbind(id:string){
   const p=current.current;if(p.data?.projectId===id)p.onChangeRaw?.(serializeLecture({version:1,projectId:null}));
  }
- if(!data)return <p role="alert">Invalid LECTURE panel. Original SSOT retained.</p>;
+ if(!data)return <p role="alert">{t("lecture.panel.invalid")}</p>;
  if(!onChangeRaw)return <LectureRenderer block={block} data={data}/>;
- if(access.status!=="ready")return <section className="rounded-lg border p-3 text-sm"><strong>LECTURE</strong><p className="mt-2">{access.status==="loading"?"利用資格を確認しています…":access.status==="guest"?"ログインしてからご利用ください。":"利用資格を確認できませんでした。"}</p>{access.status!=="loading"&&<button type="button" className={button+" mt-2"} onClick={()=>setRetry(n=>n+1)}>再確認</button>}</section>;
+ if(access.status!=="ready")return <section className="rounded-lg border p-3 text-sm"><strong>LECTURE</strong><p className="mt-2">{access.status==="loading"?t("lecture.panel.checking"):access.status==="guest"?t("lecture.panel.signIn"):t("lecture.panel.error")}</p>{access.status!=="loading"&&<button type="button" className={button+" mt-2"} onClick={()=>setRetry(n=>n+1)}>{t("lecture.panel.retry")}</button>}</section>;
  return <section className="w-full space-y-2">
-  {data.projectId&&<button type="button" className={button} onClick={()=>{if(window.confirm("このパネルと講義の接続を解除しますか？端末内の保存済み講義・メモは削除されません。")){unbind(data.projectId!);setReset(n=>n+1);}}}>別の講義に変更</button>}
-  <Suspense fallback={<p>LECTUREを読み込み中…</p>}><Workspace key={access.ownerId+"/"+reset} boundProjectId={data.projectId??undefined} embedded ownerId={access.ownerId} limit={access.limit} onProjectSaved={bind} onProjectRemoved={unbind}/></Suspense>
+  {data.projectId&&<button type="button" className={button} onClick={()=>{if(window.confirm(t("lecture.panel.detach"))){unbind(data.projectId!);setReset(n=>n+1);}}}>{t("lecture.panel.change")}</button>}
+  <Suspense fallback={<p>{t("lecture.panel.loading")}</p>}><Workspace key={access.ownerId+"/"+reset} boundProjectId={data.projectId??undefined} embedded ownerId={access.ownerId} limit={access.limit} onProjectSaved={bind} onProjectRemoved={unbind}/></Suspense>
  </section>;
 }

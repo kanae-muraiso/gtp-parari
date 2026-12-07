@@ -225,5 +225,22 @@ export default {
   "lecture.work.top": "위",
   "lecture.work.right": "오른쪽",
   "lecture.work.bottom": "아래",
-  "lecture.work.audioMissing": "저장된 음성이 없습니다."
+  "lecture.work.audioMissing": "저장된 음성이 없습니다.",
+  "lecture.panel.loading": "LECTURE 불러오는 중…",
+  "lecture.panel.private": "슬라이드, 음성, 메모는 기기에 저장되며 공유 화면에는 표시되지 않습니다.",
+  "lecture.panel.checking": "이용 권한 확인 중…",
+  "lecture.panel.signIn": "로그인 후 이용하세요.",
+  "lecture.panel.error": "이용 권한을 확인할 수 없습니다.",
+  "lecture.panel.retry": "다시 확인",
+  "lecture.panel.invalid": "유효하지 않은 LECTURE 패널입니다. 원본 SSOT는 유지됩니다.",
+  "lecture.panel.detach": "이 패널과 강의의 연결을 해제할까요? 기기에 저장된 강의와 메모는 삭제되지 않습니다.",
+  "lecture.panel.change": "다른 강의로 변경",
+  "lecture.view.ownerOnly": "작성자 본인의 기기에서만 볼 수 있습니다.",
+  "lecture.view.notFound": "이 기기에 저장된 강의가 없습니다. 편집 화면에서 강의를 준비하세요.",
+  "lecture.view.loadFailed": "기기에 저장된 강의를 불러올 수 없습니다.",
+  "lecture.view.personal": "개인용 · 기기 내 저장",
+  "lecture.view.audioFailed": "음성을 재생할 수 없습니다.",
+  "lecture.view.noAudio": "음성이 저장되지 않았습니다. 편집 화면에서 음성을 추출하세요.",
+  "lecture.view.note": "메모",
+  "lecture.view.footer": "강의 자료, 음성, 메모는 공유되지 않습니다. 편집 화면에서 변경할 수 있습니다."
 } as const;

@@ -225,5 +225,22 @@ export default {
   "lecture.work.top": "上",
   "lecture.work.right": "右",
   "lecture.work.bottom": "下",
-  "lecture.work.audioMissing": "保存済み音声がありません。"
+  "lecture.work.audioMissing": "保存済み音声がありません。",
+  "lecture.panel.loading": "LECTUREを読み込み中…",
+  "lecture.panel.private": "講義の画像・音声・メモは端末内にあります。共有ビューには表示されません。",
+  "lecture.panel.checking": "利用資格を確認しています…",
+  "lecture.panel.signIn": "ログインしてからご利用ください。",
+  "lecture.panel.error": "利用資格を確認できませんでした。",
+  "lecture.panel.retry": "再確認",
+  "lecture.panel.invalid": "LECTUREパネルが無効です。元のSSOTは保持されています。",
+  "lecture.panel.detach": "このパネルと講義の接続を解除しますか？端末内の保存済み講義・メモは削除されません。",
+  "lecture.panel.change": "別の講義に変更",
+  "lecture.view.ownerOnly": "作者本人の端末でのみ閲覧できます。",
+  "lecture.view.notFound": "この端末に保存された講義がありません。編集画面で講義を準備してください。",
+  "lecture.view.loadFailed": "端末内の講義を読み込めませんでした。",
+  "lecture.view.personal": "自分用・端末内保存",
+  "lecture.view.audioFailed": "音声を再生できませんでした。",
+  "lecture.view.noAudio": "音声は未保存です。編集画面で音声を抽出してください。",
+  "lecture.view.note": "メモ",
+  "lecture.view.footer": "講義資料・音声・メモは共有されません。変更は編集画面で行えます。"
 } as const;

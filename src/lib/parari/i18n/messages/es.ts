@@ -225,5 +225,22 @@ export default {
   "lecture.work.top": "Arriba",
   "lecture.work.right": "Derecha",
   "lecture.work.bottom": "Abajo",
-  "lecture.work.audioMissing": "No se encontró el audio guardado."
+  "lecture.work.audioMissing": "No se encontró el audio guardado.",
+  "lecture.panel.loading": "Cargando LECTURE…",
+  "lecture.panel.private": "Las diapositivas, el audio y las notas quedan en el dispositivo y no se muestran en vistas compartidas.",
+  "lecture.panel.checking": "Comprobando el acceso…",
+  "lecture.panel.signIn": "Inicia sesión para usar LECTURE.",
+  "lecture.panel.error": "No se pudo verificar el acceso.",
+  "lecture.panel.retry": "Comprobar de nuevo",
+  "lecture.panel.invalid": "Panel LECTURE no válido. Se conserva el SSOT original.",
+  "lecture.panel.detach": "¿Desvincular la clase del panel? No se eliminarán las clases ni notas guardadas.",
+  "lecture.panel.change": "Elegir otra clase",
+  "lecture.view.ownerOnly": "Solo el autor puede verlo en su dispositivo.",
+  "lecture.view.notFound": "No hay una clase guardada en este dispositivo. Prepárala en el editor.",
+  "lecture.view.loadFailed": "No se pudo cargar la clase del dispositivo.",
+  "lecture.view.personal": "Personal · guardado en el dispositivo",
+  "lecture.view.audioFailed": "No se pudo reproducir el audio.",
+  "lecture.view.noAudio": "El audio no está guardado. Extráelo en el editor.",
+  "lecture.view.note": "Nota",
+  "lecture.view.footer": "Los materiales, el audio y las notas no se comparten. Haz cambios en el editor."
 } as const;

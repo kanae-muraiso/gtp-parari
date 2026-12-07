@@ -225,5 +225,22 @@ export default {
   "lecture.work.top": "Top",
   "lecture.work.right": "Right",
   "lecture.work.bottom": "Bottom",
-  "lecture.work.audioMissing": "Saved audio missing."
+  "lecture.work.audioMissing": "Saved audio missing.",
+  "lecture.panel.loading": "Loading LECTURE…",
+  "lecture.panel.private": "Slides, audio and notes remain on the device and are not shown in shared views.",
+  "lecture.panel.checking": "Checking access…",
+  "lecture.panel.signIn": "Sign in to use LECTURE.",
+  "lecture.panel.error": "Could not verify access.",
+  "lecture.panel.retry": "Check again",
+  "lecture.panel.invalid": "Invalid LECTURE panel. Original SSOT retained.",
+  "lecture.panel.detach": "Disconnect this lecture from the panel? Saved lectures and notes on the device will not be deleted.",
+  "lecture.panel.change": "Choose another lecture",
+  "lecture.view.ownerOnly": "Only the author can view this on their device.",
+  "lecture.view.notFound": "No lecture is saved on this device. Prepare it in the editor.",
+  "lecture.view.loadFailed": "Could not load the lecture from this device.",
+  "lecture.view.personal": "Personal · stored on device",
+  "lecture.view.audioFailed": "Could not play audio.",
+  "lecture.view.noAudio": "Audio is not saved. Extract it in the editor.",
+  "lecture.view.note": "Note",
+  "lecture.view.footer": "Lecture materials, audio and notes are not shared. Make changes in the editor."
 } as const;

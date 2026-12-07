@@ -225,5 +225,22 @@ export default {
   "lecture.work.top": "上",
   "lecture.work.right": "右",
   "lecture.work.bottom": "下",
-  "lecture.work.audioMissing": "未找到已保存的音频。"
+  "lecture.work.audioMissing": "未找到已保存的音频。",
+  "lecture.panel.loading": "正在加载 LECTURE…",
+  "lecture.panel.private": "幻灯片、音频和笔记保存在设备上，不会显示在共享视图中。",
+  "lecture.panel.checking": "正在检查使用权限…",
+  "lecture.panel.signIn": "请登录后使用。",
+  "lecture.panel.error": "无法确认使用权限。",
+  "lecture.panel.retry": "重新检查",
+  "lecture.panel.invalid": "LECTURE 面板无效，原始 SSOT 已保留。",
+  "lecture.panel.detach": "解除此面板与课程的关联？设备中保存的课程和笔记不会被删除。",
+  "lecture.panel.change": "更换课程",
+  "lecture.view.ownerOnly": "仅作者本人可在其设备上查看。",
+  "lecture.view.notFound": "此设备上没有已保存课程，请在编辑器中准备课程。",
+  "lecture.view.loadFailed": "无法加载设备中的课程。",
+  "lecture.view.personal": "个人专用 · 本地存储",
+  "lecture.view.audioFailed": "无法播放音频。",
+  "lecture.view.noAudio": "音频尚未保存，请在编辑器中提取音频。",
+  "lecture.view.note": "笔记",
+  "lecture.view.footer": "课程资料、音频和笔记不会共享，可在编辑器中修改。"
 } as const;

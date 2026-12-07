@@ -225,5 +225,22 @@ export default {
   "lecture.work.top": "Superior",
   "lecture.work.right": "Direita",
   "lecture.work.bottom": "Inferior",
-  "lecture.work.audioMissing": "Áudio salvo não encontrado."
+  "lecture.work.audioMissing": "Áudio salvo não encontrado.",
+  "lecture.panel.loading": "Carregando LECTURE…",
+  "lecture.panel.private": "Slides, áudio e anotações ficam no dispositivo e não aparecem em visualizações compartilhadas.",
+  "lecture.panel.checking": "Verificando o acesso…",
+  "lecture.panel.signIn": "Entre para usar LECTURE.",
+  "lecture.panel.error": "Não foi possível verificar o acesso.",
+  "lecture.panel.retry": "Verificar novamente",
+  "lecture.panel.invalid": "Painel LECTURE inválido. O SSOT original foi preservado.",
+  "lecture.panel.detach": "Desvincular a aula deste painel? As aulas e anotações salvas não serão excluídas.",
+  "lecture.panel.change": "Escolher outra aula",
+  "lecture.view.ownerOnly": "Apenas o autor pode visualizar em seu dispositivo.",
+  "lecture.view.notFound": "Não há aula salva neste dispositivo. Prepare-a no editor.",
+  "lecture.view.loadFailed": "Não foi possível carregar a aula do dispositivo.",
+  "lecture.view.personal": "Pessoal · salvo no dispositivo",
+  "lecture.view.audioFailed": "Não foi possível reproduzir o áudio.",
+  "lecture.view.noAudio": "O áudio não está salvo. Extraia-o no editor.",
+  "lecture.view.note": "Anotação",
+  "lecture.view.footer": "Materiais, áudio e anotações não são compartilhados. Faça alterações no editor."
 } as const;

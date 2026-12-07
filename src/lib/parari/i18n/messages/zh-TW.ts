@@ -225,5 +225,22 @@ export default {
   "lecture.work.top": "上",
   "lecture.work.right": "右",
   "lecture.work.bottom": "下",
-  "lecture.work.audioMissing": "找不到已儲存的音訊。"
+  "lecture.work.audioMissing": "找不到已儲存的音訊。",
+  "lecture.panel.loading": "正在載入 LECTURE…",
+  "lecture.panel.private": "投影片、音訊與筆記儲存在裝置上，不會顯示在共享檢視中。",
+  "lecture.panel.checking": "正在確認使用權限…",
+  "lecture.panel.signIn": "請登入後使用。",
+  "lecture.panel.error": "無法確認使用權限。",
+  "lecture.panel.retry": "重新確認",
+  "lecture.panel.invalid": "LECTURE 面板無效，原始 SSOT 已保留。",
+  "lecture.panel.detach": "解除此面板與課程的連結？裝置中儲存的課程與筆記不會被刪除。",
+  "lecture.panel.change": "更換課程",
+  "lecture.view.ownerOnly": "僅作者本人可在其裝置上檢視。",
+  "lecture.view.notFound": "此裝置上沒有已儲存課程，請在編輯器中準備課程。",
+  "lecture.view.loadFailed": "無法載入裝置中的課程。",
+  "lecture.view.personal": "個人專用 · 本機儲存",
+  "lecture.view.audioFailed": "無法播放音訊。",
+  "lecture.view.noAudio": "音訊尚未儲存，請在編輯器中擷取音訊。",
+  "lecture.view.note": "筆記",
+  "lecture.view.footer": "課程資料、音訊與筆記不會共享，可在編輯器中修改。"
 } as const;
