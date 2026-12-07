@@ -276,6 +276,21 @@ export default function EditorNewPage() {
               </button>
             ))}
 
+            <button
+              type="button"
+              disabled
+              aria-disabled="true"
+              className="rounded-3xl border border-neutral-200 bg-neutral-100 p-5 text-left text-neutral-400 cursor-not-allowed"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-sm font-bold">DANCE PAD</span>
+                <span className="rounded-full bg-neutral-200 px-2 py-0.5 text-[10px] font-semibold text-neutral-500">{t("開発中","Coming soon")}</span>
+              </div>
+              <div className="mt-2 text-xs leading-6">
+                {t("音楽に合わせてパッドを押し、振り付け動画を作ります。","Create choreography videos by playing pads in time with music.")}
+              </div>
+            </button>
+
             {!videoOnly&&<button
               type="button"
               onClick={() => {
