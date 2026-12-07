@@ -59,6 +59,7 @@ export const DEFAULT_IMPLEMENTED_PANEL_TAGS = [
   "IMAGE",
   "VIDEO",
   "VIDEO_MIXER",
+  "LECTURE",
   "AUDIO",
   "YOUTUBE",
   "QA",
@@ -124,6 +125,7 @@ export const RESERVED_CHILD_TAGS = new Set([
  */
 export const SINGLE_LINE_PANEL_TAGS = new Set([
   "VIDEO_MIXER",
+  "LECTURE",
   "BUTTON",
   "APPLICATION",
   "CALENDAR",

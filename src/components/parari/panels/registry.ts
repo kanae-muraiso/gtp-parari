@@ -21,6 +21,7 @@ import { qaDefinition } from "./qa/qaDefinition";
 import { unknownDefinition } from "./unknown/unknownDefinition";
 import { videoDefinition } from "./video/videoDefinition";
 import { videoMixerDefinition } from "./videoMixer/videoMixerDefinition";
+import { lectureDefinition } from "./lecture/lectureDefinition";
 import { youtubeDefinition } from "./youtube/youtubeDefinition";
 import { instagramDefinition } from "./instagram/instagramDefinition";
 import { etTextPanelDefinition } from "./ettext";
@@ -49,6 +50,7 @@ const panelDefinitions: Record<string, PanelDefinition<any>> = {
   IMAGE: imageDefinition,
   VIDEO: videoDefinition,
   VIDEO_MIXER: videoMixerDefinition,
+  LECTURE: lectureDefinition,
   AUDIO: audioDefinition,
   YOUTUBE: youtubeDefinition,
   INSTAGRAM: instagramDefinition,

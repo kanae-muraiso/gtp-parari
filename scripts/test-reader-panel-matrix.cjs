@@ -25,6 +25,7 @@ const fixtures={
  IMAGE:["[IMAGE] https://example.com/image.png","[CAPTION] Caption"],
  VIDEO:["[VIDEO] https://example.com/video.mp4","[TITLE] Video"],
  VIDEO_MIXER:["[VIDEO_MIXER]"],
+ LECTURE:["[LECTURE]"],
  AUDIO:["[AUDIO] https://example.com/audio.mp3","[TITLE] Audio"],
  YOUTUBE:["[YOUTUBE] https://www.youtube.com/watch?v=abcDEF12345","[TITLE] YouTube"],
  INSTAGRAM:["[INSTAGRAM] https://www.instagram.com/p/Example123/","[TITLE] Instagram"],
@@ -109,3 +110,14 @@ assert.equal(lc.find(b=>b.kind==="panel"&&b.tag==="MARKDOWN").data.source,"[TOC]
 assert.equal(lc.find(b=>b.kind==="toc").style.width,"75");
 assert.ok(lc.some(b=>b.kind==="text"&&b.text.includes("Actual heading")));
 console.log("PASS: structural BOOK/WEB, selected body isolation, old link formats, unsafe URLs, literal/styled TOC");
+
+const lectureId="12345678-1234-4abc-8abc-123456789abc",lectureOwner="owner-fixture";
+const lectureSource='[PAGE] My lecture\n\n[LECTURE] {"version":1,"projectId":"'+lectureId+'"}';
+const publicLecture=reader(lectureSource,"lecture-public");
+assert.doesNotMatch(JSON.stringify(publicLecture),new RegExp(lectureId));
+const ownLecture=reader(lectureSource,"lecture-owner",{privateLectureOwnerId:lectureOwner});
+assert.deepEqual(ownLecture.blocksBySheetId["reader-page-1"].find(b=>b.kind==="panel"&&b.tag==="LECTURE").data,{version:1,projectId:lectureId,privateOwnerId:lectureOwner});
+const invalidLecture=reader('[PAGE] My lecture\n\n[LECTURE] {"version":1,"projectId":"'+lectureId+'","notes":"NEVER_LEAK"}',"lecture-invalid",{privateLectureOwnerId:lectureOwner});
+assert.doesNotMatch(JSON.stringify(invalidLecture),/NEVER_LEAK/);
+assert.doesNotMatch(JSON.stringify(invalidLecture),new RegExp(lectureId));
+console.log("PASS: LECTURE owner-only PAGE projection and public reference redaction.");

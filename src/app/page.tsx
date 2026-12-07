@@ -162,6 +162,12 @@ export default function HomePage() {
           </Link>
 
           <Link
+            href={"/extension?lang="+language}
+            className="rounded-full border border-neutral-300 bg-white px-6 py-3 text-sm font-medium text-neutral-800"
+          >
+            PARARI EXTENSIONS
+          </Link>
+          <Link
             href="/packages"
             className="rounded-full border border-neutral-300 bg-white px-6 py-3 text-sm font-medium text-neutral-800"
           >

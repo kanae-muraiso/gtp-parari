@@ -72,6 +72,7 @@ async function main(){
  // Actual draft recovery component stores and downloads the exact Unicode manuscript.
  const {JSDOM}=require('jsdom');const dom=new JSDOM('<div id="root"></div>',{url:'https://test/'});
  for(const key of ['window','document','HTMLElement','localStorage'])global[key]=dom.window[key];global.IS_REACT_ACT_ENVIRONMENT=true;
+ localStorage.setItem('parari:ui-language','ja'); // Japanese button-label fixture must not depend on CI locale.
  let downloaded;URL.createObjectURL=blob=>{downloaded=blob;return 'blob:test'};URL.revokeObjectURL=()=>{};dom.window.HTMLAnchorElement.prototype.click=function(){};
  const {createRoot}=require('react-dom/client');const rootNode=createRoot(document.getElementById('root'));
  const {DraftRecovery}=require('../src/components/parari/WorkLimitsNotice.tsx');const draft=page('未保存😀'.repeat(6000));

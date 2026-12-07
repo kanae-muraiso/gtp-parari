@@ -16,7 +16,7 @@ try {
   const { parseBlocks } = require("../src/lib/parari/ssot-v2/parseBlocks.ts");
   const initial = initialVideoMixerSettings();
 
-  const {isVideoPage,videoPageTool,hasLocalVideoMixer}=require("../src/lib/parari/video/videoPage.ts");
+  const {isVideoPage,isLocalToolPage,videoPageTool,hasLocalVideoMixer}=require("../src/lib/parari/video/videoPage.ts");
   assert.equal(isVideoPage(createVideoCompositionSsot("Mixer")),true);
   assert.equal(videoPageTool(createVideoCompositionSsot("Mixer")),"VIDEO MIXER");
   assert.equal(hasLocalVideoMixer(createVideoCompositionSsot("Mixer")),true);
@@ -29,13 +29,22 @@ try {
   assert.equal(isVideoPage("[PAGE]\ntitle: Example\n\n[T]\nThis is VIDEO_MIXER"),false);
   const {defaultParariTemplates}=require("../src/lib/parari/templates/defaultTemplates.ts");
   const videoTemplates=defaultParariTemplates.filter(t=>isVideoPage(t.ssot));
-  assert.deepEqual(videoTemplates.map(t=>t.kind),["page"]);
-  assert.deepEqual(parseBlocks(videoTemplates[0].ssot).map(b=>b.tag),["PAGE","VIDEO_MIXER"]);
+  assert.deepEqual(videoTemplates.map(t=>t.kind),["page","page"]);
+  assert.deepEqual(parseBlocks(videoTemplates.find(t=>t.id==="video-composition").ssot).map(b=>b.tag),["PAGE","VIDEO_MIXER"]);
+  assert.deepEqual(parseBlocks(videoTemplates.find(t=>t.id==="lecture").ssot).map(b=>b.tag),["PAGE","LECTURE"]);
+  assert.equal(videoPageTool(videoTemplates.find(t=>t.id==="lecture").ssot),"LECTURE");
+  assert.ok(videoTemplates.every(t=>isLocalToolPage(t.ssot)));
+  assert.equal(isLocalToolPage("[PAGE]\n\n[VIDEO] https://example.com/video.mp4"),false);
+  assert.equal(isLocalToolPage("[PAGE]\n\n[T]\ntext"),false);
+  assert.match(require("node:fs").readFileSync("src/components/parari/mvp/PagePanelComposer.tsx","utf8"),/item.tag==="LECTURE"\)return lectureEnabled/);
   console.log("PASS: shared video PAGE classification, future DANCE PAD tag and common template.");
   const read=p=>fs.readFileSync(p,"utf8");
   const list=read("src/components/parari/works/MyWorksList.tsx");
   const create=read("src/app/editor/new/page.tsx"),editor=read("src/app/writing/[id]/page.tsx");
   assert.match(list,/videoOnly\?"\/my\/video-mixer\/new":"\/editor\/new"/);
+  assert.match(list,/allWorks\.filter\(w=>isLocalToolPage\(w\.content\)\)/);
+  assert.match(create,/!videoOnly&&defaultParariTemplates\.filter\(template=>template\.id==="video-composition"\)/);
+  assert.match(list,/My LOCAL/);
   assert.doesNotMatch(list,/activateStudioForCurrentUser/);
   assert.match(read("src/app/my/video-mixer/new/page.tsx"),/EditorNewPage/);
   assert.match(read("src/app/my/video-mixer/edit/[id]/page.tsx"),/WritingWorkPage/);
@@ -47,6 +56,25 @@ try {
   assert.doesNotMatch(read("src/components/parari/panels/videoMixer/VideoOfflineWorkspace.tsx"),/activateStudioForCurrentUser/);
   console.log("PASS: independent VIDEO routes, no implicit STUDIO activation, account startup preference, explicit settings opt-in.");
 
+  const {parseLecture,serializeLecture,createLecturePage}=require("../src/lib/parari/lecture/lectureSsot.ts");
+  const lectureId="12345678-1234-4abc-8abc-123456789abc";
+  const lectureRaw=serializeLecture({version:1,projectId:lectureId});
+  assert.deepEqual(parseLecture(lectureRaw),{version:1,projectId:lectureId});
+  assert.deepEqual(parseLecture("[LECTURE]"),{version:1,projectId:null});
+  assert.throws(()=>parseLecture('[LECTURE] {"version":1,"projectId":"file:///secret.mov"}'));
+  assert.throws(()=>serializeLecture({version:1,projectId:lectureId,image:"private-data"}));
+  assert.deepEqual(parseBlocks(createLecturePage()).map(b=>b.tag),["PAGE","LECTURE"]);
+  assert.ok(parseBlocks(lectureRaw+"\n\n[T]\nnext").some(b=>b.kind==="text"&&b.raw.trim()==="next"));
+  console.log("PASS: LECTURE local reference SSOT, strict field allowlist and panel boundary.");
+  const lectureWorkspace=fs.readFileSync("src/app/lecture-extractor/LectureWorkspace.tsx","utf8");
+  const lecturePanel=fs.readFileSync("src/components/parari/panels/lecture/LecturePanel.tsx","utf8");
+  assert.ok(lecturePanel.includes("ownerId={access.ownerId} limit={access.limit} onProjectSaved={bind}"));
+  assert.doesNotMatch(lecturePanel,/href="\/lecture-extractor"/);
+  assert.match(lectureWorkspace,/callbacks.current.onProjectSaved\?\.\(projectId\)/);
+  assert.ok(lectureWorkspace.includes("writeLocal(ownerId,projectKey,"));
+  assert.ok(lectureWorkspace.includes("extractLectureAudio(file,signal"));
+  assert.ok(lectureWorkspace.includes("findLecture(ownerId,boundProjectId)"));
+  console.log("PASS: inline LECTURE workspace, binding after local save and shared FREE limit.");
   const raw = createVideoCompositionSsot("Test video");
   const panels = parseBlocks(raw);
   assert.deepEqual(panels.map(p=>p.tag), ["PAGE","VIDEO_MIXER"]);
@@ -196,6 +224,24 @@ try {
   console.log("PASS: storage accounting and active asset protection during retirement.");
   const {makeBackup,parseBackup,backupDigest}=require("../src/lib/parari/personal-storage/projectBackup.ts");
   (async()=>{
+    // Run the real lecture read path with an isolated mock of Personal Storage.
+    const lectureStorageCode=read("src/lib/parari/lecture/localLecture.ts");
+    const lectureStorage={exports:{}}, lectureRows=new Map([["owner-a/lecture/source-key",{title:"A private lecture"}]]);
+    const lectureMockDB={transaction:(store,mode)=>{
+      assert.equal(store,"lectures");assert.equal(mode,"readonly");
+      return {objectStore:name=>{assert.equal(name,"lectures");return {get:key=>{const req={};queueMicrotask(()=>{req.result=lectureRows.get(key);req.onsuccess();});return req;}};}};
+    },close:()=>{}};
+    const lectureCompiled=ts.transpileModule(lectureStorageCode,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
+    new Function("module","exports","require",lectureCompiled)(lectureStorage,lectureStorage.exports,name=>{
+      if(name==="./lectureSsot")return {isLectureProjectId:()=>false};
+      if(name==="../personal-storage/localMedia")return {openPersonalStorageDB:async()=>lectureMockDB,checkStorageRoom:async()=>{}};
+      throw Error("Unexpected lecture module: "+name);
+    });
+    assert.equal((await lectureStorage.exports.readLocal("owner-a","source-key")).title,"A private lecture");
+    assert.equal(await lectureStorage.exports.readLocal("owner-b","source-key"),undefined);
+    assert.equal(await lectureStorage.exports.readLocal("owner-b","source-key",true),undefined);
+    assert.doesNotMatch(lectureStorageCode,/parari-lecture-local/);
+    console.log("PASS: LECTURE restoration is scoped to the current owner; no unowned legacy lookup.");
     // Execute the real admin route against an isolated Auth/RPC mock; never mutate real users.
     const targetId="33333333-3333-4333-8333-333333333333";
     let actorAllowed=false,validToken=true,reads=0,writes=0,rpcFails=false,meta={provider:"email",unrelated:"keep"};
@@ -248,4 +294,17 @@ try {
 
 } finally {
   if(original) require.extensions[".ts"]=original; else delete require.extensions[".ts"];
+}
+
+// Catalog and canonical LECTURE route: preserve old links and checkout returns.
+{
+ const fs=require("node:fs"),assert=require("node:assert/strict");
+ const read=p=>fs.readFileSync(p,"utf8");
+ assert.match(read("src/app/extension/page.tsx"),/extensionCatalog\.map/);
+ assert.match(read("src/lib/parari/extensions/catalog.ts"),/path:"\/lecture"/);
+ assert.match(read("src/app/lecture-extractor/page.tsx"),/redirect\("\/lecture"\+/);
+ assert.match(read("src/app/api/billing/checkout/route.ts"),/replace\("\/video-mixer\?","\/lecture\?"\)/);
+ assert.match(read("src/app/lecture-extractor/LectureMembership.tsx"),/const RETURN="\/lecture"/);
+ assert.match(read("src/app/lecture/opengraph-image.tsx"),/ImageResponse/);
+ console.log("PASS: public extension catalog, canonical LECTURE landing, legacy return compatibility and shared OGP image.");
 }

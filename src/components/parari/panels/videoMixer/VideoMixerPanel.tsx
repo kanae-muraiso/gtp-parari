@@ -369,7 +369,7 @@ function Workspace({scope,initial,onChangeRaw}:{scope:MixerScope;initial:VideoMi
       </div>
       <button type="button" className={secondary} disabled={readOnly||busy||!restoreFile} onClick={()=>void restoreBackup()}>{t("作品を復元","Restore project")}</button>
       <p role="status" aria-live="polite" className="break-words text-sm text-neutral-600">{backupMessage}</p>
-      <p className="text-xs text-neutral-500">{t("別端末では同じ会員でログインし、My VIDEOの同じ作品を開いてバックアップを復元します。自動同期は行いません。","On another device, sign in, open the same video in My Videos, then select the backup from Files. Automatic synchronization is not enabled.")}</p>
+      <p className="text-xs text-neutral-500">{t("別端末では同じ会員でログインし、My LOCALの同じ作品を開いてバックアップを復元します。自動同期は行いません。","On another device, sign in, open the same video in My LOCAL, then select the backup from Files. Automatic synchronization is not enabled.")}</p>
     </details>
   </section>;
 }

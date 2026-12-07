@@ -83,7 +83,7 @@ export async function GET(request: NextRequest) {
   }
   // The server may resolve referenced PAGEs, but only after it verifies
   // the parent work and each separately sold PAGE. Never return source SSOT.
-  const compiled = await compileAuthorizedWork(work, userId);
+  const compiled = await compileAuthorizedWork(work, userId, { includePersonalLecture: isOwner });
   if (compiled.error) {
     return NextResponse.json({ ok: false }, { status: 503, headers });
   }

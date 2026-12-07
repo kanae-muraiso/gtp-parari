@@ -12,6 +12,7 @@ import type {
   SsotBlock,
   TextBlock,
 } from "@/lib/parari/ssot-v2/panelTypes";
+import {useLectureExtension} from "@/components/parari/settings/LectureExtensionOption";
 import { useUiLanguage } from "@/components/parari/settings/UiLanguage";
 import { VideoMixerPanelEditor } from "@/components/parari/panels/videoMixer/VideoMixerPanel";
 import { getPanelDefinition } from "@/components/parari/panels/registry";
@@ -66,6 +67,7 @@ type PagePanelComposerProps = {
   }) => Promise<boolean>;
 };
 
+import { initialLectureSettings,serializeLecture } from "@/lib/parari/lecture/lectureSsot";
 import { initialVideoMixerSettings,serializeVideoMixer } from "@/lib/parari/video-mixer/videoMixerSsot";
 import { createTablePanel } from "@/components/parari/panels/table/tableSsot";
 
@@ -97,6 +99,7 @@ const CONTENT_INSERT_ITEMS: PanelInsertItem[] = [
   { tag: "INSTAGRAM", label: "Instagram" },
   { tag: "AUDIO", label: "音声" },
   { tag: "VIDEO_MIXER", label: "VIDEO MIXER" },
+  { tag: "LECTURE", label: "LECTURE" },
   { tag: "NOTICE", label: "お知らせ" },
   { tag: "LIST", label: "リスト" },
   { tag: "TABLE", label: "表" },
@@ -209,6 +212,7 @@ export function PagePanelComposer({
   onSplitPageToBook,
 }: PagePanelComposerProps) {
   const {t}=useUiLanguage();
+  const {enabled:lectureEnabled}=useLectureExtension();
   const panelSet = authoringSet ?? readPanelSet(value);
   const showPanelSetControls =
     !bookPage &&
@@ -230,6 +234,7 @@ export function PagePanelComposer({
       CONTENT_INSERT_ITEMS.filter((item) => {
         if(hasMixer)return false;
         if(item.tag==="VIDEO_MIXER")return canInsertMixer&&panelInSet(item.tag,panelSet);
+        if(item.tag==="LECTURE")return lectureEnabled&&!bookPage&&mode==="page"&&panelInSet(item.tag,panelSet);
         if (!panelInSet(item.tag, panelSet)) return false;
         if(item.tag==="MARKDOWN"&&!codeInsertEnabled)return false;
         switch (item.tag) {
@@ -243,7 +248,7 @@ export function PagePanelComposer({
             return true;
         }
       }),
-    [entitlements, panelSet, codeInsertEnabled,hasMixer,canInsertMixer],
+    [entitlements, panelSet, codeInsertEnabled,hasMixer,canInsertMixer,bookPage,mode,lectureEnabled],
   );
 const waitForNextPaint = () =>
     new Promise<void>((resolve) => {
@@ -825,6 +830,7 @@ const waitForNextPaint = () =>
             "[INSTAGRAM_WIDTH] 100",
           ].join("\n");
 
+        case "LECTURE": return serializeLecture(initialLectureSettings());
         case "VIDEO_MIXER": return serializeVideoMixer(initialVideoMixerSettings());
         case "AUDIO":
           return [
@@ -1062,7 +1068,7 @@ const waitForNextPaint = () =>
                                       }
                                       onReplaceWithSsot={(nextSsot)=>replaceBlockWithSsot(block.id,nextSsot)}
                                       onChangeRaw={(nextRaw) => {
-                                        if (block.tag === "TABLE" || block.tag === "VIDEO_MIXER") replaceBlockRaw(block.id, nextRaw);
+                                        if (block.tag === "TABLE" || block.tag === "VIDEO_MIXER" || block.tag === "LECTURE") replaceBlockRaw(block.id, nextRaw);
                                         else void runLockedMutation(() => replaceBlockRaw(block.id, nextRaw));
                                       }}
                                       onDelete={

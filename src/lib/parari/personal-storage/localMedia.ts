@@ -22,15 +22,15 @@ function validateScope(scope: StorageScope) {
 }
 function scopeKey(scope: StorageScope) { validateScope(scope); return scope.ownerId.toLowerCase() + "/" + scope.workId.toLowerCase(); }
 function assetKey(scope: StorageScope, id: string) { if (!UUID.test(id)) throw new Error("Invalid asset ID."); return scopeKey(scope) + "/" + id; }
-function openDB(): Promise<IDBDatabase> {
+export function openPersonalStorageDB(): Promise<IDBDatabase> {
   return new Promise((resolve,reject) => {
-    const q=indexedDB.open(DB,2);
-    q.onupgradeneeded=()=>{const db=q.result;if(!db.objectStoreNames.contains("projects"))db.createObjectStore("projects",{keyPath:"key"});if(!db.objectStoreNames.contains("blobs"))db.createObjectStore("blobs",{keyPath:"id"});if(!db.objectStoreNames.contains("retired"))db.createObjectStore("retired",{keyPath:"key"});};
+    const q=indexedDB.open(DB,3);
+    q.onupgradeneeded=()=>{const db=q.result;if(!db.objectStoreNames.contains("projects"))db.createObjectStore("projects",{keyPath:"key"});if(!db.objectStoreNames.contains("blobs"))db.createObjectStore("blobs",{keyPath:"id"});if(!db.objectStoreNames.contains("retired"))db.createObjectStore("retired",{keyPath:"key"});if(!db.objectStoreNames.contains("lectures"))db.createObjectStore("lectures");};
     q.onsuccess=()=>{q.result.onversionchange=()=>q.result.close();resolve(q.result);};q.onerror=()=>reject(q.error);q.onblocked=()=>reject(new Error("Close other PARARI tabs to continue."));
   });
 }
 async function transaction<T>(stores:string[], mode:IDBTransactionMode, callback:(tx:IDBTransaction)=>IDBRequest<T>):Promise<T>{
-  const db=await openDB();
+  const db=await openPersonalStorageDB();
   try{return await new Promise<T>((resolve,reject)=>{
     const tx=db.transaction(stores,mode);let request:IDBRequest<T>;
     try{request=callback(tx)}catch(e){tx.abort();reject(e);return}
@@ -101,7 +101,7 @@ export async function saveLocalAsset(scope:StorageScope,role:MediaRole,file:File
       await transaction(["blobs"],"readwrite",tx=>tx.objectStore("blobs").add({id:assetKey(scope,id),blob:file}));staged=true;
       await verifyCopy(file,await readLocalAsset(scope,asset));
     }
-    const db=await openDB();
+    const db=await openPersonalStorageDB();
     try{return await new Promise<LocalProject>((resolve,reject)=>{
       const tx=db.transaction(["projects","retired"],"readwrite"),store=tx.objectStore("projects"),q=store.get(key);
       let next:LocalProject, conflict=false;
@@ -161,7 +161,7 @@ export async function restoreLocalAssets(scope:StorageScope,files:Partial<Record
       }
       nextAssets[role]=asset;
     }
-    const db=await openDB();
+    const db=await openPersonalStorageDB();
     try{
       const next=await new Promise<LocalProject>((resolve,reject)=>{
         const tx=db.transaction(["projects","retired"],"readwrite"),store=tx.objectStore("projects"),q=store.get(key);
@@ -206,7 +206,7 @@ export async function ownerStorageSummary(ownerId:string){
 export async function removeActiveAsset(scope:StorageScope,role:MediaRole,expectedRevision:number){
   const key=scopeKey(scope);
   if(!ROLES.includes(role))throw Error("Invalid media role.");
-  const db=await openDB();
+  const db=await openPersonalStorageDB();
   try{return await new Promise<LocalProject>((resolve,reject)=>{
     const tx=db.transaction(["projects","retired"],"readwrite"),store=tx.objectStore("projects"),q=store.get(key);
     let next:LocalProject,conflict=false;
