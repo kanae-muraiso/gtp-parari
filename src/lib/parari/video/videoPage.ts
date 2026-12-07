@@ -16,3 +16,9 @@ export function videoPageTool(content:string|null|undefined){
   const tags=parseBlocks(content??"").flatMap(b=>b.kind==="panel"?[b.tag]:[]);
   return tags.includes("VIDEO_MIXER")?"VIDEO MIXER":tags.includes("LECTURE")?"LECTURE":tags.includes("DANCE_PAD")||tags.includes("DANCEPAD")?"DANCE PAD":"VIDEO";
 }
+
+// My LOCAL includes tools that keep their working material on the device,
+// not ordinary VIDEO panels with remotely hosted media.
+export function isLocalToolPage(content:string|null|undefined):boolean{
+  return isVideoPage(content)&&parseBlocks(content??"").some(b=>b.kind==="panel"&&(b.tag==="VIDEO_MIXER"||b.tag==="LECTURE"));
+}

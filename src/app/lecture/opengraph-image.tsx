@@ -8,7 +8,7 @@ export default function Image(){
    <div style={{display:"flex",flexDirection:"column",width:500}}>
     <div style={{fontSize:24,letterSpacing:6,color:"#a4d5bd",fontWeight:600}}>PARARI EXTENSIONS</div>
     <div style={{fontSize:76,fontWeight:800,letterSpacing:-3,marginTop:30}}>LECTURE</div>
-    <div style={{fontSize:34,lineHeight:1.35,marginTop:22,color:"#e1eee7"}}>Your lecture.<br/>At your own pace.</div>
+    <div style={{display:"flex",flexDirection:"column",fontSize:34,lineHeight:1.35,marginTop:22,color:"#e1eee7"}}><div>Your lecture.</div><div>At your own pace.</div></div>
     <div style={{fontSize:21,marginTop:40,color:"#a4d5bd"}}>Slides · Audio · Notes</div>
    </div>
    <div style={{width:510,display:"flex",flexDirection:"column",borderRadius:24,background:"#f3f5f0",padding:20,color:"#173a30"}}>

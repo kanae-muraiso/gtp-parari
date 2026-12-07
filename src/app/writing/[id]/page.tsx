@@ -578,7 +578,7 @@ export default function WritingWorkPage() {
         title={title || t("作品編集","Edit work")}
         suppressParticipationReturn={fromVideo}
         leftHref={fromVideo?"/my/video-mixer":"/my/works"}
-        leftLabel={fromVideo?"My VIDEO":t("作品一覧","My WORKS")}
+        leftLabel={fromVideo?"My LOCAL":t("作品一覧","My WORKS")}
         actions={
           <>
             <span className="hidden text-xs text-white/60 sm:inline" aria-live="polite">
@@ -662,7 +662,7 @@ export default function WritingWorkPage() {
             ) : null}
 
             <UiLanguageSwitch />
-            {hasMixer&&<a className="ml-3 text-sm underline" href="/my/video-mixer">My VIDEO</a>}
+            {hasMixer&&<a className="ml-3 text-sm underline" href="/my/video-mixer">My LOCAL</a>}
             {work.visibility!=="private"&&!hasMixer&&mixerAllowed&&!hasPageBodyContent(ssot)&&<div className="my-2 flex flex-wrap items-center gap-2 text-xs text-neutral-500">{t("VIDEO MIXERを追加するには非公開のPAGEにしてください。","VIDEO MIXER currently requires a private PAGE.")}<button type="button" className="rounded-full border px-3 py-2 font-semibold" disabled={privatizing||mixerBusy} onClick={()=>void makePrivateForMixer()}>{t("非公開にする","Make private")}</button></div>}
             <VideoMixerOwnerContext.Provider value={work.visibility==="private"&&(mixerAllowed||hasMixer)?{ownerId:work.owner,workId:work.id,title,accessUntil:mixerAccessUntil,onRestoreTitle:changeTitle,onBusy:setMixerBusy}:null}>
             <PagePanelComposer

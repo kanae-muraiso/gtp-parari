@@ -52,7 +52,7 @@ export default function VideoOfflineWorkspace(){
     async function boot(){try{
       if(!navigator.onLine){
         const grant=readOfflineGrant();
-        if(!grant)throw Error("Offline access is not enabled or has expired. Open My Videos online first.");
+        if(!grant)throw Error("Offline access is not enabled or has expired. Open My LOCAL online first.");
         ownerRef.current=grant.owner;setOwner(grant.owner);setWorks(grant.works);setOffline(true);setOfflineEnabled(true);setAccessUntil(grant.expires);
         setStatus("Offline · this trusted device only. Save changes locally; reconnect to sync.");
         const requested=new URLSearchParams(location.search).get("work"),match=grant.works.find(w=>w.id===requested);if(match)open(match);
@@ -129,13 +129,13 @@ export default function VideoOfflineWorkspace(){
   const block=selected?mixerBlock(draft):null;
   const definition=getPanelDefinition(VIDEO_MIXER_TAG),Editor=definition.Editor;
   return <main className="min-h-screen bg-neutral-50 p-4 text-neutral-900 sm:p-8"><div className="mx-auto max-w-4xl space-y-5">
-    <header className="space-y-2"><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs tracking-widest text-emerald-800">PARARI · PREVIEW</p><UiLanguageSwitch /></div><h1 className="text-3xl font-bold">{t("端末内ストレージ・オフライン編集","Personal Storage & offline editing")}</h1><a href="/my/video-mixer" className="text-sm font-semibold underline">← My VIDEO</a><p className="text-sm text-neutral-600">{t("PARARI作品のうち動画作品を表示します。","Your video compositions from the same PARARI works library.")}</p>{owner&&!offline&&<a className={secondary} href="/my/video-mixer/settings">{t("設定","Settings")}</a>}</header>
+    <header className="space-y-2"><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs tracking-widest text-emerald-800">PARARI · PREVIEW</p><UiLanguageSwitch /></div><h1 className="text-3xl font-bold">{t("端末内ストレージ・オフライン編集","Personal Storage & offline editing")}</h1><a href="/my/video-mixer" className="text-sm font-semibold underline">← My LOCAL</a><p className="text-sm text-neutral-600">{t("VIDEO MIXERの端末内保存・オフライン編集を管理します。","Manage VIDEO MIXER storage and offline editing.")}</p>{owner&&!offline&&<a className={secondary} href="/my/video-mixer/settings">{t("設定","Settings")}</a>}</header>
     <p role="status" aria-live="polite" className="break-words rounded-xl bg-white p-3 text-sm">{status}</p>
     {!owner&&!busy&&<a className={secondary} href="/login?returnTo=%2Fmy%2Fvideo-mixer">Sign in</a>}
     {owner&&<div className="rounded-xl border border-neutral-200 bg-white p-3 space-y-2"><p className="text-sm font-semibold">{offline?"Offline mode":offlineEnabled?"Offline access enabled · this device":"Offline access not enabled"}</p><p className="text-xs text-neutral-600">Previously created private projects only. Offline edits stay local until you explicitly save online. Device access is not an encryption boundary.</p><div className="flex flex-wrap gap-2">{!offline&&<button type="button" className={secondary} disabled={busy||panelBusy||storageBusy||offlineBusy} onClick={()=>void enableOffline()}>{offlineEnabled?"Refresh offline access":"Enable offline access"}</button>}{offlineEnabled&&<button type="button" className={secondary} disabled={offlineBusy||busy||panelBusy||storageBusy} onClick={()=>{revokeOfflineGrant();setOfflineEnabled(false);if(offline){ownerRef.current="";setOwner("");setWorks([]);setSelected(null);setStatus("Offline access disabled. Reconnect to sign in.");}else setStatus("Offline access disabled. Local media and drafts retained.");}}>Disable offline access</button>}{offline&&<button type="button" className={secondary} disabled={busy||panelBusy||storageBusy} onClick={()=>{if(dirty&&!localSaved&&!window.confirm("Unsaved settings will be lost. Continue?"))return;location.reload();}}>Reconnect / reload</button>}</div></div>}
     {owner&&<>
       {!offline&&access?.kind==="free"&&<p className="text-sm text-neutral-500">{t("FREEは1作品を期限なく編集できます。追加作品は閲覧・取り出し専用です。","FREE includes one editable work with no time limit. Additional works are read-only / recovery.")} <a className="font-semibold underline" href="/video-mixer">{t("プランを確認","See membership options")}</a></p>}
-      {offline&&<p className="text-xs text-neutral-500">Create new works from My VIDEO when online.</p>}
+      {offline&&<p className="text-xs text-neutral-500">Create new works from My LOCAL when online.</p>}
       <div className="grid gap-2 sm:grid-cols-2">{works.map(w=><button key={w.id} type="button" className={secondary+(selected?.id===w.id?" ring-2 ring-emerald-700":"")} disabled={busy||panelBusy||storageBusy} onClick={()=>open(w)}>{w.title||"Untitled video"}</button>)}</div>
       <PersonalStorageManager key={owner} ownerId={owner} works={works} disabled={busy||panelBusy} revision={selected?.revision??0} onBusy={setStorageBusy}/>
       {selected&&block&&<fieldset disabled={storageBusy||busy||offlineBusy} key={selected.id+":"+editorVersion} className="min-w-0 space-y-4">
@@ -145,6 +145,6 @@ export default function VideoOfflineWorkspace(){
         <VideoMixerOwnerContext.Provider value={{ownerId:owner,workId:selected.id,title,accessUntil:editable?accessUntil:0,onRestoreTitle:t=>{setTitle(t);setLocalSaved(false)},onBusy:setPanelBusy}}><Editor block={block} data={definition.parse(block.raw,block)} onChangeRaw={raw=>{setLocalSaved(false);setDraft(previous=>{const p=mixerBlock(previous);return p?previous.slice(0,p.start)+raw+"\n"+previous.slice(p.end):previous})}}/></VideoMixerOwnerContext.Provider>
       </fieldset>}
     </>}
-    <p className="text-xs text-neutral-500">My VIDEO does not publish your work. STUDIO activation is optional. Do not use important originals as your only copy. Manual project backup is available; automatic synchronization is not connected yet. Fast MP4 export requires compatible browser codecs. Offline access is optional and device-local.</p>
+    <p className="text-xs text-neutral-500">My LOCAL does not publish your work. STUDIO activation is optional. Do not use important originals as your only copy. Manual project backup is available; automatic synchronization is not connected yet. Fast MP4 export requires compatible browser codecs. Offline access is optional and device-local.</p>
   </div></main>;
 }

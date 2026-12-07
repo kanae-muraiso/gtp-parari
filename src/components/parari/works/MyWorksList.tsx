@@ -10,7 +10,7 @@
 
 import React from "react";
 import Link from "next/link";
-import {isVideoPage,hasLocalVideoMixer,videoPageTool} from "@/lib/parari/video/videoPage";
+import {isVideoPage,isLocalToolPage,hasLocalVideoMixer,videoPageTool} from "@/lib/parari/video/videoPage";
 import VideoStorageStatus from "@/components/parari/panels/videoMixer/VideoStorageStatus";
 import {readVideoDraft} from "@/lib/parari/video-mixer/offline";
 import useParariExperience from "@/components/parari/hooks/useParariExperience";
@@ -104,7 +104,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
   const {studioEnabled,loading:studioLoading}=useParariExperience();
   const [videoAccess,setVideoAccess]=React.useState<VideoAccess|null>(null);
   const [allWorks,setWorks]=React.useState<WorkRow[]>([]);
-  const works=React.useMemo(()=>videoOnly?allWorks.filter(w=>isVideoPage(w.content)):allWorks,[allWorks,videoOnly]);
+  const works=React.useMemo(()=>videoOnly?allWorks.filter(w=>isLocalToolPage(w.content)):allWorks,[allWorks,videoOnly]);
   const listTabKey=(id:string)=>videoOnly?workTabKey(id)+":video":workTabKey(id);
   const [registeredSaleIds, setRegisteredSaleIds] = React.useState<Set<string> | null>(null);
     const [sharedWorks, setSharedWorks] = React.useState<WorkRow[]>([]);
@@ -1312,17 +1312,17 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
       <main className="min-h-screen bg-neutral-100">
         <div className="mx-auto w-full max-w-[768px] px-4 py-6 sm:px-6 sm:py-8">
           {/* HEADER */}
-          {videoOnly&&(studioLoading||!studioEnabled)?<VideoHeader/>:<MyAreaHeader title={videoOnly?"My VIDEO":t("作品","My WORKS")} area="studio" navigation={<ManagementTabs active={videoOnly?"video":"works"} embedded />} />}
+          {videoOnly&&(studioLoading||!studioEnabled)?<VideoHeader/>:<MyAreaHeader title={videoOnly?"My LOCAL":t("作品","My WORKS")} area="studio" navigation={<ManagementTabs active={videoOnly?"video":"works"} embedded />} />}
 
           {/* WORKS CONTENT */}
           <div className="mt-6 w-full">
             <section className="mb-5 rounded-3xl bg-white p-5 shadow-sm">
               <div className="text-xs font-bold tracking-[0.18em] text-neutral-400">
-                {videoOnly?"MY VIDEO":"MY WORKS"}
+                {videoOnly?"MY LOCAL":"MY WORKS"}
               </div>
               <div className="mt-2 flex items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-2.5">
-                  <h2 className="text-xl font-bold text-neutral-950">{videoOnly?t("動画作品","My VIDEO"):t("自分の作品","My WORKS")}</h2>
+                  <h2 className="text-xl font-bold text-neutral-950">{videoOnly?t("端末内保存作品","My LOCAL"):t("自分の作品","My WORKS")}</h2>
                   <StatusBadge
                     status={status}
                     count={works.length - hiddenBookPageIds.size + sharedWorks.length}
@@ -1339,7 +1339,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
                 </div>
               </div>
               <p className="mt-2 text-sm leading-7 text-neutral-500">
-                {videoOnly?t("同じPARARI作品のうち、動画を含むPAGEを表示します。","Video PAGE works from your PARARI library."):t("作品を編集したり、表示確認用のURLをコピーしたりできます。","Edit your works or copy their viewing URLs.")}
+                {videoOnly?t("端末内に素材を保存するツール作品を表示します。素材は保存したブラウザ・サイトにあります。","Works with device-local media. Media belongs to the browser and site where it was saved."):t("作品を編集したり、表示確認用のURLをコピーしたりできます。","Edit your works or copy their viewing URLs.")}
               </p>
 
             {videoOnly&&videoAccess&&<div className="mt-3 rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm"><span className="font-semibold">{videoAccess.kind==="free"?t("FREE・利用期限なし","FREE · no time limit"):videoAccess.kind==="video_monitor"?"VIDEO MIXER Monitor":videoAccess.kind==="monitor"?"Monitor":"PLUS / Paid"}</span>{videoAccess.limit!==null&&<span className="ml-2 text-neutral-600">VIDEO MIXER {videoAccess.count} / {videoAccess.limit}</span>}{videoAccess.kind==="free"&&<Link href="/video-mixer" className="ml-3 font-bold underline">{t("プランを確認","View membership")}</Link>}</div>}

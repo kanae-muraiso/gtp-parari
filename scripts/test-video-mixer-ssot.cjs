@@ -16,7 +16,7 @@ try {
   const { parseBlocks } = require("../src/lib/parari/ssot-v2/parseBlocks.ts");
   const initial = initialVideoMixerSettings();
 
-  const {isVideoPage,videoPageTool,hasLocalVideoMixer}=require("../src/lib/parari/video/videoPage.ts");
+  const {isVideoPage,isLocalToolPage,videoPageTool,hasLocalVideoMixer}=require("../src/lib/parari/video/videoPage.ts");
   assert.equal(isVideoPage(createVideoCompositionSsot("Mixer")),true);
   assert.equal(videoPageTool(createVideoCompositionSsot("Mixer")),"VIDEO MIXER");
   assert.equal(hasLocalVideoMixer(createVideoCompositionSsot("Mixer")),true);
@@ -33,12 +33,18 @@ try {
   assert.deepEqual(parseBlocks(videoTemplates.find(t=>t.id==="video-composition").ssot).map(b=>b.tag),["PAGE","VIDEO_MIXER"]);
   assert.deepEqual(parseBlocks(videoTemplates.find(t=>t.id==="lecture").ssot).map(b=>b.tag),["PAGE","LECTURE"]);
   assert.equal(videoPageTool(videoTemplates.find(t=>t.id==="lecture").ssot),"LECTURE");
+  assert.ok(videoTemplates.every(t=>isLocalToolPage(t.ssot)));
+  assert.equal(isLocalToolPage("[PAGE]\n\n[VIDEO] https://example.com/video.mp4"),false);
+  assert.equal(isLocalToolPage("[PAGE]\n\n[T]\ntext"),false);
   assert.match(require("node:fs").readFileSync("src/components/parari/mvp/PagePanelComposer.tsx","utf8"),/item.tag==="LECTURE"\)return lectureEnabled/);
   console.log("PASS: shared video PAGE classification, future DANCE PAD tag and common template.");
   const read=p=>fs.readFileSync(p,"utf8");
   const list=read("src/components/parari/works/MyWorksList.tsx");
   const create=read("src/app/editor/new/page.tsx"),editor=read("src/app/writing/[id]/page.tsx");
   assert.match(list,/videoOnly\?"\/my\/video-mixer\/new":"\/editor\/new"/);
+  assert.match(list,/allWorks\.filter\(w=>isLocalToolPage\(w\.content\)\)/);
+  assert.match(create,/!videoOnly&&defaultParariTemplates\.filter\(template=>template\.id==="video-composition"\)/);
+  assert.match(list,/My LOCAL/);
   assert.doesNotMatch(list,/activateStudioForCurrentUser/);
   assert.match(read("src/app/my/video-mixer/new/page.tsx"),/EditorNewPage/);
   assert.match(read("src/app/my/video-mixer/edit/[id]/page.tsx"),/WritingWorkPage/);

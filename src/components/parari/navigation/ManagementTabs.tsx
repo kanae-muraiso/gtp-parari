@@ -66,7 +66,7 @@ export default function ManagementTabs({ active, embedded = false }: ManagementT
     items.push({...WORKS_ITEM,label:t("作品","My WORKS")});
   }
 
-  if (studioEnabled || active === "video") items.push({key:"video",label:"My VIDEO",href:"/my/video-mixer"});
+  if (studioEnabled || active === "video") items.push({key:"video",label:"My LOCAL",href:"/my/video-mixer"});
 
   if (studioEnabled || active === "manage") {
     items.push({...MANAGE_ITEM,label:t("運営","Manage")});

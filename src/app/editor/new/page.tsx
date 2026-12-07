@@ -235,7 +235,7 @@ export default function EditorNewPage() {
             href={videoOnly?"/my/video-mixer":"/my/works"}
             className="text-xs font-bold text-neutral-400 transition hover:text-neutral-700"
           >
-            {videoOnly?"← My VIDEO":t("← 作品リストへ","← My WORKS")}
+            {videoOnly?"← My LOCAL":t("← 作品リストへ","← My WORKS")}
           </a>
           <UiLanguageSwitch />
           {!videoOnly&&<ParticipationReturn />}
@@ -244,7 +244,7 @@ export default function EditorNewPage() {
         <section className="rounded-3xl bg-white p-6 shadow-sm">
           <div className="mb-6">
             <div className="text-xs font-bold tracking-[0.2em] text-neutral-400">
-              {videoOnly?"PARARI · VIDEO":t("PARARI · STUDIO · 新しい作品","PARARI · STUDIO · New work")}
+              {videoOnly?"PARARI · LOCAL":t("PARARI · STUDIO · 新しい作品","PARARI · STUDIO · New work")}
             </div>
             <h1 className="mt-2 text-2xl font-bold text-neutral-950">
               {t("新規作成","New work")}
@@ -266,7 +266,7 @@ export default function EditorNewPage() {
 
           {videoOnly&&videoAccess&&!videoAccess.canCreate&&<p className="mb-4 text-sm text-neutral-600">{t("FREEではVIDEO MIXER作品を1つ作成できます。既存作品を編集するか、PLUSをご利用ください。","FREE includes one VIDEO MIXER work. Edit your existing work or upgrade to PLUS.")} <a href="/video-mixer" className="font-bold underline">{t("プランを確認","View membership")}</a></p>}
           <div className="grid gap-3 md:grid-cols-3">
-            {defaultParariTemplates.filter((template) => template.kind !== "web" && template.id !== "blank-basic" && (videoOnly?isVideoPage(template.ssot):template.id!=="lecture")).map((template) => (
+            {defaultParariTemplates.filter((template) => template.kind !== "web" && template.id !== "blank-basic" && (videoOnly?isVideoPage(template.ssot):template.id!=="lecture"&&template.id!=="video-composition")).map((template) => (
               <button
                 key={template.id}
                 type="button"
@@ -283,7 +283,7 @@ export default function EditorNewPage() {
               </button>
             ))}
 
-            <button
+            {videoOnly&&<button
               type="button"
               disabled
               aria-disabled="true"
@@ -296,7 +296,7 @@ export default function EditorNewPage() {
               <div className="mt-2 text-xs leading-6">
                 {t("音楽に合わせてパッドを押し、振り付け動画を作ります。","Create choreography videos by playing pads in time with music.")}
               </div>
-            </button>
+            </button>}
 
             {!videoOnly&&<button
               type="button"
@@ -317,6 +317,8 @@ export default function EditorNewPage() {
               </div>
             </button>}
           </div>
+
+          {!videoOnly&&defaultParariTemplates.filter(template=>template.id==="video-composition").map(template=><div key={template.id} className="mt-8 border-t border-neutral-100 pt-4"><button type="button" onClick={()=>createFromTemplate(template)} disabled={state.type==="creating"||!videoAccess?.canCreate} className="text-left text-xs font-medium text-neutral-500 underline underline-offset-4 hover:text-neutral-800 disabled:opacity-50">VIDEO COMPOSITION</button></div>)}
 
           {state.message ? (
             <div
