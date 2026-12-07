@@ -4,6 +4,7 @@
 // - 新規作成はテンプレートを作品としてインストールする
 // - MVPでは Page基本 / Book基本 / テンプレート入口 の土台を提供する
 
+import {createLecturePage} from "../lecture/lectureSsot";
 import {createVideoCompositionSsot} from "../video-mixer/videoMixerSsot";
 
 export type ParariTemplateKind = "page" | "book" | "web";
@@ -18,6 +19,7 @@ export type ParariTemplate = {
 };
 
 export const defaultParariTemplates: ParariTemplate[] = [
+  {id:"lecture",kind:"page",title:"LECTURE",description:"講義のスライドと音声を抽出し、自分用の非公開PAGEに保存します。",initialTitle:"Lecture",ssot:createLecturePage()},
   {id:"video-composition",kind:"page",title:"VIDEO COMPOSITION",description:"VIDEO MIXERパネルを備えた非公開PAGE（PLUS）。",initialTitle:"Untitled video",ssot:createVideoCompositionSsot("Untitled video")},
   {
     id: "page-basic",

@@ -29,8 +29,11 @@ try {
   assert.equal(isVideoPage("[PAGE]\ntitle: Example\n\n[T]\nThis is VIDEO_MIXER"),false);
   const {defaultParariTemplates}=require("../src/lib/parari/templates/defaultTemplates.ts");
   const videoTemplates=defaultParariTemplates.filter(t=>isVideoPage(t.ssot));
-  assert.deepEqual(videoTemplates.map(t=>t.kind),["page"]);
-  assert.deepEqual(parseBlocks(videoTemplates[0].ssot).map(b=>b.tag),["PAGE","VIDEO_MIXER"]);
+  assert.deepEqual(videoTemplates.map(t=>t.kind),["page","page"]);
+  assert.deepEqual(parseBlocks(videoTemplates.find(t=>t.id==="video-composition").ssot).map(b=>b.tag),["PAGE","VIDEO_MIXER"]);
+  assert.deepEqual(parseBlocks(videoTemplates.find(t=>t.id==="lecture").ssot).map(b=>b.tag),["PAGE","LECTURE"]);
+  assert.equal(videoPageTool(videoTemplates.find(t=>t.id==="lecture").ssot),"LECTURE");
+  assert.match(require("node:fs").readFileSync("src/components/parari/mvp/PagePanelComposer.tsx","utf8"),/item.tag==="LECTURE"\)return lectureEnabled/);
   console.log("PASS: shared video PAGE classification, future DANCE PAD tag and common template.");
   const read=p=>fs.readFileSync(p,"utf8");
   const list=read("src/components/parari/works/MyWorksList.tsx");

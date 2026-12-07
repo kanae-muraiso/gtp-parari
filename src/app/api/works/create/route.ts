@@ -1,6 +1,7 @@
 import { workKind, workUsage, contentIssues } from "@/lib/parari/limits/workLimits";
 import { loadOwnedWorks } from "@/lib/parari/limits/loadOwnedWorks";
 import { parseBlocks } from "@/lib/parari/ssot-v2/parseBlocks";
+import { parseLecture } from "@/lib/parari/lecture/lectureSsot";
 import { parseVideoMixer } from "@/lib/parari/video-mixer/videoMixerSsot";
 // src/app/api/works/create/route.ts
 // 2026-07-11 JST
@@ -34,6 +35,7 @@ type CreateWorkBody = {
     ssot?: unknown;
     privateImport?: unknown;
     videoComposition?: unknown;
+    lectureComposition?: unknown;
   };
 };
 
@@ -282,10 +284,15 @@ export async function POST(request: NextRequest) {
       }, { status: 403 });
     }
     const composition = body?.template?.videoComposition === true;
+    const lectureComposition = body?.template?.lectureComposition === true;
     const videoMonitor=isVideoMixerMonitor(user.app_metadata);
     // The first VIDEO COMPOSITION release is owner-private and exactly PAGE + one mixer.
     // Do not expose a public/general-purpose media editor through generic creation.
     const blocks = parseBlocks(ssot).filter(block => block.kind !== "text" || block.raw.trim());
+    if (lectureComposition) {
+      if (composition || kind !== "page" || blocks.length !== 2 || blocks[0].kind !== "panel" || blocks[0].tag !== "PAGE" || blocks[1].kind !== "panel" || blocks[1].tag !== "LECTURE" || !/^visibility:\s*private\s*$/im.test(blocks[0].raw)) return NextResponse.json({ok:false,message:"LECTURE requires one private PAGE and one LECTURE panel."},{status:400});
+      try { if(parseLecture(blocks[1].raw).projectId!==null) throw Error("Already bound"); } catch { return NextResponse.json({ok:false,message:"Invalid LECTURE settings."},{status:400}); }
+    }
     const mixers = blocks.filter(block => block.kind === "panel" && block.tag === "VIDEO_MIXER");
     if (composition || mixers.length) {
       if (!composition || kind !== "page" || blocks.length !== 2 || blocks[0].kind !== "panel" || blocks[0].tag !== "PAGE" || mixers.length !== 1 || blocks[1] !== mixers[0] || !/^visibility:\s*private\s*$/im.test(blocks[0].raw)) {
@@ -503,7 +510,7 @@ export async function POST(request: NextRequest) {
           stable_slug: stableSlug,
           create_request_id: createRequestId,
           content: ssot,
-          visibility: composition || body?.template?.privateImport === true ? "private" : "unlisted",
+          visibility: composition || lectureComposition || body?.template?.privateImport === true ? "private" : "unlisted",
           is_public: false,
           is_deleted: false,
           render_mode: kind === "book" ? "page" : "scroll",

@@ -11,6 +11,7 @@
 import React from "react";
 import Link from "next/link";
 import {isVideoPage,hasLocalVideoMixer,videoPageTool} from "@/lib/parari/video/videoPage";
+import VideoStorageStatus from "@/components/parari/panels/videoMixer/VideoStorageStatus";
 import {readVideoDraft} from "@/lib/parari/video-mixer/offline";
 import useParariExperience from "@/components/parari/hooks/useParariExperience";
 import type {VideoAccess} from "@/lib/billing/videoAccess";
@@ -1673,7 +1674,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
                         <span className="rounded-full bg-neutral-100 px-2.5 py-1 text-[11px] font-bold text-neutral-600">
                           {kind.toUpperCase()}
                         </span>
-                        {videoWork&&<span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-800">{videoPageTool(work.content)}</span>}{readOnlyMixer&&<span className="text-[11px] text-neutral-500">{t("閲覧・取り出し専用","Read-only / recovery")}</span>}{pendingDraft&&<span className="text-[11px] text-amber-800">{t("端末の下書きあり","Local draft pending")}</span>}
+                        {videoWork&&<span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-800">{videoPageTool(work.content)}</span>}{localMixer&&currentUserId&&<VideoStorageStatus ownerId={currentUserId} workId={work.id}/>}{readOnlyMixer&&<span className="text-[11px] text-neutral-500">{t("閲覧・取り出し専用","Read-only / recovery")}</span>}{pendingDraft&&<span className="text-[11px] text-amber-800">{t("端末の下書きあり","Local draft pending")}</span>}
                         <select
                           value={
                             work.visibility === "private" ||

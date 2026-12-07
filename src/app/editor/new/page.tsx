@@ -105,6 +105,7 @@ export default function EditorNewPage() {
           initialTitle: template.initialTitle,
           ssot: template.ssot,
           ...(template.id==="video-composition"?{videoComposition:true}:{}),
+          ...(template.id==="lecture"?{lectureComposition:true}:{}),
         },
       }),
     });
@@ -265,7 +266,7 @@ export default function EditorNewPage() {
 
           {videoOnly&&videoAccess&&!videoAccess.canCreate&&<p className="mb-4 text-sm text-neutral-600">{t("FREEではVIDEO MIXER作品を1つ作成できます。既存作品を編集するか、PLUSをご利用ください。","FREE includes one VIDEO MIXER work. Edit your existing work or upgrade to PLUS.")} <a href="/video-mixer" className="font-bold underline">{t("プランを確認","View membership")}</a></p>}
           <div className="grid gap-3 md:grid-cols-3">
-            {defaultParariTemplates.filter((template) => template.kind !== "web" && template.id !== "blank-basic" && (!videoOnly||isVideoPage(template.ssot))).map((template) => (
+            {defaultParariTemplates.filter((template) => template.kind !== "web" && template.id !== "blank-basic" && (videoOnly?isVideoPage(template.ssot):template.id!=="lecture")).map((template) => (
               <button
                 key={template.id}
                 type="button"
@@ -277,7 +278,7 @@ export default function EditorNewPage() {
                   {template.id==="page-basic"?t(template.title,"Create a PAGE"):template.id==="book-basic"?t(template.title,"Create a BOOK"):template.title}
                 </div>
                 <div className="mt-2 text-xs leading-6 text-neutral-500">
-                  {template.id==="video-composition"?t("動画を編集・出力します（FREEは1作品、利用期限なし）。","Mix and export videos (one work on FREE, no time limit)."):template.description}
+                  {template.id==="video-composition"?t("動画を編集・出力します（FREEは1作品、利用期限なし）。","Mix and export videos (one work on FREE, no time limit)."):template.id==="lecture"?t("講義のスライド・音声を端末に保存します。","Extract lecture slides and audio locally."):template.description}
                 </div>
               </button>
             ))}
