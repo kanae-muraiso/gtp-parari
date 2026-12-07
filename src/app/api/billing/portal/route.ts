@@ -96,9 +96,11 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const body=await request.json().catch(()=>({}));
+    const video=body?.source==="video-mixer";
     const portalSession = await stripe.billingPortal.sessions.create({
       customer: billing.stripe_customer_id,
-      return_url: `${appUrl}/billing`,
+      return_url: `${appUrl}${video?"/my/video-mixer/settings":"/billing"}`,
     });
 
     if (!portalSession.url) {
