@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRef } from "react";
+import { UiLanguageSwitch,useUiLanguage } from "@/components/parari/settings/UiLanguage";
 import LogoutButton from "./LogoutButton";
 
 import useParariExperience from "@/components/parari/hooks/useParariExperience";
@@ -23,6 +24,7 @@ function menuLinkClass(active: boolean) {
 
 export default function WorkspaceLinks({ area }: WorkspaceLinksProps) {
   const { studioEnabled } = useParariExperience();
+  const {t}=useUiLanguage();
   const { isStaff } = useParariStaff();
   const accountMenu = useRef<HTMLDetailsElement>(null);
 
@@ -71,10 +73,11 @@ export default function WorkspaceLinks({ area }: WorkspaceLinksProps) {
       </div>
 
       <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
+        <UiLanguageSwitch />
         <div className="relative shrink-0">
           <details ref={accountMenu}>
             <summary className="cursor-pointer list-none rounded-full bg-white px-3 py-2 text-xs font-bold text-neutral-600 ring-1 ring-neutral-200 transition hover:bg-neutral-50">
-              アカウント <span aria-hidden="true">▾</span>
+              {t("アカウント","Account")} <span aria-hidden="true">▾</span>
             </summary>
             <div className="absolute right-0 top-full z-[10000] mt-2 w-44 rounded-2xl border border-neutral-200 bg-white p-2 shadow-xl">
               <Link
@@ -83,7 +86,7 @@ export default function WorkspaceLinks({ area }: WorkspaceLinksProps) {
                 className={menuLinkClass(area === "settings")}
                 aria-current={area === "settings" ? "page" : undefined}
               >
-                設定
+                {t("設定","Settings")}
               </Link>
               {isStaff && area !== "library" ? (
                 <Link
