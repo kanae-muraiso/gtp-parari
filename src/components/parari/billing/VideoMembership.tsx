@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
 import {supabase} from "@/lib/supabaseClient";
+import {setUiLanguage} from "@/components/parari/settings/UiLanguage";
 import {rememberVideoHome} from "@/lib/parari/workspace/videoHome";
 import {getEffectivePlan} from "@/lib/billing/plan";
 import { WRITERS_B_MONTHLY_PRICE_JPY } from "@/lib/billing/writersPricing";
@@ -17,7 +18,7 @@ export default function VideoMembership({availability,language="en"}:{availabili
  const mounted=useRef(false),lock=useRef(false),generation=useRef(0),paid=useRef(false);
  const primary="block w-full rounded-full bg-emerald-800 px-5 py-3 text-center text-sm font-bold text-white disabled:opacity-40 hover:bg-emerald-900";
  const secondary="block w-full rounded-full border border-neutral-300 px-5 py-3 text-center text-sm font-semibold disabled:opacity-40";
- const returnPath="/video-mixer"+(ja?"?lang=ja":"");
+ const returnPath="/video-mixer?lang="+language;
  async function check(sync=false){
    const ticket=++generation.current;setAccount("loading");setMessage("");
    try{
@@ -55,8 +56,8 @@ export default function VideoMembership({availability,language="en"}:{availabili
    try{
      const {data:{session}}=await supabase.auth.getSession();
      if(!session)throw Error(t.failed);
-     await rememberVideoHome();
-     const response=await fetch("/api/billing/checkout",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token},body:JSON.stringify({plan:"plus",currency,source:"video-mixer"})});
+     setUiLanguage(language);await rememberVideoHome();
+     const response=await fetch("/api/billing/checkout",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token},body:JSON.stringify({plan:"plus",currency,source:"video-mixer",language})});
      const result=await response.json();
      if(!response.ok||!result.url)throw Error(result.message??result.error??t.failed);
      const url=new URL(result.url);
@@ -67,11 +68,11 @@ export default function VideoMembership({availability,language="en"}:{availabili
    finally{lock.current=false;if(mounted.current)setBusy(false)}
  }
  return <div className="space-y-3">
-   {account==="loading"?<p role="status" className="text-sm text-neutral-600">{pending?t.checkingPayment:t.checking}</p>:account==="guest"?<a href={"/login?returnTo="+encodeURIComponent(returnPath)} className={primary}>{t.sign}</a>:account==="paid"||account==="monitor"?<a href="/my/video-mixer" className={primary}>{t.open}</a>:account==="error"?<><button type="button" className={secondary} onClick={()=>void check(pending)}>{t.retry}</button><a className={secondary} href={"/login?returnTo="+encodeURIComponent(returnPath)}>{t.sign}</a></>:pending?<><p className="text-sm text-amber-800">{t.pending}</p><button type="button" className={secondary} onClick={()=>void check(true)}>{t.retry}</button><a className={secondary} href="/my/video-mixer/settings">{t.billing}</a></>:account==="billing"?<a className={secondary} href="/my/video-mixer/settings">{t.billing}</a>:<>
+   {account==="loading"?<p role="status" className="text-sm text-neutral-600">{pending?t.checkingPayment:t.checking}</p>:account==="guest"?<a href={"/login?returnTo="+encodeURIComponent(returnPath)+"&lang="+language} className={primary}>{t.sign}</a>:account==="paid"||account==="monitor"?<a href="/my/video-mixer" onClick={()=>setUiLanguage(language)} className={primary}>{t.open}</a>:account==="error"?<><button type="button" className={secondary} onClick={()=>void check(pending)}>{t.retry}</button><a className={secondary} href={"/login?returnTo="+encodeURIComponent(returnPath)+"&lang="+language}>{t.sign}</a></>:pending?<><p className="text-sm text-amber-800">{t.pending}</p><button type="button" className={secondary} onClick={()=>void check(true)}>{t.retry}</button><a className={secondary} href="/my/video-mixer/settings">{t.billing}</a></>:account==="billing"?<a className={secondary} href="/my/video-mixer/settings">{t.billing}</a>:<>
       {availability.mode==="test"&&<p className="text-sm font-semibold text-amber-800">{t.test}</p>}
       {availability.jpy||availability.usd?<><fieldset className="space-y-2"><legend className="text-sm font-semibold">{t.price}</legend><label className="flex items-center gap-2 text-sm"><input type="radio" name="video-currency" checked={currency==="jpy"} disabled={!availability.jpy||busy} onChange={()=>setCurrency("jpy")}/> JPY ¥{WRITERS_B_MONTHLY_PRICE_JPY} / {ja?"月":"month"}</label><label className="flex items-center gap-2 text-sm"><input type="radio" name="video-currency" checked={currency==="usd"} disabled={!availability.usd||busy} onChange={()=>setCurrency("usd")}/> USD {"$"+PLAN_ENTITLEMENTS.plus.monthlyPriceUsd} / {ja?"月":"month"}{!availability.usd&&" · "+t.currencyClosed}</label></fieldset><label className="flex items-start gap-2 text-xs leading-6"><input className="mt-1" type="checkbox" checked={checked} onChange={e=>setChecked(e.target.checked)}/>{t.consent}</label><button type="button" className={primary} disabled={busy||!checked||!availability[currency]} onClick={()=>void buy()}>{busy?t.preparing:t.subscribe}</button></>:<p className="text-sm text-neutral-600">{t.closed}</p>}
    </>}
    {message&&<p role="status" aria-live="polite" className="break-words text-sm text-neutral-600">{message}</p>}
-   <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-neutral-600"><a href="/my/video-mixer/settings" className="underline">{t.billing}</a><a href="/tokusho" className="underline">{ja?"特定商取引法に基づく表記":"Sales & cancellation terms"}</a><a href="/privacy" className="underline">{ja?"プライバシー":"Privacy"}</a></div>
+   <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-neutral-600"><a href="/my/video-mixer/settings" className="underline">{t.billing}</a><a href={"/tokusho?lang="+language} className="underline">{ja?"特定商取引法に基づく表記":"Sales & cancellation terms"}</a><a href={"/privacy?lang="+language} className="underline">{ja?"プライバシー":"Privacy"}</a></div>
  </div>;
 }
