@@ -240,6 +240,7 @@ export async function POST(request: NextRequest) {
       currency,
       locale: video ? videoLanguage : "ja",
       adaptive_pricing: { enabled: false },
+      ...(video?{payment_method_types:["card" as const]}:{}),
       line_items: [
         {
           price: priceId,
