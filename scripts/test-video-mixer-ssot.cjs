@@ -119,6 +119,12 @@ try {
   assert.doesNotMatch(membership,/name="video-currency"|setCurrency/);
   assert.match(membership,/intent=subscribe/);
   assert.match(read("src/app/api/billing/checkout/route.ts"),/currency!==videoCurrencyForLanguage\(body\.language\)/);
+  const dedicated={...testEnv,PARARI_VIDEO_USD_ENABLED:"1",STRIPE_VIDEO_USD_PRICE_ID:"price_video_3usd"};
+  assert.equal(videoPricing.videoCheckoutPrice("usd",dedicated),"price_video_3usd");
+  assert.equal(videoPricing.videoCheckoutPrice("jpy",dedicated),"price_jpy");
+  assert.match(read("src/lib/billing/supabaseBilling.ts"),/priceId === process\.env\.STRIPE_VIDEO_USD_PRICE_ID/);
+  assert.match(read("src/app/api/billing/checkout/route.ts"),/payment_method_types:\["card" as const\]/);
+  console.log("PASS: dedicated USD VIDEO price, legacy PLUS recognition and card-only checkout.");
   console.log("PASS: localized fixed-currency VIDEO checkout, subscription entry and canonical production host checks.");
 
   const {getVideoAccess,canEditVideoWork,isScopedMonitorComposition,VIDEO_OFFLINE_LEASE_MS,videoOfflineExpiry}=require("../src/lib/billing/videoAccess.ts");
