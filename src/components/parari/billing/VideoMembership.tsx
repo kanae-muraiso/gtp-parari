@@ -12,7 +12,7 @@ const copy={
  en:{sign:"Sign in / Create account",open:"Open My LOCAL",checking:"Checking your account…",retry:"Check membership again",subscribe:"Subscribe",checkingPayment:"Checking membership activation…",pending:"Your payment confirmation has not yet been reflected. Check your membership again. Do not purchase a second time.",billing:"Manage existing subscription",closed:"Subscriptions are not open yet.",test:"Test checkout only — no real payment.",failed:"Unable to check membership. Please sign in again or retry.",price:"Choose your billing currency",consent:"Monthly subscription. Renews automatically until canceled. Review pricing and cancellation terms before checkout.",currencyClosed:"International USD checkout is not open yet.",cancel:"Checkout was canceled.",ready:"Your existing membership includes VIDEO MIXER. No separate subscription is needed.",preparing:"Opening Stripe…"},
  ja:{sign:"ログイン・無料登録",open:"My LOCALを開く",checking:"会員情報を確認中…",retry:"契約状態を再確認",subscribe:"PLUSに申し込む",checkingPayment:"契約の反映を確認中…",pending:"決済結果の反映を確認できていません。二重申込せず、契約状態を再確認してください。",billing:"既存契約の請求管理",closed:"有料申込は準備中です。",test:"テスト決済専用です。実際の課金は行いません。",failed:"会員情報を確認できません。再ログインまたは再確認してください。",price:"決済通貨を選択",consent:"月額契約です。解約まで毎月自動更新されます。料金・解約条件を確認してからお申し込みください。",currencyClosed:"海外向け米ドル決済は準備中です。",cancel:"申込をキャンセルしました。",ready:"現在の契約でVIDEO MIXERを利用できます。追加購入は不要です。",preparing:"Stripeを準備中…"}
 };
-export default function VideoMembership({availability,language="en"}:{availability:Availability;language?:"en"|"ja"}){
+export default function VideoMembership({availability,language="en",source="video-mixer"}:{availability:Availability;language?:"en"|"ja";source?:"video-mixer"|"lecture-extractor"}){
  const t=copy[language],ja=language==="ja";
  const currency=videoCurrencyForLanguage(language);
  const priceLabel=ja?videoPriceAmount(currency)+"円／月":"$"+videoPriceAmount(currency)/100+"/month";
@@ -20,7 +20,8 @@ export default function VideoMembership({availability,language="en"}:{availabili
  const mounted=useRef(false),lock=useRef(false),generation=useRef(0),paid=useRef(false);
  const primary="block w-full rounded-full bg-emerald-800 px-5 py-3 text-center text-sm font-bold text-white disabled:opacity-40 hover:bg-emerald-900";
  const secondary="block w-full rounded-full border border-neutral-300 px-5 py-3 text-center text-sm font-semibold disabled:opacity-40";
- const returnPath="/video-mixer?lang="+language;
+ const lecture=source==="lecture-extractor";
+ const returnPath=(lecture?"/lecture":"/video-mixer")+"?lang="+language;
  const signUpHref="/login?returnTo="+encodeURIComponent(returnPath+"&intent=subscribe")+"&lang="+language;
  async function check(sync=false){
    const ticket=++generation.current;setAccount("loading");setMessage("");
@@ -37,9 +38,9 @@ export default function VideoMembership({availability,language="en"}:{availabili
      const [profile,billing]=await Promise.all([supabase.from("profiles").select("is_monitor").eq("user_id",user.id).maybeSingle(),supabase.from("user_billing").select("plan,billing_status").eq("user_id",user.id).maybeSingle()]);
      if(profile.error||billing.error)throw Error("Account lookup failed");
      if(!mounted.current||ticket!==generation.current)return;
-     const next:Account=(profile.data?.is_monitor===true||isVideoMixerMonitor(user.app_metadata))?"monitor":getEffectivePlan(billing.data)!=="free"?"paid":["past_due","unpaid","incomplete","paused"].includes(billing.data?.billing_status??"")?"billing":"free";
+     const next:Account=(profile.data?.is_monitor===true||(!lecture&&isVideoMixerMonitor(user.app_metadata)))?"monitor":getEffectivePlan(billing.data)!=="free"?"paid":["past_due","unpaid","incomplete","paused"].includes(billing.data?.billing_status??"")?"billing":"free";
      paid.current=next==="paid"||next==="monitor";setAccount(next);
-     if(paid.current){setPending(false);setMessage(t.ready);sessionStorage.removeItem("parari-video-checkout-pending");}
+     if(paid.current){setPending(false);setMessage(lecture?(ja?"現在の契約でLECTUREを利用できます。追加購入は不要です。":"Your existing membership includes LECTURE. No separate subscription is needed."):t.ready);sessionStorage.removeItem("parari-video-checkout-pending");}
    }catch{if(mounted.current&&ticket===generation.current){setAccount("error");setMessage(t.failed);}}
  }
  useEffect(()=>{
@@ -61,7 +62,7 @@ export default function VideoMembership({availability,language="en"}:{availabili
      const {data:{session}}=await supabase.auth.getSession();
      if(!session)throw Error(t.failed);
      setUiLanguage(language);await rememberVideoHome();
-     const response=await fetch("/api/billing/checkout",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token},body:JSON.stringify({plan:"plus",currency,source:"video-mixer",language})});
+     const response=await fetch("/api/billing/checkout",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token},body:JSON.stringify({plan:"plus",currency,source,language})});
      const result=await response.json();
      if(!response.ok||!result.url)throw Error(result.message??result.error??t.failed);
      const url=new URL(result.url);
