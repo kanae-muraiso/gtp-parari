@@ -3,6 +3,7 @@ import {useEffect,useRef,useState} from "react";
 import {supabase} from "@/lib/supabaseClient";
 import {setUiLanguage} from "@/components/parari/settings/UiLanguage";
 import {rememberVideoHome} from "@/lib/parari/workspace/videoHome";
+import {isVideoMixerMonitor} from "@/lib/billing/productMonitor";
 import {getEffectivePlan} from "@/lib/billing/plan";
 import { WRITERS_B_MONTHLY_PRICE_JPY } from "@/lib/billing/writersPricing";
 import { PLAN_ENTITLEMENTS } from "@/lib/billing/plan";
@@ -34,7 +35,7 @@ export default function VideoMembership({availability,language="en"}:{availabili
      const [profile,billing]=await Promise.all([supabase.from("profiles").select("is_monitor").eq("user_id",user.id).maybeSingle(),supabase.from("user_billing").select("plan,billing_status").eq("user_id",user.id).maybeSingle()]);
      if(profile.error||billing.error)throw Error("Account lookup failed");
      if(!mounted.current||ticket!==generation.current)return;
-     const next:Account=profile.data?.is_monitor===true?"monitor":getEffectivePlan(billing.data)!=="free"?"paid":["past_due","unpaid","incomplete","paused"].includes(billing.data?.billing_status??"")?"billing":"free";
+     const next:Account=(profile.data?.is_monitor===true||isVideoMixerMonitor(user.app_metadata))?"monitor":getEffectivePlan(billing.data)!=="free"?"paid":["past_due","unpaid","incomplete","paused"].includes(billing.data?.billing_status??"")?"billing":"free";
      paid.current=next==="paid"||next==="monitor";setAccount(next);
      if(paid.current){setPending(false);setMessage(t.ready);sessionStorage.removeItem("parari-video-checkout-pending");}
    }catch{if(mounted.current&&ticket===generation.current){setAccount("error");setMessage(t.failed);}}

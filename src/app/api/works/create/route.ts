@@ -16,7 +16,8 @@ import {
   getPlanEntitlements,
   isAtOrOverLimit,
 } from "@/lib/billing/plan";
-import {getVideoAccess} from "@/lib/billing/videoAccess";
+import {isVideoMixerMonitor} from "@/lib/billing/productMonitor";
+import {getVideoAccess,isScopedMonitorComposition} from "@/lib/billing/videoAccess";
 import { supabaseAdmin } from "@/lib/billing/supabaseAdmin";
 import { getUserBillingByUserId } from "@/lib/billing/supabaseBilling";
 
@@ -281,6 +282,7 @@ export async function POST(request: NextRequest) {
       }, { status: 403 });
     }
     const composition = body?.template?.videoComposition === true;
+    const videoMonitor=isVideoMixerMonitor(user.app_metadata);
     // The first VIDEO COMPOSITION release is owner-private and exactly PAGE + one mixer.
     // Do not expose a public/general-purpose media editor through generic creation.
     const blocks = parseBlocks(ssot).filter(block => block.kind !== "text" || block.raw.trim());
@@ -432,7 +434,7 @@ export async function POST(request: NextRequest) {
     // 2026-10-31 JST — PART: Books and contained PAGEs have independent quotas.
     const owned = await loadOwnedWorks(user.id);
     const usage = workUsage(owned);
-    const currentWorkCount = usage.standaloneCount;
+    const currentWorkCount = videoMonitor ? workUsage(owned.filter(w=>!isScopedMonitorComposition(w))).standaloneCount : usage.standaloneCount;
     const actualKind = workKind(ssot);
     if (actualKind !== kind) return NextResponse.json({ok:false,message:"作品形式が本文と一致しません。"},{status:400});
       if (createRequestId) {
@@ -475,7 +477,7 @@ export async function POST(request: NextRequest) {
         }
       }
 
-      if (composition && !getVideoAccess(billing,isMonitor,owned).canCreate) return NextResponse.json({ok:false,code:"VIDEO_LIMIT_REACHED",message:"FREE includes one VIDEO MIXER work. Edit or delete it, or upgrade to PLUS."},{status:403});
+      if (composition && !getVideoAccess(billing,isMonitor,owned,videoMonitor).canCreate) return NextResponse.json({ok:false,code:"VIDEO_LIMIT_REACHED",message:"FREE includes one VIDEO MIXER work. Edit or delete it, or upgrade to PLUS."},{status:403});
       if (!isMonitor) {
         const issues = contentIssues(ssot, limits);
         if (issues.length) return NextResponse.json({ok:false,code:"CONTENT_LIMIT_REACHED",message:issues.join("\n")},{status:403});
@@ -487,7 +489,7 @@ export async function POST(request: NextRequest) {
         const pool = limits.bookLimit === null || limits.pageLimitPerWork === null || workLimit === null ? null : limits.bookLimit * limits.pageLimitPerWork + workLimit;
         if (kind === "book" && isAtOrOverLimit(usage.bookCount, limits.bookLimit))
           return NextResponse.json({ok:false,code:"BOOK_LIMIT_REACHED",message:`BOOKは${limits.bookLimit}冊まで作成できます。既存のBOOKはそのまま保持されます。`},{status:403});
-        if (kind !== "book" && !internalPage && isAtOrOverLimit(currentWorkCount, workLimit))
+        if (!(composition&&videoMonitor) && kind !== "book" && !internalPage && isAtOrOverLimit(currentWorkCount, workLimit))
           return NextResponse.json({ok:false,code:"WORK_LIMIT_REACHED",message:`独立したPAGE・WEBは合計${workLimit}作品までです。BOOK内のPAGEは含みません。`},{status:403});
         if (kind === "page" && isAtOrOverLimit(usage.pageCount, pool))
           return NextResponse.json({ok:false,code:"PAGE_POOL_LIMIT_REACHED",message:"保存できるPAGEの総数に達しました。不要な独立PAGEを整理してください。"},{status:403});

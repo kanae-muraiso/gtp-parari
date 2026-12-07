@@ -14,6 +14,7 @@ import {
   getEffectivePlan,
   getPlanLimits,
 } from "@/lib/billing/plan";
+import {isVideoMixerMonitor} from "@/lib/billing/productMonitor";
 import {getVideoAccess,canEditVideoWork} from "@/lib/billing/videoAccess";
 import { supabaseAdmin } from "@/lib/billing/supabaseAdmin";
 import { getUserBillingByUserId } from "@/lib/billing/supabaseBilling";
@@ -306,6 +307,8 @@ export async function POST(request: NextRequest) {
 
     const nextBlocks = parseBlocks(content).filter(block => block.kind !== "text" || block.raw.trim());
     const mixers = nextBlocks.filter(block => block.kind === "panel" && block.tag === "VIDEO_MIXER");
+    const alreadyMixer=parseBlocks(currentWork.content??"").some(b=>b.kind==="panel"&&b.tag==="VIDEO_MIXER");
+    if(alreadyMixer&&!mixers.length)return NextResponse.json({ok:false,code:"VIDEO_COMPOSITION_TYPE_LOCKED",message:"A VIDEO COMPOSITION must retain its VIDEO MIXER panel. Create a separate PAGE for other work."},{status:403});
     if (mixers.length) {
       // Until public composition support exists, only the private owner workspace
       // can save a standalone PAGE with one mixer. Never infer access from SSOT.
@@ -383,7 +386,7 @@ export async function POST(request: NextRequest) {
       const billing = await getUserBillingByUserId(ownerUserId);
     const effectivePlan = getEffectivePlan(billing);
     const limits = getPlanLimits(effectivePlan);
-    if(mixers.length){const access=getVideoAccess(billing,isMonitor,await loadOwnedWorks(ownerUserId));const already=parseBlocks(currentWork.content??"").some(b=>b.kind==="panel"&&b.tag==="VIDEO_MIXER");if(!(already?canEditVideoWork(access,workId):access.canCreate))return NextResponse.json({ok:false,code:"VIDEO_LIMIT_REACHED",message:"FREE includes one editable VIDEO MIXER work. Upgrade to PLUS to edit additional works."},{status:403});}
+    if(mixers.length){const access=getVideoAccess(billing,isMonitor,await loadOwnedWorks(ownerUserId),isVideoMixerMonitor(user.app_metadata));const already=parseBlocks(currentWork.content??"").some(b=>b.kind==="panel"&&b.tag==="VIDEO_MIXER");if(!(already?canEditVideoWork(access,workId):access.canCreate))return NextResponse.json({ok:false,code:"VIDEO_LIMIT_REACHED",message:"FREE includes one editable VIDEO MIXER work. Upgrade to PLUS to edit additional works."},{status:403});}
     // 2026-10-31 JST — PART: Preserve existing oversize content; block only growth.
     if (!isMonitor) {
       const issue = characterGrowthIssue(currentWork.content ?? "", content, limits);

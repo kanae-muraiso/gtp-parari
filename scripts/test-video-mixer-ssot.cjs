@@ -108,7 +108,7 @@ try {
   assert.equal(videoPricing.videoCheckoutOrigin("https://preview.example.com","https://preview.example.com"),"https://preview.example.com");
   assert.equal(videoPricing.videoCheckoutReturn("https://preview.example.com").success,"https://preview.example.com/video-mixer?checkout=success&session_id={CHECKOUT_SESSION_ID}");
   console.log("PASS: VIDEO MIXER sales gates, existing PLUS pricing, test/live separation and checkout return origin.");
-  const {getVideoAccess,canEditVideoWork,VIDEO_OFFLINE_LEASE_MS,videoOfflineExpiry}=require("../src/lib/billing/videoAccess.ts");
+  const {getVideoAccess,canEditVideoWork,isScopedMonitorComposition,VIDEO_OFFLINE_LEASE_MS,videoOfflineExpiry}=require("../src/lib/billing/videoAccess.ts");
   const free={plan:"free",billing_status:"none"},paid={plan:"plus",billing_status:"active"};
   const first={id:"first",content:raw,created_at:"2020-01-01T00:00:00Z"},second={id:"second",content:raw,created_at:"2026-01-01T00:00:00Z"},ordinary={id:"ordinary",content:"[PAGE]\ntitle: Video\n\n[VIDEO] https://example.com/video.mp4"};
   assert.deepEqual(getVideoAccess(free,false,[ordinary]),{kind:"free",limit:1,count:0,editableWorkId:null,canCreate:true});
@@ -122,12 +122,39 @@ try {
   assert.equal(getVideoAccess(paid,false,[first,second]).canCreate,true);
   assert.equal(getVideoAccess(free,true,[first,second]).canCreate,true);
   assert.equal(videoOfflineExpiry(1000),1000+VIDEO_OFFLINE_LEASE_MS);
-  assert.match(read("src/app/api/works/create/route.ts"),/getVideoAccess\(billing,isMonitor,owned\)\.canCreate/);
+  assert.match(read("src/app/api/works/create/route.ts"),/getVideoAccess\(billing,isMonitor,owned,videoMonitor\)\.canCreate/);
   assert.match(read("src/app/api/works/update/route.ts"),/canEditVideoWork\(access,workId\)/);
   assert.match(read("src/components/parari/panels/videoMixer/VideoMixerPanel.tsx"),/scope\.accessUntil>Date\.now\(\)/);
   assert.match(read("src/components/parari/panels/videoMixer/VideoOfflineWorkspace.tsx"),/works\.filter\(w=>canEditVideoWork\(quota,w\.id\)\)/);
   assert.match(read("src/components/parari/navigation/ParticipationProvider.tsx"),/parari-video-offline-v3/);
   console.log("PASS: permanent FREE one-work quota, downgrade retention, ordinary VIDEO isolation and authorized offline grants.");
+  const {isVideoMixerMonitor,VIDEO_MIXER_MONITOR_KEY}=require("../src/lib/billing/productMonitor.ts");
+  const {getPlanEntitlements}=require("../src/lib/billing/plan.ts");
+  assert.equal(isVideoMixerMonitor({[VIDEO_MIXER_MONITOR_KEY]:true}),true);
+  assert.equal(isVideoMixerMonitor({[VIDEO_MIXER_MONITOR_KEY]:"true"}),false);
+  assert.equal(isVideoMixerMonitor({}),false);
+  const scoped=getVideoAccess(free,false,[first,second],true);
+  assert.equal(scoped.kind,"video_monitor");assert.equal(scoped.limit,null);
+  assert.equal(scoped.canCreate,true);assert.equal(canEditVideoWork(scoped,"second"),true);
+  assert.equal(isScopedMonitorComposition({...first,visibility:"private"}),true);
+  assert.equal(isScopedMonitorComposition({...first,visibility:"public"}),false);
+  assert.equal(isScopedMonitorComposition({...ordinary,visibility:"private"}),false);
+  assert.equal(isScopedMonitorComposition({...first,visibility:"private",content:raw+"\n[T]\ntext"}),false);
+  assert.equal(getVideoAccess(free,false,[first,second],false).canCreate,false);
+  assert.equal(getVideoAccess(free,true,[first,second],true).kind,"monitor");
+  assert.equal(getPlanEntitlements("free",false).canExportEpub,false);
+  assert.equal(getPlanEntitlements("free",false).canManageCalendar,false);
+  const admin=read("src/app/api/operations/video-monitor/route.ts");
+  assert.match(admin,/row\?\.is_superuser!==true/);
+  assert.match(admin,/scoped\.rpc\("get_my_operations_access"\)/);
+  assert.match(admin,/app_metadata:\{\[VIDEO_MIXER_MONITOR_KEY\]:body\.enabled\}/);
+  assert.doesNotMatch(admin,/user_metadata|user_billing|\.from\("profiles"\)/);
+  assert.match(read("src/app/api/works/create/route.ts"),/!\(composition&&videoMonitor\)/);
+  assert.match(read("src/app/api/works/update/route.ts"),/alreadyMixer&&!mixers\.length/);
+  assert.match(read("src/app/api/works/limits/route.ts"),/isVideoMixerMonitor\(user\.app_metadata\)/);
+  assert.match(read("src/app/my/operations/admin/page.tsx"),/<VideoMonitorAccess key=\{user\.user_id\}/);
+  console.log("PASS: product-only monitor, ordinary FREE entitlements retained, authenticated SUPERUSER mutation and revocation.");
+
 
   const local = require("../src/lib/parari/personal-storage/localMedia.ts");
   const aa={id:"a",size:100,role:"videoA"},bb={id:"b",size:200,role:"videoB"},cc={id:"c",size:50,role:"export"};
@@ -139,6 +166,37 @@ try {
   console.log("PASS: storage accounting and active asset protection during retirement.");
   const {makeBackup,parseBackup,backupDigest}=require("../src/lib/parari/personal-storage/projectBackup.ts");
   (async()=>{
+    // Execute the real admin route against an isolated Auth/RPC mock; never mutate real users.
+    const targetId="33333333-3333-4333-8333-333333333333";
+    let actorAllowed=false,validToken=true,reads=0,writes=0,rpcFails=false,meta={provider:"email",unrelated:"keep"};
+    const mockAuth={getUser:async token=>({data:{user:validToken?{id:o}:null},error:validToken?null:{message:"invalid"}}),admin:{
+      getUserById:async id=>{reads++;return {data:{user:id===targetId?{id,app_metadata:meta}:null},error:null}},
+      updateUserById:async(id,patch)=>{writes++;assert.equal(id,targetId);assert.deepEqual(Object.keys(patch),["app_metadata"]);meta={...meta,...patch.app_metadata};return {data:{user:{id,app_metadata:meta}},error:null}}
+    }};
+    const route={exports:{}};
+    const mockRequire=name=>{
+      if(name==="next/server")return {NextResponse:{json:(body,opts)=>({body,status:opts.status,headers:opts.headers})}};
+      if(name==="@supabase/supabase-js")return {createClient:(_url,_key,opts)=>{assert.equal(opts.global.headers.Authorization,"Bearer fixture");return {rpc:async rpcName=>{assert.equal(rpcName,"get_my_operations_access");return {data:[{is_superuser:actorAllowed}],error:rpcFails?{message:"failed"}:null}}}}};
+      if(name==="@/lib/billing/supabaseAdmin")return {supabaseAdmin:{auth:mockAuth}};
+      if(name==="@/lib/billing/productMonitor")return {isVideoMixerMonitor,VIDEO_MIXER_MONITOR_KEY};
+      throw Error("Unexpected module: "+name);
+    };
+    const compiled=ts.transpileModule(admin,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
+    new Function("module","exports","require",compiled)(route,route.exports,mockRequire);
+    const request=(body,header="Bearer fixture")=>({headers:{get:()=>header},nextUrl:{searchParams:new URLSearchParams({userId:targetId})},json:async()=>body});
+    assert.equal((await route.exports.POST(request({userId:targetId,enabled:true},""))).status,401);
+    validToken=false;assert.equal((await route.exports.POST(request({userId:targetId,enabled:true}))).status,401);validToken=true;
+    assert.equal((await route.exports.POST(request({userId:targetId,enabled:true}))).status,403);
+    assert.equal((await route.exports.GET(request(null))).status,403);assert.equal(reads,0);assert.equal(writes,0);
+    actorAllowed=true;rpcFails=true;assert.equal((await route.exports.POST(request({userId:targetId,enabled:true}))).status,403);rpcFails=false;
+    assert.equal((await route.exports.POST(request({userId:targetId,enabled:"true"}))).status,400);
+    assert.equal((await route.exports.GET(request(null))).body.enabled,false);
+    assert.equal((await route.exports.POST(request({userId:targetId,enabled:true}))).body.enabled,true);
+    assert.equal(meta.unrelated,"keep");assert.equal(meta.provider,"email");
+    assert.equal((await route.exports.GET(request(null))).body.enabled,true);
+    assert.equal((await route.exports.POST(request({userId:targetId,enabled:false}))).body.enabled,false);
+    assert.equal(writes,2);assert.equal(meta.unrelated,"keep");
+    console.log("PASS: VIDEO monitor admin API rejects unauthorized requests and supports verified grant/read/revoke.");
     const ownerId="11111111-1111-4111-8111-111111111111",workId="22222222-2222-4222-8222-222222222222",scope={ownerId,workId};
     const media = {videoA:new File([new Uint8Array(1024*1024).fill(7)],"a.mp4",{type:"video/mp4"}),videoB:new File(["source b"],"b.mp4",{type:"video/mp4"}),masterAudio:new File(["source audio"],"a.m4a",{type:"audio/mp4"})};
     const savedRead=local.readLocalAsset;local.readLocalAsset=async(_scope,asset)=>media[asset.role];
