@@ -6,6 +6,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useParticipationLeaveGuard } from "@/components/parari/navigation/ParticipationProvider";
 import { supabase } from "@/lib/supabaseClient";
+import { VideoMixerOwnerContext } from "@/components/parari/panels/videoMixer/VideoMixerPanel";
+import { getEffectivePlan } from "@/lib/billing/plan";
+import { UiLanguageSwitch,useUiLanguage } from "@/components/parari/settings/UiLanguage";
 import { PagePanelComposer } from "@/components/parari/mvp/PagePanelComposer";
 import WritingSsotSurface from "@/components/parari/writing/WritingSsotSurface";
 import { parseBlocks } from "@/lib/parari/ssot-v2/parseBlocks";
@@ -17,6 +20,7 @@ type WorkRow = {
   title: string | null;
   content: string | null;
   revision: number;
+  visibility: string|null;
 };
 
 export default function WritingWorkPage() {
@@ -24,6 +28,9 @@ export default function WritingWorkPage() {
   const params = useParams<{ id: string }>();
   const workId = decodeURIComponent(params.id);
 
+  const {t}=useUiLanguage();
+  const [mixerAllowed,setMixerAllowed]=useState(false);
+  const [mixerBusy,setMixerBusy]=useState(false);
   const [work, setWork] = useState<WorkRow | null>(null);
   const [title, setTitle] = useState("");
   const [mainImageUrl, setMainImageUrl] = useState("");
@@ -61,7 +68,7 @@ export default function WritingWorkPage() {
 
       const { data, error } = await supabase
         .from("parari_books")
-        .select("id,owner,title,content,revision")
+        .select("id,owner,title,content,revision,visibility")
         .eq("id", workId)
         .maybeSingle<WorkRow>();
 
@@ -78,6 +85,9 @@ export default function WritingWorkPage() {
         return;
       }
 
+      const [profile,billing]=await Promise.all([supabase.from("profiles").select("is_monitor").eq("user_id",user.id).maybeSingle(),supabase.from("user_billing").select("plan,billing_status").eq("user_id",user.id).maybeSingle()]);
+      if(cancelled)return;
+      setMixerAllowed(!profile.error&&!billing.error&&(profile.data?.is_monitor===true||getEffectivePlan(billing.data)!=="free"));
       const parsed = parsePageMeta(data.content ?? "");
       const resolvedTitle =
         parsed.title ||
@@ -91,7 +101,7 @@ export default function WritingWorkPage() {
       // written text, media or other content opens straight in Editing.
       // Explicit ?mode=writing remains available for a requested focus view.
       const requestedMode = new URLSearchParams(window.location.search).get("mode");
-      setEditingPinned(hasPageBodyContent(loadedSsot) && requestedMode !== "writing");
+      setEditingPinned(requestedMode==="editing"||(hasPageBodyContent(loadedSsot) && requestedMode !== "writing"));
 
       workRef.current = data;
       ssotRef.current = loadedSsot;
@@ -518,7 +528,8 @@ export default function WritingWorkPage() {
     }
   }
 
-  const editingActive = editingPinned;
+  const hasMixer=parseBlocks(ssot).some(b=>b.kind==="panel"&&b.tag==="VIDEO_MIXER");
+  const editingActive = editingPinned||hasMixer;
 
   const statusText = useMemo(
     () =>
@@ -559,7 +570,7 @@ export default function WritingWorkPage() {
                 <button
                   type="button"
                   aria-pressed={!editingPinned}
-                  onClick={() => setEditingPinned(false)}
+                  disabled={hasMixer||mixerBusy} onClick={() => setEditingPinned(false)}
                   className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-xs font-semibold transition sm:px-3 sm:text-sm ${
                     !editingPinned
                       ? "bg-white text-neutral-950 shadow-sm"
@@ -567,7 +578,7 @@ export default function WritingWorkPage() {
                   }`}
                 >
                   <span aria-hidden="true">✎</span>
-                  本文を書く
+                  {t("本文を書く","Writing")}
                 </button>
                 <button
                   type="button"
@@ -580,7 +591,7 @@ export default function WritingWorkPage() {
                   }`}
                 >
                   <span aria-hidden="true">▦</span>
-                  パネル編集
+                  {t("パネル編集","Editing")}
                 </button>
               </div>
             </div>
@@ -588,7 +599,7 @@ export default function WritingWorkPage() {
             <ParariTopBarButton href={`/p/${workId}`}>
               <span className="inline-flex items-center gap-1.5">
                 <span aria-hidden="true">◉</span>
-                表示確認
+                {t("表示確認","View")}
               </span>
             </ParariTopBarButton>
           </>
@@ -628,12 +639,18 @@ export default function WritingWorkPage() {
               </div>
             ) : null}
 
+            <UiLanguageSwitch />
+            {hasMixer&&<a className="ml-3 text-sm underline" href="/my/video-mixer">My VIDEO</a>}
+            {work.visibility!=="private"&&!hasMixer&&mixerAllowed&&<p className="my-2 text-xs text-neutral-500">{t("VIDEO MIXERを追加するには作品一覧で非公開に設定してください。","Set this work to Private in My WORKS to add VIDEO MIXER.")}</p>}
+            <VideoMixerOwnerContext.Provider value={work.visibility==="private"&&(mixerAllowed||hasMixer)?{ownerId:work.owner,workId:work.id,title,onRestoreTitle:changeTitle,onBusy:setMixerBusy}:null}>
             <PagePanelComposer
+              allowVideoMixer={mixerAllowed&&work.visibility==="private"}
               value={ssot}
               onChange={scheduleSave}
               onExtractSelectionToPage={extractSelectionToPage}
-              onSplitPageToBook={splitPageToBook}
+              onSplitPageToBook={hasMixer?undefined:splitPageToBook}
             />
+            </VideoMixerOwnerContext.Provider>
           </section>
         ) : (
           <article className="mt-10 flex-1">
