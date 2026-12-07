@@ -159,7 +159,7 @@ export default function LoginPage() {
 
     setHasSent(true);
     setCooldown(RESEND_COOLDOWN_SEC);
-    setStatus(t("ログイン用{t("メールを送信しました","Check your inbox")}。受信箱をご確認ください。","Sign-in email sent. Please check your inbox."));
+    setStatus(t("ログイン用メールを送信しました。受信箱をご確認ください。","Sign-in email sent. Please check your inbox."));
     setIsSending(false);
   };
 
@@ -257,7 +257,7 @@ export default function LoginPage() {
           </>
         ) : (
           <>
-            <div className="mt-2 text-base font-medium">メールを送信しました</div>
+            <div className="mt-2 text-base font-medium">{t("メールを送信しました","Check your inbox")}</div>
 
             <div className="mt-3 break-all text-sm opacity-80">
               {maskedEmail}
