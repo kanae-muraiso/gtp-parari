@@ -2,6 +2,8 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
+import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
+import PublicLocaleSelect from "@/components/parari/settings/PublicLocaleSelect";
 import { supabase } from "@/lib/supabaseClient";
 import MyAreaHeader from "@/components/parari/navigation/MyAreaHeader";
 import LibraryV2Menu from "@/components/parari/navigation/LibraryV2Menu";
@@ -85,6 +87,7 @@ function ReadingShelfRow({title, items, emptyMessage, showDate, renderActions}: 
   showDate?:boolean;
   renderActions?:(work:Work)=>ReactNode;
 }) {
+  const {t,locale}=usePreferredUiLocale("ja");
   const [expanded,setExpanded] = useState(false);
   const [search,setSearch] = useState("");
   const query = search.trim().toLocaleLowerCase();
@@ -98,20 +101,20 @@ function ReadingShelfRow({title, items, emptyMessage, showDate, renderActions}: 
       {items.length>5 && <button type="button" aria-expanded={expanded}
         className="text-sm font-medium text-sky-800 underline underline-offset-4"
         onClick={()=>{setExpanded(!expanded);setSearch("");}}>
-        {expanded?"閉じる":`すべて見る（${items.length}件）`}
+        {expanded?t("common.close"):t("shelf.allCount").replace("{count}",String(items.length))}
       </button>}
     </div>
-    {expanded && <input type="search" aria-label={`${title}を絞り込む`} placeholder="作品名・著者名で絞り込む"
+    {expanded && <input type="search" aria-label={t("shelf.filterTitle").replace("{title}",()=>title)} placeholder={t("shelf.search")}
       className="mt-3 w-full rounded-lg border px-3 py-2 text-sm sm:max-w-xs"
       value={search} onChange={e=>setSearch(e.target.value)} />}
     {visible.length===0 ? <p className="mt-3 text-sm text-neutral-500">
-      {query?"該当する作品はありません。":emptyMessage}
+      {query?t("shelf.noMatch"):emptyMessage}
     </p> : <ul className={`mt-3 grid gap-3 pb-2 md:grid-cols-5 ${expanded
       ? "grid-cols-2 sm:grid-cols-3"
       : "auto-cols-[42%] grid-flow-col snap-x overflow-x-auto sm:auto-cols-[29%] md:auto-cols-auto md:grid-flow-row"}`}>
       {visible.map(({work,date,author})=>{
         const cover = coverOf(work);
-        const title = work.title || "無題の作品";
+        const title = work.title || t("shelf.untitled");
         return <li key={work.id} className="min-w-0 snap-start">
           <Link href={`/p/${work.id}`} className="block rounded-lg hover:underline">
             <div className="mb-2 flex aspect-[3/4] items-center justify-center overflow-hidden rounded-lg bg-sky-50 text-sky-950">
@@ -121,7 +124,7 @@ function ReadingShelfRow({title, items, emptyMessage, showDate, renderActions}: 
             <p className="break-words text-sm font-medium">{title}</p>
             {author && <p className="break-words text-xs text-neutral-600">{author}</p>}
             {showDate && date && <time className="text-xs text-neutral-500" dateTime={date}>
-              {new Date(date).toLocaleDateString("ja-JP")}
+              {new Date(date).toLocaleDateString(locale)}
             </time>}
           </Link>
           {renderActions?.(work)}
@@ -132,9 +135,10 @@ function ReadingShelfRow({title, items, emptyMessage, showDate, renderActions}: 
 }
 
 type Author = {user_id:string;username:string|null;display_name:string|null};
-const tabs = [{id:"mine",name:"自分の作品"},{id:"authors",name:"作者別"},{id:"history",name:"読書履歴"},{id:"shelves",name:"自分の棚"}] as const;
+const tabs = [{id:"mine",name:"shelf.mine"},{id:"authors",name:"shelf.authors"},{id:"history",name:"shelf.history"},{id:"shelves",name:"shelf.shelves"}] as const;
 type Tab = typeof tabs[number]["id"];
 export default function LibraryV2Page() {
+  const {t,locale}=usePreferredUiLocale("ja");
   const { studioEnabled, loading: experienceLoading } = useParariExperience();
   const [tab,setTab] = useState<Tab>("authors");
   const visibleTabs = tabs.filter(item=>item.id!=="mine" || (!experienceLoading && studioEnabled));
@@ -155,16 +159,16 @@ export default function LibraryV2Page() {
   const [shelfName,setShelfName] = useState("");
   const [showShelfForm,setShowShelfForm] = useState(false);
   const [shelfMessage,setShelfMessage] = useState("");
-  const [message,setMessage] = useState("読み込み中…");
+  const [message,setMessage] = useState(t("common.loading"));
   const [busy,setBusy] = useState(false);
   const [categoryFilter,setCategoryFilter] = useState("");
   async function load() {
-    if (!supabase) {setMessage("接続設定がありません。");return;}
+    if (!supabase) {setMessage(t("shelf.missingConnection"));return;}
     const {data:{session}} = await supabase.auth.getSession();
-    if (!session) {setMessage("ログインが必要です。");return;}
+    if (!session) {setMessage(t("library.loginNeeded"));return;}
     setMe(session.user.id);
     const res = await fetch("/api/library-v2",{headers:{Authorization:"Bearer "+session.access_token}});
-    if (!res.ok) {setMessage("書棚を読み込めませんでした。");return;}
+    if (!res.ok) {setMessage(t("shelf.loadFailed"));return;}
     const shelf = await res.json() as Shelf;
     setData(shelf);
     const authorIds = [...new Set(shelf.follows.map(x=>x.author_user_id))];
@@ -184,7 +188,7 @@ export default function LibraryV2Page() {
         supabase!.from("parari_public_work_cards").select("id,title,owner,cover_image").in("id",batch),
       )),
     ]);
-    if (own.error || saved.some(result=>result.error) || publicSaved.some(result=>result.error) || people.error) {setMessage("一部の作品を取得できませんでした。");return;}
+    if (own.error || saved.some(result=>result.error) || publicSaved.some(result=>result.error) || people.error) {setMessage(t("shelf.partialFailed"));return;}
     const publicCards = publicSaved.flatMap(result=>result.data??[]).map(card=>({...card,content:null}));
     const loadedWorks = [...new Map([...publicCards,...saved.flatMap(result=>result.data??[]),...(own.data??[])].map(x=>[x.id,x as Work])).values()];
     const workOwnerIds = [...new Set(loadedWorks.map(work=>work.owner))];
@@ -199,7 +203,7 @@ export default function LibraryV2Page() {
     } else {
       setPersonalShelves(null);
       setPersonalShelfItems([]);
-      setShelfMessage("自分の棚を読み込めませんでした。");
+      setShelfMessage(t("shelf.shelvesFailed"));
     }
     setWorkAuthors(workPeople.flatMap(result=>result.data??[]) as Author[]);
     setActivity(rows);
@@ -212,14 +216,14 @@ export default function LibraryV2Page() {
     setBusy(true);
     try {
       const {data:{session}} = await supabase.auth.getSession();
-      if (!session) { setMessage("ログインが必要です。"); return; }
+      if (!session) { setMessage(t("library.loginNeeded")); return; }
       const res = await fetch("/api/library-v2",{
         method,headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token},
         body:JSON.stringify({action,...payload}),
       });
       if (!res.ok) {
-        const error = await res.json().catch(()=>({message:"更新できませんでした。"}));
-        setMessage(error.message || "更新できませんでした。"); return;
+        const error = await res.json().catch(()=>({message:t("shelf.updateFailed")}));
+        setMessage(error.message || t("shelf.updateFailed")); return;
       }
       setMessage(""); await load();
       return true;
@@ -248,7 +252,7 @@ export default function LibraryV2Page() {
       setShelfName("");
       setShowShelfForm(false);
     } catch {
-      setShelfMessage("棚を作成できませんでした。");
+      setShelfMessage(t("shelf.createFailed"));
     } finally {
       setBusy(false);
     }
@@ -279,7 +283,7 @@ export default function LibraryV2Page() {
         }
       }
     } catch {
-      setShelfMessage(remove?"作品を棚から外せませんでした。":"作品を棚に追加できませんでした。");
+      setShelfMessage(remove?t("shelf.removeFailed"):t("shelf.addFailed"));
     } finally {
       setBusy(false);
     }
@@ -288,10 +292,10 @@ export default function LibraryV2Page() {
     const options = personalShelves?.filter(shelf=>
       !personalShelfItems.some(item=>item.shelf_id===shelf.id && item.book_id===work.id));
     if (!options?.length) return null;
-    return <select value="" disabled={busy} aria-label={`${work.title||"作品"}を棚に追加`}
+    return <select value="" disabled={busy} aria-label={t("shelf.addNamed").replace("{title}",()=>work.title||t("reader.work"))}
       onChange={event=>{if (event.target.value) void changeShelfItem(event.target.value,work.id);}}
       className="mt-2 w-full min-w-0 rounded-lg border px-2 py-1 text-xs">
-      <option value="">棚に追加…</option>
+      <option value="">{t("shelf.addShelf")}</option>
       {options.map(shelf=><option key={shelf.id} value={shelf.id}>{shelf.name}</option>)}
     </select>;
   }
@@ -321,16 +325,16 @@ export default function LibraryV2Page() {
     return <>
       <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" disabled={busy} aria-pressed={starred}
-          aria-label={`${work.title||"作品"}のお気に入り`}
+          aria-label={t("shelf.favoriteNamed").replace("{title}",()=>work.title||t("reader.work"))}
           onClick={()=>void mutate("star",{workId:work.id},starred?"DELETE":"POST")}
           className="rounded-lg border px-2 py-1 text-sm disabled:opacity-50">{starred?"★":"☆"}</button>
-        <select aria-label={`${work.title||"作品"}の読書状態`} disabled={busy} value={state}
+        <select aria-label={t("shelf.readingNamed").replace("{title}",()=>work.title||t("reader.work"))} disabled={busy} value={state}
           onChange={e=>void mutate("reading",{workId:work.id,state:e.target.value},e.target.value?"POST":"DELETE")}
           className="min-w-0 rounded-lg border px-1 py-1 text-xs">
-          <option value="">未設定</option>
-          <option value="to_read">あとで読む</option>
-          <option value="reading">読書中</option>
-          <option value="read">読了</option>
+          <option value="">{t("shelf.unset")}</option>
+          <option value="to_read">{t("library.later")}</option>
+          <option value="reading">{t("shelf.reading")}</option>
+          <option value="read">{t("reader.finished")}</option>
         </select>
       </div>
       {organizeWork(work)}
@@ -362,70 +366,71 @@ export default function LibraryV2Page() {
   const recent = readingItems(activity.filter(row=>row.type==="viewed").map(row=>({id:row.book_id,date:row.created_at})));
   const favorites = readingItems((data?.stars ?? []).map(row=>({id:row.work_id,date:row.created_at})));
   const finished = readingItems((data?.reading ?? []).filter(row=>row.state==="read").map(row=>({id:row.work_id,date:row.updated_at})));
-  return <main className="min-h-screen bg-white">
+  return <main lang={locale} className="min-h-screen bg-white">
     <div className="mx-auto max-w-4xl px-4 py-6">
-      <MyAreaHeader title="書棚" area="library"
+      <MyAreaHeader title={t("library.shelf")} area="library"
         navigation={<LibraryV2Menu active="shelf" />} />
       <div className="mt-6">
+        <div className="mb-3 flex justify-end"><PublicLocaleSelect locale={locale} inPlace/></div>
         <BookshelfAnnouncements />
-        <div className="flex flex-wrap gap-2" role="tablist" aria-label="書棚の表示">
-          {visibleTabs.map(t=><button type="button" role="tab" aria-selected={tab===t.id} key={t.id} onClick={()=>setTab(t.id)}
-            className={"rounded-full border px-3 py-2 text-sm "+(tab===t.id?WORKSPACE_PALETTE.library.tabActive:"bg-white text-neutral-800 hover:bg-emerald-50")}>{t.name}</button>)}
+        <div className="flex flex-wrap gap-2" role="tablist" aria-label={t("shelf.display")}>
+          {visibleTabs.map(item=><button type="button" role="tab" aria-selected={tab===item.id} key={item.id} onClick={()=>setTab(item.id)}
+            className={"rounded-full border px-3 py-2 text-sm "+(tab===item.id?WORKSPACE_PALETTE.library.tabActive:"bg-white text-neutral-800 hover:bg-emerald-50")}>{t(item.name)}</button>)}
         </div>
         {message && <p role="status" className="mt-5 text-sm text-neutral-600">{message}</p>}
         {shelfMessage && <p role="status" className="mt-3 text-sm text-neutral-600">{shelfMessage}</p>}
         <div className="mt-4 flex flex-wrap items-center gap-2">
-          <label htmlFor="library-category-filter" className="text-sm">カテゴリー</label>
+          <label htmlFor="library-category-filter" className="text-sm">{t("shelf.category")}</label>
           <select id="library-category-filter" value={categoryFilter} onChange={e=>setCategoryFilter(e.target.value)} className="rounded-lg border px-2 py-2 text-sm">
-            <option value="">すべて</option>
+            <option value="">{t("works.all")}</option>
             {data?.categories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
           <button type="button" aria-expanded={showCategoryForm} aria-controls="library-create-category"
-            onClick={()=>setShowCategoryForm(open=>!open)} className="rounded-lg border px-3 py-2 text-sm">＋ カテゴリーを作る</button>
+            onClick={()=>setShowCategoryForm(open=>!open)} className="rounded-lg border px-3 py-2 text-sm">{t("shelf.newCategory")}</button>
         </div>
         <form id="library-create-category" hidden={!showCategoryForm} onSubmit={addCategory}>
           <div className="mt-3 flex gap-2">
-            <input aria-label="新しいカテゴリー" value={category} onChange={e=>setCategory(e.target.value)} maxLength={80}
-              placeholder="例：ZUMBA、文学" className="min-w-0 flex-1 rounded-lg border px-3 py-2" />
-            <button type="submit" disabled={busy || !data || !category.trim()} className="rounded-lg border px-4 py-2 text-sm disabled:opacity-50">作成</button>
+            <input aria-label={t("shelf.categoryName")} value={category} onChange={e=>setCategory(e.target.value)} maxLength={80}
+              placeholder={t("shelf.categoryExample")} className="min-w-0 flex-1 rounded-lg border px-3 py-2" />
+            <button type="submit" disabled={busy || !data || !category.trim()} className="rounded-lg border px-4 py-2 text-sm disabled:opacity-50">{t("shelf.create")}</button>
           </div>
         </form>
         <section className="mt-6">
-          {tab==="authors" ? <div className="grid gap-3 sm:grid-cols-2">{visibleAuthors.map(a=><div key={a.user_id} className="rounded-xl border border-neutral-200 p-4"><Link href={a.username?"/"+encodeURIComponent(a.username)+"/library":"#"} className="font-medium underline">{a.display_name||a.username||"作者"}</Link>{categorySelect("author",a.user_id)}</div>)}
-            {!message && authors.length===0 && <p className="text-sm text-neutral-500">まだファン登録した作者はいません。</p>}</div>
+          {tab==="authors" ? <div className="grid gap-3 sm:grid-cols-2">{visibleAuthors.map(a=><div key={a.user_id} className="rounded-xl border border-neutral-200 p-4"><Link href={a.username?"/"+encodeURIComponent(a.username)+"/library":"#"} className="font-medium underline">{a.display_name||a.username||t("shelf.author")}</Link>{categorySelect("author",a.user_id)}</div>)}
+            {!message && authors.length===0 && <p className="text-sm text-neutral-500">{t("shelf.noAuthors")}</p>}</div>
           : tab==="history" ? <div className="space-y-4">
-              {activityError && <p role="status" className="text-sm text-neutral-600">保存・閲覧の記録を読み込めませんでした。</p>}
-              <ReadingShelfRow title="あとで読む" items={later} emptyMessage="「あとで読む」に追加した作品がここに並びます。" renderActions={organizeWork} />
-              <ReadingShelfRow title="最近開いた作品" items={recent} emptyMessage="まだ開いた作品はありません。" showDate renderActions={organizeWork} />
-              <ReadingShelfRow title="お気に入り" items={favorites} emptyMessage="お気に入りに追加した作品がここに並びます。" renderActions={workActions} />
-              {finished.length>0 && <ReadingShelfRow title="読了" items={finished} emptyMessage="読了にした作品がここに並びます。" renderActions={workActions} />}
+              {activityError && <p role="status" className="text-sm text-neutral-600">{t("shelf.activityFailed")}</p>}
+              <ReadingShelfRow title={t("library.later")} items={later} emptyMessage={t("shelf.laterEmpty")} renderActions={organizeWork} />
+              <ReadingShelfRow title={t("shelf.recent")} items={recent} emptyMessage={t("shelf.recentEmpty")} showDate renderActions={organizeWork} />
+              <ReadingShelfRow title={t("library.favorite")} items={favorites} emptyMessage={t("shelf.favoriteEmpty")} renderActions={workActions} />
+              {finished.length>0 && <ReadingShelfRow title={t("reader.finished")} items={finished} emptyMessage={t("shelf.finishedEmpty")} renderActions={workActions} />}
             </div>
           : tab==="shelves" ? <div className="space-y-4">
               <button type="button" disabled={!personalShelves} aria-expanded={showShelfForm} aria-controls="library-create-shelf"
-                onClick={()=>setShowShelfForm(open=>!open)} className="rounded-lg border px-3 py-2 text-sm disabled:opacity-50">＋ 棚を作る</button>
+                onClick={()=>setShowShelfForm(open=>!open)} className="rounded-lg border px-3 py-2 text-sm disabled:opacity-50">{t("shelf.newShelf")}</button>
               <form id="library-create-shelf" hidden={!showShelfForm} onSubmit={createShelf}>
                 <div className="flex gap-2">
-                  <input aria-label="棚の名前" value={shelfName} onChange={e=>setShelfName(e.target.value)} maxLength={80}
-                    placeholder="例：旅の本" className="min-w-0 flex-1 rounded-lg border px-3 py-2" />
-                  <button type="submit" disabled={busy || !shelfName.trim()} className="rounded-lg border px-4 py-2 text-sm disabled:opacity-50">作成</button>
+                  <input aria-label={t("shelf.shelfName")} value={shelfName} onChange={e=>setShelfName(e.target.value)} maxLength={80}
+                    placeholder={t("shelf.shelfExample")} className="min-w-0 flex-1 rounded-lg border px-3 py-2" />
+                  <button type="submit" disabled={busy || !shelfName.trim()} className="rounded-lg border px-4 py-2 text-sm disabled:opacity-50">{t("shelf.create")}</button>
                 </div>
               </form>
-              {personalShelves?.length===0 && <p className="text-sm text-neutral-500">まだ自分の棚はありません。</p>}
+              {personalShelves?.length===0 && <p className="text-sm text-neutral-500">{t("shelf.noShelves")}</p>}
               {personalShelves?.map(shelf=>{
                 const entries = personalShelfItems.filter(item=>item.shelf_id===shelf.id).map(item=>({id:item.book_id,date:null}));
                 return <ReadingShelfRow key={shelf.id} title={shelf.name} items={readingItems(entries,false)}
-                  emptyMessage={categoryFilter?"このカテゴリーに該当する作品はありません。":"作品カードの「棚に追加…」から作品を並べられます。"}
+                  emptyMessage={categoryFilter?t("shelf.categoryEmpty"):t("shelf.shelfEmpty")}
                   renderActions={work=><>
                     {categorySelect("work",work.id)}
-                    <button type="button" disabled={busy} aria-label={`${work.title||"作品"}を${shelf.name}から外す`}
-                      onClick={()=>void changeShelfItem(shelf.id,work.id,true)} className="mt-2 text-xs underline disabled:opacity-50">棚から外す</button>
+                    <button type="button" disabled={busy} aria-label={t("shelf.removeNamed").replace(/\{(title|shelf)\}/g,(_,key)=>key==="title"?work.title||t("reader.work"):shelf.name)}
+                      onClick={()=>void changeShelfItem(shelf.id,work.id,true)} className="mt-2 text-xs underline disabled:opacity-50">{t("shelf.removeShelf")}</button>
                   </>} />;
               })}
             </div>
           : tab==="mine" && !experienceLoading && studioEnabled ? <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5">{visibleWorks.map(w=><div key={w.id} className="min-w-0 rounded-xl border border-neutral-200 p-3"><Link href={"/p/"+w.id} className="block">
-              <div className="mb-2 flex aspect-[3/4] items-center justify-center overflow-hidden rounded-lg bg-neutral-100">{coverOf(w) ? <img src={coverOf(w)} alt="" loading="lazy" className="h-full w-full object-cover"/> : <span className="px-3 text-center text-xs text-neutral-500">表紙画像なし</span>}</div>
-              <span className="break-words text-sm font-medium">{w.title||"無題の作品"}</span></Link>{workActions(w)}</div>)}
-            {!message && visibleWorks.length===0 && <p className="text-sm text-neutral-500">該当する作品はありません。</p>}</div> : null}
+              <div className="mb-2 flex aspect-[3/4] items-center justify-center overflow-hidden rounded-lg bg-neutral-100">{coverOf(w) ? <img src={coverOf(w)} alt="" loading="lazy" className="h-full w-full object-cover"/> : <span className="px-3 text-center text-xs text-neutral-500">{t("shelf.noCover")}</span>}</div>
+              <span className="break-words text-sm font-medium">{w.title||t("shelf.untitled")}</span></Link>{workActions(w)}</div>)}
+            {!message && visibleWorks.length===0 && <p className="text-sm text-neutral-500">{t("shelf.noMatch")}</p>}</div> : null}
         </section>
       </div>
     </div>
