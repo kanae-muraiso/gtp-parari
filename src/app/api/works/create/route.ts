@@ -16,6 +16,7 @@ import {
   getPlanEntitlements,
   isAtOrOverLimit,
 } from "@/lib/billing/plan";
+import {getVideoAccess} from "@/lib/billing/videoAccess";
 import { supabaseAdmin } from "@/lib/billing/supabaseAdmin";
 import { getUserBillingByUserId } from "@/lib/billing/supabaseBilling";
 
@@ -289,7 +290,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ok:false,message:"VIDEO COMPOSITION requires one private PAGE and one VIDEO MIXER."},{status:400});
       }
       try { parseVideoMixer(mixers[0].raw); } catch { return NextResponse.json({ok:false,message:"Invalid VIDEO MIXER settings."},{status:400}); }
-      if (!isMonitor && effectivePlan === "free") return NextResponse.json({ok:false,message:"VIDEO MIXER requires PARARI PLUS."},{status:403});
+      if (!getVideoAccess(billing,isMonitor,user.created_at).allowed) return NextResponse.json({ok:false,code:"VIDEO_ACCESS_REQUIRED",message:"VIDEO MIXER requires an active trial or PARARI PLUS."},{status:403});
     }
     const workLimit = isMonitor ? null : limits.workLimit;
 
