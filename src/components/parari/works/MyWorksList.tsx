@@ -1521,6 +1521,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
             ) : null}
           </section>
 
+          {videoOnly&&status==="login-required"&&<a href="/login?returnTo=%2Fmy%2Fvideo-mixer" className="mb-4 block rounded-full bg-neutral-900 px-5 py-3 text-center text-sm font-bold text-white">{t("ログイン・登録","Sign in / Create account")}</a>}
           {status === "loading" ? (
             <div className="rounded-3xl bg-white p-6 text-sm text-neutral-500 shadow-sm">
               作品リストを読み込んでいます...
