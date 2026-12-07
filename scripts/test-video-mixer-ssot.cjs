@@ -108,7 +108,7 @@ try {
   assert.equal(videoPricing.videoCheckoutOrigin("https://preview.example.com","https://preview.example.com"),"https://preview.example.com");
   assert.equal(videoPricing.videoCheckoutReturn("https://preview.example.com").success,"https://preview.example.com/video-mixer?checkout=success&session_id={CHECKOUT_SESSION_ID}");
   console.log("PASS: VIDEO MIXER sales gates, existing PLUS pricing, test/live separation and checkout return origin.");
-  const {getVideoAccess,canEditVideoWork,VIDEO_OFFLINE_LEASE_MS,videoOfflineExpiry}=require("../src/lib/billing/videoAccess.ts");
+  const {getVideoAccess,canEditVideoWork,isScopedMonitorComposition,VIDEO_OFFLINE_LEASE_MS,videoOfflineExpiry}=require("../src/lib/billing/videoAccess.ts");
   const free={plan:"free",billing_status:"none"},paid={plan:"plus",billing_status:"active"};
   const first={id:"first",content:raw,created_at:"2020-01-01T00:00:00Z"},second={id:"second",content:raw,created_at:"2026-01-01T00:00:00Z"},ordinary={id:"ordinary",content:"[PAGE]\ntitle: Video\n\n[VIDEO] https://example.com/video.mp4"};
   assert.deepEqual(getVideoAccess(free,false,[ordinary]),{kind:"free",limit:1,count:0,editableWorkId:null,canCreate:true});
@@ -136,6 +136,10 @@ try {
   const scoped=getVideoAccess(free,false,[first,second],true);
   assert.equal(scoped.kind,"video_monitor");assert.equal(scoped.limit,null);
   assert.equal(scoped.canCreate,true);assert.equal(canEditVideoWork(scoped,"second"),true);
+  assert.equal(isScopedMonitorComposition({...first,visibility:"private"}),true);
+  assert.equal(isScopedMonitorComposition({...first,visibility:"public"}),false);
+  assert.equal(isScopedMonitorComposition({...ordinary,visibility:"private"}),false);
+  assert.equal(isScopedMonitorComposition({...first,visibility:"private",content:raw+"\n[T]\ntext"}),false);
   assert.equal(getVideoAccess(free,false,[first,second],false).canCreate,false);
   assert.equal(getVideoAccess(free,true,[first,second],true).kind,"monitor");
   assert.equal(getPlanEntitlements("free",false).canExportEpub,false);
