@@ -33,7 +33,7 @@ export default function VideoMonitorAccess({userId}:{userId:string}){
  }
  return <section className="mt-6 space-y-3 rounded-2xl border border-neutral-200 bg-neutral-50 p-4">
    <h2 className="text-sm font-bold">{t("商品別モニター","Product monitor access")}</h2>
-   <div className="flex flex-wrap items-center justify-between gap-3"><div><div className="text-sm font-semibold">VIDEO MIXER</div><p className="mt-1 text-xs text-neutral-600">{t("動画作品数の制限のみ解除します。通常の会員プラン、WRITERS・CLASS・全体モニター権限は変わりません。","Removes only the VIDEO MIXER work limit. The account plan, WRITERS, CLASS and global monitor access remain unchanged.")}</p></div>
+   <div className="flex flex-wrap items-center justify-between gap-3"><div><div className="text-sm font-semibold">VIDEO MIXER</div><p className="mt-1 text-xs text-neutral-600">{t("VIDEO MIXERの1作品制限を解除します。共通の安全上限は維持し、通常の会員プランや他商品の権限は変わりません。","Removes the one-work VIDEO MIXER limit. Shared safety limits and other product permissions remain unchanged.")}</p></div>
    <div className="flex gap-2">
     <button type="button" disabled={busy||enabled===null||enabled===false} onClick={()=>void change(false)} aria-pressed={enabled===false} className={"rounded-full border px-3 py-2 text-xs font-bold disabled:opacity-60 "+(enabled===false?"bg-neutral-900 text-white":"bg-white")}>{t("なし","Off")}</button>
     <button type="button" disabled={busy||enabled===null||enabled===true} onClick={()=>void change(true)} aria-pressed={enabled===true} className={"rounded-full border px-3 py-2 text-xs font-bold disabled:opacity-60 "+(enabled===true?"bg-neutral-900 text-white":"bg-white")}>{t("モニター","Monitor")}</button>
