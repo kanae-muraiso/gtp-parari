@@ -1683,7 +1683,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
                           }
                           disabled={changingVisibilityWorkId === work.id || localMixer}
                           className="rounded-full border-0 bg-neutral-100 px-2.5 py-1 text-[11px] font-bold text-neutral-500 outline-none disabled:cursor-not-allowed disabled:opacity-50"
-                          aria-label={`${title}の公開設定`}
+                          aria-label={t(`${title}の公開設定`,`Visibility for ${title}`)}
                         >
                           <option value="private">{t("非公開","Private")}</option>
                           <option value="unlisted">{t("限定公開","Unlisted")}</option>
@@ -1702,7 +1702,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
                         >
                           <button
                             type="button"
-                            aria-label={`${title}のテーマ（${workCategories.length}件）`}
+                            aria-label={t(`${title}のテーマ（${workCategories.length}件）`,`Categories for ${title} (${workCategories.length})`)}
                             aria-expanded={activeDetails === "category"}
                             aria-controls={activeDetails === "category" ? `work-themes-${work.id}` : undefined}
                             onClick={() => setOpenWorkDetails(activeDetails === "category" ? null : { workId: work.id, section: "category" })}
@@ -1723,7 +1723,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
                                     type="button"
                                     disabled={changingWorkCategoryKey === `${work.id}:${category.id}`}
                                     onClick={() => void onRemoveWorkCategory(work.id, category.id)}
-                                    aria-label={`${category.name}をテーマから外す`}
+                                    aria-label={t(`${category.name}をテーマから外す`,`Remove ${category.name} from categories`)}
                                     className="rounded-full bg-violet-50 px-2.5 py-1 text-xs font-bold text-violet-700 hover:bg-violet-100 disabled:opacity-40"
                                   >
                                     {category.name} ×
@@ -1760,7 +1760,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
                       <div className="relative shrink-0">
                         <button
                           type="button"
-                          aria-label={`${title}の詳細`}
+                          aria-label={t(`${title}の詳細`,`Details for ${title}`)}
                           aria-expanded={activeDetails !== null && activeDetails !== "category"}
                           onClick={() => {
                             setExportMessages((current) => ({ ...current, [work.id]: "" }));
@@ -1797,8 +1797,8 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
                               prefetch={false}
                             >
                               {registeredSaleIds?.has(work.id)
-                                ? "販売設定を開く"
-                                : registeredSaleIds ? "販売する" : "販売設定"}
+                                ? t("販売設定を開く","Open sales settings")
+                                : registeredSaleIds ? t("販売する","Sell") : t("販売設定","Sales settings")}
                             </Link>
                           ) : null}
                           {!videoOnly&&kind === "Page" ? (
@@ -2265,7 +2265,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
                             }
                             disabled={changingVisibilityWorkId === work.id}
                             className="rounded-full border-0 bg-neutral-100 px-2.5 py-1 text-[11px] font-bold text-neutral-500 outline-none disabled:cursor-not-allowed disabled:opacity-50"
-                            aria-label={`${title}の公開設定`}
+                            aria-label={t(`${title}の公開設定`,`Visibility for ${title}`)}
                           >
                             <option value="private">{t("非公開","Private")}</option>
                             <option value="unlisted">{t("限定公開","Unlisted")}</option>
