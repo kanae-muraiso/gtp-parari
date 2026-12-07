@@ -17,7 +17,7 @@ export default async function ExtensionsPage({searchParams}:{searchParams:Promis
  const legacy=legacyUiLanguage(language);
  return <main lang={language} className="min-h-screen bg-[#f5f7f4] text-[#18332b]">
   <div className="mx-auto max-w-6xl px-5 py-6 sm:px-8">
-   <header className="flex flex-wrap items-center justify-between gap-4"><a href="/" className="font-bold tracking-[.18em]">PARARI</a><div className="flex items-center gap-4 text-sm"><PublicLocaleSelect locale={language}/><a href="/my/settings" className="underline underline-offset-4">{t("common.settings")}</a></div></header>
+   <header className="flex flex-wrap items-center justify-between gap-4"><a href={localizedHref("/",language)} className="font-bold tracking-[.18em]">PARARI</a><div className="flex items-center gap-4 text-sm"><PublicLocaleSelect locale={language}/><a href="/my/settings" className="underline underline-offset-4">{t("common.settings")}</a></div></header>
    <h1 className="mt-14 text-4xl font-bold tracking-tight sm:text-5xl">PARARI EXTENSIONS</h1>
    <p className="mt-3 text-neutral-600">{t("extensions.tagline")}</p>
    <section aria-label={t("extensions.tools")} className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">

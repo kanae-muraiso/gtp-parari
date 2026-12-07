@@ -10,13 +10,14 @@ import {getEffectivePlan,PLAN_ENTITLEMENTS} from "@/lib/billing/plan";
 import {videoCurrencyForLanguage,videoPriceAmount,type PlusInterval} from "@/lib/billing/videoMixerPricing";
 type Availability={mode:string;jpy:boolean;usd:boolean};
 type Account="loading"|"guest"|"free"|"paid"|"monitor"|"billing"|"error";
-const copy={
- en:{sign:"Sign in / Create account",open:"Open My LOCAL",checking:"Checking your account…",retry:"Check membership again",subscribe:"Subscribe",checkingPayment:"Checking membership activation…",pending:"Your payment confirmation has not yet been reflected. Check your membership again. Do not purchase a second time.",billing:"Manage existing subscription",closed:"Subscriptions are not open yet.",test:"Test checkout only — no real payment.",failed:"Unable to check membership. Please sign in again or retry.",price:"Choose your billing currency",consent:"Monthly subscription. Renews automatically until canceled. Review pricing and cancellation terms before checkout.",currencyClosed:"International USD checkout is not open yet.",cancel:"Checkout was canceled.",ready:"Your existing membership includes VIDEO MIXER. No separate subscription is needed.",preparing:"Opening Stripe…"},
- ja:{sign:"ログイン・無料登録",open:"My LOCALを開く",checking:"会員情報を確認中…",retry:"契約状態を再確認",subscribe:"PLUSに申し込む",checkingPayment:"契約の反映を確認中…",pending:"決済結果の反映を確認できていません。二重申込せず、契約状態を再確認してください。",billing:"既存契約の請求管理",closed:"有料申込は準備中です。",test:"テスト決済専用です。実際の課金は行いません。",failed:"会員情報を確認できません。再ログインまたは再確認してください。",price:"決済通貨を選択",consent:"月額契約です。解約まで毎月自動更新されます。料金・解約条件を確認してからお申し込みください。",currencyClosed:"海外向け米ドル決済は準備中です。",cancel:"申込をキャンセルしました。",ready:"現在の契約でVIDEO MIXERを利用できます。追加購入は不要です。",preparing:"Stripeを準備中…"}
+// Legal consent remains in the existing reviewed-language flow until the legal pages migrate.
+const consentCopy={
+ ja:"月額契約です。解約まで毎月自動更新されます。料金・解約条件を確認してからお申し込みください。",
+ en:"Monthly subscription. Renews automatically until canceled. Review pricing and cancellation terms before checkout."
 };
 export default function VideoMembership({availability,language="en",locale=language,source="video-mixer",annual={jpy:false,usd:false}}:{availability:Availability;language?:"en"|"ja";locale?:UiLocale;source?:"video-mixer"|"lecture-extractor"|"writers";annual?:{jpy:boolean;usd:boolean}}){
  const msg=(key:MessageKey)=>translate(locale,key),ja=language==="ja";
- const t={...copy[language],sign:msg("common.signIn"),open:msg("pricing.open"),checking:msg("pricing.checking"),retry:msg("pricing.retry"),subscribe:msg("pricing.subscribe"),checkingPayment:msg("pricing.activation"),pending:msg("pricing.pending"),billing:msg("pricing.billing"),closed:msg("pricing.closed"),test:msg("pricing.test"),failed:msg("pricing.failed"),ready:msg("pricing.ready"),preparing:msg("pricing.preparing")};
+ const t={consent:consentCopy[language],sign:msg("common.signIn"),open:msg("pricing.open"),checking:msg("pricing.checking"),retry:msg("pricing.retry"),subscribe:msg("pricing.subscribe"),checkingPayment:msg("pricing.activation"),pending:msg("pricing.pending"),billing:msg("pricing.billing"),closed:msg("pricing.closed"),test:msg("pricing.test"),failed:msg("pricing.failed"),ready:msg("pricing.ready"),preparing:msg("pricing.preparing")};
  const currency=videoCurrencyForLanguage(language);
  const [interval,setInterval]=useState<PlusInterval>("month");
  const available=interval==="year"?annual[currency]:availability[currency];

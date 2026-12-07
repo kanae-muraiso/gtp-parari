@@ -7,8 +7,7 @@ import React from "react";
 import Link from "next/link";
 import {useUiLanguage} from "@/components/parari/settings/UiLanguage";
 import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
-import {translate,type MessageKey} from "@/lib/parari/i18n/messages";
-import {legacyUiLanguage,localizedHref,type UiLocale} from "@/lib/parari/i18n/locale";
+import {legacyUiLanguage,localizedHref} from "@/lib/parari/i18n/locale";
 import PublicLocaleSelect from "@/components/parari/settings/PublicLocaleSelect";
 
 import ParariManifesto from "@/components/parari/Manifesto";
@@ -175,7 +174,7 @@ export default function HomePage() {
             PARARI EXTENSIONS
           </Link>
           <Link
-            href={localizedHref("/packages",legacy)}
+            href={localizedHref("/packages",locale)}
             className="rounded-full border border-neutral-300 bg-white px-6 py-3 text-sm font-medium text-neutral-800"
           >
             {msg("home.packages")}
