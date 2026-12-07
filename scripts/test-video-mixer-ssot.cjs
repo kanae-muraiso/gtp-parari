@@ -316,11 +316,88 @@ try {
  const pricing=read("src/lib/billing/lecturePricing.ts");
  assert.match(pricing,/lectureSalesAvailability=videoSalesAvailability/);
  assert.match(pricing,/lectureCheckoutPrice=videoCheckoutPrice/);
- assert.match(read("src/app/api/billing/checkout/route.ts"),/lecture \? lectureCheckoutPrice\(currency,process.env\)/);
+ assert.match(read("src/app/api/billing/checkout/route.ts"),/lecture \? lectureCheckoutPrice\(currency,process.env,interval\)/);
  const membership=read("src/components/parari/billing/VideoMembership.tsx");
- assert.match(membership,/!lecture&&isVideoMixerMonitor/);
- assert.match(membership,/lecture\?"\/lecture":"\/video-mixer"/);
+ assert.match(membership,/!lecture&&!writers&&isVideoMixerMonitor/);
+ assert.match(membership,/lecture\?"\/lecture":writers\?"\/packages":"\/video-mixer"/);
  assert.match(read("src/app/lecture-extractor/LectureMembership.tsx"),/source="lecture-extractor"/);
  assert.match(read("src/app/extension/page.tsx"),/tool.description.ja:tool.description.en/);
  console.log("PASS: shared LECTURE PLUS checkout, currency routing, monitor isolation and localized catalog descriptions.");
 }
+
+// Shared plan cards must keep the same checkout controls and language-bound prices.
+{
+ const assert=require("node:assert/strict"),fs=require("node:fs");
+ const read=p=>fs.readFileSync(p,"utf8");
+ const component=read("src/components/parari/billing/VideoMembership.tsx");
+ assert.match(component,/data-plan="free"/);
+ assert.match(component,/data-plan="plus"/);
+ assert.match(component,/grid-cols-1 gap-4 md:grid-cols-2/);
+ assert.match(component,/disabled=\{busy\|\|!checked\}/);
+ assert.match(component,/pending\|\|account!=="free"\|\|!checked\|\|!available/);
+ assert.match(read("src/app/video-mixer/page.tsx"),/<VideoMembership availability=\{availability\} language=\{language\}/);
+ assert.match(read("src/app/lecture-extractor/LectureMembership.tsx"),/<VideoMembership availability=\{availability\} language=\{language\} source="lecture-extractor"/);
+ console.log("PASS: shared FREE/PLUS comparison cards and existing checkout consent gates.");
+}
+
+{const assert=require("node:assert/strict"),fs=require("node:fs");const read=p=>fs.readFileSync(p,"utf8");assert.match(read("src/lib/billing/videoMixerPricing.ts"),/interval==="year"\?10:1/);assert.match(read("src/app/api/billing/checkout/route.ts"),/recurring\?\.interval === interval/);assert.match(read("src/lib/billing/supabaseBilling.ts"),/STRIPE_PLUS_JPY_ANNUAL_PRICE_ID.*STRIPE_PLUS_USD_ANNUAL_PRICE_ID/);assert.match(read("src/components/parari/billing/PackageStore.tsx"),/source="writers"/);console.log("PASS: annual PLUS pricing, recognition, shared writers cards.");}
+
+// A scheduled change has two contiguous phases, never immediate proration or subscription cancellation.
+{
+ const assert=require("node:assert/strict"),fs=require("node:fs"),ts=require("typescript");
+ const mod={exports:{}};const source=fs.readFileSync("src/lib/billing/plusIntervalSchedule.ts","utf8");new Function("module","exports","require",ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText)(mod,mod.exports,require);
+ const {scheduleChangePhases,readScheduledChange}=mod.exports;
+ const phase={start_date:100,end_date:200,items:[{price:"old",quantity:1}],collection_method:"charge_automatically"};
+ const fixture={status:"active",current_phase:{start_date:100,end_date:200},phases:[phase],metadata:{}};
+ for(const interval of ["month","year"]){const p=scheduleChangePhases(fixture,"old","new",200,interval,150);assert.equal(p[0].end_date,200);assert.equal(p[1].start_date,200);assert.equal(p[1].duration.interval,interval);assert.equal(p[1].billing_cycle_anchor,"phase_start");assert.ok(p.every(x=>x.proration_behavior==="none"));}
+ assert.throws(()=>scheduleChangePhases(fixture,"old","new",200,"year",200));assert.throws(()=>scheduleChangePhases({...fixture,phases:[{...phase,discounts:["discount"]}]},"old","new",200,"year",150));assert.throws(()=>scheduleChangePhases({...fixture,phases:[phase,{start_date:200}]},"old","new",200,"year",150));
+ const pending={...fixture,metadata:{parari_purpose:"plus_interval_change",parari_effective_at:"200",parari_target_amount:"5000",parari_target_interval:"year"},phases:[phase,{start_date:200}]};assert.deepEqual(readScheduledChange(pending,150),{at:200,amount:5000,interval:"year"});assert.equal(readScheduledChange(pending,200),null);
+ const route=fs.readFileSync("src/app/api/billing/plus-interval/route.ts","utf8");assert.match(route,/subscriptionSchedules\.release/);assert.doesNotMatch(route,/subscriptionSchedules\.cancel/);assert.match(route,/expectedEnd!==end/);assert.match(route,/id\(sub.customer\)!==billing.stripe_customer_id/);console.log("PASS: scheduled PLUS billing interval change, contiguous phases and release-only cancellation.");
+}
+
+(async()=>{
+ const assert=require("node:assert/strict"),fs=require("node:fs"),ts=require("typescript");
+ const compile=(path,req)=>{const m={exports:{}};new Function("module","exports","require",ts.transpileModule(fs.readFileSync(path,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText)(m,m.exports,req);return m.exports;};
+ const helper=compile("src/lib/billing/plusIntervalSchedule.ts",require);
+ const now=Math.floor(Date.now()/1000),end=now+3600;
+ const month={id:"monthly",currency:"jpy",product:"prod_test",unit_amount:500,active:true,livemode:false,type:"recurring",recurring:{interval:"month",interval_count:1}};
+ const year={...month,id:"annual",unit_amount:5000,recurring:{interval:"year",interval_count:1}};
+ let sub,schedule,events,auth=true,foreign=false,failUpdate=false;
+ function reset(price=month){events=[];schedule=null;sub={id:"sub_test",customer:"cus_test",status:"active",collection_method:"charge_automatically",items:{has_more:false,data:[{price,quantity:1,current_period_end:end}]},schedule:null};auth=true;foreign=false;failUpdate=false;}
+ reset();
+ const stripe={
+  subscriptions:{retrieve:async()=>sub},
+  prices:{retrieve:async id=>id===month.id?month:year},
+  subscriptionSchedules:{
+   create:async p=>{assert.deepEqual(p,{from_subscription:"sub_test"});events.push("create");const phase={start_date:now-3600,end_date:end,items:[{price:sub.items.data[0].price.id,quantity:1}],collection_method:"charge_automatically"};schedule={id:"sched_test",status:"active",customer:"cus_test",subscription:"sub_test",current_phase:{start_date:phase.start_date,end_date:end},phases:[phase],metadata:{}};sub.schedule=schedule.id;return schedule;},
+   retrieve:async()=>schedule,
+   update:async (_id,p)=>{events.push("update");assert.equal(p.proration_behavior,"none");assert.equal(p.end_behavior,"release");if(failUpdate)throw Error("fixture error");schedule={...schedule,metadata:p.metadata,phases:p.phases};return schedule;},
+   release:async(_id,p)=>{assert.equal(p.preserve_cancel_date,true);events.push("release");sub.schedule=null;schedule={...schedule,status:"released"};return schedule;}
+  }
+ };
+ const req=name=>{
+  if(name==="next/server")return {NextResponse:{json:(body,opts)=>({body,status:opts.status})}};
+  if(name==="@/lib/billing/stripe")return {stripe,stripeConfigured:true};
+  if(name==="@/lib/billing/supabaseAdmin")return {supabaseAdmin:{auth:{getUser:async()=>({data:{user:auth?{id:"owner"}:null},error:null})}}};
+  if(name==="@/lib/billing/supabaseBilling")return {getUserBillingByUserId:async()=>({plan:"plus",stripe_customer_id:foreign?"foreign":"cus_test",stripe_subscription_id:"sub_test"}),getPlanFromPriceId:()=>"plus"};
+  if(name==="@/lib/billing/videoMixerPricing")return {videoCheckoutPrice:(_c,_e,i)=>i==="year"?year.id:month.id,videoPriceAmount:(_c,i)=>i==="year"?5000:500};
+  if(name==="@/lib/billing/plusIntervalSchedule")return helper;
+  throw Error("Unexpected interval module "+name);
+ };
+ const route=compile("src/app/api/billing/plus-interval/route.ts",req);
+ const request=(body)=>({headers:{get:()=>"Bearer test"},json:async()=>body});
+ const input={action:"schedule",expectedEnd:end,interval:"year",amount:5000};
+ assert.equal((await route.GET(request())).body.canChange,true);
+ auth=false;assert.equal((await route.POST(request(input))).status,401);assert.deepEqual(events,[]);auth=true;
+ foreign=true;assert.equal((await route.POST(request(input))).body.eligible,false);assert.deepEqual(events,[]);foreign=false;
+ assert.equal((await route.POST(request({...input,expectedEnd:end-1}))).status,409);
+ assert.equal((await route.POST(request({...input,amount:1}))).status,409);assert.deepEqual(events,[]);
+ assert.equal((await route.POST(request(input))).status,200);assert.deepEqual(events,["create","update"]);
+ assert.equal(sub.items.data[0].price.id,month.id);assert.deepEqual((await route.GET(request())).body.pending,{interval:"year",amount:5000,at:end});
+ assert.equal((await route.POST(request(input))).status,409);
+ assert.equal((await route.POST(request({action:"cancel",expectedEnd:end,expectedAt:end}))).status,200);
+ assert.deepEqual(events,["create","update","release"]);assert.equal(sub.items.data[0].price.id,month.id);
+ reset(year);assert.equal((await route.POST(request({action:"schedule",expectedEnd:end,interval:"month",amount:500}))).status,200);assert.equal(schedule.phases[1].duration.interval,"month");
+ reset();failUpdate=true;assert.equal((await route.POST(request(input))).status,503);assert.deepEqual(events,["create","update","release"]);assert.equal(sub.items.data[0].price.id,month.id);
+ console.log("PASS: actual PLUS interval API with mocked Stripe: authorization, renewal scheduling, duplicate rejection, both directions, rollback and release-only cancellation.");
+})().catch(e=>{console.error(e);process.exitCode=1;});

@@ -7,7 +7,9 @@ export const metadata = {
   description: "PARARI WRITERS A・Bと、開発予定のCLASS・BUSINESSパッケージをご案内します。",
 };
 
-export default function PackagesPage() {
+export const dynamic="force-dynamic";
+export default async function PackagesPage({searchParams}:{searchParams:Promise<{lang?:string}>}) {
+  const language=(await searchParams).lang==="en"?"en":"ja";
   return (
     <main className="min-h-screen bg-[#f7f6f3] text-neutral-950">
       <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
@@ -22,7 +24,7 @@ export default function PackagesPage() {
             まずは無料のWRITERS Aから作品づくりを始められます。
           </p>
         </div>
-        <PackageStore />
+        <div className="mb-4 flex justify-end"><Link href={"/packages?lang="+(language==="ja"?"en":"ja")} className="text-sm underline">{language==="ja"?"English":"日本語"}</Link></div><PackageStore language={language} />
         <footer className="mt-14 border-t border-neutral-200 pt-6 text-xs text-neutral-400">
           <Link href="/" className="underline underline-offset-4">PARARIトップへ戻る</Link>
           <span className="mx-3">·</span>

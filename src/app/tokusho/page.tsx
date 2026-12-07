@@ -5,7 +5,7 @@
 
 import type { ReactNode } from "react";
 import { WRITERS_B_MONTHLY_PRICE_JPY,getWritersBJapanPriceId } from "@/lib/billing/writersPricing";
-import { videoSalesAvailability,videoPriceAmount } from "@/lib/billing/videoMixerPricing";
+import { videoSalesAvailability,videoPriceAmount,annualPlusAvailability } from "@/lib/billing/videoMixerPricing";
 export const dynamic="force-dynamic";
 const LAST_UPDATED = "2026年12月7日";
 
@@ -28,6 +28,7 @@ export default async function TokushoPage({searchParams}:{searchParams:Promise<{
   const t=(jp:string,en:string)=>ja?jp:en;
   const japan=!!getWritersBJapanPriceId()&&!!process.env.STRIPE_SECRET_KEY;
   const video=videoSalesAvailability(process.env);
+  const annual=annualPlusAvailability(process.env);
   return (
     <main lang={ja?"ja":"en"} className="min-h-screen bg-neutral-100 px-4 py-8 text-neutral-900">
       <article className="mx-auto w-full max-w-3xl rounded-3xl bg-white p-6 shadow-sm sm:p-10">
@@ -72,6 +73,8 @@ export default async function TokushoPage({searchParams}:{searchParams:Promise<{
           <Row label={t("販売価格","Price")}>
             {japan ? t("WRITERS B（PLUS）：月額"+WRITERS_B_MONTHLY_PRICE_JPY+"円。お申し込み画面に表示される料金をご確認ください。","WRITERS B (PLUS): JPY "+WRITERS_B_MONTHLY_PRICE_JPY+" per month. Please confirm the price shown at checkout.") : t("日本円での新規申込は準備中です。","New JPY subscriptions are not yet available.")}
             {video.mode==="live"&&video.usd&&t("海外向けPLUS：月額"+videoPriceAmount("usd")/100+"米ドル。","International PLUS: USD "+videoPriceAmount("usd")/100+" per month.")}
+            {annual.jpy&&t("年払いPLUS：5,000円／年（一括払い）。","Annual PLUS: JPY 5,000 per year, billed in full.")}
+            {annual.usd&&t("海外向け年払いPLUS：30米ドル／年（一括払い）。","International annual PLUS: USD 30 per year, billed in full.")}
             {t("既存契約の料金は契約時の条件に従います。VIDEO MIXERはPLUSに含まれ、専用の追加料金はありません。","Existing subscriptions follow the terms agreed at subscription. VIDEO MIXER is included in PLUS at no extra subscription charge.")}
           </Row>
 
@@ -92,7 +95,7 @@ export default async function TokushoPage({searchParams}:{searchParams:Promise<{
           </Row>
 
           <Row label={t("契約期間・自動更新","Subscription period and renewal")}>
-            {t("契約期間は1か月単位です。利用者が解約手続きを行わない限り、毎月自動的に更新されます。","The subscription is monthly and renews automatically each month unless canceled by the user.")}
+            {t("契約期間は選択した月払いまたは年払いに応じて1か月または1年です。解約手続きを行わない限り、同じ期間ごとに自動更新されます。","The subscription period is one month or one year, as selected, and renews automatically for the same period unless canceled.")}
           </Row>
 
           <Row label={t("解約方法","How to cancel")}>

@@ -7,7 +7,10 @@ export const VIDEO_WORKSPACE_PATH="/my/video-mixer";
 export const VIDEO_MIXER_USD_CENTS=PLAN_ENTITLEMENTS.plus.monthlyPriceUsd*100;
 export type VideoCurrency="jpy"|"usd";
 export function videoCurrencyForLanguage(language:"ja"|"en"):VideoCurrency{return language==="ja"?"jpy":"usd";}
-export function videoPriceAmount(currency:VideoCurrency){return currency==="jpy"?WRITERS_B_MONTHLY_PRICE_JPY:VIDEO_MIXER_USD_CENTS;}
+export type PlusInterval="month"|"year";
+export function videoPriceAmount(currency:VideoCurrency,interval:PlusInterval="month"){return (currency==="jpy"?WRITERS_B_MONTHLY_PRICE_JPY:VIDEO_MIXER_USD_CENTS)*(interval==="year"?10:1);}
+export function annualPlusPriceId(currency:unknown,env:Record<string,string|undefined>){return currency==="jpy"?env.STRIPE_PLUS_JPY_ANNUAL_PRICE_ID:currency==="usd"?env.STRIPE_PLUS_USD_ANNUAL_PRICE_ID:undefined;}
+export function annualPlusAvailability(env:Record<string,string|undefined>){const monthly=videoSalesAvailability(env);return {jpy:monthly.jpy&&!!annualPlusPriceId("jpy",env),usd:monthly.usd&&!!annualPlusPriceId("usd",env)};}
 export function videoSalesMode(env:Record<string,string|undefined>){
   const key=env.STRIPE_SECRET_KEY??"";
   if(env.VERCEL_ENV==="production"&&env.PARARI_VIDEO_SALES_ENABLED==="1"&&/^(sk|rk)_live_/.test(key))return "live";
@@ -19,7 +22,8 @@ export function videoSalesAvailability(env:Record<string,string|undefined>){
   const mode=videoSalesMode(env);
   return {mode,jpy:mode!=="closed"&&!!env.STRIPE_PLUS_JPY_PRICE_ID,usd:mode!=="closed"&&env.PARARI_VIDEO_USD_ENABLED==="1"&&!!videoUsdPriceId(env)};
 }
-export function videoCheckoutPrice(currency:unknown,env:Record<string,string|undefined>){
+export function videoCheckoutPrice(currency:unknown,env:Record<string,string|undefined>,interval:PlusInterval="month"){
+  if(interval==="year"){const a=annualPlusAvailability(env);return currency==="jpy"&&a.jpy||currency==="usd"&&a.usd?annualPlusPriceId(currency,env):undefined;}
   const config=videoSalesAvailability(env);
   if(currency==="jpy"&&config.jpy)return env.STRIPE_PLUS_JPY_PRICE_ID;
   if(currency==="usd"&&config.usd)return videoUsdPriceId(env);

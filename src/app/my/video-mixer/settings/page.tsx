@@ -5,6 +5,7 @@ import {activateStudioForCurrentUser} from "@/lib/parari/workspace/activateStudi
 import useParariExperience from "@/components/parari/hooks/useParariExperience";
 import {UiLanguageSwitch,useUiLanguage} from "@/components/parari/settings/UiLanguage";
 import VideoHeader from "@/components/parari/panels/videoMixer/VideoHeader";
+import PlusBillingIntervalPanel from "@/components/parari/billing/PlusBillingIntervalPanel";
 import {loadVideoAccess} from "@/lib/billing/loadVideoAccess";
 export default function VideoSettingsPage(){
  const {t,language}=useUiLanguage(),{studioEnabled,loading}=useParariExperience();
@@ -27,6 +28,7 @@ export default function VideoSettingsPage(){
  {auth==="loading"?<p>{t("確認中…","Checking account…")}</p>:auth==="guest"?<a className={btn} href="/login?returnTo=%2Fmy%2Fvideo-mixer%2Fsettings">{t("ログイン","Sign in")}</a>:<>
  <section className="space-y-3 rounded-3xl border border-neutral-200 bg-white p-5"><h2 className="font-bold">{t("アカウント","Account")}</h2><p className="break-all text-sm">{email}</p><a className={btn} href="/my/profile?returnTo=%2Fmy%2Fvideo-mixer%2Fsettings">{t("基本設定","Basic settings")}</a></section>
  <section className="space-y-3 rounded-3xl border border-neutral-200 bg-white p-5"><h2 className="font-bold">{t("プラン・お支払い","Membership & billing")}</h2><p className="text-sm">{membership||"—"}</p><div className="flex flex-wrap gap-2"><a className={btn} href={"/video-mixer?lang="+language}>{t("プランを確認","View membership")}</a><button className={btn} type="button" disabled={busy} onClick={()=>void portal()}>{t("請求管理・解約","Manage billing / cancel")}</button></div></section>
+ <PlusBillingIntervalPanel/>
  <section className="space-y-3 rounded-3xl border border-neutral-200 bg-white p-5"><h2 className="font-bold">{t("端末内ストレージ","Personal Storage")}</h2><a className={btn} href="/my/video-mixer?offline=1">{t("ストレージ・オフライン利用","Storage & offline access")}</a></section>
  <details className="rounded-3xl border border-neutral-200 bg-white p-5"><summary className="cursor-pointer font-semibold">{t("通常のPARARI環境を利用する","Use the full PARARI workspace")}</summary><p className="my-3 text-sm text-neutral-600">{t("文章・出版・教室運営なども利用できます。端末内保存ツールだけを使う場合は必要ありません。","Optional: use writing, publishing and class management. Not required for local tools.")}</p><button className={btn} disabled={busy||loading} onClick={()=>void openStudio()} type="button">{studioEnabled?t("STUDIOを開く","Open STUDIO"):t("STUDIOを始める","Enable STUDIO")}</button></details>
  </>}{message&&<p role="status" className="break-words text-sm text-neutral-700">{message}</p>}
