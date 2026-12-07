@@ -41,6 +41,7 @@ import { PanelSetControls } from "@/components/parari/editor-v2/PanelSetControls
 
 type PagePanelComposerProps = {
   bookPage?: boolean;
+  allowVideoMixer?: boolean;
   hideLeadingInsertSlot?: boolean;
   authoringSet?: PanelSet;
   value: string;
@@ -61,6 +62,7 @@ type PagePanelComposerProps = {
   }) => Promise<boolean>;
 };
 
+import { initialVideoMixerSettings,serializeVideoMixer } from "@/lib/parari/video-mixer/videoMixerSsot";
 import { createTablePanel } from "@/components/parari/panels/table/tableSsot";
 
 const EMPTY_TEXT_BLOCK_ID = "__parari_empty_rich_text_panel__";
@@ -90,6 +92,7 @@ const CONTENT_INSERT_ITEMS: PanelInsertItem[] = [
   { tag: "YOUTUBE", label: "YouTube" },
   { tag: "INSTAGRAM", label: "Instagram" },
   { tag: "AUDIO", label: "音声" },
+  { tag: "VIDEO_MIXER", label: "VIDEO MIXER" },
   { tag: "NOTICE", label: "お知らせ" },
   { tag: "LIST", label: "リスト" },
   { tag: "TABLE", label: "表" },
@@ -185,6 +188,7 @@ function normalizePageHeadersFromTitle(ssot: string): string {
 
 export function PagePanelComposer({
   bookPage = false,
+  allowVideoMixer = false,
   hideLeadingInsertSlot = false,
   value,
   authoringSet,
@@ -212,9 +216,14 @@ export function PagePanelComposer({
   const toggleCodeInsertion=(enabled:boolean)=>{setCodeInsertEnabled(enabled);try{window.localStorage.setItem("parari:code-insert-enabled",String(enabled));}catch{}};
   const [isMutating, setIsMutating] = useState(false);
   const isMutatingRef = useRef(false);
+  const videoBlocks=parseBlocks(value).filter(b=>b.kind!=="text"||b.raw.replace(/[\u200B\uFEFF]/g,"").trim());
+  const hasMixer=videoBlocks.some(b=>b.kind==="panel"&&b.tag==="VIDEO_MIXER");
+  const canInsertMixer=allowVideoMixer&&!bookPage&&mode==="page"&&videoBlocks.length===1&&isPageInfoBlock(videoBlocks[0]);
   const visibleContentInsertItems = useMemo(
     () =>
       CONTENT_INSERT_ITEMS.filter((item) => {
+        if(hasMixer)return false;
+        if(item.tag==="VIDEO_MIXER")return canInsertMixer&&panelInSet(item.tag,panelSet);
         if (!panelInSet(item.tag, panelSet)) return false;
         if(item.tag==="MARKDOWN"&&!codeInsertEnabled)return false;
         switch (item.tag) {
@@ -228,7 +237,7 @@ export function PagePanelComposer({
             return true;
         }
       }),
-    [entitlements, panelSet, codeInsertEnabled],
+    [entitlements, panelSet, codeInsertEnabled,hasMixer,canInsertMixer],
   );
 const waitForNextPaint = () =>
     new Promise<void>((resolve) => {
@@ -607,6 +616,15 @@ const waitForNextPaint = () =>
         onLimitMessage?.("");
       }
 
+      if(tag==="VIDEO_MIXER"){
+        if(!canInsertMixer)return;
+        const header=videoBlocks[0].raw.trimEnd();
+        const privateHeader=/^visibility:.*$/im.test(header)?header.replace(/^visibility:.*$/im,"visibility: private"):header+"\nvisibility: private";
+        setStructureVersion(v=>v+1);
+        onChange(privateHeader+"\n\n"+serializeVideoMixer(initialVideoMixerSettings())+"\n");
+        return;
+      }
+      if(hasMixer)return;
       const nextRaw = createInitialPanelSsot(tag);
 
       if (!isMeaningfulRaw(nextRaw)) {
@@ -800,6 +818,7 @@ const waitForNextPaint = () =>
             "[INSTAGRAM_WIDTH] 100",
           ].join("\n");
 
+        case "VIDEO_MIXER": return serializeVideoMixer(initialVideoMixerSettings());
         case "AUDIO":
           return [
             "[AUDIO] https://example.com/audio.mp3",
@@ -1019,7 +1038,7 @@ const waitForNextPaint = () =>
                                       }
                                       onReplaceWithSsot={(nextSsot)=>replaceBlockWithSsot(block.id,nextSsot)}
                                       onChangeRaw={(nextRaw) => {
-                                        if (block.tag === "TABLE") replaceBlockRaw(block.id, nextRaw);
+                                        if (block.tag === "TABLE" || block.tag === "VIDEO_MIXER") replaceBlockRaw(block.id, nextRaw);
                                         else void runLockedMutation(() => replaceBlockRaw(block.id, nextRaw));
                                       }}
                                       onDelete={
@@ -1040,7 +1059,7 @@ const waitForNextPaint = () =>
                   : visibleContentInsertItems
               }
                                  structureItems={
-                                  mode === "card"
+                                  mode === "card" || hasMixer
                                     ? []
                                     : onInsertBookChapter
                                       ? [
