@@ -15,6 +15,24 @@ try {
   const { createVideoCompositionSsot, initialVideoMixerSettings, parseVideoMixer, serializeVideoMixer, VIDEO_MIXER_TAG } = require("../src/lib/parari/video-mixer/videoMixerSsot.ts");
   const { parseBlocks } = require("../src/lib/parari/ssot-v2/parseBlocks.ts");
   const initial = initialVideoMixerSettings();
+
+  const {isVideoPage,videoPageTool,hasLocalVideoMixer}=require("../src/lib/parari/video/videoPage.ts");
+  assert.equal(isVideoPage(createVideoCompositionSsot("Mixer")),true);
+  assert.equal(videoPageTool(createVideoCompositionSsot("Mixer")),"VIDEO MIXER");
+  assert.equal(hasLocalVideoMixer(createVideoCompositionSsot("Mixer")),true);
+  assert.equal(isVideoPage("[PAGE]\ntitle: Text\n\n[T]\nhello"),false);
+  assert.equal(isVideoPage("[PAGE]\ntitle: Video\n\n[VIDEO] https://example.com/example.mp4"),true);
+  assert.equal(isVideoPage("[PAGE]\ntitle: Combined\n\n[IMAGE] https://example.com/i.png\n\n[T]\nHello\n\n[VIDEO] https://example.com/example.mp4"),true);
+  assert.equal(isVideoPage("[PAGE]\ntitle: Dance\n\n[DANCE_PAD] {}"),true);
+  assert.equal(videoPageTool("[PAGE]\ntitle: Dance\n\n[DANCE_PAD] {}"),"DANCE PAD");
+  assert.equal(isVideoPage("[BOOK]\ntitle: Book\n\n[PAGE]\n[VIDEO] https://example.com/example.mp4"),false);
+  assert.equal(isVideoPage("[PAGE]\ntitle: Example\n\n[T]\nThis is VIDEO_MIXER"),false);
+  const {defaultParariTemplates}=require("../src/lib/parari/templates/defaultTemplates.ts");
+  const videoTemplates=defaultParariTemplates.filter(t=>isVideoPage(t.ssot));
+  assert.deepEqual(videoTemplates.map(t=>t.kind),["page"]);
+  assert.deepEqual(parseBlocks(videoTemplates[0].ssot).map(b=>b.tag),["PAGE","VIDEO_MIXER"]);
+  console.log("PASS: shared video PAGE classification, future DANCE PAD tag and common template.");
+
   const raw = createVideoCompositionSsot("Test video");
   const panels = parseBlocks(raw);
   assert.deepEqual(panels.map(p=>p.tag), ["PAGE","VIDEO_MIXER"]);
