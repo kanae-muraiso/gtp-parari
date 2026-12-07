@@ -13,7 +13,8 @@ import Link from "next/link";
 import {isVideoPage,hasLocalVideoMixer,videoPageTool} from "@/lib/parari/video/videoPage";
 import {readVideoDraft} from "@/lib/parari/video-mixer/offline";
 import useParariExperience from "@/components/parari/hooks/useParariExperience";
-import {activateStudioForCurrentUser} from "@/lib/parari/workspace/activateStudio";
+import {rememberVideoHome} from "@/lib/parari/workspace/videoHome";
+import VideoHeader from "@/components/parari/panels/videoMixer/VideoHeader";
 import {useUiLanguage} from "@/components/parari/settings/UiLanguage";
 import { EpubExportButton } from "@/components/parari/EpubExportButton";
 import { KindlePublishingGuide } from "@/components/parari/KindlePublishingGuide";
@@ -97,21 +98,10 @@ let ownerListCache: {
 
 export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
   const {t}=useUiLanguage();
-  const {studioEnabled,loading:studioLoading,reload}=useParariExperience();
-  const [enteringStudio,setEnteringStudio]=React.useState(false);
+  const {studioEnabled,loading:studioLoading}=useParariExperience();
   const [allWorks,setWorks]=React.useState<WorkRow[]>([]);
   const works=React.useMemo(()=>videoOnly?allWorks.filter(w=>isVideoPage(w.content)):allWorks,[allWorks,videoOnly]);
   const listTabKey=(id:string)=>videoOnly?workTabKey(id)+":video":workTabKey(id);
-  async function enterStudio(event:React.MouseEvent<HTMLAnchorElement>){
-    if(!videoOnly||studioEnabled)return;
-    event.preventDefault();
-    if(studioLoading||enteringStudio)return;
-    const path=event.currentTarget.href;
-    if(!window.confirm(t("無料のSTUDIOを有効にして共通の作品作成・編集環境に移動しますか？","Enable the free STUDIO workspace and open the common editor?")))return;
-    setEnteringStudio(true);
-    try{await activateStudioForCurrentUser();await reload();location.assign(path);}
-    catch(e){setMessage(e instanceof Error?e.message:String(e));setEnteringStudio(false);}
-  }
   const [registeredSaleIds, setRegisteredSaleIds] = React.useState<Set<string> | null>(null);
     const [sharedWorks, setSharedWorks] = React.useState<WorkRow[]>([]);
   const [status, setStatus] = React.useState<LoadStatus>("loading");
@@ -196,6 +186,8 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
       }
 
       const userId = user.id;
+      if(videoOnly){try{await rememberVideoHome();}catch{if(!cancelled){setStatus("error");setMessage(t("VIDEOの起動設定を保存できませんでした。再読み込みしてください。","Unable to save VIDEO startup preference. Reload this page."));}return;}}
+      if(cancelled)return;
       setCurrentUserId(userId);
       let savedTab: string | null = null;
       const openedFromStudioHome =
@@ -1314,7 +1306,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
       <main className="min-h-screen bg-neutral-100">
         <div className="mx-auto w-full max-w-[768px] px-4 py-6 sm:px-6 sm:py-8">
           {/* HEADER */}
-          <MyAreaHeader title={videoOnly?"My VIDEO":t("作品","My WORKS")} area="studio" navigation={<ManagementTabs active={videoOnly?"video":"works"} embedded />} />
+          {videoOnly&&(studioLoading||!studioEnabled)?<VideoHeader/>:<MyAreaHeader title={videoOnly?"My VIDEO":t("作品","My WORKS")} area="studio" navigation={<ManagementTabs active={videoOnly?"video":"works"} embedded />} />}
 
           {/* WORKS CONTENT */}
           <div className="mt-6 w-full">
@@ -1331,9 +1323,9 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
                   />
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
-                  {videoOnly?<a href="/my/works" onClick={enterStudio} className="rounded-full border border-neutral-200 bg-white px-4 py-2 text-xs font-bold text-neutral-700 hover:bg-neutral-50">My WORKS</a>:<Link href="/my/images" className="rounded-full border border-neutral-200 bg-white px-4 py-2 text-xs font-bold text-neutral-700 hover:bg-neutral-50">{t("マイ画像","My images")}</Link>}
+                  {videoOnly?(studioEnabled&&!studioLoading?<a href="/my/works" className="rounded-full border border-neutral-200 bg-white px-4 py-2 text-xs font-bold text-neutral-700 hover:bg-neutral-50">My WORKS</a>:null):<Link href="/my/images" className="rounded-full border border-neutral-200 bg-white px-4 py-2 text-xs font-bold text-neutral-700 hover:bg-neutral-50">{t("マイ画像","My images")}</Link>}
                   <Link
-                    href={videoOnly?"/editor/new?from=video":"/editor/new"} onClick={enterStudio}
+                    href={videoOnly?"/my/video-mixer/new":"/editor/new"}
                     className={`inline-flex rounded-full px-4 py-2 text-xs font-bold transition ${WORKSPACE_PALETTE.studio.button}`}
                   >
                     {t("＋ 新規作成","+ New work")}
@@ -1344,7 +1336,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
                 {videoOnly?t("同じPARARI作品のうち、動画を含むPAGEを表示します。","Video PAGE works from your PARARI library."):t("作品を編集したり、表示確認用のURLをコピーしたりできます。","Edit your works or copy their viewing URLs.")}
               </p>
 
-            {videoOnly&&<div className="mt-3 flex flex-wrap items-center gap-3 text-xs"><a href="/my/video-mixer?offline=1" className="font-semibold underline underline-offset-4">{t("端末内ストレージ・オフライン利用","Personal Storage & offline access")}</a>{enteringStudio&&<span>{t("STUDIOを準備中…","Opening STUDIO…")}</span>}</div>}
+            {videoOnly&&<div className="mt-3 flex flex-wrap items-center gap-3 text-xs"><a href="/my/video-mixer?offline=1" className="font-semibold underline underline-offset-4">{t("端末内ストレージ・オフライン利用","Personal Storage & offline access")}</a>{!studioEnabled&&<Link href="/my/video-mixer/settings" className="font-semibold underline">{t("設定","Settings")}</Link>}</div>}
             {status === "ready" ? (
               <div className="mt-4 border-t border-neutral-100 pt-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1657,7 +1649,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
                 const localMixer=hasLocalVideoMixer(work.content);
                 const localDraft=localMixer&&currentUserId?readVideoDraft(currentUserId,work.id):null;
                 const pendingDraft=!!localDraft&&(localDraft.content!==work.content||localDraft.title!==work.title);
-                const editHref = pendingDraft?`/my/video-mixer?offline=1&work=${encodeURIComponent(work.id)}`:isReferenceBookSsot(work.content ?? "")
+                const editHref = pendingDraft?`/my/video-mixer?offline=1&work=${encodeURIComponent(work.id)}`:videoOnly?`/my/video-mixer/edit/${encodeURIComponent(work.id)}`:isReferenceBookSsot(work.content ?? "")
                   ? `/editor/book/${work.id}`
                   : isLegacyBookSsot(work.content ?? "")
                     ? `/editor-v2/${encodeURIComponent(work.id)}`
@@ -1783,7 +1775,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
                           {!localMixer&&<button type="button" className={detailItem} onClick={() => void onCopyPublicUrl(work.id)}>
                             {copiedWorkId === work.id ? "URLをコピーしました" : "URLをコピー"}
                           </button>}
-                          {showCollaborationButton&&!localMixer ? (
+                          {!videoOnly&&showCollaborationButton&&!localMixer ? (
                             <button
                               type="button"
                               className={detailItem}
@@ -1792,13 +1784,13 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
                               共同編集
                             </button>
                           ) : null}
-                          {kind !== "Web" && !localMixer ? (
+                          {!videoOnly&&kind !== "Web" && !localMixer ? (
                             <button type="button" className={detailItem}
                               onClick={() => setOpenWorkDetails({ workId: work.id, section: "export" })}>
                               出版する（EPUB3・PDF）
                             </button>
                           ) : null}
-                          {kind !== "Web" && !localMixer ? (
+                          {!videoOnly&&kind !== "Web" && !localMixer ? (
                             <Link
                               href={`/my/sales?workId=${encodeURIComponent(work.id)}#work-sale-form`}
                               className={detailItem}
@@ -1809,7 +1801,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
                                 : registeredSaleIds ? "販売する" : "販売設定"}
                             </Link>
                           ) : null}
-                          {kind === "Page" ? (
+                          {!videoOnly&&kind === "Page" ? (
                             <button
                               type="button"
                               className={detailItem}
@@ -1840,7 +1832,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
                         <div className="mt-1 text-xs text-neutral-400">更新: {formatDate(work.updated_at)}</div>
                       </div>
                       <div className="flex shrink-0 gap-2">
-                        <Link href={editHref} onClick={pendingDraft?undefined:enterStudio} className={`rounded-full px-3 py-1.5 text-xs font-bold transition ${WORKSPACE_PALETTE.studio.button}`}>{t("編集","Edit")}</Link>
+                        <Link href={editHref} className={`rounded-full px-3 py-1.5 text-xs font-bold transition ${WORKSPACE_PALETTE.studio.button}`}>{t("編集","Edit")}</Link>
                         {localMixer?<Link href={"/my/video-mixer?view="+encodeURIComponent(work.id)} className={`rounded-full border px-3 py-1.5 text-xs font-bold transition ${WORKSPACE_PALETTE.library.quietButton}`}>{t("表示","View")}</Link>:<Link href={publicHref} target="_blank" rel="noreferrer" className={`rounded-full border px-3 py-1.5 text-xs font-bold transition ${WORKSPACE_PALETTE.library.quietButton}`}>{t("表示","View")}</Link>}
                       </div>
                     </div>
