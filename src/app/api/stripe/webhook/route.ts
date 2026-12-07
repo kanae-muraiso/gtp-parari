@@ -32,7 +32,7 @@ async function handleCheckoutSessionCompleted(
   session: Stripe.Checkout.Session
 ) {
   // For this new entry, do not grant access on an unpaid asynchronous Checkout.
-  if((session.metadata?.source==="video-mixer"||session.metadata?.source==="lecture-extractor")&&session.payment_status!=="paid"&&session.payment_status!=="no_payment_required")return;
+  if((session.metadata?.source==="video-mixer"||session.metadata?.source==="lecture-extractor"||session.metadata?.source==="writers")&&session.payment_status!=="paid"&&session.payment_status!=="no_payment_required")return;
   const userId =
     session.metadata?.supabase_user_id ?? session.client_reference_id ?? null;
 
@@ -180,7 +180,7 @@ export async function POST(request: NextRequest) {
 
       case "checkout.session.async_payment_succeeded": {
         const session=event.data.object as Stripe.Checkout.Session;
-        if((session.metadata?.source==="video-mixer"||session.metadata?.source==="lecture-extractor")&&session.payment_status==="paid")await handleCheckoutSessionCompleted(session);
+        if((session.metadata?.source==="video-mixer"||session.metadata?.source==="lecture-extractor"||session.metadata?.source==="writers")&&session.payment_status==="paid")await handleCheckoutSessionCompleted(session);
         break;
       }
 

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import LectureMembership from "../lecture-extractor/LectureMembership";
+import {annualPlusAvailability} from "@/lib/billing/videoMixerPricing";
 import {lectureSalesAvailability} from "@/lib/billing/lecturePricing";
 export const dynamic="force-dynamic";
 export async function generateMetadata():Promise<Metadata>{
@@ -8,4 +9,4 @@ export async function generateMetadata():Promise<Metadata>{
  const url="https://www.parari.app/lecture",image=url+"/opengraph-image";
  return {title,description,alternates:{canonical:url},robots:{index:live,follow:live},openGraph:{title,description,url,siteName:"PARARI",type:"website",images:[{url:image,width:1200,height:630,alt:"LECTURE by PARARI"}]},twitter:{card:"summary_large_image",title,description,images:[image]}};
 }
-export default async function LecturePage({searchParams}:{searchParams:Promise<{lang?:string}>}){const language=(await searchParams).lang==="en"?"en":"ja";return <LectureMembership availability={lectureSalesAvailability(process.env)} language={language}/>;}
+export default async function LecturePage({searchParams}:{searchParams:Promise<{lang?:string}>}){const language=(await searchParams).lang==="en"?"en":"ja";return <LectureMembership availability={lectureSalesAvailability(process.env)} language={language} annual={annualPlusAvailability(process.env)}/>;}

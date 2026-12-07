@@ -316,10 +316,10 @@ try {
  const pricing=read("src/lib/billing/lecturePricing.ts");
  assert.match(pricing,/lectureSalesAvailability=videoSalesAvailability/);
  assert.match(pricing,/lectureCheckoutPrice=videoCheckoutPrice/);
- assert.match(read("src/app/api/billing/checkout/route.ts"),/lecture \? lectureCheckoutPrice\(currency,process.env\)/);
+ assert.match(read("src/app/api/billing/checkout/route.ts"),/lecture \? lectureCheckoutPrice\(currency,process.env,interval\)/);
  const membership=read("src/components/parari/billing/VideoMembership.tsx");
- assert.match(membership,/!lecture&&isVideoMixerMonitor/);
- assert.match(membership,/lecture\?"\/lecture":"\/video-mixer"/);
+ assert.match(membership,/!lecture&&!writers&&isVideoMixerMonitor/);
+ assert.match(membership,/lecture\?"\/lecture":writers\?"\/packages":"\/video-mixer"/);
  assert.match(read("src/app/lecture-extractor/LectureMembership.tsx"),/source="lecture-extractor"/);
  assert.match(read("src/app/extension/page.tsx"),/tool.description.ja:tool.description.en/);
  console.log("PASS: shared LECTURE PLUS checkout, currency routing, monitor isolation and localized catalog descriptions.");
@@ -334,8 +334,10 @@ try {
  assert.match(component,/data-plan="plus"/);
  assert.match(component,/grid-cols-1 gap-4 md:grid-cols-2/);
  assert.match(component,/disabled=\{busy\|\|!checked\}/);
- assert.match(component,/pending\|\|account!=="free"\|\|!checked\|\|!availability\[currency\]/);
+ assert.match(component,/pending\|\|account!=="free"\|\|!checked\|\|!available/);
  assert.match(read("src/app/video-mixer/page.tsx"),/<VideoMembership availability=\{availability\} language=\{language\}/);
  assert.match(read("src/app/lecture-extractor/LectureMembership.tsx"),/<VideoMembership availability=\{availability\} language=\{language\} source="lecture-extractor"/);
  console.log("PASS: shared FREE/PLUS comparison cards and existing checkout consent gates.");
 }
+
+{const assert=require("node:assert/strict"),fs=require("node:fs");const read=p=>fs.readFileSync(p,"utf8");assert.match(read("src/lib/billing/videoMixerPricing.ts"),/interval==="year"\?10:1/);assert.match(read("src/app/api/billing/checkout/route.ts"),/recurring\?\.interval === interval/);assert.match(read("src/lib/billing/supabaseBilling.ts"),/STRIPE_PLUS_JPY_ANNUAL_PRICE_ID.*STRIPE_PLUS_USD_ANNUAL_PRICE_ID/);assert.match(read("src/components/parari/billing/PackageStore.tsx"),/source="writers"/);console.log("PASS: annual PLUS pricing, recognition, shared writers cards.");}

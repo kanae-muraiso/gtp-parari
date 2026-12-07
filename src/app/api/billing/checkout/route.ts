@@ -99,7 +99,10 @@ export async function POST(request: NextRequest) {
     }
 
     const lecture = body?.source === "lecture-extractor";
-    const video = body?.source === "video-mixer" || lecture;
+    const writers = body?.source === "writers";
+    const video = body?.source === "video-mixer" || lecture || writers;
+    const interval=body?.interval??"month";
+    if(interval!=="month"&&interval!=="year"||interval==="year"&&!video)return NextResponse.json({error:"Unsupported billing interval"},{status:400});
     const currency = body?.currency;
     if(video&&(body?.language!=="ja"&&body?.language!=="en"||currency!==videoCurrencyForLanguage(body.language)))return NextResponse.json({error:"Unsupported currency for selected language"},{status:400});
     if (currency !== "jpy" && !(video && currency === "usd")) {
@@ -107,7 +110,7 @@ export async function POST(request: NextRequest) {
     }
 
     const sales = lecture ? lectureSalesAvailability(process.env) : videoSalesAvailability(process.env);
-    const priceId = lecture ? lectureCheckoutPrice(currency,process.env) : video ? videoCheckoutPrice(currency,process.env) : getWritersBJapanPriceId();
+    const priceId = lecture ? lectureCheckoutPrice(currency,process.env,interval) : video ? videoCheckoutPrice(currency,process.env,interval) : getWritersBJapanPriceId();
     const appUrl = getAppUrl();
 
     if (!priceId) {
@@ -131,10 +134,10 @@ export async function POST(request: NextRequest) {
       planPrice.active &&
       (process.env.VERCEL_ENV !== "production" || planPrice.livemode) &&
       planPrice.currency === currency &&
-      planPrice.unit_amount === (video ? videoPriceAmount(currency) : WRITERS_B_MONTHLY_PRICE_JPY) &&
+      planPrice.unit_amount === (video ? videoPriceAmount(currency,interval) : WRITERS_B_MONTHLY_PRICE_JPY) &&
       (!video || planPrice.livemode === (sales.mode === "live")) &&
       planPrice.type === "recurring" &&
-      planPrice.recurring?.interval === "month" &&
+      planPrice.recurring?.interval === interval &&
       planPrice.recurring.interval_count === 1;
 
     if (!isExpectedPrice) {
@@ -174,7 +177,7 @@ export async function POST(request: NextRequest) {
     if (video) {
       const {data:profile,error}=await supabaseAdmin.from("profiles").select("is_monitor").eq("user_id",user.id).maybeSingle();
       if(error)return NextResponse.json({error:"PLAN_CHECK_FAILED"},{status:503});
-      if(profile?.is_monitor===true||(!lecture&&isVideoMixerMonitor(user.app_metadata)))return NextResponse.json({error:"ALREADY_SUBSCRIBED",message:"Monitor access is already available."},{status:409});
+      if(profile?.is_monitor===true||(!lecture&&!writers&&isVideoMixerMonitor(user.app_metadata)))return NextResponse.json({error:"ALREADY_SUBSCRIBED",message:"Monitor access is already available."},{status:409});
       if(["past_due","unpaid","incomplete","paused"].includes(String(billing.billing_status)))return NextResponse.json({error:"EXISTING_BILLING",message:"Please check your existing subscription in Billing before purchasing again."},{status:409});
     }
     let stripeCustomerId = billing.stripe_customer_id;
@@ -224,7 +227,7 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    if(video){
+    {
       // DB webhook delivery can lag. Verify existing Stripe subscriptions for this
       // customer too, without treating separate CLASS subscriptions as PLUS.
       const subscriptions=await stripe.subscriptions.list({customer:stripeCustomerId,status:"all",limit:100});
@@ -236,7 +239,7 @@ export async function POST(request: NextRequest) {
     }
     const videoLanguage=body?.language==="ja"?"ja":body?.language==="en"?"en":currency==="usd"?"en":"ja";
     const standardReturn=video?videoCheckoutReturn(origin,videoLanguage):null;
-    const videoReturn=lecture&&standardReturn?{success:standardReturn.success.replace("/video-mixer?","/lecture?"),cancel:standardReturn.cancel.replace("/video-mixer?","/lecture?")}:standardReturn;
+    const videoReturn=lecture&&standardReturn?{success:standardReturn.success.replace("/video-mixer?","/lecture?"),cancel:standardReturn.cancel.replace("/video-mixer?","/lecture?")}:writers&&standardReturn?{success:standardReturn.success.replace("/video-mixer?","/packages?"),cancel:standardReturn.cancel.replace("/video-mixer?","/packages?")}:standardReturn;
     const checkoutSession = await stripe.checkout.sessions.create({
       mode: "subscription",
       customer: stripeCustomerId,
@@ -256,7 +259,7 @@ export async function POST(request: NextRequest) {
       metadata: {
         supabase_user_id: user.id,
         plan: requestedPlan,
-        ...(video?{source:lecture?"lecture-extractor":"video-mixer"}:{}),
+        ...(video?{source:lecture?"lecture-extractor":writers?"writers":"video-mixer"}:{}),
       },
       subscription_data: {
         metadata: {
@@ -265,7 +268,7 @@ export async function POST(request: NextRequest) {
         },
       },
       allow_promotion_codes: false,
-    },video?{idempotencyKey:"video-plus-"+user.id+"-"+currency+"-"+Math.floor(Date.now()/300000)}:undefined);
+    },video?{idempotencyKey:"video-plus-"+user.id+"-"+currency+"-"+interval+"-"+Math.floor(Date.now()/300000)}:undefined);
 
     if (!checkoutSession.url) {
       return NextResponse.json(

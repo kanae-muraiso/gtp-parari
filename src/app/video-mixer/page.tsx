@@ -1,6 +1,6 @@
 import type {Metadata} from "next";
 import VideoMembership from "@/components/parari/billing/VideoMembership";
-import {videoSalesAvailability} from "@/lib/billing/videoMixerPricing";
+import {videoSalesAvailability,annualPlusAvailability} from "@/lib/billing/videoMixerPricing";
 export const dynamic="force-dynamic";
 export async function generateMetadata():Promise<Metadata>{
  const live=videoSalesAvailability(process.env).mode==="live";
@@ -45,7 +45,7 @@ export default async function VideoMixerLanding({searchParams}:{searchParams:Pro
  </section>
  <section className="grid gap-3 sm:grid-cols-4">{steps.map(([n,label])=><div key={n} className="rounded-2xl border border-emerald-900/10 bg-white p-5"><p className="text-xs font-bold text-emerald-800">{n}</p><p className="mt-2 font-semibold">{label}</p></div>)}</section>
  <section className="mt-14 grid gap-5 sm:grid-cols-2">{features.map(([name,body])=><article key={name} className="rounded-2xl bg-white p-6"><h2 className="text-lg font-bold">{name}</h2><p className="mt-3 text-sm leading-7 text-neutral-600">{body}</p></article>)}</section>
- <section id="membership" className="mt-14 scroll-mt-6"><div className="mb-6"><h2 className="text-3xl font-bold tracking-tight">{ja?"料金プラン":"Pricing"}</h2><p className="mt-2 text-sm text-neutral-600">{ja?"まずは無料で。必要に応じてPLUSへ。":"Start free. Upgrade to PLUS when you need it."}</p></div><VideoMembership availability={availability} language={language}/></section>
+ <section id="membership" className="mt-14 scroll-mt-6"><div className="mb-6"><h2 className="text-3xl font-bold tracking-tight">{ja?"料金プラン":"Pricing"}</h2><p className="mt-2 text-sm text-neutral-600">{ja?"まずは無料で。必要に応じてPLUSへ。":"Start free. Upgrade to PLUS when you need it."}</p></div><VideoMembership availability={availability} language={language} annual={annualPlusAvailability(process.env)}/></section>
  <section className="mt-8 rounded-2xl border border-emerald-900/10 bg-white/80 p-6 text-sm leading-7 text-neutral-600"><h2 className="font-bold text-[#18332b]">{ja?"対応環境・素材の管理":"Compatibility & your media"}</h2><p className="mt-2">{ja?"MacのChromeで基本動作を確認しています。iPhoneでの総合検証は進行中です。出力速度は端末・素材・コーデックに依存します。ブラウザの保存容量はOSの空き容量とは異なり、ブラウザデータの削除などで失われる場合があります。重要な素材は別途バックアップしてください。":"Basic operation has been tested on Chrome for Mac. Full iPhone testing is still pending. Export speed depends on your device, footage and codec support. Browser storage may be cleared by the browser or OS; keep an independent backup of important media."}</p><p className="mt-2">{ja?"編集・共有にはご自身が利用できる権利を持つ素材をお使いください。":"Only edit and share material you have permission to use."}</p></section>
  <footer className="py-10 text-center text-xs text-neutral-500">© PARARI · <a className="underline" href={"/privacy?lang="+language}>{ja?"プライバシー":"Privacy"}</a> · <a className="underline" href={"/tokusho?lang="+language}>{ja?"販売条件":"Sales terms"}</a></footer>
  </div></main>;

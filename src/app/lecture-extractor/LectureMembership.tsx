@@ -1,6 +1,6 @@
 import VideoMembership from "@/components/parari/billing/VideoMembership";
 const RETURN="/lecture";
-export default function LectureMembership({availability,language}:{availability:{mode:string;jpy:boolean;usd:boolean};language:"ja"|"en"}){
+export default function LectureMembership({availability,language,annual}:{availability:{mode:string;jpy:boolean;usd:boolean};language:"ja"|"en";annual:{jpy:boolean;usd:boolean}}){
  const ja=language==="ja";
  return <main lang={language} className="min-h-screen bg-[#f5f7f4] text-[#18332b]">
   <div className="mx-auto max-w-6xl px-5 py-6 sm:px-8">
@@ -9,7 +9,7 @@ export default function LectureMembership({availability,language}:{availability:
     <div><p className="text-xs font-bold tracking-[.2em] text-emerald-800">PARARI · LECTURE</p><h1 className="mt-5 text-4xl font-bold leading-tight tracking-tight sm:text-5xl">{ja?"講義動画を、もっと見やすく。":"Your lecture. At your own pace."}</h1><p className="mt-5 text-lg leading-8 text-neutral-600">{ja?"録画した講義からスライドと音声を抽出。スライド単位で移動し、メモを残しながら自分のペースで復習できます。":"Extract slides and audio from recorded lectures. Jump between slides, add notes and review at your own pace."}</p><a href="#membership" className="mt-7 inline-flex rounded-full bg-emerald-900 px-7 py-4 font-bold text-white">{ja?"LECTUREを始める":"Get started"}</a></div>
     <img src="/lecture/opengraph-image" alt="LECTURE by PARARI — slides, audio and notes" width={1200} height={630} className="w-full rounded-2xl"/>
    </section>
-   <section id="membership" className="mt-14 scroll-mt-6"><div className="mb-6"><h2 className="text-3xl font-bold tracking-tight">{ja?"料金プラン":"Pricing"}</h2><p className="mt-2 text-sm text-neutral-600">{ja?"まずは無料で。必要に応じてPLUSへ。":"Start free. Upgrade to PLUS when you need it."}</p></div><VideoMembership availability={availability} language={language} source="lecture-extractor"/></section>
+   <section id="membership" className="mt-14 scroll-mt-6"><div className="mb-6"><h2 className="text-3xl font-bold tracking-tight">{ja?"料金プラン":"Pricing"}</h2><p className="mt-2 text-sm text-neutral-600">{ja?"まずは無料で。必要に応じてPLUSへ。":"Start free. Upgrade to PLUS when you need it."}</p></div><VideoMembership availability={availability} language={language} source="lecture-extractor" annual={annual}/></section>
    <section className="mt-8 rounded-2xl border border-emerald-900/10 bg-white p-6 text-sm leading-7 text-neutral-600"><h2 className="font-bold text-[#18332b]">{ja?"端末内保存":"Local storage"}</h2><p className="mt-2">{ja?"講義の画像・音声・メモは端末内に保存され、公開されません。ブラウザのデータを消去すると失われる場合があります。重要な資料はバックアップしてください。":"Slides, audio and notes remain on your device and are not published. Browser data can be cleared; back up important material."}</p></section>
    <footer className="py-10 text-center text-xs text-neutral-500">© PARARI · <a className="underline" href={"/privacy?lang="+language}>{ja?"プライバシー":"Privacy"}</a> · <a className="underline" href={"/tokusho?lang="+language}>{ja?"販売条件":"Sales terms"}</a></footer>
   </div>

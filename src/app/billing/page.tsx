@@ -8,6 +8,7 @@ import SettingsTabs from "@/components/parari/settings/SettingsTabs";
 import MyAreaHeader from "@/components/parari/navigation/MyAreaHeader";
 import ManagementTabs from "@/components/parari/navigation/ManagementTabs";
 
+export const dynamic="force-dynamic";
 export default function BillingPage() {
   return (
     <main className="min-h-screen bg-neutral-50 text-slate-900">
