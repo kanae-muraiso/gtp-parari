@@ -101,6 +101,7 @@ export async function POST(request: NextRequest) {
     const portalSession = await stripe.billingPortal.sessions.create({
       customer: billing.stripe_customer_id,
       return_url: `${appUrl}${video?"/my/video-mixer/settings":"/billing"}`,
+      ...(video?{locale:body?.language==="ja"?"ja" as const:"en" as const}:{}),
     });
 
     if (!portalSession.url) {
