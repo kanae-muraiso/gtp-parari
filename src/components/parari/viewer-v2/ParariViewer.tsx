@@ -10,6 +10,8 @@
 "use client";
 
 import React from "react";
+import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
+import {translateReaderSheetLabel} from "./readerProgress";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ReaderBodyPanelRenderer } from "@/components/parari/reader/ReaderBodyPanelRenderer";
 import { SafeReaderBody } from "./SafeReaderBody";
@@ -40,7 +42,7 @@ import {
 import { buildViewerDocument, type ReaderBook, type ViewerDocumentInput } from "./buildViewerDocument";
 import { ReaderToolbar } from "./ReaderToolbar";
 import { WebPageFrame } from "./web/WebPageFrame";
-import { defaultReaderDisplayMode, readStoredReaderDisplayMode, readStoredReadingProgress, writeStoredReadingProgress, storeReaderDisplayMode, clearReadingProgress, sheetCenterLabel, type StoredReadingProgress, type ReaderDisplayMode } from "./readerProgress";
+import { defaultReaderDisplayMode, readStoredReaderDisplayMode, readStoredReadingProgress, writeStoredReadingProgress, storeReaderDisplayMode, clearReadingProgress, type StoredReadingProgress, type ReaderDisplayMode } from "./readerProgress";
 
 type ReadingItem = {
   id: string;
@@ -50,6 +52,7 @@ type ReadingItem = {
 };
 
 export function ParariViewer(props: ViewerDocumentInput & { endActions?: React.ReactNode; compiledReader?: CompiledReaderView | null }) {
+  const {t,locale}=usePreferredUiLocale("ja");
   const { content, workId, pageSlug = null, publicBasePath = "", headerLogoUrl = null, endActions } = props;
   const documentModel = React.useMemo(() => props.compiledReader?.document ?? buildViewerDocument({ content, workId, pageSlug, publicBasePath, headerLogoUrl }), [props.compiledReader, content, workId, pageSlug, publicBasePath, headerLogoUrl]);
   const book = documentModel.book;
@@ -668,14 +671,14 @@ export function ParariViewer(props: ViewerDocumentInput & { endActions?: React.R
   if (!currentSheet) {
     return (
       <WebPageFrame data={documentModel.web}><div className="mx-auto w-full max-w-[720px] px-4 py-12 text-sm text-neutral-500">
-        表示できる本文がありません。
+        {t("reader.noBody")}
       </div></WebPageFrame>
     );
   }
 
   const centerLabel = currentItem?.physicalPageNumber
     ? `${currentItem.physicalPageNumber} / ${physicalPageCount}`
-    : sheetCenterLabel(currentSheet, book.pageSheets.length);
+    : translateReaderSheetLabel(currentSheet, book.pageSheets.length,locale);
 
   return (
     <WebPageFrame data={documentModel.web}>
@@ -730,7 +733,7 @@ export function ParariViewer(props: ViewerDocumentInput & { endActions?: React.R
             rubyMode={rubyMode}
           />{endActions && <div className="mx-auto max-w-[720px] px-4 py-12 text-center">{endActions}</div>}</>
         ) : showEndActions && endActions ? (
-          <main className="mx-auto w-full max-w-[720px] px-4 py-10 pb-28 text-center"><h2 className="mb-5 text-lg font-semibold">読了</h2>{endActions}</main>
+          <main className="mx-auto w-full max-w-[720px] px-4 py-10 pb-28 text-center"><h2 className="mb-5 text-lg font-semibold">{t("reader.finished")}</h2>{endActions}</main>
         ) : (
           <main
             className={[
@@ -775,7 +778,7 @@ export function ParariViewer(props: ViewerDocumentInput & { endActions?: React.R
             key={`${currentItem?.id ?? "empty"}-${centerLabel}`}
             currentSheetIndex={showEndActions ? pagedItems.length : currentItemIndex}
             sheetCount={pagedItems.length + (endActions ? 1 : 0)}
-            centerLabel={showEndActions ? "読了" : centerLabel}
+            centerLabel={showEndActions ? t("reader.finished") : centerLabel}
             onPrev={goPrev}
             onNext={goNext}
             isEnd={showEndActions}
@@ -1151,6 +1154,7 @@ function BookTocSheet({
   onSelectSheet: (sheetId: string) => void;
   pageNumberBySheetId: Record<string, number>;
 }) {
+  const {t}=usePreferredUiLocale("ja");
   const visibleChapterIds = new Set(
     book.chapterSheets
       .filter((sheet) => sheet.showInToc !== false)
@@ -1186,7 +1190,7 @@ function BookTocSheet({
       <div className="text-xs font-bold tracking-[0.22em] text-neutral-400">
         TABLE OF CONTENTS
       </div>
-      <h1 className="mt-3 text-2xl font-bold text-neutral-950">目次</h1>
+      <h1 className="mt-3 text-2xl font-bold text-neutral-950">{t("reader.contents")}</h1>
 
       <div className="mt-6 divide-y divide-neutral-100">
         {tocSheets.map((sheet) => {
@@ -1220,7 +1224,7 @@ function BookTocSheet({
 
               <span className="shrink-0 text-xs font-bold text-neutral-400">
                 {sheet.kind === "chapter"
-                  ? "章"
+                  ? t("reader.chapter")
                   : pageNumberBySheetId[sheet.id] ?? sheet.pageNumber}
               </span>
             </button>
@@ -1371,6 +1375,7 @@ function SheetPager({
   isEnd?: boolean;
   hasEndActions?: boolean;
 }) {
+  const {t}=usePreferredUiLocale("ja");
   const canPrev = currentSheetIndex > 0;
   const canNext = currentSheetIndex < sheetCount - 1;
 
@@ -1386,7 +1391,7 @@ function SheetPager({
           disabled={!canPrev}
           className="min-w-20 rounded-full bg-neutral-100 px-4 py-2 text-xs font-bold text-neutral-700 transition hover:bg-neutral-200 disabled:cursor-not-allowed disabled:opacity-30"
         >
-          前へ
+          {t("reader.previous")}
         </button>
 
         <div className="min-w-0 flex-1 text-center text-xs font-bold text-neutral-500">
@@ -1399,7 +1404,7 @@ function SheetPager({
           disabled={!canNext}
           className="min-w-20 rounded-full bg-neutral-950 px-4 py-2 text-xs font-bold text-white transition hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-30"
         >
-          {hasEndActions && !isEnd && currentSheetIndex === sheetCount - 2 ? "読了へ" : "次へ"}
+          {hasEndActions && !isEnd && currentSheetIndex === sheetCount - 2 ? t("reader.finishLink") : t("reader.next")}
         </button>
       </div>
     </nav>

@@ -72,7 +72,7 @@ async function keyEscape(){await React.act(async()=>document.dispatchEvent(new K
 
 (async()=>{
  for(const format of ['book','page','web']){
-  window.localStorage.clear();window.scrollY=0;width=318;
+  window.localStorage.clear();window.localStorage.setItem("parari:ui-language","ja");window.scrollY=0;width=318;
   await mount(format);
   assert.equal(document.querySelectorAll('[aria-label="読書ツールバー"]').length,1);
   await click('漢字');assert.ok(document.body.textContent.includes('かんじ'));

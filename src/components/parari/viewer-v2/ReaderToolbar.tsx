@@ -3,10 +3,12 @@
 // PART: One navigation and reading settings menu for every work format
 "use client";
 import React from "react";
+import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
+import PublicLocaleSelect from "@/components/parari/settings/PublicLocaleSelect";
+import {translateReaderSheetLabel} from "./readerProgress";
 import type { BookSheet, ViewerBook } from "./book/buildBookSheets";
 import type { ReaderDisplayMode } from "./readerProgress";
 import type { ReaderDictionaryMode, ReaderFontFamily, ReaderFontSize, ReaderRubyMode } from "./viewerTextStyles";
-import { sheetCenterLabel } from "./readerProgress";
 
 export function ReaderToolbar({
   book,
@@ -53,6 +55,7 @@ export function ReaderToolbar({
   onChangeRubyMode: (value: ReaderRubyMode) => void;
   onResetReadingProgress: () => void;
 }) {
+  const {t}=usePreferredUiLocale("ja");
   const toolbarRef = React.useRef<HTMLElement | null>(null);
   const menuId = React.useId();
   const settingsId = React.useId();
@@ -81,14 +84,14 @@ export function ReaderToolbar({
     !(currentSheet.kind === "page" && currentSheet.showTitle === false);
 
   return (
-    <header ref={toolbarRef} aria-label="読書ツールバー" className="sticky top-[48px] z-30 border-b border-neutral-200 bg-white/95 backdrop-blur">
+    <header ref={toolbarRef} aria-label={t("reader.toolbar")} className="sticky top-[48px] z-30 border-b border-neutral-200 bg-white/95 backdrop-blur">
       <div className="mx-auto flex h-12 w-full max-w-[720px] items-center justify-between px-3">
         <div className="relative">
           <button
             type="button"
             onClick={onToggleMenu}
             className="flex h-9 w-9 items-center justify-center rounded-full bg-neutral-100 text-sm font-bold text-neutral-700 transition hover:bg-neutral-200"
-            aria-label="目次を開く"
+            aria-label={t("reader.openToc")}
             aria-expanded={menuOpen}
             aria-controls={menuId}
           >
@@ -108,7 +111,7 @@ export function ReaderToolbar({
 
         <div className="min-w-0 flex-1 px-3 text-center">
           <div className="truncate text-[11px] font-bold text-neutral-400">
-            {book.title || "作品"}
+            {book.title || t("reader.work")}
           </div>
           {showCurrentSheetTitle ? (
             <div className="truncate text-xs font-bold text-neutral-900">
@@ -122,7 +125,7 @@ export function ReaderToolbar({
             type="button"
             onClick={onToggleSettings}
             className="flex h-9 w-9 items-center justify-center rounded-full bg-neutral-100 text-sm font-bold text-neutral-700 transition hover:bg-neutral-200"
-            aria-label="読書設定を開く"
+            aria-label={t("reader.openSettings")}
             aria-expanded={settingsOpen}
             aria-controls={settingsId}
           >
@@ -164,10 +167,11 @@ function SheetMenu({
   onSelectSheet: (sheetId: string) => void;
   pageNumberBySheetId: Record<string, number>;
 }) {
+  const {t,locale}=usePreferredUiLocale("ja");
   return (
-    <nav id={id} aria-label="作品の目次" className="absolute left-0 top-11 z-50 w-72 max-w-[calc(100vw-24px)] overflow-hidden rounded-3xl border border-neutral-200 bg-white shadow-xl">
+    <nav id={id} aria-label={t("reader.contentsLabel")} className="absolute left-0 top-11 z-50 w-72 max-w-[calc(100vw-24px)] overflow-hidden rounded-3xl border border-neutral-200 bg-white shadow-xl">
       <div className="border-b border-neutral-100 px-4 py-3 text-xs font-bold text-neutral-400">
-        目次
+        {t("reader.contents")}
       </div>
 
       <div className="max-h-[60vh] overflow-auto p-2">
@@ -188,7 +192,7 @@ function SheetMenu({
             <span className="ml-3 shrink-0 text-[11px] opacity-70">
               {sheet.kind === "page" && pageNumberBySheetId[sheet.id]
                 ? pageNumberBySheetId[sheet.id]
-                : sheetCenterLabel(sheet, book.pageSheets.length)}
+                : translateReaderSheetLabel(sheet, book.pageSheets.length,locale)}
             </span>
           </button>
         ))}
@@ -224,68 +228,70 @@ function ReaderSettingsMenu({
   onChangeRubyMode: (value: ReaderRubyMode) => void;
   onResetReadingProgress: () => void;
 }) {
+  const {t,locale}=usePreferredUiLocale("ja");
   return (
-    <div id={id} role="region" aria-label="読書設定" className="absolute right-0 top-11 z-50 max-h-[calc(100dvh-112px)] w-72 max-w-[calc(100vw-24px)] overflow-y-auto rounded-3xl border border-neutral-200 bg-white p-4 text-sm shadow-xl">
-      <SettingGroup label="表示方法">
+    <div id={id} role="region" aria-label={t("reader.settings")} className="absolute right-0 top-11 z-50 max-h-[calc(100dvh-112px)] w-72 max-w-[calc(100vw-24px)] overflow-y-auto rounded-3xl border border-neutral-200 bg-white p-4 text-sm shadow-xl">
+      <SettingGroup label={t("common.language")}><PublicLocaleSelect locale={locale} inPlace/></SettingGroup>
+      <SettingGroup label={t("reader.display")}>
         <SettingButton
           active={displayMode === "full-scroll"}
           onClick={() => onChangeDisplayMode("full-scroll")}
         >
-          全文スクロール
+          {t("reader.fullScroll")}
         </SettingButton>
 
         <SettingButton
           active={displayMode === "page-scroll"}
           onClick={() => onChangeDisplayMode("page-scroll")}
         >
-          PAGEスクロール
+          {t("reader.pageScroll")}
         </SettingButton>
 
         <SettingButton
           active={displayMode === "page-turn"}
           onClick={() => onChangeDisplayMode("page-turn")}
         >
-          ページめくり
+          {t("reader.pageTurn")}
         </SettingButton>
       </SettingGroup>
 
-      <SettingGroup label="文字サイズ">
+      <SettingGroup label={t("reader.fontSize")}>
         <SettingButton
           active={fontSize === "small"}
           onClick={() => onChangeFontSize("small")}
         >
-          小
+          {t("reader.small")}
         </SettingButton>
         <SettingButton
           active={fontSize === "standard"}
           onClick={() => onChangeFontSize("standard")}
         >
-          標準
+          {t("reader.standard")}
         </SettingButton>
         <SettingButton
           active={fontSize === "large"}
           onClick={() => onChangeFontSize("large")}
         >
-          大
+          {t("reader.large")}
         </SettingButton>
       </SettingGroup>
 
-      <SettingGroup label="書体">
+      <SettingGroup label={t("reader.fontFamily")}>
         <SettingButton
           active={fontFamily === "standard"}
           onClick={() => onChangeFontFamily("standard")}
         >
-          標準
+          {t("reader.standard")}
         </SettingButton>
         <SettingButton
           active={fontFamily === "literary"}
           onClick={() => onChangeFontFamily("literary")}
         >
-          文学
+          {t("reader.literary")}
         </SettingButton>
       </SettingGroup>
 
-      <SettingGroup label="語注">
+      <SettingGroup label={t("reader.dictionary")}>
         <SettingButton
           active={dictionaryMode === "off"}
           onClick={() => onChangeDictionaryMode("off")}
@@ -296,28 +302,28 @@ function ReaderSettingsMenu({
           active={dictionaryMode === "standard"}
           onClick={() => onChangeDictionaryMode("standard")}
         >
-          標準
+          {t("reader.standard")}
         </SettingButton>
         <SettingButton
           active={dictionaryMode === "study"}
           onClick={() => onChangeDictionaryMode("study")}
         >
-          学習
+          {t("reader.study")}
         </SettingButton>
       </SettingGroup>
 
-      <SettingGroup label="ルビ">
+      <SettingGroup label={t("reader.ruby")}>
         <SettingButton
           active={rubyMode === "click"}
           onClick={() => onChangeRubyMode("click")}
         >
-          クリック
+          {t("reader.click")}
         </SettingButton>
         <SettingButton
           active={rubyMode === "off"}
           onClick={() => onChangeRubyMode("off")}
         >
-          非表示
+          {t("reader.hidden")}
         </SettingButton>
       </SettingGroup>
 
@@ -327,7 +333,7 @@ function ReaderSettingsMenu({
           onClick={onResetReadingProgress}
           className="w-full rounded-full bg-neutral-100 px-3 py-2 text-xs font-bold text-neutral-600 transition hover:bg-neutral-200"
         >
-          読書位置をリセット
+          {t("reader.reset")}
         </button>
       </div>
     </div>
