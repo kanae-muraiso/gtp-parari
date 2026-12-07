@@ -72,9 +72,16 @@ async function keyEscape(){await React.act(async()=>document.dispatchEvent(new K
 
 (async()=>{
  for(const format of ['book','page','web']){
-  window.localStorage.clear();window.localStorage.setItem("parari:ui-language","ja");window.scrollY=0;width=318;
+  window.history.replaceState(null,"","/");document.cookie="parari_ui_locale=; Max-Age=0; Path=/";window.localStorage.clear();window.localStorage.setItem("parari:ui-language","ja");window.scrollY=0;width=318;
   await mount(format);
   assert.equal(document.querySelectorAll('[aria-label="読書ツールバー"]').length,1);
+  // Verify a real locale change preserves the mounted reader, then restore Japanese for legacy assertions.
+  await settings();
+  const select=document.querySelector('[aria-label="表示言語"] select, select[aria-label="表示言語"]');assert.ok(select);
+  const beforeBody=document.querySelector("main")?.textContent;
+  await React.act(async()=>{select.value="ko";select.dispatchEvent(new Event("change",{bubbles:true}));});await settle();
+  assert.equal(document.querySelectorAll('[aria-label="읽기 도구 모음"]').length,1);assert.equal(document.querySelector("main")?.textContent,beforeBody);
+  await React.act(async()=>{select.value="ja";select.dispatchEvent(new Event("change",{bubbles:true}));});await settle();await keyEscape();
   await click('漢字');assert.ok(document.body.textContent.includes('かんじ'));
   await option('ルビ','非表示');await keyEscape();
   assert.equal([...document.querySelectorAll('button')].some(b=>b.textContent==='漢字'),false);
