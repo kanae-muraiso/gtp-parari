@@ -1,13 +1,15 @@
 "use client";
 import {useEffect,useRef,useState,lazy,Suspense} from "react";
 import type {PanelEditorProps,PanelRendererProps} from "../panelDefinitionTypes";
-import {serializeLecture,type LectureSettings} from "@/lib/parari/lecture/lectureSsot";
+import {serializeLecture,isLectureProjectId,type LectureSettings} from "@/lib/parari/lecture/lectureSsot";
 import {supabase} from "@/lib/supabaseClient";
 import {getEffectivePlan} from "@/lib/billing/plan";
+const PersonalViewer=lazy(()=>import("./PersonalLectureViewer"));
 const Workspace=lazy(()=>import("@/app/lecture-extractor/LectureWorkspace"));
 const button="rounded-lg border px-3 py-2 text-sm font-semibold";
 type Access={status:"loading"|"error"|"guest"}|{status:"ready";limit:number|null;ownerId:string};
-export function LectureRenderer(_props:PanelRendererProps<LectureSettings|null>){
+export function LectureRenderer({data}:PanelRendererProps<(LectureSettings & {privateOwnerId?:string})|null>){
+ if(typeof data?.privateOwnerId==="string"&&isLectureProjectId(data.projectId))return <Suspense fallback={<p>LECTUREを読み込み中…</p>}><PersonalViewer key={data.privateOwnerId+"/"+data.projectId} ownerId={data.privateOwnerId} projectId={data.projectId}/></Suspense>;
  return <div className="rounded-lg border p-4 text-sm text-neutral-600"><strong>LECTURE</strong><p className="mt-1">講義の画像・音声・メモは端末内にあります。共有ビューには表示されません。</p></div>;
 }
 export function LecturePanelEditor({data,block,onChangeRaw}:PanelEditorProps<LectureSettings|null>){

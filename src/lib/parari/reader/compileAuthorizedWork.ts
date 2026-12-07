@@ -12,6 +12,7 @@ type ReaderOptions = {
   pageSlug?: string | null;
   publicBasePath?: string;
   headerLogoUrl?: string | null;
+  includePersonalLecture?: boolean;
 };
 type SourceWork = { id: string; owner: string; content: string | null };
 export type AuthorizedReaderResult = {
@@ -36,7 +37,7 @@ export async function compileAuthorizedWork(
   const source = String(work.content ?? "");
   const refs = parseBookPageRefs(source);
   if (!refs.length) {
-    return { reader: compileReaderView(source, work.id, options), missingPageIds: [], error: false };
+    return { reader: compileReaderView(source, work.id, { ...options, privateLectureOwnerId: options.includePersonalLecture && userId && userId === work.owner ? userId : undefined }), missingPageIds: [], error: false };
   }
   const uniqueIds = [...new Set(refs.map(ref => ref.id))];
   if (uniqueIds.length > 300) return { reader: null, missingPageIds: uniqueIds, error: true };

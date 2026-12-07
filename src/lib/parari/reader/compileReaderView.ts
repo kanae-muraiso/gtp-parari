@@ -7,6 +7,7 @@
 // - 未対応パネルを検出したら null とし、機能欠落を起こす切替を防ぐ。
 
 import "server-only";
+import { parseLecture } from "@/lib/parari/lecture/lectureSsot";
 import { hasBookPageRefs } from "@/lib/parari/book/pageRefs";
 import { buildViewerDocument, type ViewerDocument } from "@/components/parari/viewer-v2/buildViewerDocument";
 import { parseBlocks } from "@/lib/parari/ssot-v2/parseBlocks";
@@ -79,7 +80,7 @@ function safeReaderLink(value: string, kind: "link" | "button" | "imageLink" = "
   return safeParariUrl(raw,"link") ?? "";
 }
 
-function compileBlocks(body: string, depth = 0): SafeReaderBlock[] | null {
+function compileBlocks(body: string, depth = 0, privateLectureOwnerId?: string): SafeReaderBlock[] | null {
   if (depth > 5) return null;
   const output: SafeReaderBlock[] = [];
   for (const block of parseBlocks(normalizeReaderTocTags(body))) {
@@ -169,10 +170,19 @@ function compileBlocks(body: string, depth = 0): SafeReaderBlock[] | null {
         output.push({ kind: "button", label: data.label, url: safeReaderLink(data.url,"button"), variant: data.variant, align: data.align, ...frame });
         break;
       }
-      case "LECTURE":
-        // Never project device-local identifiers or material to a shared reader.
-        output.push({kind:"panel",tag:"LECTURE",...frame,data:{}});
+      case "LECTURE": {
+        // Only an explicitly authorized owner projection may contain the local reference.
+        // Media, notes and source SSOT never enter the reader response.
+        let data: Record<string, unknown> = {};
+        if (privateLectureOwnerId) {
+          try {
+            const settings = parseLecture(contentRaw);
+            if (settings.projectId) data = {version:1,projectId:settings.projectId,privateOwnerId:privateLectureOwnerId};
+          } catch { /* Invalid local reference remains a placeholder. */ }
+        }
+        output.push({kind:"panel",tag:"LECTURE",...frame,data});
         break;
+      }
       case "VIDEO_MIXER":
         // Private tool: no settings or local media references reach the reader.
         output.push({kind:"panel",tag:"VIDEO_MIXER",...frame,data:{}});
@@ -261,7 +271,7 @@ function compileBlocks(body: string, depth = 0): SafeReaderBlock[] | null {
         const data = parseCarouselPanel(contentRaw, contentPanel);
         const cards: { id:string; blocks:SafeReaderBlock[] }[] = [];
         for(const card of data.cards) {
-          const compiled = compileBlocks(card.bodySsot, depth+1);
+          const compiled = compileBlocks(card.bodySsot, depth+1, privateLectureOwnerId);
           if (!compiled) return null;
           cards.push({id:card.id,blocks:compiled});
         }
@@ -281,7 +291,7 @@ function compileBlocks(body: string, depth = 0): SafeReaderBlock[] | null {
 export function compileReaderView(
   ssot: string,
   workId: string,
-  options: { pageSlug?: string | null; publicBasePath?: string; headerLogoUrl?: string | null } = {},
+  options: { pageSlug?: string | null; publicBasePath?: string; headerLogoUrl?: string | null; privateLectureOwnerId?: string } = {},
 ): CompiledReaderView | null {
   try {
     // Referenced PAGEs require server-side entitlement-aware resolution.
@@ -296,7 +306,7 @@ export function compileReaderView(
     });
     const blocksBySheetId: Record<string, SafeReaderBlock[]> = {};
     for (const sheet of parsed.book.sheets) {
-      const compiled = compileBlocks(sheet.bodySsot);
+      const compiled = compileBlocks(sheet.bodySsot, 0, parsed.format === "page" ? options.privateLectureOwnerId : undefined);
       if (!compiled) return null;
       blocksBySheetId[sheet.id] = compiled;
     }
