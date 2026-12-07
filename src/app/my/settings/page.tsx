@@ -5,6 +5,7 @@
 "use client";
 
 import Link from "next/link";
+import {useUiLanguage,UiLanguageSwitch} from "@/components/parari/settings/UiLanguage";
 
 import SquareConnectionPanel from "@/components/parari/billing/SquareConnectionPanel";
 import useParariExperience from "@/components/parari/hooks/useParariExperience";
@@ -98,27 +99,29 @@ function GuideStep({
 
 export default function SettingsHomePage() {
   const { studioEnabled, loading } = useParariExperience();
+  const {t}=useUiLanguage();
 
   return (
     <main className="min-h-screen bg-neutral-50">
       <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-8">
-        <MyAreaHeader title="設定" area="settings" />
+        <MyAreaHeader title={t("設定","Settings")} area="settings" />
 
         <div className="mx-auto mt-8 max-w-3xl space-y-3">
+          <section className="rounded-3xl border border-neutral-200 bg-white p-5"><h2 className="text-sm font-bold">{t("表示言語","Interface language")}</h2><p className="my-2 text-xs text-neutral-500">{t("このブラウザで使用する表示言語を設定します。作品本文は変わりません。","Choose the interface language for this browser. Your work content will not change.")}</p><UiLanguageSwitch /></section>
           <SettingsGroup
-            title="アカウント"
-            description="氏名などの基本情報と、利用中のプランを設定します。"
+            title={t("アカウント","Account")}
+            description={t("氏名などの基本情報と、利用中のプランを設定します。","Manage personal information and membership.")}
             defaultOpen
           >
             <SettingsCard
-              title="基本設定"
-              description="氏名や表示名など、アカウントの情報を設定します。"
+              title={t("基本設定","Basic settings")}
+              description={t("氏名や表示名など、アカウントの情報を設定します。","Manage your name and account profile.")}
               href="/my/profile?returnTo=/my/settings"
             />
             {!loading && studioEnabled ? (
               <SettingsCard
-                title="プラン"
-                description="現在のプランや利用できる機能を確認します。"
+                title={t("プラン","Plan")}
+                description={t("現在のプランや利用できる機能を確認します。","Check your current plan and available features.")}
                 href="/billing"
               />
             ) : null}
@@ -127,8 +130,8 @@ export default function SettingsHomePage() {
           {!loading && studioEnabled ? (
             <>
               <SettingsGroup
-                title="作品・公開"
-                description="作品の発表方法や、作者としての見え方を設定します。"
+                title={t("作品・公開","Works & publishing")}
+                description={t("作品の発表方法や、作者としての見え方を設定します。","Manage publishing and your author profile.")}
               >
                 <section aria-labelledby="publish-work" className="rounded-2xl border border-neutral-200 p-4">
                   <h3 id="publish-work" className="text-sm font-bold text-neutral-950">作品を発表する</h3>
@@ -158,19 +161,19 @@ export default function SettingsHomePage() {
                 </section>
 
                 <SettingsCard
-                  title="作者の書棚設定"
-                  description="公開する作品の並び方や、作者としての掲載を設定します。"
+                  title={t("作者の書棚設定","Author bookshelf")}
+                  description={t("公開する作品の並び方や、作者としての掲載を設定します。","Manage the arrangement and display of your published works.")}
                   href="/my/author-library-settings"
                 />
               </SettingsGroup>
 
               <SettingsGroup
-                title="販売・決済"
-                description="販売者情報、Square接続、作品の販売管理をまとめています。"
+                title={t("販売・決済","Sales & payments")}
+                description={t("販売者情報、Square接続、作品の販売管理をまとめています。","Manage seller information, Square and work sales.")}
               >
                 <SettingsCard
-                  title="販売者情報・特定商取引法・個人情報の取扱い"
-                  description="有料販売に必要な表示を登録し、購入者に公開します。Square接続とは別に必要です。"
+                  title={t("販売者情報・特定商取引法・個人情報の取扱い","Seller information & legal disclosures")}
+                  description={t("有料販売に必要な表示を登録し、購入者に公開します。Square接続とは別に必要です。","Provide required seller disclosures separately from Square.")}
                   href="/my/settings/seller"
                 />
                 <SquareConnectionPanel />
@@ -179,10 +182,10 @@ export default function SettingsHomePage() {
           ) : null}
 
           <SettingsGroup
-            title={studioEnabled ? "STUDIOの利用" : "STUDIOを始める"}
+            title={studioEnabled ? t("STUDIOの利用","STUDIO preferences") : t("STUDIOを始める","Start STUDIO")}
             description={studioEnabled
-              ? "起動時の画面や執筆支援、利用の休止を設定します。"
-              : "作品づくりやクラス運営を始めるための環境です。"}
+              ? t("起動時の画面や執筆支援、利用の休止を設定します。","Manage startup, writing assistance and workspace availability.")
+              : t("作品づくりやクラス運営を始めるための環境です。","Start creating works and managing classes.")}
             defaultOpen={!loading && !studioEnabled}
           >
             {!loading && studioEnabled ? (
@@ -204,7 +207,7 @@ export default function SettingsHomePage() {
           </SettingsGroup>
           <SettingsCard
             title="PARARI宣言 / PARARI Manifesto"
-            description="PARARIの理念と目指す世界を、日本語と英語で読むことができます。"
+            description={t("PARARIの理念と目指す世界を、日本語と英語で読むことができます。","Read the PARARI manifesto in Japanese or English.")}
             href="/my/settings/manifesto"
           />
         </div>
