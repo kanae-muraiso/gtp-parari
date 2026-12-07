@@ -127,7 +127,7 @@ export function PanelBlockCard({
       options?: { structural?: boolean },
     ) => {
       onChangeRaw(
-        applyPanelVisualStyleToRaw(nextRaw, panelStyle),
+        block.tag==="VIDEO_MIXER"?nextRaw:applyPanelVisualStyleToRaw(nextRaw, panelStyle),
         options,
       );
     };
@@ -445,7 +445,7 @@ function canStylePanel(tag: string): boolean {
     normalizedTag === "CHAPTER" ||
     normalizedTag === "CHAPTERINFO" ||
     normalizedTag === "PAGE" ||
-    normalizedTag === "PAGEINFO"
+    normalizedTag === "PAGEINFO" || normalizedTag === "VIDEO_MIXER"
   );
 }
 
@@ -476,7 +476,7 @@ function isDirectEditPanel(tag: string): boolean {
     normalizedTag === "LINKS" ||
     normalizedTag === "BUTTON" ||
     normalizedTag === "IMAGE" ||
-    normalizedTag === "VIDEO" ||
+    normalizedTag === "VIDEO" || normalizedTag === "VIDEO_MIXER" ||
     normalizedTag === "AUDIO" ||
     normalizedTag === "YOUTUBE" ||
     normalizedTag === "INSTAGRAM" ||

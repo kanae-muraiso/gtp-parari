@@ -1,4 +1,5 @@
 import { workUsage } from "@/lib/parari/limits/workLimits";
+import { parseBlocks } from "@/lib/parari/ssot-v2/parseBlocks";
 import { loadOwnedWorks } from "@/lib/parari/limits/loadOwnedWorks";
 import { checkSavedWork } from "@/lib/parari/limits/checkSavedWork";
 // src/app/api/works/visibility/route.ts
@@ -31,6 +32,7 @@ type UpdateVisibilityBody = {
 
 type CurrentWorkRow = {
   id: string;
+  content: string|null;
   owner: string;
   visibility: string | null;
   is_public: boolean | null;
@@ -186,6 +188,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    if(visibility!=="private"&&parseBlocks(currentWork.content??"").some(b=>b.kind==="panel"&&b.tag==="VIDEO_MIXER"))return NextResponse.json({ok:false,message:"VIDEO MIXER作品は現在、非公開でのみ利用できます。MP4を出力して共有してください。"},{status:400});
     const wasPublic = isPublicWork(currentWork);
     const willBePublic = visibility === "public";
 

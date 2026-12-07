@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import {useUiLanguage} from "./UiLanguage";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -16,6 +17,7 @@ type PauseEligibility = {
 
 export default function StudioPausePanel() {
   const router = useRouter();
+  const {t}=useUiLanguage();
   const { studioEnabled, loading, reload } = useParariExperience();
   const [eligibility, setEligibility] = useState<PauseEligibility | null>(null);
   const [checking, setChecking] = useState(true);
@@ -109,24 +111,23 @@ export default function StudioPausePanel() {
 
   return (
     <section className="rounded-3xl border border-neutral-200 bg-white p-5 shadow-sm">
-      <h2 className="text-sm font-bold text-neutral-900">STUDIOの利用を休止する</h2>
+      <h2 className="text-sm font-bold text-neutral-900">{t("STUDIOの利用を休止する","Pause STUDIO")}</h2>
       <p className="mt-2 text-xs leading-6 text-neutral-600">
-        Freeプランでは、作品づくりをしない間はSTUDIOを隠してLIBRARYだけを利用できます。
-        作品や設定は削除されず、再開すると以前の作品を編集できます。
+        {t("Freeプランでは、作品づくりをしない間はSTUDIOを隠してLIBRARYだけを利用できます。作品や設定は削除されず、再開すると以前の作品を編集できます。","On the Free plan, you can hide STUDIO and use LIBRARY only. Your works and settings are retained and can be edited when you resume.")}
       </p>
-      {checking ? <p role="status" className="mt-3 text-xs text-neutral-500">契約状況を確認しています…</p> : null}
+      {checking ? <p role="status" className="mt-3 text-xs text-neutral-500">{t("契約状況を確認しています…","Checking membership…")}</p> : null}
       {blocked ? (
         <div className="mt-3 space-y-2">
           <p className="text-xs leading-6 text-neutral-700">
             {eligibility?.message}
           </p>
           <Link href="/billing" className="inline-block text-xs font-bold text-blue-700 underline underline-offset-4">
-            契約・請求を確認する
+            {t("契約・請求を確認する","Manage billing")}
           </Link>
         </div>
       ) : (
         <p className="mt-2 text-xs leading-6 text-neutral-500">
-          公開済み作品・販売・募集は、休止後もそのまま継続します。
+          {t("公開済み作品・販売・募集は、休止後もそのまま継続します。","Published works, sales and applications remain available.")}
         </p>
       )}
       {error ? <p role="alert" className="mt-3 text-xs text-red-700">{error}</p> : null}
@@ -136,7 +137,7 @@ export default function StudioPausePanel() {
         disabled={busy || checking || !eligibility?.canPause}
         className="mt-4 rounded-full border border-neutral-300 bg-white px-4 py-2 text-xs font-bold text-neutral-700 transition hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-50"
       >
-        {busy ? "休止しています…" : "STUDIOを休止する"}
+        {busy ? t("休止しています…","Pausing…") : t("STUDIOを休止する","Pause STUDIO")}
       </button>
     </section>
   );

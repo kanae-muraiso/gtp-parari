@@ -5,6 +5,7 @@
 
 import React from "react";
 import Link from "next/link";
+import {useUiLanguage,UiLanguageSwitch} from "@/components/parari/settings/UiLanguage";
 import ParariManifesto from "@/components/parari/Manifesto";
 import { useRouter } from "next/navigation";
 import { useParticipations } from "@/components/parari/navigation/ParticipationProvider";
@@ -13,6 +14,7 @@ import { supabase } from "@/lib/supabaseClient";
 
 export default function HomePage() {
   const router = useRouter();
+  const {t,language}=useUiLanguage();
   const { userId, items, loading, error, refresh, navigate } = useParticipations();
   const [checkedOwner, setCheckedOwner] = React.useState<{ userId: string; school: { name: string } | null } | null>(null);
   const [workspacePreference, setWorkspacePreference] = React.useState<{
@@ -57,6 +59,9 @@ export default function HomePage() {
         return;
       }
 
+      const {data:{user}}=await supabase.auth.getUser();
+      if(cancelled)return;
+      if(user?.id===userId&&user.user_metadata?.parari_home_workspace==="video"){router.replace("/my/video-mixer");return;}
       const { data, error } = await supabase
         .from("user_workspace_preferences")
         .select("start_destination, last_workspace")
@@ -82,7 +87,7 @@ export default function HomePage() {
     return () => {
       cancelled = true;
     };
-  }, [userId, loading]);
+  }, [userId, loading,router]);
 
   const preferredWorkspace =
     workspacePreference?.start_destination === "last"
@@ -102,7 +107,7 @@ export default function HomePage() {
   }, [userId, workspacePreferenceLoaded, preferredWorkspace, loading, error, ownership, items.length, router]);
 
   if (loading || (userId && (!workspacePreferenceLoaded || preferredWorkspace || !ownership))) {
-    return <main className="min-h-screen bg-white px-6 py-12 text-sm" role="status">行き先を確認しています…</main>;
+    return <main className="min-h-screen bg-white px-6 py-12 text-sm" role="status">{t("行き先を確認しています…","Checking your workspace…")}</main>;
   }
 
   if (userId) {
@@ -110,10 +115,10 @@ export default function HomePage() {
     return (
       <main className="min-h-screen bg-[#f7f4ee] px-6 py-12 text-neutral-900">
         <section className="mx-auto max-w-3xl">
-          <h1 className="text-2xl font-bold">行き先を選ぶ</h1>
+          <h1 className="text-2xl font-bold">{t("行き先を選ぶ","Choose your workspace")}</h1>
           <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
             <Destination href="/mypage" name="PARARI" />
-            {ownership?.school && <Destination href="/my/manage?tab=class" name={ownership.school.name} detail="教室を運営" />}
+            {ownership?.school && <Destination href="/my/manage?tab=class" name={ownership.school.name} detail={t("教室を運営","Manage classes")} />}
             {items.map(item => <Destination key={item.key} href={item.href} name={item.name}
               detail={item.state === "active" ? undefined : item.action}
               onClick={event => {
@@ -122,7 +127,7 @@ export default function HomePage() {
                 void navigate(item.key);
               }} />)}
           </div>
-          {error && <p role="alert" className="mt-4 text-sm">{error} <button onClick={refresh} className="underline">再読み込み</button></p>}
+          {error && <p role="alert" className="mt-4 text-sm">{error} <button onClick={refresh} className="underline">{t("再読み込み","Reload")}</button></p>}
         </section>
       </main>
     );
@@ -136,38 +141,37 @@ export default function HomePage() {
         </p>
 
         <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">
-          PARARI（ぱらり）
+          {t("PARARI（ぱらり）","PARARI")}
         </h1>
 
         <p className="mt-6 text-lg leading-8 text-neutral-700">
-          写真と文章でページを作り、束ねて1冊の本にできる
-          デジタル・コミュニケーションツールです。
+          {t("写真と文章でページを作り、束ねて1冊の本にできるデジタル・コミュニケーションツールです。","Create pages with photos and text, and bring them together into a book. A digital communication platform.")}
         </p>
 
         <p className="mt-4 text-base leading-8 text-neutral-600">
-          ぱらりと読めて、きちんと届く。SNSでは流れてしまう想いや案内を、
-          ひとつのURLにまとめて届けられます。
+          {t("ぱらりと読めて、きちんと届く。SNSでは流れてしまう想いや案内を、ひとつのURLにまとめて届けられます。","Share your thoughts and information in a single URL, without losing them in a social media feed.")}
         </p>
 
+        <div className="mt-6"><UiLanguageSwitch/></div>
         <div className="mt-10 flex flex-wrap gap-3">
           <Link
-            href="/login"
+            href={"/login?lang="+language}
             className="rounded-full bg-neutral-900 px-6 py-3 text-sm font-medium text-white"
           >
-            ログイン・登録
+            {t("ログイン・登録","Sign in / Create account")}
           </Link>
 
           <Link
             href="/packages"
             className="rounded-full border border-neutral-300 bg-white px-6 py-3 text-sm font-medium text-neutral-800"
           >
-            パッケージを見る
+            {t("パッケージを見る","View packages")}
           </Link>
           <Link
             href="https://parari.cpp.co.jp/"
             className="rounded-full border border-neutral-300 bg-white px-6 py-3 text-sm font-medium text-neutral-800"
           >
-            ぱらりとは？
+            {t("ぱらりとは？","About PARARI")}
           </Link>
         </div>
         <a href="#manifesto" className="mt-8 w-fit text-sm font-medium text-neutral-700 underline decoration-neutral-400 underline-offset-4">

@@ -87,7 +87,12 @@ export function ParticipationProvider({ children }: { children: ReactNode }) {
       }
       if (next) void reload();
     };
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if(event==="SIGNED_OUT"||event==="SIGNED_IN"||event==="USER_UPDATED"){
+        // Revoke explicit local video access on logout or account switch.
+        // Offline refresh failures are not treated as a verified account change.
+        try{const raw=localStorage.getItem("parari-video-offline-v2");if(raw&&(event==="SIGNED_OUT"&&navigator.onLine||session?.user.id&&JSON.parse(raw).owner!==session.user.id))localStorage.removeItem("parari-video-offline-v2");}catch{}
+      }
       receivedAuthEvent = true;
       accept(session);
     });

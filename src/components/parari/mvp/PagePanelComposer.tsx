@@ -12,6 +12,9 @@ import type {
   SsotBlock,
   TextBlock,
 } from "@/lib/parari/ssot-v2/panelTypes";
+import { useUiLanguage } from "@/components/parari/settings/UiLanguage";
+import { VideoMixerPanelEditor } from "@/components/parari/panels/videoMixer/VideoMixerPanel";
+import { getPanelDefinition } from "@/components/parari/panels/registry";
 import { PanelBlockCard } from "@/components/parari/editor-v2/PanelBlockCard";
 import { RichTextPanelEditor } from "@/components/parari/panels/richText/RichTextPanelEditor";
 import { PanelFrame } from "@/components/parari/panels/shared/PanelFrame";
@@ -41,6 +44,8 @@ import { PanelSetControls } from "@/components/parari/editor-v2/PanelSetControls
 
 type PagePanelComposerProps = {
   bookPage?: boolean;
+  allowVideoMixer?: boolean;
+  videoTitleDisabled?: boolean;
   hideLeadingInsertSlot?: boolean;
   authoringSet?: PanelSet;
   value: string;
@@ -61,6 +66,7 @@ type PagePanelComposerProps = {
   }) => Promise<boolean>;
 };
 
+import { initialVideoMixerSettings,serializeVideoMixer } from "@/lib/parari/video-mixer/videoMixerSsot";
 import { createTablePanel } from "@/components/parari/panels/table/tableSsot";
 
 const EMPTY_TEXT_BLOCK_ID = "__parari_empty_rich_text_panel__";
@@ -90,6 +96,7 @@ const CONTENT_INSERT_ITEMS: PanelInsertItem[] = [
   { tag: "YOUTUBE", label: "YouTube" },
   { tag: "INSTAGRAM", label: "Instagram" },
   { tag: "AUDIO", label: "音声" },
+  { tag: "VIDEO_MIXER", label: "VIDEO MIXER" },
   { tag: "NOTICE", label: "お知らせ" },
   { tag: "LIST", label: "リスト" },
   { tag: "TABLE", label: "表" },
@@ -185,6 +192,8 @@ function normalizePageHeadersFromTitle(ssot: string): string {
 
 export function PagePanelComposer({
   bookPage = false,
+  allowVideoMixer = false,
+  videoTitleDisabled = false,
   hideLeadingInsertSlot = false,
   value,
   authoringSet,
@@ -199,6 +208,7 @@ export function PagePanelComposer({
   onInsertBookChapter,
   onSplitPageToBook,
 }: PagePanelComposerProps) {
+  const {t}=useUiLanguage();
   const panelSet = authoringSet ?? readPanelSet(value);
   const showPanelSetControls =
     !bookPage &&
@@ -212,9 +222,14 @@ export function PagePanelComposer({
   const toggleCodeInsertion=(enabled:boolean)=>{setCodeInsertEnabled(enabled);try{window.localStorage.setItem("parari:code-insert-enabled",String(enabled));}catch{}};
   const [isMutating, setIsMutating] = useState(false);
   const isMutatingRef = useRef(false);
+  const videoBlocks=parseBlocks(value).filter(b=>b.kind!=="text"||b.raw.replace(/[\u200B\uFEFF]/g,"").trim());
+  const hasMixer=videoBlocks.some(b=>b.kind==="panel"&&b.tag==="VIDEO_MIXER");
+  const canInsertMixer=allowVideoMixer&&!bookPage&&mode==="page"&&videoBlocks.length===1&&videoBlocks[0].kind==="panel"&&videoBlocks[0].tag==="PAGE";
   const visibleContentInsertItems = useMemo(
     () =>
       CONTENT_INSERT_ITEMS.filter((item) => {
+        if(hasMixer)return false;
+        if(item.tag==="VIDEO_MIXER")return canInsertMixer&&panelInSet(item.tag,panelSet);
         if (!panelInSet(item.tag, panelSet)) return false;
         if(item.tag==="MARKDOWN"&&!codeInsertEnabled)return false;
         switch (item.tag) {
@@ -228,7 +243,7 @@ export function PagePanelComposer({
             return true;
         }
       }),
-    [entitlements, panelSet, codeInsertEnabled],
+    [entitlements, panelSet, codeInsertEnabled,hasMixer,canInsertMixer],
   );
 const waitForNextPaint = () =>
     new Promise<void>((resolve) => {
@@ -491,6 +506,7 @@ const waitForNextPaint = () =>
   };
 
   const deleteBlock = (blockId: string) => {
+    if (hasMixer) return; // A video composition retains its PAGE and local asset identity.
     if (deletionVersion !== deletionVersionRef.current) return;
     const targetBlock = renderBlocks.find((block) => block.id === blockId);
     if (!targetBlock || blockId === EMPTY_TEXT_BLOCK_ID) return;
@@ -607,6 +623,15 @@ const waitForNextPaint = () =>
         onLimitMessage?.("");
       }
 
+      if(tag==="VIDEO_MIXER"){
+        if(!canInsertMixer)return;
+        const header=videoBlocks[0].raw.trimEnd();
+        const privateHeader=/^visibility:.*$/im.test(header)?header.replace(/^visibility:.*$/im,"visibility: private"):header+"\nvisibility: private";
+        setStructureVersion(v=>v+1);
+        onChange(privateHeader+"\n\n"+serializeVideoMixer(initialVideoMixerSettings())+"\n");
+        return;
+      }
+      if(hasMixer)return;
       const nextRaw = createInitialPanelSsot(tag);
 
       if (!isMeaningfulRaw(nextRaw)) {
@@ -800,6 +825,7 @@ const waitForNextPaint = () =>
             "[INSTAGRAM_WIDTH] 100",
           ].join("\n");
 
+        case "VIDEO_MIXER": return serializeVideoMixer(initialVideoMixerSettings());
         case "AUDIO":
           return [
             "[AUDIO] https://example.com/audio.mp3",
@@ -862,6 +888,23 @@ const waitForNextPaint = () =>
       }
     }
 
+  // A composition is an ordinary PAGE with a compact PAGEINFO presentation.
+  // Keep the original PAGE metadata and VIDEO_MIXER SSOT untouched.
+  const videoHeader=videoBlocks[0],videoBody=videoBlocks[1];
+  if(!bookPage&&mode==="page"&&videoBlocks.length===2&&videoHeader?.kind==="panel"&&videoHeader.tag==="PAGE"&&videoBody?.kind==="panel"&&videoBody.tag==="VIDEO_MIXER"){
+    const title=videoHeader.raw.match(/^title:[ \t]*(.*)$/im)?.[1]??"";
+    return <div className="space-y-3">
+      <section className="rounded-2xl border border-neutral-200 bg-white p-4 sm:p-5" data-page-info-title>
+        <label className="block text-xs font-semibold tracking-wider text-neutral-500">PAGEINFO</label>
+        <input aria-label={t("作品タイトル","Work title")} value={title} disabled={videoTitleDisabled} maxLength={160} placeholder={t("作品タイトル","Title")} className="mt-2 w-full min-w-0 border-0 bg-transparent text-xl font-bold outline-none placeholder:text-neutral-300" onChange={event=>{
+          const next=event.target.value.replace(/[\r\n\u0000-\u001f]/g," ");
+          const raw=/^title:.*$/im.test(videoHeader.raw)?videoHeader.raw.replace(/^title:.*$/im,()=> "title: "+next):videoHeader.raw.trimEnd()+"\ntitle: "+next+"\n";
+          replaceBlockRaw(videoHeader.id,raw);
+        }}/>
+      </section>
+      <VideoMixerPanelEditor block={videoBody} data={getPanelDefinition("VIDEO_MIXER").parse(videoBody.raw,videoBody) as Parameters<typeof VideoMixerPanelEditor>[0]["data"]} onChangeRaw={raw=>replaceBlockRaw(videoBody.id,raw)}/>
+    </div>;
+  }
   return (
     <div className={`relative space-y-0 ${bookPage ? "[&_[data-page-info-title]]:text-lg" : ""}`}>
       {mode==="page" ? <details className="mb-1 text-right text-xs text-neutral-500"><summary className="inline-flex cursor-pointer select-none px-2 py-1">編集オプション</summary><label className="mt-1 flex items-center justify-end gap-2 rounded-lg bg-neutral-50 px-3 py-2"><input type="checkbox" checked={codeInsertEnabled} onChange={e=>toggleCodeInsertion(e.target.checked)}/> ＋メニューに「コード挿入」を表示する</label></details> : null}
@@ -877,7 +920,7 @@ const waitForNextPaint = () =>
           {!hideLeadingInsertSlot &&
           mode === "page" &&
           isPageInfoBlock(renderBlocks[0]) &&
-          !hasBookInfo ? (
+          !hasBookInfo && !hasMixer ? (
             <div className="relative z-10 h-3">
               <button
                 type="button"
@@ -1019,15 +1062,15 @@ const waitForNextPaint = () =>
                                       }
                                       onReplaceWithSsot={(nextSsot)=>replaceBlockWithSsot(block.id,nextSsot)}
                                       onChangeRaw={(nextRaw) => {
-                                        if (block.tag === "TABLE") replaceBlockRaw(block.id, nextRaw);
+                                        if (block.tag === "TABLE" || block.tag === "VIDEO_MIXER") replaceBlockRaw(block.id, nextRaw);
                                         else void runLockedMutation(() => replaceBlockRaw(block.id, nextRaw));
                                       }}
                                       onDelete={
-                                        bookPage && /^(PAGE|PAGEINFO)$/.test(block.tag)
+                                        hasMixer || (bookPage && /^(PAGE|PAGEINFO)$/.test(block.tag))
                                           ? undefined
                                           : () => void runLockedMutation(() => deleteBlock(block.id))
                                       }
-                                      onInsertAfter={(raw) => {
+                                      onInsertAfter={hasMixer?undefined:(raw) => {
                                         void runLockedMutation(() => insertRawAfterBlockIndex(index, raw));
                                       }}
                                     />
@@ -1040,7 +1083,7 @@ const waitForNextPaint = () =>
                   : visibleContentInsertItems
               }
                                  structureItems={
-                                  mode === "card"
+                                  mode === "card" || hasMixer
                                     ? []
                                     : onInsertBookChapter
                                       ? [

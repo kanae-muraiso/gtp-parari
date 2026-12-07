@@ -8,7 +8,11 @@
 "use client";
 
 import React from "react";
-import { useRouter } from "next/navigation";
+import {getVideoAccess,type VideoAccess} from "@/lib/billing/videoAccess";
+import {isVideoPage} from "@/lib/parari/video/videoPage";
+import {UiLanguageSwitch,useUiLanguage} from "@/components/parari/settings/UiLanguage";
+import { useRouter,usePathname } from "next/navigation";
+import {rememberVideoHome} from "@/lib/parari/workspace/videoHome";
 import { supabase } from "@/lib/supabaseClient";
 import { ParticipationReturn } from "@/components/parari/navigation/ParticipationNav";
 import { useParticipationLeaveGuard } from "@/components/parari/navigation/ParticipationProvider";
@@ -34,6 +38,10 @@ type CreateWorkResponse = {
 
 export default function EditorNewPage() {
   const router = useRouter();
+  const {t}=useUiLanguage();
+  const videoOnly=usePathname()==="/my/video-mixer/new";
+  const [videoAccess,setVideoAccess]=React.useState<VideoAccess|null>(null);
+  React.useEffect(()=>{let live=true;void(async()=>{const {data:{user}}=await supabase.auth.getUser();if(!user)return;const [p,b]=await Promise.all([supabase.from("profiles").select("is_monitor").eq("user_id",user.id).maybeSingle(),supabase.from("user_billing").select("plan,billing_status").eq("user_id",user.id).maybeSingle()]);if(live&&!p.error&&!b.error)setVideoAccess(getVideoAccess(b.data,p.data?.is_monitor===true,user.created_at));})().catch(()=>{});return()=>{live=false};},[]);
   const [state, setState] = React.useState<CreateState>({
     type: "idle",
     message: "",
@@ -58,13 +66,13 @@ export default function EditorNewPage() {
     template: ParariTemplate,
     stableSlug: string,
   ) => {
-    if (state.type === "creating") {
+    if (state.type === "creating" || (videoOnly&&!isVideoPage(template.ssot)) || (template.id==="video-composition"&&!videoAccess?.allowed)) {
       return;
     }
 
     setState({
       type: "creating",
-      message: `${template.title} を作成しています...`,
+      message: t(`${template.title} を作成しています...`,`Creating ${template.title}…`),
     });
 
     setWebSlugError("");
@@ -77,11 +85,12 @@ export default function EditorNewPage() {
     if (sessionError || !session?.access_token) {
       setState({
         type: "error",
-        message: "ログインセッションを確認できませんでした。",
+        message: t("ログインセッションを確認できませんでした。","Could not verify your session."),
       });
       return;
     }
 
+    if(videoOnly){try{await rememberVideoHome();}catch{setState({type:"error",message:t("起動設定を保存できませんでした。","Could not save VIDEO startup preference.")});return;}}
     const response = await fetch("/api/works/create", {
       method: "POST",
       headers: {
@@ -94,6 +103,7 @@ export default function EditorNewPage() {
           kind: template.kind,
           initialTitle: template.initialTitle,
           ssot: template.ssot,
+          ...(template.id==="video-composition"?{videoComposition:true}:{}),
         },
       }),
     });
@@ -113,7 +123,7 @@ export default function EditorNewPage() {
       ) {
         setWebSlugError(
           result.message ??
-            "このURL名は使用できません。",
+            t("このURL名は使用できません。","This URL is unavailable."),
         );
         setState({
           type: "idle",
@@ -126,15 +136,15 @@ export default function EditorNewPage() {
         type: "error",
         message:
           result?.message ??
-          "作品作成に失敗しました。",
+          t("作品作成に失敗しました。","Could not create the work."),
       });
       return;
     }
 
     router.push(
-      template.kind === "book"
+      videoOnly?`/my/video-mixer/edit/${encodeURIComponent(result.id)}`:template.kind === "book"
         ? `/editor/book/${result.id}`
-        : `/writing/${result.id}`,
+        : `/writing/${result.id}${template.id==="video-composition"?("?mode=editing"+(videoOnly?"&from=video":"")):""}`,
     );
   };
 
@@ -145,7 +155,7 @@ export default function EditorNewPage() {
 
     setState({
       type: "creating",
-      message: `${template.title} を作成しています...`,
+      message: t(`${template.title} を作成しています...`,`Creating ${template.title}…`),
     });
 
     const {
@@ -156,7 +166,7 @@ export default function EditorNewPage() {
     if (userError || !user) {
       setState({
         type: "error",
-        message: "作品を作成するにはログインが必要です。",
+        message: t("作品を作成するにはログインが必要です。","Sign in to create a work."),
       });
       return;
     }
@@ -180,7 +190,7 @@ export default function EditorNewPage() {
         setState({
           type: "error",
           message:
-            "ユーザー名の登録状況を確認できませんでした。",
+            t("ユーザー名の登録状況を確認できませんでした。","Could not check your username."),
         });
         return;
       }
@@ -220,73 +230,90 @@ export default function EditorNewPage() {
       <div className="mx-auto max-w-3xl">
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <a
-            href="/my/works"
+            href={videoOnly?"/my/video-mixer":"/my/works"}
             className="text-xs font-bold text-neutral-400 transition hover:text-neutral-700"
           >
-            ← 作品リストへ
+            {videoOnly?"← My VIDEO":t("← 作品リストへ","← My WORKS")}
           </a>
-          <ParticipationReturn />
+          <UiLanguageSwitch />
+          {!videoOnly&&<ParticipationReturn />}
         </div>
 
         <section className="rounded-3xl bg-white p-6 shadow-sm">
           <div className="mb-6">
             <div className="text-xs font-bold tracking-[0.2em] text-neutral-400">
-              PARARI · STUDIO · 新しい作品
+              {videoOnly?"PARARI · VIDEO":t("PARARI · STUDIO · 新しい作品","PARARI · STUDIO · New work")}
             </div>
             <h1 className="mt-2 text-2xl font-bold text-neutral-950">
-              新規作成
+              {t("新規作成","New work")}
             </h1>
             <p className="mt-3 text-sm leading-7 text-neutral-500">
-              PARARIの新規作成は、目的に合ったテンプレートを作品としてインストールします。
+              {t("PARARIの新規作成は、目的に合ったテンプレートを作品としてインストールします。","Choose a template to create your PARARI work.")}
             </p>
           </div>
 
-          <div className="mb-4 rounded-2xl border border-emerald-200 bg-emerald-50/40 p-4">
-            <div className="font-bold text-neutral-900">PDFの文章を取り込む（有料会員向け）</div>
+          {!videoOnly&&<div className="mb-4 rounded-2xl border border-emerald-200 bg-emerald-50/40 p-4">
+            <div className="font-bold text-neutral-900">{t("PDFの文章を取り込む（有料会員向け）","Import PDF text (paid members)")}</div>
             <p className="mt-1 text-sm leading-6 text-neutral-600">
-              PDFの文字を抽出し、編集できる非公開PAGEを作ります。画像やレイアウトは取り込みません。
+              {t("PDFの文字を抽出し、編集できる非公開PAGEを作ります。画像やレイアウトは取り込みません。","Extract text into an editable private PAGE. Images and layout are not imported.")}
             </p>
             <a href="/my/import-pdf" className="mt-3 inline-flex rounded-full border border-emerald-300 bg-white px-4 py-2 text-sm font-semibold text-emerald-900 hover:bg-emerald-100">
-              PDFから作成
+              {t("PDFから作成","Create from PDF")}
             </a>
-          </div>
+          </div>}
 
+          {videoOnly&&videoAccess&&!videoAccess.allowed&&<p className="mb-4 text-sm text-neutral-600">{t("無料期間終了後の新規作成にはPLUSが必要です。","New videos require PLUS after the free trial.")} <a href="/video-mixer" className="font-bold underline">{t("プランを確認","View membership")}</a></p>}
           <div className="grid gap-3 md:grid-cols-3">
-            {defaultParariTemplates.filter((template) => template.kind !== "web" && template.id !== "blank-basic").map((template) => (
+            {defaultParariTemplates.filter((template) => template.kind !== "web" && template.id !== "blank-basic" && (!videoOnly||isVideoPage(template.ssot))).map((template) => (
               <button
                 key={template.id}
                 type="button"
                 onClick={() => createFromTemplate(template)}
-                disabled={state.type === "creating"}
+                disabled={state.type === "creating"||(template.id==="video-composition"&&!videoAccess?.allowed)}
                 className="rounded-3xl border border-neutral-200 bg-white p-5 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-neutral-300 hover:shadow-md disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <div className="text-sm font-bold text-neutral-950">
-                  {template.title}
+                  {template.id==="page-basic"?t(template.title,"Create a PAGE"):template.id==="book-basic"?t(template.title,"Create a BOOK"):template.title}
                 </div>
                 <div className="mt-2 text-xs leading-6 text-neutral-500">
-                  {template.description}
+                  {template.id==="video-composition"?t("動画を編集・出力します（30日間無料体験／PLUS）。","Mix and export videos (30-day free trial / PLUS)."):template.description}
                 </div>
               </button>
             ))}
 
             <button
               type="button"
+              disabled
+              aria-disabled="true"
+              className="rounded-3xl border border-neutral-200 bg-neutral-100 p-5 text-left text-neutral-400 cursor-not-allowed"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-sm font-bold">DANCE PAD</span>
+                <span className="rounded-full bg-neutral-200 px-2 py-0.5 text-[10px] font-semibold text-neutral-500">{t("開発中","Coming soon")}</span>
+              </div>
+              <div className="mt-2 text-xs leading-6">
+                {t("音楽に合わせてパッドを押し、振り付け動画を作ります。","Create choreography videos by playing pads in time with music.")}
+              </div>
+            </button>
+
+            {!videoOnly&&<button
+              type="button"
               onClick={() => {
                 setState({
                   type: "idle",
-                  message: "テンプレート一覧は次の段階で追加します。",
+                  message: t("テンプレート一覧は次の段階で追加します。","More templates will be available later."),
                 });
               }}
               disabled={state.type === "creating"}
               className="rounded-3xl border border-dashed border-neutral-300 bg-neutral-50 p-5 text-left transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-60"
             >
               <div className="text-sm font-bold text-neutral-700">
-                テンプレートを利用する
+                {t("テンプレートを利用する","Use a template")}
               </div>
               <div className="mt-2 text-xs leading-6 text-neutral-500">
-                旅行記・募集・教室案内など、目的別テンプレートを選ぶ入口です。
+                {t("旅行記・募集・教室案内など、目的別テンプレートを選ぶ入口です。","Templates for travel journals, applications and class information.")}
               </div>
-            </button>
+            </button>}
           </div>
 
           {state.message ? (
@@ -329,16 +356,16 @@ export default function EditorNewPage() {
               id="web-create-title"
               className="text-lg font-bold text-neutral-950"
             >
-              WEBサイトを作成
+              {t("WEBサイトを作成","Create a website")}
             </div>
 
             <p className="mt-3 text-sm leading-7 text-neutral-600">
-              WEBサイトで使用する公開URLを決めてください。
+              {t("WEBサイトで使用する公開URLを決めてください。","Choose your website URL.")}
             </p>
 
             <label className="mt-5 block">
               <span className="text-xs font-bold text-neutral-700">
-                公開URL
+                {t("公開URL","Public URL")}
               </span>
 
               <div className="mt-2 rounded-2xl border border-neutral-200 bg-neutral-50 p-3">
@@ -394,7 +421,7 @@ export default function EditorNewPage() {
                 }}
                 className="rounded-xl border border-neutral-200 px-4 py-2.5 text-sm font-bold text-neutral-600 transition hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                キャンセル
+                {t("キャンセル","Cancel")}
               </button>
 
               <button
@@ -449,7 +476,7 @@ export default function EditorNewPage() {
               id="username-required-title"
               className="text-lg font-bold text-neutral-950"
             >
-              ユーザー名の設定が必要です
+              {t("ユーザー名の設定が必要です","A username is required")}
             </div>
 
             <p className="mt-3 text-sm leading-7 text-neutral-600">
@@ -471,7 +498,7 @@ export default function EditorNewPage() {
                 }}
                 className="rounded-xl border border-neutral-200 px-4 py-2.5 text-sm font-bold text-neutral-600 transition hover:bg-neutral-50"
               >
-                キャンセル
+                {t("キャンセル","Cancel")}
               </button>
 
               <button
@@ -481,7 +508,7 @@ export default function EditorNewPage() {
                 }}
                 className="rounded-xl bg-neutral-900 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-neutral-700"
               >
-                ユーザー名を設定する
+                {t("ユーザー名を設定する","Set username")}
               </button>
             </div>
           </div>

@@ -5,6 +5,7 @@
 import "./globals.css";
 import React from "react";
 import type { Metadata } from "next";
+import {UiLanguageDocument} from "@/components/parari/settings/UiLanguage";
 import CppTestBanner from "@/components/parari/cpp/CppTestBanner";
 import { ParticipationProvider } from "@/components/parari/navigation/ParticipationProvider";
 import StudioRouteBoundary from "@/components/parari/navigation/StudioRouteBoundary";
@@ -57,7 +58,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="ja">
-      <body><ParticipationProvider><StudioRouteBoundary>{children}</StudioRouteBoundary><CppTestBanner /></ParticipationProvider></body>
+      <body><UiLanguageDocument/><ParticipationProvider><StudioRouteBoundary>{children}</StudioRouteBoundary><CppTestBanner /></ParticipationProvider></body>
     </html>
   );
 }

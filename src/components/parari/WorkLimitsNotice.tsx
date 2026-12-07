@@ -1,6 +1,7 @@
 // src/components/parari/WorkLimitsNotice.tsx
 // 2026-10-31 JST — PART: Explain PAGE limits and preserve rejected drafts.
 "use client";
+import {useUiLanguage} from "@/components/parari/settings/UiLanguage";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import { contentIssues, pageLengths } from "@/lib/parari/limits/workLimits";
@@ -30,6 +31,7 @@ export function WorkLimitsNotice({source}:{source:string}) {
 }
 
 export function DraftRecovery({workId,source}:{workId:string;source:string}) {
+  const {t}=useUiLanguage();
   const [backup,setBackup]=useState("");
   const [stored,setStored]=useState(false);
   const key=`parari-unsaved-ssot:${workId}`;
@@ -44,12 +46,12 @@ export function DraftRecovery({workId,source}:{workId:string;source:string}) {
   if(!backup) return null;
   function download(){
     const url=URL.createObjectURL(new Blob([backup],{type:"text/plain;charset=utf-8"}));
-    const a=document.createElement("a");a.href=url;a.download=`PARARI-${workId}-未保存原稿.txt`;document.body.appendChild(a);a.click();a.remove();
+    const a=document.createElement("a");a.href=url;a.download=`PARARI-${workId}-unsaved.txt`;document.body.appendChild(a);a.click();a.remove();
     window.setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
   return <div className="my-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs leading-6 text-amber-950">
-    <p>{stored ? "未保存の原稿をこの端末に退避しました。" : "保存できない原稿があります。"}ダウンロードして保管し、必要な本文を編集画面へ戻せます。</p>
-    <button type="button" onClick={download} className="mr-3 rounded-full border border-amber-400 bg-white px-3 py-1 font-bold">退避原稿をダウンロード</button>
-    <button type="button" onClick={()=>{try{localStorage.removeItem(key);}catch{}setBackup("");}} className="underline">退避を削除</button>
+    <p>{stored?t("未保存の原稿をこの端末に退避しました。","An unsaved draft was recovered on this device."):t("保存できない原稿があります。","There is an unsaved draft.")}{t("ダウンロードして保管し、必要な本文を編集画面へ戻せます。"," Download it and restore the text in the editor if needed.")}</p>
+    <button type="button" onClick={download} className="mr-3 rounded-full border border-amber-400 bg-white px-3 py-1 font-bold">{t("退避原稿をダウンロード","Download recovered draft")}</button>
+    <button type="button" onClick={()=>{try{localStorage.removeItem(key);}catch{}setBackup("");}} className="underline">{t("退避を削除","Delete recovery copy")}</button>
   </div>;
 }

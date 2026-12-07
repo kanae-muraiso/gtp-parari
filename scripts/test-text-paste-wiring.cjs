@@ -61,13 +61,17 @@ console.log("PASS: explicit TEXT removal and implicit separator filtering");
 const quick=fs.readFileSync("src/app/editor/quick/page.tsx","utf8");
 const writingPage=fs.readFileSync("src/app/writing/[id]/page.tsx","utf8");
 const workspaceLinks=fs.readFileSync("src/components/parari/navigation/WorkspaceLinks.tsx","utf8");
-const worksPage=fs.readFileSync("src/app/my/works/page.tsx","utf8");
+const worksPage=fs.readFileSync("src/components/parari/works/MyWorksList.tsx","utf8");
+const worksRoute=fs.readFileSync("src/app/my/works/page.tsx","utf8");
+const videoRoute=fs.readFileSync("src/app/my/video-mixer/page.tsx","utf8");
+assert.match(worksRoute,/<MyWorksList\s*\/>/);
+assert.match(videoRoute,/<MyWorksList videoOnly\s*\/>/);
 for(const page of [quick,writingPage]){
   assert.doesNotMatch(page,/<footer className="fixed bottom-5/);
   assert.match(page,/<PagePanelComposer/);
 }
 assert.doesNotMatch(workspaceLinks,/href="\/editor\/quick"/);
 assert.match(workspaceLinks,/<LogoutButton\s*\/>/);
-assert.match(worksPage,/href="\/editor\/new"/);
+assert.match(worksPage,/href=\{videoOnly\?"\/my\/video-mixer\/new":"\/editor\/new"\}/);
 assert.match(composer,/\{ tag: "IMAGE", label: "画像" \}/);
 console.log("PASS: redundant shortcuts removed, creation and image panel entry preserved");

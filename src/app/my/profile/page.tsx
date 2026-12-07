@@ -13,7 +13,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase as sharedSupabase } from "@/lib/supabaseClient";
+import {useUiLanguage} from "@/components/parari/settings/UiLanguage";
 import SettingsTabs from "@/components/parari/settings/SettingsTabs";
+import VideoHeader from "@/components/parari/panels/videoMixer/VideoHeader";
 import MyAreaHeader from "@/components/parari/navigation/MyAreaHeader";
 import useParariExperience from "@/components/parari/hooks/useParariExperience";
 
@@ -59,6 +61,7 @@ type UsernameOwnerRow = {
 
 export default function MyProfilePage() {
   const router = useRouter();
+  const {t}=useUiLanguage();
   const { studioEnabled, loading: experienceLoading } = useParariExperience();
   const supabase = useMemo(() => sharedSupabase, []);
 
@@ -168,7 +171,7 @@ export default function MyProfilePage() {
       if (privateProfileError) {
         setStatus({
           type: "error",
-          message: `登録情報の取得に失敗しました: ${privateProfileError.message}`,
+          message: t(`登録情報の取得に失敗しました: ${privateProfileError.message}`,`Unable to load account information: ${privateProfileError.message}`),
         });
         return;
       }
@@ -327,11 +330,11 @@ export default function MyProfilePage() {
       <main className="min-h-screen bg-neutral-50">
         <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-8">
           {/* HEADER */}
-          <MyAreaHeader title="基本設定" area="settings" />
+          {returnTo==="/my/video-mixer/settings"?<VideoHeader title={t("基本設定","Basic settings")} settings/>:<MyAreaHeader title={t("基本設定","Basic settings")} area="settings" />}
 
           {/* Common account settings are not a STUDIO workspace. */}
           <div className="mx-auto mt-4 max-w-3xl">
-            {!experienceLoading && studioEnabled ? <SettingsTabs active={activeTab} /> : null}
+            {!experienceLoading && studioEnabled && returnTo!=="/my/video-mixer/settings" ? <SettingsTabs active={activeTab} /> : null}
 
             {activeTab === "basic" ? (
               <div className="mt-3 flex justify-end">
@@ -352,48 +355,44 @@ export default function MyProfilePage() {
                                       <section className="rounded-3xl border border-neutral-200 bg-white p-5 shadow-sm">
                                         <div>
                                           <div className="text-sm font-bold text-neutral-900">
-                                            登録情報
+                                            {t("登録情報","Account information")}
                                           </div>
 
                                           <p className="mt-1 text-xs leading-5 text-neutral-500">
-                                            Membershipへの参加や申込みなど、
-                                            本人確認や連絡が必要なサービスで使用します。
-                                            通常のプロフィールには表示されません。
+                                            {t("Membershipへの参加や申込みなど、本人確認や連絡が必要なサービスで使用します。通常のプロフィールには表示されません。","Used for services requiring identification or contact, such as memberships and applications. Not displayed on your public profile.")}
                                           </p>
                                         </div>
 
                                         <div className="mt-5 space-y-5">
                                           <div className="space-y-2">
                                             <label className="block text-sm font-semibold text-neutral-900">
-                                              氏名（本名）
+                                              {t("氏名（本名）","Full legal name")}
                                             </label>
 
                                             <input
                                               value={fullName}
                                               onChange={(event) => setFullName(event.target.value)}
                                               className="w-full rounded-2xl border border-neutral-300 bg-white px-4 py-3 text-sm outline-none transition focus:border-neutral-600"
-                                              placeholder="例）青山 太郎"
+                                              placeholder={t("例）青山 太郎","e.g. Jane Smith")}
                                               autoComplete="name"
                                             />
 
                                             <p className="text-xs leading-5 text-neutral-500">
-                                              Membershipや申込みで相手があなたを確認するために使用します。
-                                              これらのサービスを利用する場合は、実際のお名前を登録してください。
+                                              {t("Membershipや申込みで相手があなたを確認するために使用します。これらのサービスを利用する場合は、実際のお名前を登録してください。","Use your real name so organizers can identify you when you join or apply.")}
                                             </p>
                                           </div>
 
                                           <div className="space-y-2">
                                             <div className="text-sm font-semibold text-neutral-900">
-                                              メールアドレス
+                                              {t("メールアドレス","Email address")}
                                             </div>
 
                                             <div className="rounded-2xl bg-neutral-50 px-4 py-3 text-sm text-neutral-800">
-                                              {email || "未取得"}
+                                              {email || t("未取得","Unavailable")}
                                             </div>
 
                                             <p className="text-xs leading-5 text-neutral-500">
-                                              PARARIへのログインに使用しているメールアドレスです。
-                                              Membershipや申込みの連絡先にも使用します。
+                                              {t("PARARIへのログインに使用しているメールアドレスです。Membershipや申込みの連絡先にも使用します。","Your PARARI login email, also used to contact you about memberships and applications.")}
                                             </p>
                                           </div>
                                         </div>
@@ -402,35 +401,35 @@ export default function MyProfilePage() {
             <section className="rounded-3xl border border-neutral-200 bg-white p-5 shadow-sm">
               <div>
                                       <div className="text-sm font-bold text-neutral-900">
-                                        プロフィールに表示する名前
+                                        {t("プロフィールに表示する名前","Public profile name")}
                                       </div>
                                       <p className="mt-1 text-xs leading-5 text-neutral-500">
-                                        ほかの人に見える名前を設定します。本名でなくてもかまいません。
+                                        {t("ほかの人に見える名前を設定します。本名でなくてもかまいません。","Choose a name visible to others. It does not need to be your legal name.")}
                                       </p>
               </div>
 
               <div className="mt-5 space-y-5">
                 <div className="space-y-2">
                   <label className="block text-sm font-semibold text-neutral-900">
-                    表示名（ほかの人に見える名前）
+                    {t("表示名（ほかの人に見える名前）","Display name")}
                   </label>
 
                   <input
                     value={displayName}
                     onChange={(event) => setDisplayName(event.target.value)}
                     className="w-full rounded-2xl border border-neutral-300 bg-white px-4 py-3 text-sm outline-none transition focus:border-neutral-600"
-                    placeholder="例）青山太郎"
+                    placeholder={t("例）青山太郎","e.g. Jane")}
                   />
 
                   <p className="text-xs leading-5 text-neutral-400">
-                   作品や作者のページなどで表示する名前です。日本語も使えます。
+                   {t("作品や作者のページなどで表示する名前です。日本語も使えます。","The name shown on your works and author page. Japanese characters are supported.")}
                   </p>
                 </div>
 
                 {!experienceLoading && studioEnabled ? (
                 <div className="space-y-2">
                   <label className="block text-sm font-semibold text-neutral-900">
-                    ユーザーネーム（あなたのURLに使うID）
+                    {t("ユーザーネーム（あなたのURLに使うID）","Username (your URL identifier)")}
                   </label>
 
                   <input
@@ -440,14 +439,14 @@ export default function MyProfilePage() {
                     }
                     onBlur={() => setUsernameTouched(true)}
                     className="w-full rounded-2xl border border-neutral-300 bg-white px-4 py-3 text-sm outline-none transition focus:border-neutral-600"
-                    placeholder="例）taro-aoyama"
+                    placeholder={t("例）taro-aoyama","e.g. jane-smith")}
                     autoCapitalize="none"
                     autoCorrect="off"
                     spellCheck={false}
                   />
 
                   <p className="text-xs leading-5 text-neutral-400">
-                    表示名とは別に、専用URLに使う文字列です（例：parari.app/taro-aoyama）。英小文字・数字・ハイフンで5〜32文字。
+                    {t("表示名とは別に、専用URLに使う文字列です（例：parari.app/taro-aoyama）。英小文字・数字・ハイフンで5〜32文字。","Your unique URL identifier, separate from your display name (e.g. parari.app/taro-aoyama). Use 5–32 lowercase letters, digits or hyphens.")}
                   </p>
 
                   {usernameError ? (
@@ -461,7 +460,7 @@ export default function MyProfilePage() {
                 {!experienceLoading && studioEnabled ? (
                 <div className="rounded-2xl border border-neutral-200 bg-neutral-50 p-4">
                   <div className="text-xs font-bold text-neutral-500">
-                    公開作品リストURL
+                    {t("公開作品リストURL","Public works URL")}
                   </div>
 
                   <div className="mt-2 break-all rounded-xl bg-white px-3 py-2 font-mono text-xs text-neutral-700 ring-1 ring-neutral-200">
@@ -469,7 +468,7 @@ export default function MyProfilePage() {
                   </div>
 
                   <p className="mt-2 text-xs leading-5 text-neutral-400">
-                    `/my/works` で「作品リストに掲載」にした公開作品が、このURLに表示されます。
+                    {t("`/my/works` で「作品リストに掲載」にした公開作品が、このURLに表示されます。","This URL lists public works you choose to include in My WORKS.")}
                   </p>
                 </div>
                 ) : null}
@@ -493,14 +492,14 @@ export default function MyProfilePage() {
                     disabled={isBusy}
                     className="rounded-full bg-neutral-900 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-neutral-700 disabled:cursor-not-allowed disabled:bg-neutral-300"
                   >
-                    {status.type === "saving" ? "保存中..." : "保存"}
+                    {status.type === "saving" ? t("保存中...","Saving...") : t("保存","Save")}
                   </button>
 
                   <a
                     href={returnTo}
                     className="rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-neutral-700 ring-1 ring-neutral-200 transition hover:bg-neutral-50"
                   >
-                    {returnTo.startsWith("/my/settings") ? "設定に戻る" : "戻る"}
+                    {returnTo.startsWith("/my/settings") ? t("設定に戻る","Back to settings") : t("戻る","Back")}
                   </a>
                 </div>
               </div>

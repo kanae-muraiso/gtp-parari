@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import {useUiLanguage} from "./UiLanguage";
 
 import useParariExperience from "@/components/parari/hooks/useParariExperience";
 import { supabase } from "@/lib/supabaseClient";
@@ -30,6 +31,7 @@ const OPTIONS: Array<{
 ];
 
 export default function StartDestinationPanel() {
+  const {t}=useUiLanguage();
   const { studioEnabled, loading: loadingExperience } = useParariExperience();
   const [value, setValue] = useState<StartDestination>("studio");
   const [loading, setLoading] = useState(true);
@@ -115,7 +117,7 @@ export default function StartDestinationPanel() {
     }
 
     setValue(next);
-    setMessage("保存しました。");
+    setMessage(t("保存しました。","Saved."));
     setSaving(false);
   }
 
@@ -124,10 +126,10 @@ export default function StartDestinationPanel() {
   return (
     <section className="rounded-3xl border border-neutral-200 bg-white p-5 shadow-sm">
       <div className="text-sm font-bold text-neutral-950">
-        PARARIを開いたとき
+        {t("PARARIを開いたとき","When opening PARARI")}
       </div>
       <p className="mt-1 text-xs leading-6 text-neutral-500">
-        最初に開く環境を選べます。
+        {t("最初に開く環境を選べます。","Choose your starting workspace.")}
       </p>
 
       <div className="mt-4 space-y-2">
@@ -146,7 +148,7 @@ export default function StartDestinationPanel() {
               }`}
             >
               <div className="flex items-center justify-between gap-3">
-                <div className="text-xs font-bold">{option.label}</div>
+                <div className="text-xs font-bold">{option.value==="last"?t("前回の画面","Last workspace"):option.label}</div>
                 {selected ? (
                   <div className="text-[10px] font-bold tracking-[0.12em] text-white/60">
                     SELECTED
@@ -158,7 +160,7 @@ export default function StartDestinationPanel() {
                   selected ? "text-white/65" : "text-neutral-500"
                 }`}
               >
-                {option.description}
+                {t(option.description,option.value==="library"?"Start with reading and participation.":option.value==="studio"?"Start with creating and managing works.":"Return to your last LIBRARY or STUDIO workspace.")}
               </p>
             </button>
           );

@@ -21,9 +21,11 @@ function Section({
   );
 }
 
-export default function PrivacyPage() {
+export default async function PrivacyPage({searchParams}:{searchParams:Promise<{lang?:string}>}) {
+  const ja=(await searchParams).lang!=="en";
+  const t=(jp:string,en:string)=>ja?jp:en;
   return (
-    <main className="min-h-screen bg-neutral-100 px-4 py-8 text-neutral-900">
+    <main lang={ja?"ja":"en"} className="min-h-screen bg-neutral-100 px-4 py-8 text-neutral-900">
       <article className="mx-auto w-full max-w-3xl rounded-3xl bg-white p-6 shadow-sm sm:p-10">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -31,103 +33,77 @@ export default function PrivacyPage() {
               PRIVACY POLICY
             </p>
             <h1 className="mt-2 text-2xl font-bold">
-              プライバシーポリシー
+              {t("プライバシーポリシー","Privacy policy")}
             </h1>
           </div>
 
           <a
-            href="/"
+            href={ja?"/":"/video-mixer?lang=en"}
             className="rounded-full bg-neutral-100 px-4 py-2 text-xs font-semibold text-neutral-700 hover:bg-neutral-200"
           >
-            PARARIへ戻る
+            {t("PARARIへ戻る","Back to PARARI")}
           </a>
         </div>
 
-        <p className="mt-6 text-sm leading-7 text-neutral-700">
-          [運営者名]（以下「運営者」といいます。）は、PARARI（以下「本サービス」といいます。）
-          における利用者情報を、以下の方針に基づいて取り扱います。
-        </p>
+        <div className="mt-4 flex justify-end"><a className="text-sm underline" href={ja?"/privacy?lang=en":"/privacy?lang=ja"}>{ja?"English":"日本語"}</a></div>
+        <p className="mt-6 text-sm leading-7 text-neutral-700">{t("合同会社シーピーピー（以下「運営者」といいます。）は、PARARI（以下「本サービス」といいます。）における利用者情報を、以下の方針に基づいて取り扱います。","CPP (合同会社シーピーピー, the operator) handles user information in PARARI (the service) in accordance with this policy.")}</p>
 
         <div className="mt-8 space-y-8">
-          <Section title="1. 取得する情報">
-            <p>運営者は、本サービスの提供にあたり、次の情報を取得することがあります。</p>
+          <Section title={t("1. 取得する情報","1. Information collected")}>
+            <p>{t("運営者は、本サービスの提供にあたり、次の情報を取得することがあります。","The operator may collect the following information to provide the service.")}</p>
             <ul className="list-disc space-y-2 pl-5">
-              <li>メールアドレス、ユーザー名、表示名などの登録情報</li>
-              <li>利用者が作成・保存・公開する作品、プロフィールその他の入力情報</li>
-              <li>契約プラン、決済状況、Stripe Customer IDなどの請求管理情報</li>
-              <li>IPアドレス、ブラウザ情報、アクセス日時、Cookieなどの利用情報</li>
-              <li>お問い合わせの際に提供される情報</li>
+              <li>{t("メールアドレス、ユーザー名、表示名などの登録情報","Account information such as email address, username and display name.")}</li>
+              <li>{t("利用者が作成・保存・公開する作品、プロフィールその他の入力情報","Works created, saved or published by users, profiles and other information entered by users.")}</li>
+              <li>{t("契約プラン、決済状況、Stripe Customer IDなどの請求管理情報","Billing information such as subscription plan, payment status and Stripe Customer ID.")}</li>
+              <li>{t("IPアドレス、ブラウザ情報、アクセス日時、Cookieなどの利用情報","Usage information such as IP address, browser information, access times and cookies.")}</li>
+              <li>{t("お問い合わせの際に提供される情報","Information provided when contacting us.")}</li>
             </ul>
-            <p>
-              クレジットカード番号等の決済情報はStripeが管理し、
-              PARARIはカード番号を保存しません。
-            </p>
+            <p>{t("クレジットカード番号等の決済情報はStripeが管理し、PARARIはカード番号を保存しません。","Payment information such as card numbers is managed by Stripe. PARARI does not store card numbers.")}</p>
           </Section>
 
-          <Section title="2. 利用目的">
+          <Section title={t("2. 利用目的","2. Purposes of use")}>
             <ul className="list-disc space-y-2 pl-5">
-              <li>本サービスの提供、本人確認、ログイン機能の提供のため</li>
-              <li>作品の保存、公開、共有その他の機能を提供するため</li>
-              <li>料金の請求、契約状況の確認、解約等の請求管理のため</li>
-              <li>お問い合わせへの対応、重要なお知らせの送信のため</li>
-              <li>不正利用の防止、障害対応、安全性の確保のため</li>
-              <li>サービスの改善および利用状況の分析のため</li>
+              <li>{t("本サービスの提供、本人確認、ログイン機能の提供のため","Provide the service, verify identity and enable sign-in.")}</li>
+              <li>{t("作品の保存、公開、共有その他の機能を提供するため","Provide saving, publishing, sharing and other work-related features.")}</li>
+              <li>{t("料金の請求、契約状況の確認、解約等の請求管理のため","Manage billing, subscription status and cancellations.")}</li>
+              <li>{t("お問い合わせへの対応、重要なお知らせの送信のため","Respond to inquiries and send important notices.")}</li>
+              <li>{t("不正利用の防止、障害対応、安全性の確保のため","Prevent abuse, respond to incidents and maintain security.")}</li>
+              <li>{t("サービスの改善および利用状況の分析のため","Improve the service and analyze usage.")}</li>
             </ul>
           </Section>
 
-          <Section title="3. 外部サービスの利用">
-            <p>
-              本サービスでは、認証・データ保存、決済、ホスティング等のために、
-              Supabase、Stripe、Vercelその他の外部サービスを利用することがあります。
-              これらの事業者に必要な範囲で情報が送信・保存される場合があります。
-            </p>
+          <Section title={t("3. 外部サービスの利用","3. Third-party services")}>
+            <p>{t("本サービスでは、認証・データ保存、決済、ホスティング等のために、Supabase、Stripe、Vercelその他の外部サービスを利用することがあります。これらの事業者に必要な範囲で情報が送信・保存される場合があります。","The service may use Supabase, Stripe, Vercel and other providers for authentication, data storage, payments and hosting. Information may be transmitted to and stored by these providers as necessary.")}</p>
           </Section>
 
-          <Section title="4. 第三者提供">
-            <p>
-              運営者は、法令に基づく場合、本人の同意がある場合、
-              または本サービスの提供に必要な業務委託先へ提供する場合を除き、
-              個人情報を第三者へ提供しません。
-            </p>
+          <Section title={t("4. 第三者提供","4. Disclosure to third parties")}>
+            <p>{t("運営者は、法令に基づく場合、本人の同意がある場合、または本サービスの提供に必要な業務委託先へ提供する場合を除き、個人情報を第三者へ提供しません。","The operator does not disclose personal information to third parties except as required by law, with the user's consent, or to contractors necessary to provide the service.")}</p>
           </Section>
 
-          <Section title="5. 情報の管理">
-            <p>
-              運営者は、取得した情報の漏えい、滅失、改ざん、不正アクセス等を防止するため、
-              必要かつ適切な安全管理措置を講じます。
-            </p>
+          <Section title={t("5. 情報の管理","5. Information security")}>
+            <p>{t("運営者は、取得した情報の漏えい、滅失、改ざん、不正アクセス等を防止するため、必要かつ適切な安全管理措置を講じます。","The operator takes necessary and appropriate security measures to prevent leakage, loss, alteration and unauthorized access to collected information.")}</p>
           </Section>
 
-          <Section title="6. 開示・訂正・削除等">
-            <p>
-              利用者本人から、保有個人データの開示、訂正、利用停止、削除等の請求があった場合、
-              本人確認を行ったうえで、法令に従って対応します。
-            </p>
+          <Section title={t("6. 開示・訂正・削除等","6. Access, correction and deletion")}>
+            <p>{t("利用者本人から、保有個人データの開示、訂正、利用停止、削除等の請求があった場合、本人確認を行ったうえで、法令に従って対応します。","Requests from users for access, correction, suspension of use or deletion of retained personal data will be handled in accordance with applicable law after identity verification.")}</p>
           </Section>
 
-          <Section title="7. Cookie等">
-            <p>
-              本サービスは、ログイン状態の維持、利便性の向上、利用状況の把握等のために、
-              Cookieまたはこれに類する技術を利用することがあります。
-            </p>
+          <Section title={t("7. Cookie等","7. Cookies and similar technologies")}>
+            <p>{t("本サービスは、ログイン状態の維持、利便性の向上、利用状況の把握等のために、Cookieまたはこれに類する技術を利用することがあります。","The service may use cookies and similar technologies to maintain sessions, improve usability and understand usage.")}</p>
           </Section>
 
-          <Section title="8. 本ポリシーの変更">
-            <p>
-              運営者は、法令や本サービスの内容の変更等に応じて、
-              本ポリシーを改定することがあります。
-              重要な変更がある場合は、本サービス上でお知らせします。
-            </p>
+          <Section title={t("8. 本ポリシーの変更","8. Changes to this policy")}>
+            <p>{t("運営者は、法令や本サービスの内容の変更等に応じて、本ポリシーを改定することがあります。重要な変更がある場合は、本サービス上でお知らせします。","The operator may revise this policy in response to changes in laws or the service. Important changes will be announced within the service.")}</p>
           </Section>
 
-          <Section title="9. お問い合わせ">
-            <p>運営者名：合同会社シーピーピー</p>
-            <p>連絡先：parari_at_cpp.co.jp</p>
+          <Section title={t("9. お問い合わせ","9. Contact")}>
+            <p>{t("運営者名：合同会社シーピーピー","Operator: CPP (合同会社シーピーピー)")}</p>
+            <p>{t("連絡先：parari_at_cpp.co.jp","Contact: parari_at_cpp.co.jp")}</p>
           </Section>
         </div>
 
         <p className="mt-10 border-t border-neutral-200 pt-5 text-xs text-neutral-500">
-          制定・最終更新：{LAST_UPDATED}
+          {ja?"制定・最終更新："+LAST_UPDATED:"Established / last updated: July 12, 2026"}
         </p>
       </article>
     </main>

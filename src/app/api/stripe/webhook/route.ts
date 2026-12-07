@@ -31,6 +31,8 @@ function getStripeCustomerId(
 async function handleCheckoutSessionCompleted(
   session: Stripe.Checkout.Session
 ) {
+  // For this new entry, do not grant access on an unpaid asynchronous Checkout.
+  if(session.metadata?.source==="video-mixer"&&session.payment_status!=="paid"&&session.payment_status!=="no_payment_required")return;
   const userId =
     session.metadata?.supabase_user_id ?? session.client_reference_id ?? null;
 
@@ -173,6 +175,12 @@ export async function POST(request: NextRequest) {
       case "checkout.session.completed": {
         const session = event.data.object as Stripe.Checkout.Session;
         await handleCheckoutSessionCompleted(session);
+        break;
+      }
+
+      case "checkout.session.async_payment_succeeded": {
+        const session=event.data.object as Stripe.Checkout.Session;
+        if(session.metadata?.source==="video-mixer"&&session.payment_status==="paid")await handleCheckoutSessionCompleted(session);
         break;
       }
 

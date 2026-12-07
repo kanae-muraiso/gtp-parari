@@ -101,7 +101,7 @@ export default function useParariExperience() {
     const hasApplications = Boolean(row?.has_applications);
 
     setState({
-      studioEnabled: Boolean(row?.studio_enabled),
+      studioEnabled: Boolean(row?.studio_enabled) && user.user_metadata?.parari_home_workspace !== "video",
       hasApplications,
       hasOpenSpace: user.user_metadata?.library_open_space_visited === true,
       hasParticipationPurchase: hasApplications || hasRecords,

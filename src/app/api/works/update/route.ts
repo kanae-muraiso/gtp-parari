@@ -1,5 +1,7 @@
 import { characterGrowthIssue, workKind, workUsage, pageCount as countPagePanels } from "@/lib/parari/limits/workLimits";
 import { loadOwnedWorks } from "@/lib/parari/limits/loadOwnedWorks";
+import { parseBlocks } from "@/lib/parari/ssot-v2/parseBlocks";
+import { parseVideoMixer } from "@/lib/parari/video-mixer/videoMixerSsot";
 // src/app/api/works/update/route.ts
 // 2026-07-11 JST
 //
@@ -12,6 +14,7 @@ import {
   getEffectivePlan,
   getPlanLimits,
 } from "@/lib/billing/plan";
+import {getVideoAccess} from "@/lib/billing/videoAccess";
 import { supabaseAdmin } from "@/lib/billing/supabaseAdmin";
 import { getUserBillingByUserId } from "@/lib/billing/supabaseBilling";
 
@@ -31,6 +34,7 @@ type CurrentWorkRow = {
   title: string | null;
   content: string | null;
   is_deleted: boolean | null;
+  visibility: string | null;
   stable_slug: string | null;
     revision: number;
 };
@@ -218,7 +222,7 @@ export async function POST(request: NextRequest) {
       await supabaseAdmin
         .from("parari_books")
       .select(
-        "id,owner,title,content,is_deleted,stable_slug,revision",
+        "id,owner,title,content,is_deleted,stable_slug,revision,visibility",
       )
       .eq("id", workId)
         .maybeSingle();
@@ -239,8 +243,9 @@ export async function POST(request: NextRequest) {
     }
 
     const currentWork = currentData as CurrentWorkRow | null;
+    if(!currentWork||currentWork.is_deleted===true)return NextResponse.json({ok:false,message:"Work not found."},{status:404});
       
-      const isOwner = currentWork.owner === user.id;
+      const isOwner = currentWork?.owner === user.id;
 
       let isEditor = false;
 
@@ -299,14 +304,15 @@ export async function POST(request: NextRequest) {
         );
       }
 
-    if (!currentWork || currentWork.is_deleted === true) {
-      return NextResponse.json(
-        {
-          ok: false,
-          message: "保存対象の作品が見つかりませんでした。",
-        },
-        { status: 404 },
-      );
+    const nextBlocks = parseBlocks(content).filter(block => block.kind !== "text" || block.raw.trim());
+    const mixers = nextBlocks.filter(block => block.kind === "panel" && block.tag === "VIDEO_MIXER");
+    if (mixers.length) {
+      // Until public composition support exists, only the private owner workspace
+      // can save a standalone PAGE with one mixer. Never infer access from SSOT.
+      if (!isOwner || currentWork.visibility !== "private" || nextBlocks.length !== 2 || nextBlocks[0].kind !== "panel" || nextBlocks[0].tag !== "PAGE" || mixers.length !== 1 || nextBlocks[1] !== mixers[0] || !/^visibility:\s*private\s*$/im.test(nextBlocks[0].raw)) {
+        return NextResponse.json({ok:false,message:"VIDEO COMPOSITION requires one private PAGE and one VIDEO MIXER."},{status:400});
+      }
+      try { parseVideoMixer(mixers[0].raw); } catch { return NextResponse.json({ok:false,message:"Invalid VIDEO MIXER settings."},{status:400}); }
     }
 
     const nextIsWeb = isWebContent(content);
@@ -377,6 +383,7 @@ export async function POST(request: NextRequest) {
       const billing = await getUserBillingByUserId(ownerUserId);
     const effectivePlan = getEffectivePlan(billing);
     const limits = getPlanLimits(effectivePlan);
+    if(mixers.length&&!getVideoAccess(billing,isMonitor,user.created_at).allowed)return NextResponse.json({ok:false,code:"VIDEO_ACCESS_REQUIRED",message:"VIDEO MIXER requires an active trial or PARARI PLUS."},{status:403});
     // 2026-10-31 JST — PART: Preserve existing oversize content; block only growth.
     if (!isMonitor) {
       const issue = characterGrowthIssue(currentWork.content ?? "", content, limits);

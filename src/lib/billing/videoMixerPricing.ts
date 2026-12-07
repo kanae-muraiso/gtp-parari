@@ -1,0 +1,33 @@
+// VIDEO MIXER uses the existing PLUS subscription, not a second product.
+// Explicit release flags keep preview testing and live charging separate.
+import { WRITERS_B_MONTHLY_PRICE_JPY } from "./writersPricing";
+import { PLAN_ENTITLEMENTS } from "./plan";
+export const VIDEO_MIXER_PATH="/video-mixer";
+export const VIDEO_WORKSPACE_PATH="/my/video-mixer";
+export const VIDEO_MIXER_USD_CENTS=PLAN_ENTITLEMENTS.plus.monthlyPriceUsd*100;
+export type VideoCurrency="jpy"|"usd";
+export function videoPriceAmount(currency:VideoCurrency){return currency==="jpy"?WRITERS_B_MONTHLY_PRICE_JPY:VIDEO_MIXER_USD_CENTS;}
+export function videoSalesMode(env:Record<string,string|undefined>){
+  const key=env.STRIPE_SECRET_KEY??"";
+  if(env.VERCEL_ENV==="production"&&env.PARARI_VIDEO_SALES_ENABLED==="1"&&/^(sk|rk)_live_/.test(key))return "live";
+  if(env.VERCEL_ENV!=="production"&&env.PARARI_VIDEO_TEST_CHECKOUT==="1"&&/^(sk|rk)_test_/.test(key))return "test";
+  return "closed";
+}
+export function videoSalesAvailability(env:Record<string,string|undefined>){
+  const mode=videoSalesMode(env);
+  return {mode,jpy:mode!=="closed"&&!!env.STRIPE_PLUS_JPY_PRICE_ID,usd:mode!=="closed"&&env.PARARI_VIDEO_USD_ENABLED==="1"&&!!env.STRIPE_PLUS_PRICE_ID};
+}
+export function videoCheckoutPrice(currency:unknown,env:Record<string,string|undefined>){
+  const config=videoSalesAvailability(env);
+  if(currency==="jpy"&&config.jpy)return env.STRIPE_PLUS_JPY_PRICE_ID;
+  if(currency==="usd"&&config.usd)return env.STRIPE_PLUS_PRICE_ID;
+  return undefined;
+}
+export function videoCheckoutOrigin(appUrl:string,requestOrigin:string){
+  try{
+    const configured=new URL(appUrl),request=new URL(requestOrigin);
+    if(configured.protocol!=="https:"||configured.username||configured.password||configured.pathname!=="/"||configured.search||configured.hash||configured.origin!==request.origin)return null;
+    return configured.origin;
+  }catch{return null}
+}
+export function videoCheckoutReturn(origin:string,language?:"ja"|"en"){const suffix=language?"&lang="+language:"";return {success:origin+VIDEO_MIXER_PATH+"?checkout=success&session_id={CHECKOUT_SESSION_ID}"+suffix,cancel:origin+VIDEO_MIXER_PATH+"?checkout=cancel"+suffix};}
