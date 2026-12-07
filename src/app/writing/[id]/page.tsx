@@ -8,7 +8,8 @@ import {isVideoPage} from "@/lib/parari/video/videoPage";
 import { useParticipationLeaveGuard } from "@/components/parari/navigation/ParticipationProvider";
 import { supabase } from "@/lib/supabaseClient";
 import { VideoMixerOwnerContext } from "@/components/parari/panels/videoMixer/VideoMixerPanel";
-import {getVideoAccess,videoOfflineExpiry} from "@/lib/billing/videoAccess";
+import {canEditVideoWork,videoOfflineExpiry} from "@/lib/billing/videoAccess";
+import {loadVideoAccess} from "@/lib/billing/loadVideoAccess";
 import { UiLanguageSwitch,useUiLanguage } from "@/components/parari/settings/UiLanguage";
 import { PagePanelComposer } from "@/components/parari/mvp/PagePanelComposer";
 import WritingSsotSurface from "@/components/parari/writing/WritingSsotSurface";
@@ -91,10 +92,11 @@ export default function WritingWorkPage() {
         return;
       }
 
-      const [profile,billing]=await Promise.all([supabase.from("profiles").select("is_monitor").eq("user_id",user.id).maybeSingle(),supabase.from("user_billing").select("plan,billing_status").eq("user_id",user.id).maybeSingle()]);
+      const access=await loadVideoAccess().catch(()=>null);
       if(cancelled)return;
-      const access=getVideoAccess(billing.data,profile.data?.is_monitor===true,user.created_at);
-      setMixerAllowed(!profile.error&&!billing.error&&access.allowed);setMixerAccessUntil(!profile.error&&!billing.error?videoOfflineExpiry(access):0);
+      const existingMixer=parseBlocks(data.content??"").some(b=>b.kind==="panel"&&b.tag==="VIDEO_MIXER");
+      const allowed=!!access&&(existingMixer?canEditVideoWork(access,workId):access.canCreate);
+      setMixerAllowed(allowed);setMixerAccessUntil(allowed?videoOfflineExpiry():0);
       const parsed = parsePageMeta(data.content ?? "");
       const resolvedTitle =
         parsed.title ||
