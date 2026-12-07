@@ -170,7 +170,7 @@ export default function MyProfilePage() {
       if (privateProfileError) {
         setStatus({
           type: "error",
-          message: `{t("登録情報","Account information")}の取得に失敗しました: ${privateProfileError.message}`,
+          message: t(`登録情報の取得に失敗しました: ${privateProfileError.message}`,`Unable to load account information: ${privateProfileError.message}`),
         });
         return;
       }
@@ -354,7 +354,7 @@ export default function MyProfilePage() {
                                       <section className="rounded-3xl border border-neutral-200 bg-white p-5 shadow-sm">
                                         <div>
                                           <div className="text-sm font-bold text-neutral-900">
-                                            登録情報
+                                            {t("登録情報","Account information")}
                                           </div>
 
                                           <p className="mt-1 text-xs leading-5 text-neutral-500">
