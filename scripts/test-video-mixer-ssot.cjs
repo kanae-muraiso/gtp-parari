@@ -289,3 +289,16 @@ try {
 } finally {
   if(original) require.extensions[".ts"]=original; else delete require.extensions[".ts"];
 }
+
+// Catalog and canonical LECTURE route: preserve old links and checkout returns.
+{
+ const fs=require("node:fs"),assert=require("node:assert/strict");
+ const read=p=>fs.readFileSync(p,"utf8");
+ assert.match(read("src/app/extension/page.tsx"),/extensionCatalog\.map/);
+ assert.match(read("src/lib/parari/extensions/catalog.ts"),/path:"\/lecture"/);
+ assert.match(read("src/app/lecture-extractor/page.tsx"),/redirect\("\/lecture"\+/);
+ assert.match(read("src/app/api/billing/checkout/route.ts"),/replace\("\/video-mixer\?","\/lecture\?"\)/);
+ assert.match(read("src/app/lecture-extractor/LectureMembership.tsx"),/const RETURN="\/lecture"/);
+ assert.match(read("src/app/lecture/opengraph-image.tsx"),/ImageResponse/);
+ console.log("PASS: public extension catalog, canonical LECTURE landing, legacy return compatibility and shared OGP image.");
+}

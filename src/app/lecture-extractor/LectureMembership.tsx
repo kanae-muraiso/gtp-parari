@@ -5,7 +5,7 @@ import {getEffectivePlan} from "@/lib/billing/plan";
 import {LECTURE_MONTHLY_PRICE_JPY} from "@/lib/billing/lecturePricing";
 
 type Account="loading"|"guest"|"free"|"paid"|"billing"|"error";
-const RETURN="/lecture-extractor";
+const RETURN="/lecture";
 export default function LectureMembership({availability,requireMembership}:{availability:{mode:string;jpy:boolean};requireMembership:boolean}){
 
  const [account,setAccount]=useState<Account>("loading"),[message,setMessage]=useState(""),[accepted,setAccepted]=useState(false),[busy,setBusy]=useState(false),[pending,setPending]=useState(false);
@@ -52,7 +52,7 @@ export default function LectureMembership({availability,requireMembership}:{avai
   }catch(e){setMessage(e instanceof Error?e.message:"決済を開始できませんでした。");}
   finally{lock.current=false;setBusy(false);}
  }
- const control=<section className="mx-auto max-w-3xl rounded-2xl border bg-white p-5 text-sm text-neutral-700">
+ const control=<section id="membership" className="mx-auto max-w-3xl rounded-2xl border bg-white p-5 text-sm text-neutral-700">
   <p className="text-xl font-bold text-emerald-950">月額{LECTURE_MONTHLY_PRICE_JPY}円</p>
   <p className="mt-2">FREEは端末内1作品。PARARI PLUSは作品数制限なし。既存のPLUS会員は追加料金なし。</p>
   {!requireMembership&&<p className="mt-2 text-xs">プレビュー検証中は契約なしでお試しいただけます。</p>}
@@ -66,5 +66,5 @@ export default function LectureMembership({availability,requireMembership}:{avai
   {message&&<p role="alert" className="mt-2 text-red-700">{message}</p>}
   <div className="mt-4 flex flex-wrap gap-4 text-xs"><a className="underline" href="/billing">契約・解約管理</a><a className="underline" href="/tokusho?lang=ja">特定商取引法に基づく表記</a><a className="underline" href="/privacy?lang=ja">プライバシー</a></div>
  </section>;
- return <main className="min-h-screen bg-[#f5f7f4] p-6"><div className="mx-auto mb-6 max-w-3xl"><a href="/" className="font-bold tracking-widest">PARARI</a><h1 className="mt-6 text-4xl font-bold text-emerald-950">LECTURE EXTRACTOR</h1><p className="mt-3">動画を選ぶだけ。スライド単位で講義を視聴し、メモを取れます。動画・画像・メモは端末内に保存されます。</p>{(account==="paid"||account==="free")&&<a className="mt-5 inline-block rounded-xl bg-emerald-900 px-5 py-3 font-bold text-white" href="/my/video-mixer">My VIDEO を開く</a>}</div>{control}</main>;
+ return <main className="min-h-screen bg-[#f5f7f4] p-6"><div className="mx-auto mb-6 max-w-3xl"><header className="flex flex-wrap items-center justify-between gap-3"><a href="/" className="font-bold tracking-widest">PARARI</a><a href="/extension?lang=ja" className="text-sm underline">EXTENSIONS</a></header><h1 className="mt-6 text-4xl font-bold text-emerald-950">LECTURE</h1><img src="/lecture/opengraph-image" alt="LECTURE by PARARI — slides, audio and notes" width={1200} height={630} className="mt-5 w-full rounded-2xl"/><p className="mt-3">動画を選ぶだけ。スライド単位で講義を視聴し、メモを取れます。動画・画像・メモは端末内に保存されます。</p>{(account==="paid"||account==="free")&&<a className="mt-5 inline-block rounded-xl bg-emerald-900 px-5 py-3 font-bold text-white" href="/my/video-mixer">My VIDEO を開く</a>}</div>{control}</main>;
 }

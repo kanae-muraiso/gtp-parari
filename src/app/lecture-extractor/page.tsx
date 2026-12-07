@@ -1,8 +1,11 @@
-import type { Metadata } from "next";
-import LectureMembership from "./LectureMembership";
-import { lectureSalesAvailability } from "@/lib/billing/lecturePricing";
-export const dynamic="force-dynamic";
-export const metadata:Metadata={title:"LECTURE EXTRACTOR by PARARI",description:"Navigate recorded lectures by slide. Keep your videos, slides and notes on your device.",robots:{index:false,follow:false}};
-export default function LecturePage(){
- return <LectureMembership availability={lectureSalesAvailability(process.env)} requireMembership={process.env.VERCEL_ENV==="production"}/>;
+import { redirect } from "next/navigation";
+// Preserve legacy sign-in/checkout links without creating a second application.
+export default async function LegacyLecturePage({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}){
+ const query=await searchParams, params=new URLSearchParams();
+ for(const [key,value] of Object.entries(query)){
+  if(typeof value==="string")params.append(key,value);
+  else if(Array.isArray(value))for(const item of value)params.append(key,item);
+ }
+ const suffix=params.toString();
+ redirect("/lecture"+(suffix?"?"+suffix:""));
 }

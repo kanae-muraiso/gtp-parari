@@ -236,7 +236,7 @@ export async function POST(request: NextRequest) {
     }
     const videoLanguage=body?.language==="ja"?"ja":body?.language==="en"?"en":currency==="usd"?"en":"ja";
     const standardReturn=video?videoCheckoutReturn(origin,videoLanguage):null;
-    const videoReturn=lecture&&standardReturn?{success:standardReturn.success.replace("/video-mixer?","/lecture-extractor?"),cancel:standardReturn.cancel.replace("/video-mixer?","/lecture-extractor?")}:standardReturn;
+    const videoReturn=lecture&&standardReturn?{success:standardReturn.success.replace("/video-mixer?","/lecture?"),cancel:standardReturn.cancel.replace("/video-mixer?","/lecture?")}:standardReturn;
     const checkoutSession = await stripe.checkout.sessions.create({
       mode: "subscription",
       customer: stripeCustomerId,
