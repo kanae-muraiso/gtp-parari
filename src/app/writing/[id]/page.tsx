@@ -3,7 +3,8 @@
 import { WorkLimitsNotice, DraftRecovery } from "@/components/parari/WorkLimitsNotice";
 import { isLegacyBookSsot } from "@/lib/parari/book/pageRefs";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter,usePathname } from "next/navigation";
+import {isVideoPage} from "@/lib/parari/video/videoPage";
 import { useParticipationLeaveGuard } from "@/components/parari/navigation/ParticipationProvider";
 import { supabase } from "@/lib/supabaseClient";
 import { VideoMixerOwnerContext } from "@/components/parari/panels/videoMixer/VideoMixerPanel";
@@ -30,7 +31,7 @@ export default function WritingWorkPage() {
 
   const {t}=useUiLanguage();
   const [mixerAllowed,setMixerAllowed]=useState(false);
-  const [fromVideo,setFromVideo]=useState(false);
+  const fromVideo=usePathname().startsWith("/my/video-mixer/edit/");
   const [mixerBusy,setMixerBusy]=useState(false);
   const [privatizing,setPrivatizing]=useState(false);
   const [work, setWork] = useState<WorkRow | null>(null);
@@ -72,6 +73,7 @@ export default function WritingWorkPage() {
         .from("parari_books")
         .select("id,owner,title,content,revision,visibility")
         .eq("id", workId)
+        .or("is_deleted.is.null,is_deleted.eq.false")
         .maybeSingle<WorkRow>();
 
       if (cancelled) return;
@@ -82,6 +84,7 @@ export default function WritingWorkPage() {
         return;
       }
 
+      if(fromVideo&&!isVideoPage(data.content)){setState("error");setMessage(t("動画作品を開けませんでした。","This is not a video PAGE."));return;}
       if (isLegacyBookSsot(data.content ?? "")) {
         router.replace(`/editor-v2/${encodeURIComponent(data.id)}`);
         return;
@@ -102,7 +105,7 @@ export default function WritingWorkPage() {
       // A new, genuinely blank PAGE opens in Writing. Existing work with
       // written text, media or other content opens straight in Editing.
       // Explicit ?mode=writing remains available for a requested focus view.
-      const query=new URLSearchParams(window.location.search);const requestedMode=query.get("mode");setFromVideo(query.get("from")==="video");
+      const query=new URLSearchParams(window.location.search);const requestedMode=fromVideo?"editing":query.get("mode");
       setEditingPinned(requestedMode==="editing"||(hasPageBodyContent(loadedSsot) && requestedMode !== "writing"));
 
       workRef.current = data;
@@ -124,7 +127,7 @@ export default function WritingWorkPage() {
     return () => {
       cancelled = true;
     };
-  }, [router, workId]);
+  }, [router, workId,fromVideo]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -547,7 +550,7 @@ export default function WritingWorkPage() {
   }
 
   const hasMixer=parseBlocks(ssot).some(b=>b.kind==="panel"&&b.tag==="VIDEO_MIXER");
-  const editingActive = editingPinned||hasMixer;
+  const editingActive = fromVideo||editingPinned||hasMixer;
 
   const statusText = useMemo(
     () =>
@@ -569,6 +572,7 @@ export default function WritingWorkPage() {
     <main className="min-h-screen bg-white" onClickCapture={handleNavigationClick}>
       <ParariOwnerTopBar
         title={title || "作品編集"}
+        suppressParticipationReturn={fromVideo}
         leftHref={fromVideo?"/my/video-mixer":"/my/works"}
         leftLabel={fromVideo?"My VIDEO":t("作品一覧","My WORKS")}
         actions={
@@ -576,7 +580,7 @@ export default function WritingWorkPage() {
             <span className="hidden text-xs text-white/60 sm:inline" aria-live="polite">
               {statusText}
             </span>
-            <div className="flex items-center gap-1.5">
+            {!fromVideo&&<div className="flex items-center gap-1.5">
               <span className="hidden text-xs font-medium text-white/65 lg:inline">
                 作業画面
               </span>
@@ -612,7 +616,7 @@ export default function WritingWorkPage() {
                   {t("パネル編集","Editing")}
                 </button>
               </div>
-            </div>
+            </div>}
             <span className="mx-0.5 hidden h-6 w-px bg-white/25 sm:block" aria-hidden="true" />
             <ParariTopBarButton href={hasMixer?`/my/video-mixer?view=${encodeURIComponent(workId)}`:`/p/${workId}`}>
               <span className="inline-flex items-center gap-1.5">
@@ -662,8 +666,8 @@ export default function WritingWorkPage() {
               videoTitleDisabled={mixerBusy}
               value={ssot}
               onChange={scheduleSave}
-              onExtractSelectionToPage={extractSelectionToPage}
-              onSplitPageToBook={hasMixer?undefined:splitPageToBook}
+              onExtractSelectionToPage={fromVideo?undefined:extractSelectionToPage}
+              onSplitPageToBook={hasMixer||fromVideo?undefined:splitPageToBook}
             />
             </VideoMixerOwnerContext.Provider>
           </section>
