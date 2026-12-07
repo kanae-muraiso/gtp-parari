@@ -6,6 +6,7 @@ export const VIDEO_MIXER_PATH="/video-mixer";
 export const VIDEO_WORKSPACE_PATH="/my/video-mixer";
 export const VIDEO_MIXER_USD_CENTS=PLAN_ENTITLEMENTS.plus.monthlyPriceUsd*100;
 export type VideoCurrency="jpy"|"usd";
+export function videoCurrencyForLanguage(language:"ja"|"en"):VideoCurrency{return language==="ja"?"jpy":"usd";}
 export function videoPriceAmount(currency:VideoCurrency){return currency==="jpy"?WRITERS_B_MONTHLY_PRICE_JPY:VIDEO_MIXER_USD_CENTS;}
 export function videoSalesMode(env:Record<string,string|undefined>){
   const key=env.STRIPE_SECRET_KEY??"";
@@ -26,8 +27,11 @@ export function videoCheckoutPrice(currency:unknown,env:Record<string,string|und
 export function videoCheckoutOrigin(appUrl:string,requestOrigin:string){
   try{
     const configured=new URL(appUrl),request=new URL(requestOrigin);
-    if(configured.protocol!=="https:"||configured.username||configured.password||configured.pathname!=="/"||configured.search||configured.hash||configured.origin!==request.origin)return null;
-    return configured.origin;
+    if(configured.protocol!=="https:"||configured.username||configured.password||configured.pathname!=="/"||configured.search||configured.hash||request.protocol!=="https:"||request.username||request.password||request.pathname!=="/"||request.search||request.hash)return null;
+    if(configured.origin===request.origin)return request.origin;
+    // Permit only the two known production hosts; never accept arbitrary return origins.
+    const productionHosts=new Set(["https://parari.app","https://www.parari.app"]);
+    return productionHosts.has(configured.origin)&&productionHosts.has(request.origin)?request.origin:null;
   }catch{return null}
 }
 export function videoCheckoutReturn(origin:string,language?:"ja"|"en"){const suffix=language?"&lang="+language:"";return {success:origin+VIDEO_MIXER_PATH+"?checkout=success&session_id={CHECKOUT_SESSION_ID}"+suffix,cancel:origin+VIDEO_MIXER_PATH+"?checkout=cancel"+suffix};}
