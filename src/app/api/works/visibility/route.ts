@@ -32,6 +32,7 @@ type UpdateVisibilityBody = {
 
 type CurrentWorkRow = {
   id: string;
+  content: string|null;
   owner: string;
   visibility: string | null;
   is_public: boolean | null;
