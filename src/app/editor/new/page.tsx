@@ -10,7 +10,8 @@
 import React from "react";
 import {isVideoPage} from "@/lib/parari/video/videoPage";
 import {UiLanguageSwitch,useUiLanguage} from "@/components/parari/settings/UiLanguage";
-import { useRouter } from "next/navigation";
+import { useRouter,usePathname } from "next/navigation";
+import {rememberVideoHome} from "@/lib/parari/workspace/videoHome";
 import { supabase } from "@/lib/supabaseClient";
 import { ParticipationReturn } from "@/components/parari/navigation/ParticipationNav";
 import { useParticipationLeaveGuard } from "@/components/parari/navigation/ParticipationProvider";
@@ -37,8 +38,7 @@ type CreateWorkResponse = {
 export default function EditorNewPage() {
   const router = useRouter();
   const {t}=useUiLanguage();
-  const [videoOnly,setVideoOnly]=React.useState(false);
-  React.useEffect(()=>setVideoOnly(new URLSearchParams(location.search).get("from")==="video"),[]);
+  const videoOnly=usePathname()==="/my/video-mixer/new";
   const [state, setState] = React.useState<CreateState>({
     type: "idle",
     message: "",
@@ -63,7 +63,7 @@ export default function EditorNewPage() {
     template: ParariTemplate,
     stableSlug: string,
   ) => {
-    if (state.type === "creating") {
+    if (state.type === "creating" || (videoOnly&&!isVideoPage(template.ssot))) {
       return;
     }
 
@@ -87,6 +87,7 @@ export default function EditorNewPage() {
       return;
     }
 
+    if(videoOnly){try{await rememberVideoHome();}catch{setState({type:"error",message:t("起動設定を保存できませんでした。","Could not save VIDEO startup preference.")});return;}}
     const response = await fetch("/api/works/create", {
       method: "POST",
       headers: {
@@ -138,7 +139,7 @@ export default function EditorNewPage() {
     }
 
     router.push(
-      template.kind === "book"
+      videoOnly?`/my/video-mixer/edit/${encodeURIComponent(result.id)}`:template.kind === "book"
         ? `/editor/book/${result.id}`
         : `/writing/${result.id}${template.id==="video-composition"?("?mode=editing"+(videoOnly?"&from=video":"")):""}`,
     );
@@ -232,13 +233,13 @@ export default function EditorNewPage() {
             {videoOnly?"← My VIDEO":t("← 作品リストへ","← My WORKS")}
           </a>
           <UiLanguageSwitch />
-          <ParticipationReturn />
+          {!videoOnly&&<ParticipationReturn />}
         </div>
 
         <section className="rounded-3xl bg-white p-6 shadow-sm">
           <div className="mb-6">
             <div className="text-xs font-bold tracking-[0.2em] text-neutral-400">
-              PARARI · STUDIO · 新しい作品
+              {videoOnly?"PARARI · VIDEO":t("PARARI · STUDIO · 新しい作品","PARARI · STUDIO · New work")}
             </div>
             <h1 className="mt-2 text-2xl font-bold text-neutral-950">
               {t("新規作成","New work")}
