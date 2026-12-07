@@ -33,9 +33,7 @@ async function handle(request:NextRequest,mutate:boolean){
   let schedule=scheduleId?await stripe.subscriptionSchedules.retrieve(scheduleId):null;
   if(schedule&&(id(schedule.customer)!==billing.stripe_customer_id||id(schedule.subscription)!==sub.id))return reply({error:"SCHEDULE_MISMATCH"},409);
   const pending=schedule&&own(schedule)?readScheduledChange(schedule,now()):null;
-  const simple=sub.status==="active"&&!sub.cancel_at_period_end&&!sub.cancel_at&&!sub.pause_collection&&!sub.pending_update&&sub.collection_method==="charge_automatically"&&item.quantity===1&&!sub.discounts?.length&&!item.discounts?.length&&!sub.default_tax_rates?.length&&!item.tax_rates?.length&&!sub.automatic_tax?.enabled&&!sub.transfer_data&&!sub.application_fee_percent&&!sub.trial_end;
-  // Historical ended trials are safe; reject only an ongoing trial, not the historical timestamp.
-  const allowed=(simple||sub.status==="active"&&Boolean(sub.trial_end&&sub.trial_end<=now())&&!sub.cancel_at_period_end&&!sub.cancel_at&&!sub.pause_collection&&!sub.pending_update&&sub.collection_method==="charge_automatically"&&item.quantity===1&&!sub.discounts?.length&&!item.discounts?.length&&!sub.default_tax_rates?.length&&!item.tax_rates?.length&&!sub.automatic_tax?.enabled&&!sub.transfer_data&&!sub.application_fee_percent);
+  const allowed=sub.status==="active"&&!sub.cancel_at_period_end&&!sub.cancel_at&&!sub.pause_collection&&!sub.pending_update&&sub.collection_method==="charge_automatically"&&item.quantity===1&&!sub.discounts?.length&&!item.discounts?.length&&!sub.default_tax_rates?.length&&!item.tax_rates?.length&&!sub.automatic_tax?.enabled&&!sub.transfer_data&&!sub.application_fee_percent&&(!sub.trial_end||sub.trial_end<=now());
   const canChange=Boolean(allowed&&targetId&&(!schedule||own(schedule)&&schedule.status==="active"&&!pending));
   const state={eligible:true,interval,currency,amount:price.unit_amount,periodEnd:end,target,targetAmount:videoPriceAmount(currency,target),canChange,pending:pending?{interval:pending.interval,at:pending.at,amount:pending.amount}:null,canCancel:!!pending&&pending.at>now()};
   if(!mutate)return reply(state);
@@ -45,6 +43,8 @@ async function handle(request:NextRequest,mutate:boolean){
    if(!schedule||!own(schedule)||!pending||pending.at<=now()||body.expectedAt!==pending.at)return reply({error:"NO_PENDING_CHANGE"},409);
    // Release, never cancel: releasing leaves the existing subscription intact.
    await stripe.subscriptionSchedules.release(schedule.id,{preserve_cancel_date:true});
+   const after=await stripe.subscriptions.retrieve(sub.id);
+   if(after.items.data[0]?.price.id!==price.id)return reply({error:"STALE_CONTRACT"},409);
    return reply({ok:true});
   }
   if(body.action!=="schedule"||body.interval!==target||body.amount!==state.targetAmount||!canChange||!targetId)return reply({error:"CHANGE_UNAVAILABLE"},409);
