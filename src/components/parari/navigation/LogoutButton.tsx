@@ -6,7 +6,7 @@
 import { useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 
-export default function LogoutButton() {
+export default function LogoutButton({returnTo="/"}:{returnTo?:string}={}) {
   const [loggingOut, setLoggingOut] = useState(false);
 
   async function handleLogout() {
@@ -16,7 +16,7 @@ export default function LogoutButton() {
 
     try {
       await supabase.auth.signOut();
-      window.location.href = "/";
+      window.location.href = returnTo;
     } finally {
       setLoggingOut(false);
     }
