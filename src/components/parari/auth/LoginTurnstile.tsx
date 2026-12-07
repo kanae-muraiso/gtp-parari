@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Script from "next/script";
+import {useUiLanguage} from "@/components/parari/settings/UiLanguage";
 
 type TurnstileClient = {
   render: (container: HTMLElement, settings: {
@@ -11,6 +12,7 @@ type TurnstileClient = {
     "error-callback": () => void;
     "timeout-callback": () => void;
     theme: "auto";
+    language?: "ja"|"en";
   }) => string;
   remove: (widgetId: string) => void;
   reset: (widgetId: string) => void;
@@ -33,6 +35,7 @@ export default function LoginTurnstile({
   onToken: (token: string | null) => void;
   resetNonce: number;
 }) {
+  const {t,language}=useUiLanguage();
   const container = useRef<HTMLDivElement>(null);
   const widget = useRef<string | null>(null);
   const tokenCallback = useRef(onToken);
@@ -47,6 +50,7 @@ export default function LoginTurnstile({
     const id = api.render(container.current, {
       sitekey: siteKey,
       theme: "auto",
+      language,
       callback: (token) => { setFailed(false); tokenCallback.current(token); },
       "expired-callback": () => tokenCallback.current(null),
       "error-callback": () => { tokenCallback.current(null); setFailed(true); },
@@ -58,7 +62,7 @@ export default function LoginTurnstile({
       widget.current = null;
       api.remove(id);
     };
-  }, [ready, siteKey]);
+  }, [ready, siteKey,language]);
 
   useEffect(() => {
     if (resetNonce === 0 || !widget.current) return;
@@ -67,7 +71,7 @@ export default function LoginTurnstile({
     turnstileApi()?.reset(widget.current);
   }, [resetNonce]);
 
-  return <div className="mt-4 space-y-2" aria-label="BOT対策の確認">
+  return <div className="mt-4 space-y-2" aria-label={t("BOT対策の確認","Security check")}>
     <Script
       src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
       strategy="afterInteractive"
@@ -75,9 +79,9 @@ export default function LoginTurnstile({
       onError={() => { setFailed(true); onToken(null); }}
     />
     <div ref={container} className="min-h-16" />
-    {!ready && <p role="status" className="text-xs text-neutral-600">セキュリティ確認を読み込んでいます…</p>}
+    {!ready && <p role="status" className="text-xs text-neutral-600">{t("セキュリティ確認を読み込んでいます…","Loading security check…")}</p>}
     {failed && <p role="alert" className="text-xs text-red-700">
-      セキュリティ確認を完了できません。ページを再読み込みしてください。
+      {t("セキュリティ確認を完了できません。ページを再読み込みしてください。","Security check could not be completed. Reload this page.")}
     </p>}
   </div>;
 }
