@@ -166,6 +166,37 @@ try {
   console.log("PASS: storage accounting and active asset protection during retirement.");
   const {makeBackup,parseBackup,backupDigest}=require("../src/lib/parari/personal-storage/projectBackup.ts");
   (async()=>{
+    // Execute the real admin route against an isolated Auth/RPC mock; never mutate real users.
+    const targetId="33333333-3333-4333-8333-333333333333";
+    let actorAllowed=false,validToken=true,reads=0,writes=0,rpcFails=false,meta={provider:"email",unrelated:"keep"};
+    const mockAuth={getUser:async token=>({data:{user:validToken?{id:o}:null},error:validToken?null:{message:"invalid"}}),admin:{
+      getUserById:async id=>{reads++;return {data:{user:id===targetId?{id,app_metadata:meta}:null},error:null}},
+      updateUserById:async(id,patch)=>{writes++;assert.equal(id,targetId);assert.deepEqual(Object.keys(patch),["app_metadata"]);meta={...meta,...patch.app_metadata};return {data:{user:{id,app_metadata:meta}},error:null}}
+    }};
+    const route={exports:{}};
+    const mockRequire=name=>{
+      if(name==="next/server")return {NextResponse:{json:(body,opts)=>({body,status:opts.status,headers:opts.headers})}};
+      if(name==="@supabase/supabase-js")return {createClient:(_url,_key,opts)=>{assert.equal(opts.global.headers.Authorization,"Bearer fixture");return {rpc:async rpcName=>{assert.equal(rpcName,"get_my_operations_access");return {data:[{is_superuser:actorAllowed}],error:rpcFails?{message:"failed"}:null}}}}};
+      if(name==="@/lib/billing/supabaseAdmin")return {supabaseAdmin:{auth:mockAuth}};
+      if(name==="@/lib/billing/productMonitor")return {isVideoMixerMonitor,VIDEO_MIXER_MONITOR_KEY};
+      throw Error("Unexpected module: "+name);
+    };
+    const compiled=ts.transpileModule(admin,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
+    new Function("module","exports","require",compiled)(route,route.exports,mockRequire);
+    const request=(body,header="Bearer fixture")=>({headers:{get:()=>header},nextUrl:{searchParams:new URLSearchParams({userId:targetId})},json:async()=>body});
+    assert.equal((await route.exports.POST(request({userId:targetId,enabled:true},""))).status,401);
+    validToken=false;assert.equal((await route.exports.POST(request({userId:targetId,enabled:true}))).status,401);validToken=true;
+    assert.equal((await route.exports.POST(request({userId:targetId,enabled:true}))).status,403);
+    assert.equal((await route.exports.GET(request(null))).status,403);assert.equal(reads,0);assert.equal(writes,0);
+    actorAllowed=true;rpcFails=true;assert.equal((await route.exports.POST(request({userId:targetId,enabled:true}))).status,403);rpcFails=false;
+    assert.equal((await route.exports.POST(request({userId:targetId,enabled:"true"}))).status,400);
+    assert.equal((await route.exports.GET(request(null))).body.enabled,false);
+    assert.equal((await route.exports.POST(request({userId:targetId,enabled:true}))).body.enabled,true);
+    assert.equal(meta.unrelated,"keep");assert.equal(meta.provider,"email");
+    assert.equal((await route.exports.GET(request(null))).body.enabled,true);
+    assert.equal((await route.exports.POST(request({userId:targetId,enabled:false}))).body.enabled,false);
+    assert.equal(writes,2);assert.equal(meta.unrelated,"keep");
+    console.log("PASS: VIDEO monitor admin API rejects unauthorized requests and supports verified grant/read/revoke.");
     const ownerId="11111111-1111-4111-8111-111111111111",workId="22222222-2222-4222-8222-222222222222",scope={ownerId,workId};
     const media = {videoA:new File([new Uint8Array(1024*1024).fill(7)],"a.mp4",{type:"video/mp4"}),videoB:new File(["source b"],"b.mp4",{type:"video/mp4"}),masterAudio:new File(["source audio"],"a.m4a",{type:"audio/mp4"})};
     const savedRead=local.readLocalAsset;local.readLocalAsset=async(_scope,asset)=>media[asset.role];
