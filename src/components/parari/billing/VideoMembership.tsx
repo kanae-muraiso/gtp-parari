@@ -26,7 +26,6 @@ export default function VideoMembership({availability,language="en"}:{availabili
      if(!session){if(mounted.current&&ticket===generation.current)setAccount("guest");return;}
      const {data:{user},error}=await supabase.auth.getUser();
      if(error||!user||user.id!==session.user.id)throw Error("Session unavailable");
-     await rememberVideoHome();
      if(sync){
        const res=await fetch("/api/billing/sync",{method:"POST",headers:{Authorization:"Bearer "+session.access_token},cache:"no-store"});
        if(!res.ok)throw Error("Billing sync failed");
@@ -56,6 +55,7 @@ export default function VideoMembership({availability,language="en"}:{availabili
    try{
      const {data:{session}}=await supabase.auth.getSession();
      if(!session)throw Error(t.failed);
+     await rememberVideoHome();
      const response=await fetch("/api/billing/checkout",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token},body:JSON.stringify({plan:"plus",currency,source:"video-mixer"})});
      const result=await response.json();
      if(!response.ok||!result.url)throw Error(result.message??result.error??t.failed);
