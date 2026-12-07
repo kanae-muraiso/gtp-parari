@@ -27,6 +27,7 @@ import {
 
 import {isVideoMixerMonitor} from "@/lib/billing/productMonitor";
 import { videoSalesAvailability,videoCheckoutPrice,videoPriceAmount,videoCheckoutOrigin,videoCheckoutReturn,videoCurrencyForLanguage } from "@/lib/billing/videoMixerPricing";
+import { lectureSalesAvailability } from "@/lib/billing/lecturePricing";
 export const runtime = "nodejs";
 
 function getBearerToken(request: NextRequest): string | null {
@@ -97,15 +98,16 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const video = body?.source === "video-mixer";
+    const lecture = body?.source === "lecture-extractor";
+    const video = body?.source === "video-mixer" || lecture;
     const currency = body?.currency;
     if(video&&(body?.language!=="ja"&&body?.language!=="en"||currency!==videoCurrencyForLanguage(body.language)))return NextResponse.json({error:"Unsupported currency for selected language"},{status:400});
-    if (currency !== "jpy" && !(video && currency === "usd")) {
+    if (currency !== "jpy" && !(video && !lecture && currency === "usd")) {
       return NextResponse.json({ error: "Unsupported currency" }, { status: 400 });
     }
 
-    const sales = videoSalesAvailability(process.env);
-    const priceId = video ? videoCheckoutPrice(currency,process.env) : getWritersBJapanPriceId();
+    const sales = lecture ? lectureSalesAvailability(process.env) : videoSalesAvailability(process.env);
+    const priceId = lecture ? (currency === "jpy" && sales.jpy ? getWritersBJapanPriceId() : undefined) : video ? videoCheckoutPrice(currency,process.env) : getWritersBJapanPriceId();
     const appUrl = getAppUrl();
 
     if (!priceId) {
@@ -172,7 +174,7 @@ export async function POST(request: NextRequest) {
     if (video) {
       const {data:profile,error}=await supabaseAdmin.from("profiles").select("is_monitor").eq("user_id",user.id).maybeSingle();
       if(error)return NextResponse.json({error:"PLAN_CHECK_FAILED"},{status:503});
-      if(profile?.is_monitor===true||isVideoMixerMonitor(user.app_metadata))return NextResponse.json({error:"ALREADY_SUBSCRIBED",message:"Monitor access is already available."},{status:409});
+      if(profile?.is_monitor===true||(!lecture&&isVideoMixerMonitor(user.app_metadata)))return NextResponse.json({error:"ALREADY_SUBSCRIBED",message:"Monitor access is already available."},{status:409});
       if(["past_due","unpaid","incomplete","paused"].includes(String(billing.billing_status)))return NextResponse.json({error:"EXISTING_BILLING",message:"Please check your existing subscription in Billing before purchasing again."},{status:409});
     }
     let stripeCustomerId = billing.stripe_customer_id;
@@ -233,7 +235,8 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({error:"CHECKOUT_ALREADY_OPEN",message:"A PLUS checkout is already open. Complete or cancel it before starting another."},{status:409});
     }
     const videoLanguage=body?.language==="ja"?"ja":body?.language==="en"?"en":currency==="usd"?"en":"ja";
-    const videoReturn=video?videoCheckoutReturn(origin,videoLanguage):null;
+    const standardReturn=video?videoCheckoutReturn(origin,videoLanguage):null;
+    const videoReturn=lecture&&standardReturn?{success:standardReturn.success.replace("/video-mixer?","/lecture-extractor?"),cancel:standardReturn.cancel.replace("/video-mixer?","/lecture-extractor?")}:standardReturn;
     const checkoutSession = await stripe.checkout.sessions.create({
       mode: "subscription",
       customer: stripeCustomerId,
@@ -253,7 +256,7 @@ export async function POST(request: NextRequest) {
       metadata: {
         supabase_user_id: user.id,
         plan: requestedPlan,
-        ...(video?{source:"video-mixer"}:{}),
+        ...(video?{source:lecture?"lecture-extractor":"video-mixer"}:{}),
       },
       subscription_data: {
         metadata: {
