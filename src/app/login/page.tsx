@@ -50,7 +50,9 @@ export default function LoginPage() {
       }
 
       // Preserve the chosen language only on migrated internal destinations.
-      const path=new URL(raw,window.location.origin).pathname;
+      const target=new URL(raw,window.location.origin);
+      if(target.origin!==window.location.origin)return "/";
+      const path=target.pathname;
       return ["/","/extension","/lecture","/video-mixer","/packages","/my/video-mixer","/my/video-mixer/settings"].includes(path)?localizedHref(raw,locale):raw;
     }
 

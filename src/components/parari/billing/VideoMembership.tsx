@@ -2,8 +2,8 @@
 import {useEffect,useRef,useState} from "react";
 import {translate,type MessageKey} from "@/lib/parari/i18n/messages";
 import type {UiLocale} from "@/lib/parari/i18n/locale";
+import {setPreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
 import {supabase} from "@/lib/supabaseClient";
-import {setUiLanguage} from "@/components/parari/settings/UiLanguage";
 import {rememberVideoHome} from "@/lib/parari/workspace/videoHome";
 import {isVideoMixerMonitor} from "@/lib/billing/productMonitor";
 import {getEffectivePlan,PLAN_ENTITLEMENTS} from "@/lib/billing/plan";
@@ -26,7 +26,7 @@ export default function VideoMembership({availability,language="en",locale=langu
  const secondary="block w-full rounded-full border border-neutral-300 px-5 py-3 text-center text-sm font-semibold disabled:opacity-40";
  const lecture=source==="lecture-extractor",writers=source==="writers";
  const returnPath=(lecture?"/lecture":writers?"/packages":"/video-mixer")+"?lang="+locale;
- const signUpHref="/login?returnTo="+encodeURIComponent(returnPath+"&intent=subscribe&interval="+interval)+"&lang="+language;
+ const signUpHref="/login?returnTo="+encodeURIComponent(returnPath+"&intent=subscribe&interval="+interval)+"&lang="+locale;
  async function check(sync=false){
    const ticket=++generation.current;setAccount("loading");setMessage("");
    try{
@@ -66,8 +66,8 @@ export default function VideoMembership({availability,language="en",locale=langu
    try{
      const {data:{session}}=await supabase.auth.getSession();
      if(!session)throw Error(t.failed);
-     setUiLanguage(language);if(!writers)await rememberVideoHome();
-     const response=await fetch("/api/billing/checkout",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token},body:JSON.stringify({plan:"plus",currency,source,language,interval})});
+     setPreferredUiLocale(locale);if(!writers)await rememberVideoHome();
+     const response=await fetch("/api/billing/checkout",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token},body:JSON.stringify({plan:"plus",currency,source,language,interval,uiLocale:locale})});
      const result=await response.json();
      if(!response.ok||!result.url)throw Error(result.message??result.error??t.failed);
      const url=new URL(result.url);
@@ -79,9 +79,9 @@ export default function VideoMembership({availability,language="en",locale=langu
  }
  const name=lecture?"LECTURE":"VIDEO MIXER";
  const paidAccess=account==="paid"||account==="monitor";
- const workspaceHref=writers?"/my/start-studio":"/my/video-mixer?lang="+language;
+ const workspaceHref=writers?"/my/start-studio":"/my/video-mixer?lang="+locale;
  const openLabel=writers?msg("pricing.create"):t.open;
- const signInHref="/login?returnTo="+encodeURIComponent(returnPath)+"&lang="+language;
+ const signInHref="/login?returnTo="+encodeURIComponent(returnPath)+"&lang="+locale;
  const inactive=account==="loading"||account==="error"||pending||account==="billing";
  const features=(lecture?["pricing.lectureExtract","pricing.lectureNav","pricing.lectureNotes","pricing.lectureLocal"]:["pricing.videoSync","pricing.videoLayouts","pricing.videoExport","pricing.backup"]).map(key=>msg(key as MessageKey));
  const plusFeatures=writers?writerFeatures("plus",locale):[name+" · "+msg("pricing.removeLimit"),msg("pricing.otherTools"),msg("pricing.moreWorks")];
@@ -89,8 +89,8 @@ export default function VideoMembership({availability,language="en",locale=langu
  const actionStyle="flex min-h-12 w-full items-center justify-center rounded-lg px-4 py-3 text-center text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50";
  const outline=actionStyle+" border border-emerald-800 bg-white text-emerald-900 hover:bg-emerald-50";
  const solid=actionStyle+" bg-emerald-900 text-white hover:bg-emerald-800";
- const freeAction=inactive?<button type="button" disabled className={outline}>{account==="loading"?t.checking:msg("pricing.accountStatus")}</button>:account==="guest"?<a href={signInHref} className={outline}>{msg("pricing.freeStart")}</a>:<a href={workspaceHref} onClick={()=>setUiLanguage(language)} className={outline}>{openLabel}</a>;
- const plusAction=inactive?<button type="button" disabled className={solid}>{account==="loading"?t.checking:t.subscribe}</button>:paidAccess?<a href={workspaceHref} onClick={()=>setUiLanguage(language)} className={solid}>{openLabel}</a>:!available?<button type="button" disabled className={solid}>{t.closed}</button>:account==="guest"?<a href={signUpHref} className={solid}>{t.subscribe}</a>:<button type="button" className={solid} disabled={busy||!checked} onClick={()=>void buy()}>{busy?t.preparing:t.subscribe}</button>;
+ const freeAction=inactive?<button type="button" disabled className={outline}>{account==="loading"?t.checking:msg("pricing.accountStatus")}</button>:account==="guest"?<a href={signInHref} className={outline}>{msg("pricing.freeStart")}</a>:<a href={workspaceHref} onClick={()=>setPreferredUiLocale(locale)} className={outline}>{openLabel}</a>;
+ const plusAction=inactive?<button type="button" disabled className={solid}>{account==="loading"?t.checking:t.subscribe}</button>:paidAccess?<a href={workspaceHref} onClick={()=>setPreferredUiLocale(locale)} className={solid}>{openLabel}</a>:!available?<button type="button" disabled className={solid}>{t.closed}</button>:account==="guest"?<a href={signUpHref} className={solid}>{t.subscribe}</a>:<button type="button" className={solid} disabled={busy||!checked} onClick={()=>void buy()}>{busy?t.preparing:t.subscribe}</button>;
  return <div className="space-y-5">
    {annual[currency]&&<div className="flex justify-center"><div role="group" aria-label={msg("pricing.period")} className="inline-flex rounded-full bg-neutral-100 p-1">{(["month","year"] as const).map(value=><button key={value} type="button" aria-pressed={interval===value} disabled={busy||pending} onClick={()=>{setInterval(value);setChecked(false);}} className={"rounded-full px-4 py-2 text-sm font-semibold "+(interval===value?"bg-white text-neutral-950 shadow-sm":"text-neutral-600")}>{value==="month"?(msg("pricing.monthly")):(msg("pricing.yearly"))}</button>)}</div></div>}
    <div className="grid grid-cols-1 gap-4 md:grid-cols-2" data-pricing-layout="comparison">

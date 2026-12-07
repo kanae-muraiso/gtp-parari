@@ -7,7 +7,7 @@ import React from "react";
 import Link from "next/link";
 import {useUiLanguage} from "@/components/parari/settings/UiLanguage";
 import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
-import {legacyUiLanguage,localizedHref} from "@/lib/parari/i18n/locale";
+import {localizedHref} from "@/lib/parari/i18n/locale";
 import PublicLocaleSelect from "@/components/parari/settings/PublicLocaleSelect";
 
 import ParariManifesto from "@/components/parari/Manifesto";
@@ -20,7 +20,6 @@ export default function HomePage() {
   const router = useRouter();
   const {t}=useUiLanguage();
   const {locale,t:msg}=usePreferredUiLocale("ja");
-  const legacy=legacyUiLanguage(locale);
   const { userId, items, loading, error, refresh, navigate } = useParticipations();
   const [checkedOwner, setCheckedOwner] = React.useState<{ userId: string; school: { name: string } | null } | null>(null);
   const [workspacePreference, setWorkspacePreference] = React.useState<{
@@ -161,7 +160,7 @@ export default function HomePage() {
         <div className="mt-6"><PublicLocaleSelect locale={locale}/></div>
         <div className="mt-10 flex flex-wrap gap-3">
           <Link
-            href={localizedHref("/login",legacy)}
+            href={localizedHref("/login",locale)}
             className="rounded-full bg-neutral-900 px-6 py-3 text-sm font-medium text-white"
           >
             {msg("common.signIn")}

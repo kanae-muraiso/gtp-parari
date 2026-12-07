@@ -14,6 +14,9 @@ try{
  assert.equal(localizedHref("/extension?x=1#top","zh-TW"),"/extension?x=1&lang=zh-TW#top");assert.throws(()=>localizedHref("//evil.example","ja"));
  assert.match(fs.readFileSync("src/components/parari/settings/UiLanguage.tsx","utf8"),/t:\(ja:string,en:string\)=>language==="en"\?en:ja/);
  for(const path of ["src/app/video-mixer/page.tsx","src/app/lecture-extractor/LectureMembership.tsx","src/app/packages/page.tsx"])assert.match(fs.readFileSync(path,"utf8"),/legacyUiLanguage\(locale\)/);
- assert.match(fs.readFileSync("src/components/parari/billing/VideoMembership.tsx","utf8"),/JSON\.stringify\(\{plan:"plus",currency,source,language,interval\}\)/);
+ assert.match(fs.readFileSync("src/components/parari/billing/VideoMembership.tsx","utf8"),/JSON\.stringify\(\{plan:"plus",currency,source,language,interval,uiLocale:locale\}\)/);
+ const login=fs.readFileSync("src/app/login/page.tsx","utf8");assert.match(login,/lang=\$\{encodeURIComponent\(locale\)\}/);assert.match(login,/localizedHref\(raw,locale\)/);assert.match(login,/TURNSTILE_SITE_KEY && !captchaToken/);
+ const callback=fs.readFileSync("src/app/auth/callback/page.tsx","utf8");assert.match(callback,/setPreferredUiLocale\(lang\)/);assert.match(callback,/exchangeCodeForSession\(code\)/);
+ const checkout=fs.readFileSync("src/app/api/billing/checkout/route.ts","utf8");assert.match(checkout,/isUiLocale\(body\?\.uiLocale\)&&legacyUiLanguage\(body.uiLocale\)===videoLanguage/);
  console.log("PASS: seven UI locales, negotiation, complete starter dictionaries, English fallback, legacy adapter and safe localized links.");
 }finally{if(original)require.extensions[".ts"]=original;else delete require.extensions[".ts"];}
