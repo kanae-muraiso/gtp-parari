@@ -85,6 +85,7 @@ const PRIMARY = BTN + " bg-emerald-900 text-white";
 export default function LectureExtractor() {
   const video = useRef<HTMLVideoElement>(null), scan = useRef<AbortController | null>(null), urlRef = useRef(""), busy = useRef(false);
   const [ready, setReady] = useState(false);
+  const [noteSlideId,setNoteSlideId]=useState<string|null>(null);
   const [projectKey, setProjectKey] = useState(""), [localStatus,setLocalStatus] = useState<"idle"|"saving"|"saved"|"error">("idle");
   const [url, setUrl] = useState(""), [name, setName] = useState(""), [title, setTitle] = useState(""), [duration, setDuration] = useState(0);
   const [slides, setSlides] = useState<Slide[]>([]), [crop, setCrop] = useState<Crop>(FULL), [interval, setInterval] = useState(2), [threshold, setThreshold] = useState(0.025);
@@ -93,6 +94,7 @@ export default function LectureExtractor() {
   const [lang, setLang] = useState<"ja"|"en">("ja");
   const t = (ja: string, en: string) => lang === "ja" ? ja : en;
   const index = activeAt(slides, time), current = slides[index], disabled = running || saving;
+  const noteSlide=slides.find(s=>s.id===noteSlideId)??current, noteIndex=slides.findIndex(s=>s.id===noteSlide?.id);
   useEffect(() => { setLang(navigator.language.startsWith("ja") ? "ja" : "en"); return () => { scan.current?.abort(); if (urlRef.current) URL.revokeObjectURL(urlRef.current); }; }, []);
   useEffect(() => {
     if (!projectKey || !slides.length || running) return;
@@ -102,7 +104,7 @@ export default function LectureExtractor() {
   },[projectKey,slides,title,crop,interval,threshold,running]);
   async function pick(file?: File) {
     if (!file || busy.current) return;
-    busy.current=true; setSaving(true); setProjectKey(""); setLocalStatus("idle");
+    busy.current=true; setSaving(true); setProjectKey(""); setLocalStatus("idle"); setNoteSlideId(null);
     video.current?.pause(); if (urlRef.current) URL.revokeObjectURL(urlRef.current);
     const u = URL.createObjectURL(file); urlRef.current = u; setUrl(u); setName(file.name); setTitle(file.name.replace(/\.[^.]+$/, ""));
     setReady(false); setDuration(0); setTime(0); setSlides([]); setCrop(FULL); setOriginal(false); setStatus(""); setError(""); setProgress(0); setInterval(2); setThreshold(0.025);
@@ -181,6 +183,11 @@ export default function LectureExtractor() {
           </div>
           <input aria-label={t("再生位置","Playback position")} type="range" min={0} max={duration||1} step={0.1} value={Math.min(time,duration)} disabled={disabled || !duration} onChange={e=>jump(Number(e.target.value))} className="mt-3 w-full"/>
           <p className="text-center text-xs tabular-nums">{clock(time)} / {clock(duration)}{slides.length ? " · Slide "+(index+1)+"/"+slides.length : ""}</p>
+          {noteSlide&&<div className="mt-4 rounded-lg border border-emerald-900/15 bg-emerald-50/40 p-3">
+            <label className="block text-sm font-semibold" htmlFor="lecture-note">{t("スライドのメモ","Slide notes")} · Slide {noteIndex+1} <span className="font-normal text-neutral-600">{clock(noteSlide.start)}</span></label>
+            <textarea id="lecture-note" className="mt-2 w-full rounded border bg-white p-3 text-sm" rows={4} placeholder={t("気づいたこと、質問、要点など…","Key points, questions, thoughts…")} disabled={disabled} value={noteSlide.script} onFocus={()=>setNoteSlideId(noteSlide.id)} onBlur={()=>setNoteSlideId(null)} onChange={e=>{const value=e.target.value;setSlides(old=>old.map(s=>s.id===noteSlide.id?{...s,script:value}:s));}}/>
+            <p className="mt-1 text-xs text-neutral-600">{localStatus==="saving"?t("端末に保存中…","Saving locally…"):localStatus==="saved"?t("端末に自動保存済み","Saved on this device"):localStatus==="error"?t("保存に失敗しました。ZIPでバックアップしてください。","Saving failed. Export a ZIP."):""}{noteSlideId&&noteSlide.id!==current?.id?t(" · 入力中のメモは元のスライドに固定しています。"," · Your note stays on the slide you started editing."):""}</p>
+          </div>}
           <details className="mt-4 rounded-lg border p-3"><summary className="cursor-pointer text-sm font-semibold">{t("解析設定（必要な場合だけ）","Detection settings (optional)")}</summary>
             <p className="mt-2 text-xs">{t("講師の顔などを除外するには画像の端を切り取ります。再抽出時に反映されます。","Crop the edges to exclude the presenter. Applies when extracting again.")}</p>
             <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">{(["left","top","right","bottom"] as const).map((key,i)=><label key={key} className="text-xs">{t(["左","上","右","下"][i],key)} {crop[key]}%<input className="w-full" type="range" min={0} max={45} step={1} value={crop[key]} disabled={disabled} onChange={e=>setCrop({...crop,[key]:Number(e.target.value)})}/></label>)}</div>
@@ -193,7 +200,7 @@ export default function LectureExtractor() {
       </section>
       {slides.length>0&&<section className="mt-6 rounded-2xl border bg-white p-4 sm:p-6"><h2 className="text-xl font-bold">{t("スライド一覧","Slides")} · {slides.length}</h2><p className="mt-2 text-xs">{t("画像を選ぶと該当時刻に移動。不要な候補を削除できます。","Select an image to jump to its time. Remove unwanted candidates.")}</p>
         <button className={BTN+" mt-3"} disabled={disabled} onClick={addFrame}>{t("現在位置の画像を追加","Add frame at current time")}</button><div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{slides.map((s,i)=><article key={s.id} className={"rounded-lg border p-2 "+(index===i?"border-emerald-700 ring-1 ring-emerald-700":"border-neutral-200")}><button className="block w-full text-left" disabled={disabled} onClick={()=>jump(s.start)}><img src={s.image} alt={"Slide "+(i+1)} className="aspect-video w-full rounded object-contain bg-neutral-100"/><span className="mt-1 block text-xs tabular-nums">{i+1}. {clock(s.start)}</span>{s.script.trim()&&<span className="block truncate text-xs text-emerald-800">📝 {s.script}</span>}</button><button className="mt-1 text-xs underline text-neutral-600" disabled={disabled||slides.length<=1} onClick={()=>remove(i)}>{t("削除","Remove")}</button></article>)}</div>
-        {current&&<label className="mt-5 block text-sm font-semibold">{t("現在のスライドのメモ","Notes for this slide")}<textarea className="mt-2 w-full rounded border p-3 font-normal" rows={4} placeholder={t("気づいたこと、質問、要点など…","Key points, questions, thoughts…")} disabled={disabled} value={current.script} onChange={e=>setSlides(old=>old.map(s=>s.id===current.id?{...s,script:e.target.value}:s))}/></label>}
+
         <label className="mt-5 block text-sm font-semibold">{t("作品タイトル","Work title")}<input className="mt-1 block w-full rounded border p-2 font-normal" value={title} maxLength={200} disabled={disabled} onChange={e=>setTitle(e.target.value)}/></label>
         <button className={BTN+" mt-4"} disabled={disabled} onClick={()=>void exportZip()}>{t("画像・メモ・タイムラインをZIP保存","Save slides, notes and timeline as ZIP")}</button>
         <p className="mt-1 text-xs text-neutral-600">{t("ZIPに元動画は含まれません。画像・メモ・時刻情報と素材用SSOTを保存します。","The ZIP contains slides, notes, timecodes and source SSOT, not the original video.")}</p>
