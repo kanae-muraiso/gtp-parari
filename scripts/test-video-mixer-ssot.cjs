@@ -47,6 +47,16 @@ try {
   assert.doesNotMatch(read("src/components/parari/panels/videoMixer/VideoOfflineWorkspace.tsx"),/activateStudioForCurrentUser/);
   console.log("PASS: independent VIDEO routes, no implicit STUDIO activation, account startup preference, explicit settings opt-in.");
 
+  const {parseLecture,serializeLecture,createLecturePage}=require("../src/lib/parari/lecture/lectureSsot.ts");
+  const lectureId="12345678-1234-4abc-8abc-123456789abc";
+  const lectureRaw=serializeLecture({version:1,projectId:lectureId});
+  assert.deepEqual(parseLecture(lectureRaw),{version:1,projectId:lectureId});
+  assert.deepEqual(parseLecture("[LECTURE]"),{version:1,projectId:null});
+  assert.throws(()=>parseLecture('[LECTURE] {"version":1,"projectId":"file:///secret.mov"}'));
+  assert.throws(()=>serializeLecture({version:1,projectId:lectureId,image:"private-data"}));
+  assert.deepEqual(parseBlocks(createLecturePage()).map(b=>b.tag),["PAGE","LECTURE"]);
+  assert.equal(parseBlocks(lectureRaw+"\n\n[T]\nnext")[1].raw.trim(),"next");
+  console.log("PASS: LECTURE local reference SSOT, strict field allowlist and panel boundary.");
   const raw = createVideoCompositionSsot("Test video");
   const panels = parseBlocks(raw);
   assert.deepEqual(panels.map(p=>p.tag), ["PAGE","VIDEO_MIXER"]);

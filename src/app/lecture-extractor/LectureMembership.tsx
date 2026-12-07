@@ -26,7 +26,7 @@ export default function LectureMembership({availability,requireMembership}:{avai
   }catch(e){if(ticket===generation.current){setAccount("error");setMessage(e instanceof Error?e.message:"契約確認に失敗しました。");}}
  }
  useEffect(()=>{
-  if(!requireMembership&&!availability.jpy)return;
+  
   const outcome=new URLSearchParams(location.search).get("checkout");
   if(outcome==="cancel")sessionStorage.removeItem("parari-lecture-checkout-pending");
   const waiting=outcome==="success"||sessionStorage.getItem("parari-lecture-checkout-pending")==="1";
@@ -52,7 +52,7 @@ export default function LectureMembership({availability,requireMembership}:{avai
  }
  const control=<section className="mx-auto max-w-3xl rounded-2xl border bg-white p-5 text-sm text-neutral-700">
   <p className="text-xl font-bold text-emerald-950">月額{LECTURE_MONTHLY_PRICE_JPY}円</p>
-  <p className="mt-2">PARARI PLUS共通契約。既存のPLUS会員は追加料金なし。</p>
+  <p className="mt-2">FREEは端末内1作品。PARARI PLUSは作品数制限なし。既存のPLUS会員は追加料金なし。</p>
   {!requireMembership&&<p className="mt-2 text-xs">プレビュー検証中は契約なしでお試しいただけます。</p>}
   {availability.mode==="test"&&<p className="mt-2 text-xs text-amber-700">テスト決済のみ。実際の課金はありません。</p>}
   {account==="loading"&&(requireMembership||availability.jpy)&&<p className="mt-3">契約状態を確認中…</p>}
@@ -64,6 +64,6 @@ export default function LectureMembership({availability,requireMembership}:{avai
   {message&&<p role="alert" className="mt-2 text-red-700">{message}</p>}
   <div className="mt-4 flex flex-wrap gap-4 text-xs"><a className="underline" href="/billing">契約・解約管理</a><a className="underline" href="/tokusho?lang=ja">特定商取引法に基づく表記</a><a className="underline" href="/privacy?lang=ja">プライバシー</a></div>
  </section>;
- if(requireMembership&&account!=="paid")return <main className="min-h-screen bg-[#f5f7f4] p-6"><div className="mx-auto mb-6 max-w-3xl"><a href="/" className="font-bold tracking-widest">PARARI</a><h1 className="mt-6 text-4xl font-bold text-emerald-950">LECTURE EXTRACTOR</h1><p className="mt-3">動画を選ぶだけ。スライド単位で講義を視聴し、メモを取れます。動画・画像・メモは端末内に保存されます。</p></div>{control}</main>;
- return <><LectureWorkspace/><div className="bg-[#f5f7f4] px-4 pb-8">{control}</div></>;
+ if(requireMembership&&account!=="paid"&&account!=="free")return <main className="min-h-screen bg-[#f5f7f4] p-6"><div className="mx-auto mb-6 max-w-3xl"><a href="/" className="font-bold tracking-widest">PARARI</a><h1 className="mt-6 text-4xl font-bold text-emerald-950">LECTURE EXTRACTOR</h1><p className="mt-3">動画を選ぶだけ。スライド単位で講義を視聴し、メモを取れます。動画・画像・メモは端末内に保存されます。</p></div>{control}</main>;
+ return <><LectureWorkspace limit={account==="free"?1:null}/><div className="bg-[#f5f7f4] px-4 pb-8">{control}</div></>;
 }

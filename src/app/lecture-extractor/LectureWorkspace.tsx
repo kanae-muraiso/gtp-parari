@@ -1,39 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { fileKey,readLocal,writeLocal,listLectures,deleteLecture,type Slide,type Crop,type LectureSummary } from "@/lib/parari/lecture/localLecture";
+import { serializeLecture,isLectureProjectId } from "@/lib/parari/lecture/lectureSsot";
 import JSZip from "jszip";
 
-type Slide = { id: string; start: number; image: string; script: string };
-type Crop = { left: number; top: number; right: number; bottom: number };
 const FULL: Crop = { left: 0, top: 0, right: 0, bottom: 0 };
-type LocalLecture = { version: 1; title: string; slides: Slide[]; crop: Crop; interval: number; threshold: number };
-let localDb: Promise<IDBDatabase> | null = null;
-function lectureDb() {
-  if (!localDb) localDb = new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open("parari-lecture-local", 1);
-    request.onupgradeneeded = () => { if (!request.result.objectStoreNames.contains("projects")) request.result.createObjectStore("projects"); };
-    request.onsuccess = () => { const db = request.result; db.onversionchange = () => { db.close(); localDb = null; }; resolve(db); };
-    request.onerror = () => reject(request.error || new Error("Local storage unavailable."));
-  }).catch(error => { localDb = null; throw error; });
-  return localDb;
-}
-const fileKey = (file: File) => JSON.stringify([file.name, file.size, file.lastModified]);
-async function readLocal(key: string): Promise<LocalLecture | undefined> {
-  const db = await lectureDb();
-  return new Promise((resolve,reject) => {
-    const request = db.transaction("projects","readonly").objectStore("projects").get(key);
-    request.onsuccess = () => resolve(request.result as LocalLecture | undefined);
-    request.onerror = () => reject(request.error);
-  });
-}
-async function writeLocal(key: string, project: LocalLecture) {
-  const db = await lectureDb();
-  return new Promise<void>((resolve,reject) => {
-    const tx = db.transaction("projects","readwrite");
-    tx.oncomplete = () => resolve(); tx.onerror = () => reject(tx.error); tx.onabort = () => reject(tx.error);
-    tx.objectStore("projects").put(project,key);
-  });
-}
 const clock = (s: number) => { const n = Math.max(0, Math.floor(s)); return [Math.floor(n / 3600), Math.floor(n / 60) % 60, n % 60].map(x => String(x).padStart(2, "0")).join(":"); };
 const activeAt = (items: Slide[], t: number) => { let i = 0; while (i + 1 < items.length && items[i + 1].start <= t + 0.001) i++; return i; };
 const fail = (e: unknown) => e instanceof Error ? e.message : String(e);
@@ -82,7 +54,10 @@ function ssot(title: string, slides: Slide[], urls: string[], duration: number) 
 }
 const BTN = "rounded-lg border border-emerald-900/25 px-4 py-2 text-sm font-semibold disabled:opacity-40 disabled:cursor-not-allowed";
 const PRIMARY = BTN + " bg-emerald-900 text-white";
-export default function LectureExtractor() {
+export default function LectureExtractor({limit=null,boundProjectId,embedded=false}:{limit?:number|null;boundProjectId?:string;embedded?:boolean}={}) {
+  const noteInputId=useId();
+  const [projectId,setProjectId]=useState(""),[library,setLibrary]=useState<LectureSummary[]>([]),[libraryOpen,setLibraryOpen]=useState(false);
+  const refreshLibrary=()=>listLectures().then(setLibrary).catch(()=>setLocalStatus("error"));
   const video = useRef<HTMLVideoElement>(null), scan = useRef<AbortController | null>(null), urlRef = useRef(""), busy = useRef(false);
   const [ready, setReady] = useState(false);
   const [noteSlideId,setNoteSlideId]=useState<string|null>(null);
@@ -97,26 +72,39 @@ export default function LectureExtractor() {
   const noteSlide=slides.find(s=>s.id===noteSlideId)??current, noteIndex=slides.findIndex(s=>s.id===noteSlide?.id);
   useEffect(() => { setLang(navigator.language.startsWith("ja") ? "ja" : "en"); return () => { scan.current?.abort(); if (urlRef.current) URL.revokeObjectURL(urlRef.current); }; }, []);
   useEffect(() => {
-    if (!projectKey || !slides.length || running) return;
+    if (!projectKey || !projectId || !slides.length || running) return;
     let active = true; setLocalStatus("saving");
-    void writeLocal(projectKey,{version:1,title,slides,crop,interval,threshold}).then(()=>{if(active)setLocalStatus("saved");}).catch(()=>{if(active)setLocalStatus("error");});
+    void writeLocal(projectKey,{version:1,projectId,title,slides,crop,interval,threshold},limit).then(()=>{if(active){setLocalStatus("saved");if(libraryOpen)void refreshLibrary();}}).catch(()=>{if(active)setLocalStatus("error");});
     return ()=>{active=false;};
-  },[projectKey,slides,title,crop,interval,threshold,running]);
-  async function pick(file?: File) {
-    if (!file || busy.current) return;
-    busy.current=true; setSaving(true); setProjectKey(""); setLocalStatus("idle"); setNoteSlideId(null);
-    video.current?.pause(); if (urlRef.current) URL.revokeObjectURL(urlRef.current);
-    const u = URL.createObjectURL(file); urlRef.current = u; setUrl(u); setName(file.name); setTitle(file.name.replace(/\.[^.]+$/, ""));
-    setReady(false); setDuration(0); setTime(0); setSlides([]); setCrop(FULL); setOriginal(false); setStatus(""); setError(""); setProgress(0); setInterval(2); setThreshold(0.025);
-    const key = fileKey(file);
+  },[projectKey,projectId,slides,title,crop,interval,threshold,running,limit]);
+  async function pick(file?:File){
+    if(!file||busy.current)return;
+    busy.current=true;setSaving(true);setError("");
+    const key=fileKey(file);
     try {
-      const restored = await readLocal(key);
-      if (restored?.version === 1 && Array.isArray(restored.slides) && restored.slides.length) {
-        setSlides(restored.slides); setTitle(restored.title); setCrop(restored.crop); setInterval(restored.interval); setThreshold(restored.threshold);
+      const restored=await readLocal(key);
+      if(boundProjectId&&restored?.projectId!==boundProjectId)throw Error(t("このパネルに対応する元動画を選択してください。","Choose the original video for this panel."));
+      if(!restored&&limit!==null&&(await listLectures()).length>=limit)throw Error(t("FREEはこのブラウザで1作品まで保存できます。既存作品を削除するかPLUSをご利用ください。","FREE supports one saved lecture per browser. Remove an existing lecture or use PLUS."));
+      setProjectKey("");setProjectId("");setLocalStatus("idle");setNoteSlideId(null);
+      video.current?.pause();if(urlRef.current)URL.revokeObjectURL(urlRef.current);
+      const u=URL.createObjectURL(file);urlRef.current=u;setUrl(u);setName(file.name);setTitle(file.name.replace(/\.[^.]+$/,""));
+      setReady(false);setDuration(0);setTime(0);setSlides([]);setCrop(FULL);setOriginal(false);setStatus("");setProgress(0);setInterval(2);setThreshold(0.025);
+      if(restored?.version===1&&Array.isArray(restored.slides)&&restored.slides.length){
+        setSlides(restored.slides);setTitle(restored.title);setCrop(restored.crop);setInterval(restored.interval);setThreshold(restored.threshold);
         setStatus(t("端末に保存したスライドとメモを復元しました。","Restored slides and notes from this device."));
       }
-    } catch { setLocalStatus("error"); }
-    finally { setProjectKey(key); busy.current=false; setSaving(false); }
+      setProjectId(isLectureProjectId(restored?.projectId)?restored.projectId:crypto.randomUUID());setProjectKey(key);
+    }catch(e){setError(fail(e));}
+    finally{busy.current=false;setSaving(false);}
+  }
+  async function eraseLocal(item:LectureSummary){
+    if(busy.current||embedded||!window.confirm(t("この端末の保存済みスライドとメモを削除しますか？元動画は削除されません。","Delete the saved slides and notes on this device? The original video will not be deleted.")))return;
+    busy.current=true;setSaving(true);setError("");
+    try{
+      if(item.key===projectKey){video.current?.pause();setProjectKey("");setProjectId("");setSlides([]);setNoteSlideId(null);if(urlRef.current)URL.revokeObjectURL(urlRef.current);urlRef.current="";setUrl("");setName("");setDuration(0);setTime(0);setReady(false);setLocalStatus("idle");}
+      await deleteLecture(item.key);await refreshLibrary();
+    }catch(e){setError(fail(e));}
+    finally{busy.current=false;setSaving(false);}
   }
   async function extract() {
     const v = video.current; if (!v || !ready || !duration || busy.current) return;
@@ -154,16 +142,18 @@ export default function LectureExtractor() {
       for (let i = 0; i < slides.length; i++) zip.file(paths[i], slides[i].image.split(",")[1], { base64: true });
       zip.file("timeline.json", JSON.stringify({ version: 1, title, source: { name, duration }, slides: slides.map((s,i) => ({ id: s.id, start: s.start, end: slides[i+1]?.start ?? duration, image: paths[i], script: s.script })) }, null, 2));
       zip.file("page.ssot.txt", ssot(title, slides, paths, duration));
+      if(projectId)zip.file("lecture.ssot.txt","[PAGE]\ntitle: Lecture\nvisibility: private\nworkType: page\n\n"+serializeLecture({version:1,projectId})+"\n");
       zip.file("notes.txt", title+"\n\n"+slides.map((s,i)=>"Slide "+(i+1)+" · "+clock(s.start)+" – "+clock(slides[i+1]?.start??duration)+"\n"+s.script).join("\n\n"));
       const blob = await zip.generateAsync({ type: "blob" }), u = URL.createObjectURL(blob), a = document.createElement("a");
       a.href = u; a.download = "lecture-extractor.zip"; a.click(); window.setTimeout(() => URL.revokeObjectURL(u), 30000);
     } catch (e) { setError(fail(e)); } finally { busy.current = false; setSaving(false); }
   }
-  return <main lang={lang} className="min-h-screen bg-[#f5f7f4] text-[#18332b]">
+  return <div lang={lang} className={(embedded?"":"min-h-screen ")+"bg-[#f5f7f4] text-[#18332b]"}>
     <div className="mx-auto max-w-5xl px-4 py-8">
-      <header className="flex flex-wrap items-center justify-between gap-3"><a href="/" className="font-bold tracking-[.18em]">PARARI</a><button className={BTN} onClick={() => setLang(lang === "ja" ? "en" : "ja")}>{lang === "ja" ? "English" : "日本語"}</button></header>
-      <h1 className="mt-8 text-3xl font-bold tracking-tight sm:text-5xl">LECTURE EXTRACTOR</h1>
+      {!embedded&&<header className="flex flex-wrap items-center justify-between gap-3"><a href="/" className="font-bold tracking-[.18em]">PARARI</a><button className={BTN} onClick={() => setLang(lang === "ja" ? "en" : "ja")}>{lang === "ja" ? "English" : "日本語"}</button></header>}
+      <h2 className={embedded?"text-lg font-bold":"mt-8 text-3xl font-bold tracking-tight sm:text-5xl"}>{embedded?"LECTURE":"LECTURE EXTRACTOR"}</h2>
       <p className="mt-3 text-neutral-600">{t("動画を選ぶだけ。スライドを抽出し、元音声を聴きながら内容単位で移動できます。","Choose a lecture video. Extract slides and navigate by content while listening to the original audio.")}</p>
+      {!embedded&&<section className="mt-4"><button className={BTN} disabled={disabled} onClick={()=>{setLibraryOpen(!libraryOpen);if(!libraryOpen)void refreshLibrary();}}>{t("端末内の保存作品","Saved on this device")}</button>{limit!==null&&<span className="ml-3 text-xs">FREE · {limit} {t("作品まで","saved lecture")}</span>}{libraryOpen&&<div className="mt-2 rounded-lg border bg-white p-3">{library.length===0?<p className="text-sm">{t("保存作品はありません。","No saved lectures.")}</p>:library.map(item=><div key={item.key} className="flex items-center justify-between gap-2 border-b py-2 text-sm"><span className="break-all">{item.title} · {item.count}</span><button className={BTN} disabled={disabled} onClick={()=>void eraseLocal(item)}>{t("削除","Delete")}</button></div>)}<p className="mt-2 text-xs">{t("再開するには元動画を選んでください。","Select the original video to resume.")}</p></div>}</section>}
       <section className="mt-6 rounded-2xl border bg-white p-4 sm:p-6">
         <label className="block font-semibold">{t("講義動画（MP4 / MOV / WebM）","Lecture video (MP4 / MOV / WebM)")}
           <input className="mt-2 block w-full text-sm" type="file" accept="video/*,.mov,.mp4,.webm" disabled={disabled} onChange={e => { const f=e.target.files?.[0]; e.target.value=""; void pick(f); }}/></label>
@@ -184,8 +174,8 @@ export default function LectureExtractor() {
           <input aria-label={t("再生位置","Playback position")} type="range" min={0} max={duration||1} step={0.1} value={Math.min(time,duration)} disabled={disabled || !duration} onChange={e=>jump(Number(e.target.value))} className="mt-3 w-full"/>
           <p className="text-center text-xs tabular-nums">{clock(time)} / {clock(duration)}{slides.length ? " · Slide "+(index+1)+"/"+slides.length : ""}</p>
           {noteSlide&&<div className="mt-4 rounded-lg border border-emerald-900/15 bg-emerald-50/40 p-3">
-            <label className="block text-sm font-semibold" htmlFor="lecture-note">{t("スライドのメモ","Slide notes")} · Slide {noteIndex+1} <span className="font-normal text-neutral-600">{clock(noteSlide.start)}</span></label>
-            <textarea id="lecture-note" className="mt-2 w-full rounded border bg-white p-3 text-sm" rows={4} placeholder={t("気づいたこと、質問、要点など…","Key points, questions, thoughts…")} disabled={disabled} value={noteSlide.script} onFocus={()=>setNoteSlideId(noteSlide.id)} onBlur={()=>setNoteSlideId(null)} onChange={e=>{const value=e.target.value;setSlides(old=>old.map(s=>s.id===noteSlide.id?{...s,script:value}:s));}}/>
+            <label className="block text-sm font-semibold" htmlFor={noteInputId}>{t("スライドのメモ","Slide notes")} · Slide {noteIndex+1} <span className="font-normal text-neutral-600">{clock(noteSlide.start)}</span></label>
+            <textarea id={noteInputId} className="mt-2 w-full rounded border bg-white p-3 text-sm" rows={4} placeholder={t("気づいたこと、質問、要点など…","Key points, questions, thoughts…")} disabled={disabled} value={noteSlide.script} onFocus={()=>setNoteSlideId(noteSlide.id)} onBlur={()=>setNoteSlideId(null)} onChange={e=>{const value=e.target.value;setSlides(old=>old.map(s=>s.id===noteSlide.id?{...s,script:value}:s));}}/>
             <p className="mt-1 text-xs text-neutral-600">{localStatus==="saving"?t("端末に保存中…","Saving locally…"):localStatus==="saved"?t("端末に自動保存済み","Saved on this device"):localStatus==="error"?t("保存に失敗しました。ZIPでバックアップしてください。","Saving failed. Export a ZIP."):""}{noteSlideId&&noteSlide.id!==current?.id?t(" · 入力中のメモは元のスライドに固定しています。"," · Your note stays on the slide you started editing."):""}</p>
           </div>}
           <details className="mt-4 rounded-lg border p-3"><summary className="cursor-pointer text-sm font-semibold">{t("解析設定（必要な場合だけ）","Detection settings (optional)")}</summary>
@@ -202,10 +192,11 @@ export default function LectureExtractor() {
         <button className={BTN+" mt-3"} disabled={disabled} onClick={addFrame}>{t("現在位置の画像を追加","Add frame at current time")}</button><div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{slides.map((s,i)=><article key={s.id} className={"rounded-lg border p-2 "+(index===i?"border-emerald-700 ring-1 ring-emerald-700":"border-neutral-200")}><button className="block w-full text-left" disabled={disabled} onClick={()=>jump(s.start)}><img src={s.image} alt={"Slide "+(i+1)} className="aspect-video w-full rounded object-contain bg-neutral-100"/><span className="mt-1 block text-xs tabular-nums">{i+1}. {clock(s.start)}</span>{s.script.trim()&&<span className="block truncate text-xs text-emerald-800">📝 {s.script}</span>}</button><button className="mt-1 text-xs underline text-neutral-600" disabled={disabled||slides.length<=1} onClick={()=>remove(i)}>{t("削除","Remove")}</button></article>)}</div>
 
         <label className="mt-5 block text-sm font-semibold">{t("作品タイトル","Work title")}<input className="mt-1 block w-full rounded border p-2 font-normal" value={title} maxLength={200} disabled={disabled} onChange={e=>setTitle(e.target.value)}/></label>
+        {projectId&&localStatus==="saved"&&<button className={BTN+" mt-4 mr-2"} disabled={disabled} onClick={()=>void navigator.clipboard.writeText(serializeLecture({version:1,projectId})).then(()=>setStatus(t("LECTUREパネルをコピーしました。","LECTURE panel copied."))).catch(e=>setError(fail(e)))}>{t("LECTUREパネルをコピー","Copy LECTURE panel")}</button>}
         <button className={BTN+" mt-4"} disabled={disabled} onClick={()=>void exportZip()}>{t("画像・メモ・タイムラインをZIP保存","Save slides, notes and timeline as ZIP")}</button>
         <p className="mt-1 text-xs text-neutral-600">{t("ZIPに元動画は含まれません。画像・メモ・時刻情報と素材用SSOTを保存します。","The ZIP contains slides, notes, timecodes and source SSOT, not the original video.")}</p>
         <p className="mt-3 text-xs text-neutral-600" role="status">{localStatus==="saving"?t("端末に保存中…","Saving on this device…"):localStatus==="saved"?t("スライドとメモを端末に保存しました。同じ動画を選ぶと復元できます。","Slides and notes saved on this device. Select the same video to restore them."):localStatus==="error"?t("端末への保存に失敗しました。ZIPを保存してください。","Local saving failed. Export a ZIP."):""}</p>
         <p className="mt-2 text-xs text-neutral-600">{t("ブラウザのデータを消去すると失われることがあります。大切なメモはZIPでバックアップしてください。講義資料は公開・共有せず、利用権の範囲でご自身の端末に保存してください。","Browser data can be cleared. Back up important notes as ZIP. Keep lecture material on your device and respect its usage rights.")}</p>
       </section>}
-    </div></main>;
+    </div></div>;
 }
