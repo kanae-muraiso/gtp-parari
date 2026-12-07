@@ -11,7 +11,7 @@ import { makeBackup, parseBackup, backupDigest, downloadBackup, folderSupported,
 import { storageSize } from "./PersonalStorageManager";
 import { loadLocalProject, readLocalAsset, saveLocalAsset, restoreLocalAssets, removeActiveAsset, projectBytes, type LocalProject, type MediaRole, type StorageScope } from "@/lib/parari/personal-storage/localMedia";
 
-type MixerScope=StorageScope & {title?:string;onRestoreTitle?:(title:string)=>void;onBusy?:(busy:boolean)=>void};
+type MixerScope=StorageScope & {accessUntil:number;title?:string;onRestoreTitle?:(title:string)=>void;onBusy?:(busy:boolean)=>void};
 export const VideoMixerOwnerContext = createContext<MixerScope|null>(null);
 const action="rounded-full bg-emerald-800 px-5 py-3 text-sm font-semibold text-white disabled:opacity-40";
 const secondary="rounded-full border border-neutral-300 bg-white px-4 py-2 text-sm font-medium disabled:opacity-40";
@@ -55,7 +55,11 @@ export function VideoMixerPanelEditor(props:PanelEditorProps<VideoMixerSettings|
   return <Workspace key={scope.ownerId+"/"+scope.workId} scope={scope} initial={props.data} onChangeRaw={props.onChangeRaw}/>;
 }
 function Workspace({scope,initial,onChangeRaw}:{scope:MixerScope;initial:VideoMixerSettings;onChangeRaw?: (raw:string)=>void}){
-  const {t}=useUiLanguage();
+  const {t,language}=useUiLanguage();
+  const [clock,setClock]=useState(Date.now);
+  useEffect(()=>{const timer=setInterval(()=>setClock(Date.now()),1000);return()=>clearInterval(timer)},[]);
+  const readOnly=scope.accessUntil<=clock;
+  const canEdit=()=>scope.accessUntil>Date.now();
   const [settings,setSettings]=useState(initial);
   const settingsRef=useRef(initial);
   const [project,setProject]=useState<LocalProject|null>(null);
@@ -92,6 +96,7 @@ function Workspace({scope,initial,onChangeRaw}:{scope:MixerScope;initial:VideoMi
   const layout=layoutFor(settings.layout,sizeA,media.videoB?sizeB:undefined);
   const compact=compactLayout(layout);
   function update(next:VideoMixerSettings){
+    if(!canEdit())return;
     setExported(null);setPreparedBackup(null);settingsRef.current=next;setSettings(next);onChangeRaw?.(serializeVideoMixer(next));
   }
   function stop(){audio.current?.pause();a.current?.pause();b.current?.pause();setPlaying(false)}
@@ -118,7 +123,7 @@ function Workspace({scope,initial,onChangeRaw}:{scope:MixerScope;initial:VideoMi
   useEffect(()=>()=>{if(masterUrl)URL.revokeObjectURL(masterUrl)},[masterUrl]);
   async function choose(role:MediaRole,event:ChangeEvent<HTMLInputElement>){
     const file=event.currentTarget.files?.[0];event.currentTarget.value="";
-    if(!file||lock.current)return;
+    if(!canEdit()||!file||lock.current)return;
     lock.current=true;setBusy(true);setPendingSource({role,name:file.name});setMessage("Saving a local copy…");
     try{
       const next=await saveLocalAsset(scope,role,file,projectRef.current?.revision??0);
@@ -131,7 +136,7 @@ function Workspace({scope,initial,onChangeRaw}:{scope:MixerScope;initial:VideoMi
     finally{lock.current=false;if(live.current){setBusy(false);setPendingSource(null);}}
   }
   async function detach(role:MediaRole){
-    const asset=projectRef.current?.assets[role];if(!asset||lock.current)return;
+    const asset=projectRef.current?.assets[role];if(!canEdit()||!asset||lock.current)return;
     if(!window.confirm("Remove "+asset.name+" from this project? Its local copy will be retained under Personal Storage → Retired media. Cloud backups and original files are unchanged."))return;
     lock.current=true;setBusy(true);
     try{
@@ -159,7 +164,7 @@ function Workspace({scope,initial,onChangeRaw}:{scope:MixerScope;initial:VideoMi
     });
   }
   async function sync(){
-    if(lock.current||!mediaRef.current.videoA)return;
+    if(!canEdit()||lock.current||!mediaRef.current.videoA)return;
     lock.current=true;setBusy(true);stop();setReady(false);setMasterUrl("");masterBuffer.current=null;
     setMessage("Analyzing master audio…");
     try{
@@ -183,14 +188,14 @@ function Workspace({scope,initial,onChangeRaw}:{scope:MixerScope;initial:VideoMi
     setTime(el.currentTime);
   }
   async function toggle(){
-    if(!ready||busy||!audio.current)return;
+    if(!canEdit()||!ready||busy||!audio.current)return;
     if(!audio.current.paused){stop();return}
     try{if(audio.current.ended)audio.current.currentTime=0;align(true);await Promise.all([audio.current.play(),a.current?.play(),media.videoB?b.current?.play():undefined]);setPlaying(true);}
     catch(e){stop();setMessage("Playback failed: "+(e instanceof Error?e.message:String(e)));}
   }
   async function runExport(){
     const m=mediaRef.current,s=settingsRef.current,buffer=masterBuffer.current;
-    if(lock.current||!ready||!s.sync||!buffer||!m.videoA)return;
+    if(!canEdit()||lock.current||!ready||!s.sync||!buffer||!m.videoA)return;
     const controller=new AbortController();exportAbort.current=controller;
     lock.current=true;setBusy(true);stop();setExportProgress(0);setMessage("Encoding MP4 on this device… Keep this tab open.");
     try{
@@ -246,7 +251,7 @@ function Workspace({scope,initial,onChangeRaw}:{scope:MixerScope;initial:VideoMi
     finally{lock.current=false;if(live.current)setBusy(false);}
   }
   async function restoreBackup(){
-    if(lock.current||!restoreFile)return;lock.current=true;setBusy(true);stop();
+    if(!canEdit()||lock.current||!restoreFile)return;lock.current=true;setBusy(true);stop();
     try{
       const backup=await parseBackup(restoreFile,scope,msg=>{if(live.current)setBackupMessage(msg)});
       if(!live.current)return;
@@ -278,7 +283,8 @@ function Workspace({scope,initial,onChangeRaw}:{scope:MixerScope;initial:VideoMi
   return <section className="space-y-4 rounded-2xl border border-neutral-200 bg-white p-4 text-neutral-800 sm:p-6">
     <header><h2 className="text-xl font-bold">VIDEO MIXER</h2><p className="text-sm text-neutral-500">{t("端末内ストレージ","Preview integration · Personal storage")}</p></header>
     <p className="text-xs text-neutral-500">{t("作品の素材容量","Current project media")} · {storageSize(projectBytes(project))} {t("（端末内）","recorded on this device")}</p>
-    <div className="space-y-3">{roles.map(({role,label,accept})=>{
+    {readOnly&&<div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm"><p>{t("無料期間または有料契約が終了しました。保存済みMP4とバックアップは取り出せます。新しい編集・出力にはPLUSが必要です。","Your trial or membership has ended. Saved MP4 files and backups remain available. Renew PLUS to edit or export new videos.")}</p><a className="mt-2 inline-block font-bold underline" href={"/video-mixer?lang="+language}>{t("プランを確認","View membership")}</a></div>}
+    <fieldset disabled={readOnly} className="min-w-0 space-y-3"><div className="space-y-3">{roles.map(({role,label,accept})=>{
       const asset=project?.assets[role],pending=pendingSource?.role===role?pendingSource:null,available=!!asset&&!!media[role];
       return <div key={role} className="rounded-xl border border-neutral-200 p-3">
         <p className="text-sm font-semibold">{role==="videoA"?t("動画A",label):role==="videoB"?t("動画B（任意）",label):t("マスター音源（任意）",label)}</p>
@@ -326,18 +332,19 @@ function Workspace({scope,initial,onChangeRaw}:{scope:MixerScope;initial:VideoMi
     <audio ref={audio} src={masterUrl||undefined} preload="auto" onTimeUpdate={()=>align()} onSeeking={()=>align(true)} onPause={()=>{a.current?.pause();b.current?.pause();setPlaying(false)}} onEnded={stop}/>
     <input aria-label="Preview position" type="range" className="w-full" min={0} max={ready?settings.sync?.duration??1:1} step={.05} value={time} disabled={!ready||busy} onChange={e=>{if(audio.current){audio.current.currentTime=Number(e.target.value);align(true)}}}/>
     <p className="text-center text-xs text-neutral-500">{time.toFixed(1)} / {ready?settings.sync?.duration.toFixed(1):"—"} s · Compact layout {compact.w} × {compact.h}</p>
+    </fieldset>
     <div className="rounded-xl border border-neutral-200 p-4 space-y-3">
       <h3 className="font-semibold">{t("高速MP4出力","Fast MP4 export")}</h3>
       <p className="text-xs text-neutral-500">H.264 + AAC · 30 fps · {compact.w} × {compact.h}{ready&&settings.sync?" · Target "+(exportEstimateBytes(settings.sync.duration)/1e6).toFixed(1)+" MB":""}</p>
       <div className="flex flex-wrap gap-2">
-        <button type="button" className={action} disabled={busy||!ready} onClick={()=>void runExport()}>{t("MP4を書き出す","Export MP4")}</button>
+        <button type="button" className={action} disabled={readOnly||busy||!ready} onClick={()=>void runExport()}>{t("MP4を書き出す","Export MP4")}</button>
         <button type="button" className={secondary} disabled={busy||!exported} onClick={saveExport}>{t("MP4を保存","Save MP4")}</button>
         <button type="button" className={secondary} disabled={busy||!exported||!canShare} onClick={()=>void shareExport()}>{t("動画を共有","Share video")}</button>
         {exportProgress!==null&&<button type="button" className={secondary} disabled={exportProgress>=1} onClick={()=>exportAbort.current?.abort()}>{t("出力を中止","Cancel export")}</button>}
       </div>
       {exportProgress!==null&&<div><progress className="w-full" max={1} value={exportProgress}/><p role="status" className="text-sm">{exportProgress>=1?"Saving local copy…":Math.floor(exportProgress*100)+"% · Encoding"}</p></div>}
       {!exported&&project?.assets.export&&<button type="button" className={secondary} disabled={busy} onClick={()=>void saveLastExport()}>{t("前回のMP4を保存","Save last exported MP4 (previous settings)")}</button>}
-      {project?.assets.export&&<button type="button" className={secondary} disabled={busy} onClick={()=>void detach("export")}>{t("保存済みMP4を取り外す","Remove saved MP4 from project")}</button>}
+      {project?.assets.export&&<button type="button" className={secondary} disabled={readOnly||busy} onClick={()=>void detach("export")}>{t("保存済みMP4を取り外す","Remove saved MP4 from project")}</button>}
       {exported&&!canShare&&<p className="text-xs text-neutral-500">{t("この環境では直接共有できません。MP4を保存して共有してください。","Native sharing is unavailable here. Use Save MP4 to share with other apps.")}</p>}
       {exported&&<p className="text-sm font-medium text-emerald-800">{(exported.file.size/1e6).toFixed(1)} MB · {exported.seconds.toFixed(1)} s encoding · {exported.speed.toFixed(2)}× real-time</p>}
       <p className="text-xs text-neutral-500">{t("処理は端末内で行います。速度と容量は端末や素材により異なります。編集設定は作品として別途保存してください。利用権限のある素材のみ共有してください。","Encoding is local and uses your master audio timeline. Actual speed and size depend on the device and footage. Save the PARARI project separately to keep editing settings. Share only content you have permission to use.")}</p>
@@ -360,7 +367,7 @@ function Workspace({scope,initial,onChangeRaw}:{scope:MixerScope;initial:VideoMi
         </label>
         <span aria-live="polite" className="min-w-0 flex-1 break-all text-sm text-neutral-600">{restoreFile?.name??t("バックアップ未選択","No backup selected")}</span>
       </div>
-      <button type="button" className={secondary} disabled={busy||!restoreFile} onClick={()=>void restoreBackup()}>{t("作品を復元","Restore project")}</button>
+      <button type="button" className={secondary} disabled={readOnly||busy||!restoreFile} onClick={()=>void restoreBackup()}>{t("作品を復元","Restore project")}</button>
       <p role="status" aria-live="polite" className="break-words text-sm text-neutral-600">{backupMessage}</p>
       <p className="text-xs text-neutral-500">{t("別端末では同じ会員でログインし、My VIDEOの同じ作品を開いてバックアップを復元します。自動同期は行いません。","On another device, sign in, open the same video in My Videos, then select the backup from Files. Automatic synchronization is not enabled.")}</p>
     </details>
