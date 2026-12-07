@@ -29,7 +29,7 @@ export default async function PackagesPage({searchParams}:{searchParams:Promise<
             {t("packages.intro")}
           </p>
         </div>
-        <div className="mb-4 flex justify-end"><PublicLocaleSelect locale={locale}/></div>{locale!=="ja"&&locale!=="en"&&<p className="mb-4 text-xs text-neutral-600">{t("landing.legacyNotice")}</p>}<div lang={language}><PackageStore language={language} /></div>
+        <div className="mb-4 flex justify-end"><PublicLocaleSelect locale={locale}/></div><PackageStore language={language}  locale={locale}/>
         <footer className="mt-14 border-t border-neutral-200 pt-6 text-xs text-neutral-400">
           <Link href="/" className="underline underline-offset-4">{t("packages.back")}</Link>
           <span className="mx-3">·</span>
