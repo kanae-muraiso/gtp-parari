@@ -10,7 +10,8 @@
 
 import { useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import {useUiLanguage} from "@/components/parari/settings/UiLanguage";
+import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
+
 
 export type PanelInsertTag =
   | "TEXT"
@@ -94,7 +95,7 @@ export function PanelInsertSlot({
   onSelect,
   placement = "between",
 }: PanelInsertSlotProps) {
-  const {t}=useUiLanguage();
+  const {t}=usePreferredUiLocale("ja");
   const [open, setOpen] = useState(false);
   const [openMenu, setOpenMenu] = useState<InsertMenuName>(null);
 
@@ -157,8 +158,8 @@ export function PanelInsertSlot({
               "hover:border-sky-400 hover:bg-sky-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-500",
               placement === "between" ? "pointer-events-auto absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" : "",
             ].filter(Boolean).join(" ")}
-            aria-label={t("パネルを追加","Add panel")}
-            title={t("ここにパネルを追加","Insert panel here")}
+            aria-label={t("editor.addPanel")}
+            title={t("editor.insertHere")}
           >
             ＋
           </button>
@@ -168,7 +169,7 @@ export function PanelInsertSlot({
               type="button"
               onClick={closeAll}
               className="mr-1 grid h-5 w-5 place-items-center rounded-full text-[10px] text-neutral-300 hover:bg-white hover:text-neutral-500"
-              aria-label="閉じる"
+              aria-label={t("common.close")}
             >
               ×
             </button>
@@ -186,7 +187,7 @@ export function PanelInsertSlot({
 
             {mediaItems.length > 0 ? (
               <InsertDropdown
-                label={t("メディア","Media")}
+                label={t("editor.media")}
                 open={openMenu === "media"}
                 items={mediaItems}
                 onToggle={() => toggleMenu("media")}
@@ -196,7 +197,7 @@ export function PanelInsertSlot({
 
             {panelItems.length > 0 ? (
               <InsertDropdown
-                label={t("パネル","Panels")}
+                label={t("editor.panels")}
                 open={openMenu === "panel"}
                 items={panelItems}
                 onToggle={() => toggleMenu("panel")}
@@ -206,7 +207,7 @@ export function PanelInsertSlot({
 
              {operationItems.length > 0 ? (
                <InsertDropdown
-                 label={t("運営","Operations")}
+                 label={t("editor.operations")}
                  open={openMenu === "operation"}
                  items={operationItems}
                  onToggle={() => toggleMenu("operation")}
@@ -216,7 +217,7 @@ export function PanelInsertSlot({
              
             {structureItems.length > 0 ? (
               <InsertDropdown
-                label={t("区切り","Structure")}
+                label={t("editor.structure")}
                 open={openMenu === "structure"}
                 items={structureItems}
                 onToggle={() => toggleMenu("structure")}

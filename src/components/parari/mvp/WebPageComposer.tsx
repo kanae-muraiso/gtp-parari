@@ -4,6 +4,8 @@
 "use client";
 
 import { useState } from "react";
+import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
+
 
 import { PagePanelComposer } from "./PagePanelComposer";
 import { WebPageInfoEditor } from "./WebPageInfoEditor";
@@ -46,6 +48,7 @@ export function WebPageComposer({
   onSiteSlugChange,
   entitlements,
 }: WebPageComposerProps) {
+  const {t}=usePreferredUiLocale("ja");
   const parsed = parseWebSsot(value);
 
   const [newPageType, setNewPageType] =
@@ -109,7 +112,7 @@ export function WebPageComposer({
           />
         ) : (
           <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
-            WEBINFOを読み込めませんでした。
+            {t("editor.webInfoError")}
           </div>
         )}
       </section>
@@ -122,11 +125,11 @@ export function WebPageComposer({
             </div>
 
             <div className="mt-1 text-sm font-bold text-neutral-900">
-              新しいWEBPAGEを追加
+              {t("editor.newWebPage")}
             </div>
 
             <div className="mt-1 text-[11px] leading-5 text-neutral-500">
-              ページの種類を選んで、作品の末尾へ追加します。
+              {t("editor.webPageHint")}
             </div>
           </div>
 
@@ -141,19 +144,19 @@ export function WebPageComposer({
               className="rounded-xl border border-violet-200 bg-white px-3 py-2 text-sm outline-none focus:border-violet-400"
             >
               <option value="top">
-                トップ
+                {t("editor.webTop")}
               </option>
 
               <option value="fixed">
-                固定
+                {t("editor.webFixed")}
               </option>
 
               <option value="post">
-                投稿
+                {t("editor.webPost")}
               </option>
 
               <option value="none">
-                なし（本文のみ）
+                {t("editor.webNone")}
               </option>
             </select>
 
@@ -163,15 +166,15 @@ export function WebPageComposer({
               disabled={!canAddPage}
               className="rounded-xl bg-violet-700 px-5 py-2 text-sm font-bold text-white transition hover:bg-violet-600 disabled:cursor-not-allowed disabled:bg-neutral-300"
             >
-              ＋ WEBPAGEを追加
+              {t("editor.webAdd")}
             </button>
           </div>
         </div>
 
         <div className="mt-3 text-[11px] text-neutral-400">
-          現在 {parsed.pages.length} PAGE
+          {t("editor.webCurrent").replace("{count}",String(parsed.pages.length))}
           {pageLimit != null
-            ? ` ／ 上限 ${pageLimit} PAGE`
+            ? t("editor.webLimit").replace("{count}",String(pageLimit))
             : ""}
         </div>
       </section>
@@ -179,11 +182,11 @@ export function WebPageComposer({
       {parsed.pages.length === 0 ? (
         <div className="rounded-3xl border border-dashed border-sky-200 bg-sky-50 p-8 text-center">
           <div className="text-sm font-bold text-sky-800">
-            WEBPAGEがありません
+            {t("editor.webEmpty")}
           </div>
 
           <div className="mt-2 text-xs leading-6 text-sky-600">
-            上の「WEBPAGEを追加」から最初のページを作成してください。
+            {t("editor.webEmptyHint")}
           </div>
         </div>
       ) : null}
@@ -223,7 +226,7 @@ export function WebPageComposer({
                   ),
                 );
               }}
-              textPlaceholder="このWEBPAGEの本文"
+              textPlaceholder={t("editor.webBody")}
               publicBasePath={publicBasePath}
               entitlements={entitlements}
             />
