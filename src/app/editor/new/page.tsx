@@ -8,7 +8,8 @@
 "use client";
 
 import React from "react";
-import {getVideoAccess,type VideoAccess} from "@/lib/billing/videoAccess";
+import type {VideoAccess} from "@/lib/billing/videoAccess";
+import {loadVideoAccess} from "@/lib/billing/loadVideoAccess";
 import {isVideoPage} from "@/lib/parari/video/videoPage";
 import {UiLanguageSwitch,useUiLanguage} from "@/components/parari/settings/UiLanguage";
 import { useRouter,usePathname } from "next/navigation";
@@ -41,7 +42,7 @@ export default function EditorNewPage() {
   const {t}=useUiLanguage();
   const videoOnly=usePathname()==="/my/video-mixer/new";
   const [videoAccess,setVideoAccess]=React.useState<VideoAccess|null>(null);
-  React.useEffect(()=>{let live=true;void(async()=>{const {data:{user}}=await supabase.auth.getUser();if(!user)return;const [p,b]=await Promise.all([supabase.from("profiles").select("is_monitor").eq("user_id",user.id).maybeSingle(),supabase.from("user_billing").select("plan,billing_status").eq("user_id",user.id).maybeSingle()]);if(live&&!p.error&&!b.error)setVideoAccess(getVideoAccess(b.data,p.data?.is_monitor===true,user.created_at));})().catch(()=>{});return()=>{live=false};},[]);
+  React.useEffect(()=>{let live=true;void loadVideoAccess().then(a=>{if(live)setVideoAccess(a)}).catch(()=>{});return()=>{live=false};},[]);
   const [state, setState] = React.useState<CreateState>({
     type: "idle",
     message: "",
@@ -66,7 +67,7 @@ export default function EditorNewPage() {
     template: ParariTemplate,
     stableSlug: string,
   ) => {
-    if (state.type === "creating" || (videoOnly&&!isVideoPage(template.ssot)) || (template.id==="video-composition"&&!videoAccess?.allowed)) {
+    if (state.type === "creating" || (videoOnly&&!isVideoPage(template.ssot)) || (template.id==="video-composition"&&!videoAccess?.canCreate)) {
       return;
     }
 
@@ -262,21 +263,21 @@ export default function EditorNewPage() {
             </a>
           </div>}
 
-          {videoOnly&&videoAccess&&!videoAccess.allowed&&<p className="mb-4 text-sm text-neutral-600">{t("無料期間終了後の新規作成にはPLUSが必要です。","New videos require PLUS after the free trial.")} <a href="/video-mixer" className="font-bold underline">{t("プランを確認","View membership")}</a></p>}
+          {videoOnly&&videoAccess&&!videoAccess.canCreate&&<p className="mb-4 text-sm text-neutral-600">{t("FREEではVIDEO MIXER作品を1つ作成できます。既存作品を編集するか、PLUSをご利用ください。","FREE includes one VIDEO MIXER work. Edit your existing work or upgrade to PLUS.")} <a href="/video-mixer" className="font-bold underline">{t("プランを確認","View membership")}</a></p>}
           <div className="grid gap-3 md:grid-cols-3">
             {defaultParariTemplates.filter((template) => template.kind !== "web" && template.id !== "blank-basic" && (!videoOnly||isVideoPage(template.ssot))).map((template) => (
               <button
                 key={template.id}
                 type="button"
                 onClick={() => createFromTemplate(template)}
-                disabled={state.type === "creating"||(template.id==="video-composition"&&!videoAccess?.allowed)}
+                disabled={state.type === "creating"||(template.id==="video-composition"&&!videoAccess?.canCreate)}
                 className="rounded-3xl border border-neutral-200 bg-white p-5 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-neutral-300 hover:shadow-md disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <div className="text-sm font-bold text-neutral-950">
                   {template.id==="page-basic"?t(template.title,"Create a PAGE"):template.id==="book-basic"?t(template.title,"Create a BOOK"):template.title}
                 </div>
                 <div className="mt-2 text-xs leading-6 text-neutral-500">
-                  {template.id==="video-composition"?t("動画を編集・出力します（30日間無料体験／PLUS）。","Mix and export videos (30-day free trial / PLUS)."):template.description}
+                  {template.id==="video-composition"?t("動画を編集・出力します（FREEは1作品、利用期限なし）。","Mix and export videos (one work on FREE, no time limit)."):template.description}
                 </div>
               </button>
             ))}
