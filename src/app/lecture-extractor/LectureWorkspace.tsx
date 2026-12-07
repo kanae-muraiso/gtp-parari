@@ -88,7 +88,7 @@ export default function LectureExtractor({limit=null,boundProjectId,embedded=fal
     busy.current=true;setSaving(true);setError("");
     const key=fileKey(file);
     try {
-      const restored=await readLocal(ownerId,key,true);
+      const restored=await readLocal(ownerId,key);
       if(boundProjectId&&restored?.projectId!==boundProjectId)throw Error(t("このパネルに対応する元動画を選択してください。","Choose the original video for this panel."));
       if(!restored&&limit!==null&&(await listLectures(ownerId)).length>=limit)throw Error(t("FREEはこのブラウザで1作品まで保存できます。既存作品を削除するかPLUSをご利用ください。","FREE supports one saved lecture per browser. Remove an existing lecture or use PLUS."));
       setProjectKey("");setProjectId("");setLocalStatus("idle");setNoteSlideId(null);setAudio(null);setAudioOnly(false);sourceFile.current=file;

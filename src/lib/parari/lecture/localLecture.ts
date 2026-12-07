@@ -7,16 +7,12 @@ export type LectureSummary={key:string;projectId:string|null;title:string;count:
 const ownerPrefix=(owner:string)=>owner+"/lecture/";
 const storedKey=(owner:string,key:string)=>ownerPrefix(owner)+key;
 export const fileKey=(file:File)=>JSON.stringify([file.name,file.size,file.lastModified]);
-async function legacyRead(key:string):Promise<LocalLecture|undefined>{
- // Old preview projects are imported only by explicitly selecting their original file.
- const db=await new Promise<IDBDatabase>((resolve,reject)=>{const r=indexedDB.open("parari-lecture-local",1);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains("projects"))r.result.createObjectStore("projects");};r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
- try{return await new Promise((resolve,reject)=>{const r=db.transaction("projects","readonly").objectStore("projects").get(key);r.onsuccess=()=>resolve(r.result as LocalLecture|undefined);r.onerror=()=>reject(r.error);});}finally{db.close();}
-}
-export async function readLocal(owner:string,key:string,allowLegacy=false):Promise<LocalLecture|undefined>{
+export async function readLocal(owner:string,key:string):Promise<LocalLecture|undefined>{
  const db=await openPersonalStorageDB();
  let row:LocalLecture|undefined;
  try{row=await new Promise((resolve,reject)=>{const r=db.transaction("lectures","readonly").objectStore("lectures").get(storedKey(owner,key));r.onsuccess=()=>resolve(r.result as LocalLecture|undefined);r.onerror=()=>reject(r.error);});}finally{db.close();}
- return row??(allowLegacy?await legacyRead(key):undefined);
+ // Unscoped legacy preview records cannot be attributed to an authenticated owner.
+ return row;
 }
 export async function listLectures(owner:string):Promise<LectureSummary[]>{
  const db=await openPersonalStorageDB(),prefix=ownerPrefix(owner);
