@@ -72,6 +72,6 @@ for(const page of [quick,writingPage]){
 }
 assert.doesNotMatch(workspaceLinks,/href="\/editor\/quick"/);
 assert.match(workspaceLinks,/<LogoutButton\s*\/>/);
-assert.match(worksPage,/href=\{videoOnly\?"\/editor\/new\?from=video":"\/editor\/new"\}/);
+assert.match(worksPage,/href=\{videoOnly\?"\/my\/video-mixer\/new":"\/editor\/new"\}/);
 assert.match(composer,/\{ tag: "IMAGE", label: "画像" \}/);
 console.log("PASS: redundant shortcuts removed, creation and image panel entry preserved");
