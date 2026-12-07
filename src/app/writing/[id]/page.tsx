@@ -65,7 +65,7 @@ export default function WritingWorkPage() {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user || cancelled) {
         setState("error");
-        setMessage("ログインが必要です。");
+        setMessage(t("ログインが必要です。","Sign in to continue."));
         return;
       }
 
@@ -80,7 +80,7 @@ export default function WritingWorkPage() {
 
       if (error || !data || data.owner !== user.id) {
         setState("error");
-        setMessage("この原稿を開けませんでした。");
+        setMessage(t("この原稿を開けませんでした。","Could not open this work."));
         return;
       }
 
@@ -204,7 +204,7 @@ export default function WritingWorkPage() {
         setMessage("");
         try {
           const { data: { session } } = await supabase.auth.getSession();
-          if (!session?.access_token) throw new Error("ログインを確認できませんでした。");
+          if (!session?.access_token) throw new Error(t("ログインを確認できませんでした。","Could not verify your session."));
 
           const response = await fetch("/api/works/update", {
             method: "POST",
@@ -221,7 +221,7 @@ export default function WritingWorkPage() {
           });
           const result = await response.json().catch(() => null);
           if (!response.ok || !result?.ok || typeof result.revision !== "number") {
-            throw new Error(result?.message ?? "保存できませんでした。");
+            throw new Error(result?.message ?? t("保存できませんでした。","Could not save the work."));
           }
 
           const nextWork: WorkRow = {
@@ -239,7 +239,7 @@ export default function WritingWorkPage() {
           }
         } catch (error) {
           setState("error");
-          setMessage(error instanceof Error ? error.message : "保存できませんでした。");
+          setMessage(error instanceof Error ? error.message : t("保存できませんでした。","Could not save the work."));
           return false;
         }
       }
@@ -373,7 +373,7 @@ export default function WritingWorkPage() {
       } = await supabase.auth.getSession();
 
       if (!session?.access_token) {
-        throw new Error("ログインを確認できませんでした。");
+        throw new Error(t("ログインを確認できませんでした。","Could not verify your session."));
       }
 
       const pageDraft = createPageFromSelection({
@@ -449,7 +449,7 @@ export default function WritingWorkPage() {
 
       if (!session?.access_token) {
         throw new Error(
-          "ログインを確認できませんでした。",
+          t("ログインを確認できませんでした。","Could not verify your session."),
         );
       }
 
@@ -555,13 +555,13 @@ export default function WritingWorkPage() {
   const statusText = useMemo(
     () =>
       state === "saving"
-        ? "保存中…"
+        ? t("保存中…","Saving…")
         : state === "saved"
-          ? "保存済み"
+          ? t("保存済み","Saved")
           : state === "error"
             ? message
             : "",
-    [state, message],
+    [state, message,t],
   );
 
   if (state === "loading") {
@@ -571,7 +571,7 @@ export default function WritingWorkPage() {
   return (
     <main className="min-h-screen bg-white" onClickCapture={handleNavigationClick}>
       <ParariOwnerTopBar
-        title={title || "作品編集"}
+        title={title || t("作品編集","Edit work")}
         suppressParticipationReturn={fromVideo}
         leftHref={fromVideo?"/my/video-mixer":"/my/works"}
         leftLabel={fromVideo?"My VIDEO":t("作品一覧","My WORKS")}
@@ -582,7 +582,7 @@ export default function WritingWorkPage() {
             </span>
             {!fromVideo&&<div className="flex items-center gap-1.5">
               <span className="hidden text-xs font-medium text-white/65 lg:inline">
-                作業画面
+                {t("作業画面","Workspace")}
               </span>
               <div
                 role="group"
@@ -628,7 +628,7 @@ export default function WritingWorkPage() {
         }
       />
       <div className="mx-auto flex min-h-screen w-full max-w-[760px] flex-col px-5 pb-24 sm:px-8">
-        <WorkLimitsNotice source={ssot} />
+        {!hasMixer&&<WorkLimitsNotice source={ssot} />}
         {showInternalSsotUi && work ? (
           <details className="mt-4 rounded-xl border border-neutral-300 bg-neutral-50 p-3">
             <summary className="cursor-pointer text-sm font-semibold text-neutral-700">管理者用：SSOT編集</summary>
@@ -677,7 +677,7 @@ export default function WritingWorkPage() {
               <input
                 value={title}
                 onChange={(event) => changeTitle(event.target.value)}
-                placeholder="タイトル"
+                placeholder={t("タイトル","Title")}
                 className="mb-7 w-full border-0 bg-transparent p-0 text-3xl font-bold leading-tight text-neutral-950 outline-none placeholder:text-neutral-300"
               />
             ) : (
@@ -686,7 +686,7 @@ export default function WritingWorkPage() {
                 onClick={() => setShowTitle(true)}
                 className="mb-5 text-xs font-bold text-neutral-300 transition hover:text-neutral-600"
               >
-                ＋ タイトル
+                {t("＋ タイトル","+ Title")}
               </button>
             )}
 
@@ -713,7 +713,7 @@ export default function WritingWorkPage() {
                   }}
                   className="mt-2 text-xs text-neutral-300 hover:text-neutral-600"
                 >
-                  画像を外す
+                  {t("画像を外す","Remove image")}
                 </button>
               </div>
             ) : null}
