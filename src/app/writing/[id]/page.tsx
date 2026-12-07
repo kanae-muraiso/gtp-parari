@@ -311,7 +311,7 @@ export default function WritingWorkPage() {
     if (navigationLockRef.current||mixerBusy) return;
     navigationLockRef.current = true;
     try {
-      if (await flushSave()) window.location.assign(destination.href);
+      if (!workRef.current || await flushSave()) window.location.assign(destination.href);
     } finally {
       navigationLockRef.current = false;
     }
