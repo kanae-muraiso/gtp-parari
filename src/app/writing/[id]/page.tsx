@@ -338,7 +338,7 @@ export default function WritingWorkPage() {
       const result=await response.json();
       if(!response.ok||result.visibility!=="private")throw Error(result.message||"Visibility change failed.");
       // Reload the verified row, including any revision increment.
-      location.reload();
+      const nextUrl=new URL(location.href);nextUrl.searchParams.set("mode","editing");location.assign(nextUrl.href);
     }catch(e){setMessage(e instanceof Error?e.message:String(e));setState("error");}
     finally{setPrivatizing(false)}
   }
@@ -657,7 +657,7 @@ export default function WritingWorkPage() {
             ) : null}
 
             <UiLanguageSwitch />
-            {hasMixer&&<a className="ml-3 text-sm underline" href="/my/video-mixer">My VIDEO</a>}
+            {hasMixer&&<a className="ml-3 text-sm underline" href={"/my/video-mixer?work="+encodeURIComponent(work.id)}>My VIDEO</a>}
             {work.visibility!=="private"&&!hasMixer&&mixerAllowed&&!hasPageBodyContent(ssot)&&<div className="my-2 flex flex-wrap items-center gap-2 text-xs text-neutral-500">{t("VIDEO MIXERを追加するには非公開のPAGEにしてください。","VIDEO MIXER currently requires a private PAGE.")}<button type="button" className="rounded-full border px-3 py-2 font-semibold" disabled={privatizing||mixerBusy} onClick={()=>void makePrivateForMixer()}>{t("非公開にする","Make private")}</button></div>}
             <VideoMixerOwnerContext.Provider value={work.visibility==="private"&&(mixerAllowed||hasMixer)?{ownerId:work.owner,workId:work.id,title,onRestoreTitle:changeTitle,onBusy:setMixerBusy}:null}>
             <PagePanelComposer
