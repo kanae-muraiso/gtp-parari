@@ -324,3 +324,18 @@ try {
  assert.match(read("src/app/extension/page.tsx"),/tool.description.ja:tool.description.en/);
  console.log("PASS: shared LECTURE PLUS checkout, currency routing, monitor isolation and localized catalog descriptions.");
 }
+
+// Shared plan cards must keep the same checkout controls and language-bound prices.
+{
+ const assert=require("node:assert/strict"),fs=require("node:fs");
+ const read=p=>fs.readFileSync(p,"utf8");
+ const component=read("src/components/parari/billing/VideoMembership.tsx");
+ assert.match(component,/data-plan="free"/);
+ assert.match(component,/data-plan="plus"/);
+ assert.match(component,/grid-cols-1 gap-4 md:grid-cols-2/);
+ assert.match(component,/disabled=\{busy\|\|!checked\}/);
+ assert.match(component,/pending\|\|account!=="free"\|\|!checked\|\|!availability\[currency\]/);
+ assert.match(read("src/app/video-mixer/page.tsx"),/<VideoMembership availability=\{availability\} language=\{language\}/);
+ assert.match(read("src/app/lecture-extractor/LectureMembership.tsx"),/<VideoMembership availability=\{availability\} language=\{language\} source="lecture-extractor"/);
+ console.log("PASS: shared FREE/PLUS comparison cards and existing checkout consent gates.");
+}
