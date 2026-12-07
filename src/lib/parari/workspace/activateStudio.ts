@@ -23,5 +23,9 @@ export async function activateStudioForCurrentUser(): Promise<void> {
   );
   if (error) throw new Error(`制作機能を有効にできませんでした: ${error.message}`);
 
+  if(user.user_metadata?.parari_home_workspace==="video"){
+    const {error:preferenceError}=await supabase.auth.updateUser({data:{parari_home_workspace:"studio"}});
+    if(preferenceError)throw Error("STUDIO is enabled, but the startup preference could not be saved. Please retry.");
+  }
   notifyParariExperienceChanged();
 }
