@@ -17,6 +17,7 @@
 import React from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../lib/supabaseClient";
+import {UiLanguageSwitch,useUiLanguage,setUiLanguage} from "@/components/parari/settings/UiLanguage";
 import LoginTurnstile from "@/components/parari/auth/LoginTurnstile";
 
 const RESEND_COOLDOWN_SEC = 60;
@@ -25,6 +26,8 @@ const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim() ||
 
 export default function LoginPage() {
     const router = useRouter();
+    const {t,language}=useUiLanguage();
+    React.useEffect(()=>{const lang=new URLSearchParams(location.search).get("lang");if(lang==="ja"||lang==="en")setUiLanguage(lang)},[]);
 
 
     /**
@@ -40,7 +43,7 @@ export default function LoginPage() {
       const params = new URLSearchParams(window.location.search);
       const raw = params.get("returnTo") || params.get("next") || "/";
 
-      if (!raw.startsWith("/") || raw.startsWith("//")) {
+      if (!raw.startsWith("/") || raw.startsWith("//") || raw.includes("\\")) {
         return "/";
       }
 
@@ -132,23 +135,23 @@ export default function LoginPage() {
     if (isSending) return;
     if (cooldown > 0) return;
     if (TURNSTILE_SITE_KEY && !captchaToken) {
-      setStatus("セキュリティ確認の完了後にメールを送信してください。");
+      setStatus(t("セキュリティ確認の完了後にメールを送信してください。","Complete the security check before sending your sign-in email."));
       return;
     }
 
     setIsSending(true);
-    setStatus("送信中…");
+    setStatus(t("送信中…","Sending…"));
 
     const { error } = await supabase.auth.signInWithOtp({
       email: normalizedEmail,
       options: {
-          emailRedirectTo: `${window.location.origin}/auth/callback?returnTo=${encodeURIComponent(getReturnTo())}`,
+          emailRedirectTo: `${window.location.origin}/auth/callback?returnTo=${encodeURIComponent(getReturnTo())}&lang=${language}`,
           ...(TURNSTILE_SITE_KEY ? { captchaToken: captchaToken! } : {}),
       },
     });
 
     if (error) {
-      setStatus("送信失敗: " + error.message);
+      setStatus(t("送信失敗: ","Could not send: ") + error.message);
       setIsSending(false);
       if (TURNSTILE_SITE_KEY) setCaptchaResetNonce(n => n + 1);
       return;
@@ -156,7 +159,7 @@ export default function LoginPage() {
 
     setHasSent(true);
     setCooldown(RESEND_COOLDOWN_SEC);
-    setStatus("ログイン用メールを送信しました。受信箱をご確認ください。");
+    setStatus(t("ログイン用{t("メールを送信しました","Check your inbox")}。受信箱をご確認ください。","Sign-in email sent. Please check your inbox."));
     setIsSending(false);
   };
 
@@ -195,7 +198,7 @@ export default function LoginPage() {
     return (
       <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center p-6">
         <div className="rounded-2xl border p-6 text-sm opacity-70">
-          確認中…
+          {t("確認中…","Checking your session…")}
         </div>
       </main>
     );
@@ -204,20 +207,19 @@ export default function LoginPage() {
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center p-6">
       <div className="rounded-2xl border p-6">
-        <div className="text-lg font-semibold">PARARI</div>
+        <div className="flex items-center justify-between gap-2"><div className="text-lg font-semibold">PARARI</div><UiLanguageSwitch/></div>
 
         {!hasSent ? (
           <>
                      <div className="mt-2 space-y-2 text-sm leading-6 opacity-75">
                        <p>
-                         PARARIでは、パスワードを使わずにメールアドレスでログインします。
+                         {t("PARARIでは、パスワードを使わずにメールアドレスでログインします。","Sign in or create an account with your email address. No password is required.")}
                        </p>
                        <p>
-                         入力したメールアドレスにログイン用リンクを送ります。
-                         メールアドレスは、あなたの本棚・あとで読む・参加BOOKを保存するために使います。
+                         {t("入力したメールアドレスにログイン用リンクを送ります。メールアドレスは、あなたの本棚・あとで読む・参加BOOKを保存するために使います。","We will email you a secure sign-in link. Your email identifies your account and saved works.")}
                        </p>
                        <p>
-                         メールアドレスが公開されることはありません。
+                         {t("メールアドレスが公開されることはありません。","Your email address is not made public.")}
                        </p>
                      </div>
 
@@ -243,12 +245,12 @@ export default function LoginPage() {
                 className="mt-4 w-full rounded-xl bg-black px-3 py-2 text-sm text-white disabled:opacity-40"
                 disabled={!canSubmit}
               >
-                {isSending ? "送信中…" : "ログイン用メールを送る"}
+                {isSending ? t("送信中…","Sending…") : t("ログイン用メールを送る","Send sign-in link")}
               </button>
             </form>
 
             <div className="mt-3 text-xs opacity-60">
-              ボタンを押すと、ログイン用リンクをメールで送信します。
+              {t("ボタンを押すと、ログイン用リンクをメールで送信します。","Select the button to receive a sign-in link by email.")}
             </div>
 
             {status ? <div className="mt-3 text-xs opacity-70">{status}</div> : null}
@@ -263,17 +265,16 @@ export default function LoginPage() {
 
              <div className="mt-4 space-y-2 text-sm leading-6 opacity-80">
                <p>
-                 受信箱を開いて、ログイン用リンクをクリックしてください。
+                 {t("受信箱を開いて、ログイン用リンクをクリックしてください。","Open your email and select the sign-in link.")}
                </p>
                <p>
-                 リンクを開くと、PARARIにログインできます。
-                 新しいタブで開くことがあります。
+                 {t("リンクを開くと、PARARIにログインできます。新しいタブで開くことがあります。","The link signs you in to PARARI. It may open in a new tab.")}
                </p>
                <p>
-                 ログイン後は、この画面は閉じても大丈夫です。
+                 {t("ログイン後は、この画面は閉じても大丈夫です。","You can close this page after signing in.")}
                </p>
                <p>
-                 見つからない場合は、迷惑メールフォルダもご確認ください。
+                 {t("見つからない場合は、迷惑メールフォルダもご確認ください。","If you cannot find the message, check your spam folder.")}
                </p>
              </div>
             <button
@@ -283,7 +284,7 @@ export default function LoginPage() {
                   setHasSent(false);
                   setCaptchaToken(null);
                   setCaptchaResetNonce(n => n + 1);
-                  setStatus("セキュリティ確認を完了してから、もう一度送信してください。");
+                  setStatus(t("セキュリティ確認を完了してから、もう一度送信してください。","Complete the security check and try again."));
                 } else {
                   void sendMagicLink();
                 }
@@ -292,10 +293,10 @@ export default function LoginPage() {
               disabled={isSending || cooldown > 0}
             >
               {isSending
-                ? "再送中…"
+                ? t("再送中…","Resending…")
                 : cooldown > 0
-                  ? `再送は ${cooldown} 秒後`
-                  : "もう一度送る"}
+                  ? t(`再送は ${cooldown} 秒後`,`Resend in ${cooldown}s`)
+                  : t("もう一度送る","Send again")}
             </button>
 
             <button
@@ -304,7 +305,7 @@ export default function LoginPage() {
               className="mt-3 w-full rounded-xl border px-3 py-2 text-sm"
               disabled={isSending}
             >
-              メールアドレスを修正する
+              {t("メールアドレスを修正する","Change email address")}
             </button>
 
             {status ? <div className="mt-3 text-xs opacity-70">{status}</div> : null}
