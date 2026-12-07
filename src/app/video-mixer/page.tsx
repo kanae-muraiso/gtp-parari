@@ -4,7 +4,14 @@ import {videoSalesAvailability,videoPriceAmount,videoCurrencyForLanguage} from "
 export const dynamic="force-dynamic";
 export async function generateMetadata():Promise<Metadata>{
  const live=videoSalesAvailability(process.env).mode==="live";
- return {title:"VIDEO MIXER | PARARI",description:"Combine two videos, synchronize the audio, mirror either video and export MP4 locally. A simple tool for dance practice and instruction.",robots:{index:live,follow:live}};
+ const title="VIDEO MIXER by PARARI";
+ const description="Sync two videos with one master audio track. Create side-by-side or stacked practice videos for dance, coaching and instruction. Start for free.";
+ const url="https://www.parari.app/video-mixer";
+ const image="https://www.parari.app/ogp/video-mixer-ogp.jpg";
+ return {title,description,robots:{index:live,follow:live},
+  openGraph:{title,description,url,siteName:"PARARI",type:"website",locale:"en_US",images:[{url:image,width:1200,height:630,type:"image/jpeg",alt:"VIDEO MIXER by PARARI — Sync two videos with one master audio track."}]},
+  twitter:{card:"summary_large_image",title,description,images:[image]}
+ };
 }
 const layoutCards=[
  {name:"Side by side",ja:"左右分割",w:160,h:90,rects:[[0,0,80,90],[80,0,80,90]]},
