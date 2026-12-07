@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import type { ChangeEvent, CSSProperties } from "react";
-import {useUiLanguage} from "@/components/parari/settings/UiLanguage";
+import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
 import type { PanelEditorProps, PanelRendererProps } from "../panelDefinitionTypes";
 import { initialVideoMixerSettings, serializeVideoMixer, type VideoMixerLayout, type VideoMixerSettings } from "@/lib/parari/video-mixer/videoMixerSsot";
 import { analyzeMedia, compactLayout, layoutFor, layoutLabels, previewWav } from "@/lib/parari/video-mixer/engine";
@@ -55,7 +55,7 @@ export function VideoMixerPanelEditor(props:PanelEditorProps<VideoMixerSettings|
   return <Workspace key={scope.ownerId+"/"+scope.workId} scope={scope} initial={props.data} onChangeRaw={props.onChangeRaw}/>;
 }
 function Workspace({scope,initial,onChangeRaw}:{scope:MixerScope;initial:VideoMixerSettings;onChangeRaw?: (raw:string)=>void}){
-  const {t,language}=useUiLanguage();
+  const {t,locale:language}=usePreferredUiLocale("ja");
   const [clock,setClock]=useState(Date.now);
   useEffect(()=>{const timer=setInterval(()=>setClock(Date.now()),1000);return()=>clearInterval(timer)},[]);
   const readOnly=scope.accessUntil<=clock;
@@ -281,32 +281,32 @@ function Workspace({scope,initial,onChangeRaw}:{scope:MixerScope;initial:VideoMi
     return {position:"absolute",left:r[0]*100+"%",top:r[1]*100+"%",width:r[2]*100+"%",height:r[3]*100+"%",objectFit:layout.cover?"cover":"contain",transform:(i===0?settings.mirrorA:settings.mirrorB)?"scaleX(-1)":"none"};
   }
   return <section className="space-y-4 rounded-2xl border border-neutral-200 bg-white p-4 text-neutral-800 sm:p-6">
-    <header><h2 className="text-xl font-bold">VIDEO MIXER</h2><p className="text-sm text-neutral-500">{t("端末内ストレージ","Preview integration · Personal storage")}</p></header>
-    <p className="text-xs text-neutral-500">{t("作品の素材容量","Current project media")} · {storageSize(projectBytes(project))} {t("（端末内）","recorded on this device")}</p>
-    {readOnly&&<div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm"><p>{t("この作品は現在の編集枠の対象外です。保存済みMP4とバックアップは取り出せます。編集枠を確認するかPLUSをご利用ください。","This work is outside your current editing allowance. Saved MP4 files and backups remain available. Check your allowance or upgrade to PLUS.")}</p><a className="mt-2 inline-block font-bold underline" href={"/video-mixer?lang="+language}>{t("プランを確認","View membership")}</a></div>}
+    <header><h2 className="text-xl font-bold">VIDEO MIXER</h2><p className="text-sm text-neutral-500">{t("mixer.storage")}</p></header>
+    <p className="text-xs text-neutral-500">{t("mixer.mediaSize")} · {storageSize(projectBytes(project))} {t("mixer.onDevice")}</p>
+    {readOnly&&<div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm"><p>{t("mixer.readOnly")}</p><a className="mt-2 inline-block font-bold underline" href={"/video-mixer?lang="+language}>{t("mixer.plan")}</a></div>}
     <fieldset disabled={readOnly} className="min-w-0 space-y-3"><div className="space-y-3">{roles.map(({role,label,accept})=>{
       const asset=project?.assets[role],pending=pendingSource?.role===role?pendingSource:null,available=!!asset&&!!media[role];
       return <div key={role} className="rounded-xl border border-neutral-200 p-3">
-        <p className="text-sm font-semibold">{role==="videoA"?t("動画A",label):role==="videoB"?t("動画B（任意）",label):t("マスター音源（任意）",label)}</p>
+        <p className="text-sm font-semibold">{role==="videoA"?t("mixer.videoA"):role==="videoB"?t("mixer.videoBOptional"):t("mixer.audioOptional")}</p>
         <div className="mt-2 flex min-w-0 flex-wrap items-center gap-3">
           <label className={"relative inline-flex shrink-0 items-center rounded-full bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-900 focus-within:ring-2 focus-within:ring-emerald-700 "+(busy?"cursor-not-allowed opacity-40":"cursor-pointer hover:bg-emerald-100")}>
             <input type="file" aria-label={(asset?"Replace ":"Choose ")+label} accept={accept} disabled={busy} onChange={e=>void choose(role,e)} className="sr-only"/>
-            {asset?t("ファイルを変更","Replace file"):t("ファイルを選択","Choose file")}
+            {asset?t("mixer.replace"):t("mixer.choose")}
           </label>
           <div className="min-w-0 flex-1" aria-live="polite">
-            {pending?<><p className="break-all text-sm font-medium">{pending.name}</p><p className="text-xs text-neutral-500">{t("端末にコピー中…","Saving local copy…")}</p></>:loadingSources?<p className="text-sm text-neutral-500">{t("端末内の素材を確認中…","Checking local storage…")}</p>:asset?<><p className="break-all text-sm font-medium">{asset.name}</p><p className={"text-xs "+(available?"text-emerald-800":"text-amber-800")}>{available?t("✓ 端末に保存済み · ","✓ Saved on this device · ")+(asset.size/1e6).toFixed(1)+" MB":t("素材を読み込めません · ファイルを変更","Local copy unavailable · replace file")}</p></>:<p className="text-sm text-neutral-500">{t("ファイル未選択","No file selected")}</p>}
+            {pending?<><p className="break-all text-sm font-medium">{pending.name}</p><p className="text-xs text-neutral-500">{t("mixer.savingCopy")}</p></>:loadingSources?<p className="text-sm text-neutral-500">{t("mixer.checking")}</p>:asset?<><p className="break-all text-sm font-medium">{asset.name}</p><p className={"text-xs "+(available?"text-emerald-800":"text-amber-800")}>{available?t("mixer.saved")+(asset.size/1e6).toFixed(1)+" MB":t("mixer.unavailable")}</p></>:<p className="text-sm text-neutral-500">{t("mixer.noFile")}</p>}
           </div>
-          {asset&&<button type="button" className="shrink-0 rounded-full px-3 py-2 text-xs text-neutral-500 hover:text-red-700 disabled:opacity-40" disabled={busy} onClick={()=>void detach(role)}>{t("取り外す","Remove")}</button>}
+          {asset&&<button type="button" className="shrink-0 rounded-full px-3 py-2 text-xs text-neutral-500 hover:text-red-700 disabled:opacity-40" disabled={busy} onClick={()=>void detach(role)}>{t("mixer.remove")}</button>}
         </div>
       </div>;
     })}</div>
-    <label className="block text-sm font-semibold">{t("基準音源","Audio source")}
-      <select disabled={busy} value={settings.audioSource} onChange={e=>invalidate({...settingsRef.current,audioSource:e.target.value as VideoMixerSettings["audioSource"]})} className="mt-2 block w-full rounded-xl border border-neutral-300 p-3"><option value="a">{t("動画A","Video A")}</option><option value="b" disabled={!media.videoB}>{t("動画B","Video B")}</option><option value="external" disabled={!media.masterAudio}>{t("指定した音源","Master audio file")}</option></select>
+    <label className="block text-sm font-semibold">{t("mixer.audioSource")}
+      <select disabled={busy} value={settings.audioSource} onChange={e=>invalidate({...settingsRef.current,audioSource:e.target.value as VideoMixerSettings["audioSource"]})} className="mt-2 block w-full rounded-xl border border-neutral-300 p-3"><option value="a">{t("mixer.videoA")}</option><option value="b" disabled={!media.videoB}>{t("mixer.videoB")}</option><option value="external" disabled={!media.masterAudio}>{t("mixer.master")}</option></select>
     </label>
-    <button type="button" className={action} disabled={busy||!media.videoA} onClick={()=>void sync()}>{t("自動同期","Auto-sync")}</button>
+    <button type="button" className={action} disabled={busy||!media.videoA} onClick={()=>void sync()}>{t("mixer.sync")}</button>
     <p role="status" aria-live="polite" className="break-words text-sm text-neutral-600">{message}</p>
     <fieldset className="min-w-0 space-y-2">
-      <legend className="text-sm font-semibold">{t("出力レイアウト","Output layout")}</legend>
+      <legend className="text-sm font-semibold">{t("mixer.layout")}</legend>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {LAYOUT_ORDER.map(id=>{
           const selected=settings.layout===id;
@@ -314,62 +314,62 @@ function Workspace({scope,initial,onChangeRaw}:{scope:MixerScope;initial:VideoMi
             {selected&&<span aria-hidden="true" className="absolute right-2 top-1 text-sm font-bold text-emerald-800">✓</span>}
             <LayoutThumbnail id={id} sizeA={sizeA} sizeB={sizeB}/>
             <span className="text-xs font-semibold leading-tight">{layoutLabels[id]}</span>
-            <span className="text-[11px] leading-tight text-neutral-500">{id==="crop"?t("切り抜きあり","Crop to fill"):t("切り抜きなし","No crop")}</span>
+            <span className="text-[11px] leading-tight text-neutral-500">{id==="crop"?t("mixer.crop"):t("mixer.noCrop")}</span>
           </button>;
         })}
       </div>
-      <p className="text-xs text-neutral-500">{media.videoB?t("A＝動画A・B＝動画B。選択するとプレビューが変わります。","A = Video A · B = Video B. Select a layout to update the preview."):t("動画Bを追加するとレイアウトを選べます。","Add Video B to select a two-video layout.")}</p>
+      <p className="text-xs text-neutral-500">{media.videoB?t("mixer.layoutHint"):t("mixer.addB")}</p>
     </fieldset>
     <div className="relative mx-auto overflow-hidden rounded-xl bg-black" style={{aspectRatio:layout.w+"/"+layout.h,width:"min(100%, "+70*layout.w/layout.h+"vh)"}} onClick={()=>void toggle()}>
       <video ref={a} src={urls.videoA} muted playsInline preload="metadata" style={videoStyle(0)} onLoadedMetadata={e=>setSizeA({width:e.currentTarget.videoWidth,height:e.currentTarget.videoHeight})}/>
       {media.videoB&&<video ref={b} src={urls.videoB} muted playsInline preload="metadata" style={videoStyle(1)} onLoadedMetadata={e=>setSizeB({width:e.currentTarget.videoWidth,height:e.currentTarget.videoHeight})}/>}
-      <button type="button" onClick={e=>{e.stopPropagation();void toggle()}} aria-label={playing?"Pause preview":"Play preview"} disabled={!ready||busy} className={"absolute left-1/2 top-1/2 grid h-16 w-16 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-black/75 text-2xl text-white disabled:opacity-40 "+(playing?"opacity-0 hover:opacity-100 focus-visible:opacity-100":"")}>{playing?"Ⅱ":"▶"}</button>
+      <button type="button" onClick={e=>{e.stopPropagation();void toggle()}} aria-label={playing?t("lecture.work.pause"):t("lecture.work.play")} disabled={!ready||busy} className={"absolute left-1/2 top-1/2 grid h-16 w-16 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-black/75 text-2xl text-white disabled:opacity-40 "+(playing?"opacity-0 hover:opacity-100 focus-visible:opacity-100":"")}>{playing?"Ⅱ":"▶"}</button>
     </div>
     <div className="flex flex-wrap justify-center gap-2">
-      <button type="button" className={secondary} disabled={!media.videoA||busy} aria-pressed={settings.mirrorA} onClick={()=>update({...settingsRef.current,mirrorA:!settingsRef.current.mirrorA})}>{t("Aを左右反転","Mirror A")} · {settings.mirrorA?"ON":"OFF"}</button>
-      {media.videoB&&<button type="button" className={secondary} disabled={busy} aria-pressed={settings.mirrorB} onClick={()=>update({...settingsRef.current,mirrorB:!settingsRef.current.mirrorB})}>{t("Bを左右反転","Mirror B")} · {settings.mirrorB?"ON":"OFF"}</button>}
+      <button type="button" className={secondary} disabled={!media.videoA||busy} aria-pressed={settings.mirrorA} onClick={()=>update({...settingsRef.current,mirrorA:!settingsRef.current.mirrorA})}>{t("mixer.mirrorA")} · {settings.mirrorA?"ON":"OFF"}</button>
+      {media.videoB&&<button type="button" className={secondary} disabled={busy} aria-pressed={settings.mirrorB} onClick={()=>update({...settingsRef.current,mirrorB:!settingsRef.current.mirrorB})}>{t("mixer.mirrorB")} · {settings.mirrorB?"ON":"OFF"}</button>}
     </div>
     <audio ref={audio} src={masterUrl||undefined} preload="auto" onTimeUpdate={()=>align()} onSeeking={()=>align(true)} onPause={()=>{a.current?.pause();b.current?.pause();setPlaying(false)}} onEnded={stop}/>
-    <input aria-label="Preview position" type="range" className="w-full" min={0} max={ready?settings.sync?.duration??1:1} step={.05} value={time} disabled={!ready||busy} onChange={e=>{if(audio.current){audio.current.currentTime=Number(e.target.value);align(true)}}}/>
+    <input aria-label={t("lecture.work.position")} type="range" className="w-full" min={0} max={ready?settings.sync?.duration??1:1} step={.05} value={time} disabled={!ready||busy} onChange={e=>{if(audio.current){audio.current.currentTime=Number(e.target.value);align(true)}}}/>
     <p className="text-center text-xs text-neutral-500">{time.toFixed(1)} / {ready?settings.sync?.duration.toFixed(1):"—"} s · Compact layout {compact.w} × {compact.h}</p>
     </fieldset>
     <div className="rounded-xl border border-neutral-200 p-4 space-y-3">
-      <h3 className="font-semibold">{t("高速MP4出力","Fast MP4 export")}</h3>
+      <h3 className="font-semibold">{t("mixer.fastExport")}</h3>
       <p className="text-xs text-neutral-500">H.264 + AAC · 30 fps · {compact.w} × {compact.h}{ready&&settings.sync?" · Target "+(exportEstimateBytes(settings.sync.duration)/1e6).toFixed(1)+" MB":""}</p>
       <div className="flex flex-wrap gap-2">
-        <button type="button" className={action} disabled={readOnly||busy||!ready} onClick={()=>void runExport()}>{t("MP4を書き出す","Export MP4")}</button>
-        <button type="button" className={secondary} disabled={busy||!exported} onClick={saveExport}>{t("MP4を保存","Save MP4")}</button>
-        <button type="button" className={secondary} disabled={busy||!exported||!canShare} onClick={()=>void shareExport()}>{t("動画を共有","Share video")}</button>
-        {exportProgress!==null&&<button type="button" className={secondary} disabled={exportProgress>=1} onClick={()=>exportAbort.current?.abort()}>{t("出力を中止","Cancel export")}</button>}
+        <button type="button" className={action} disabled={readOnly||busy||!ready} onClick={()=>void runExport()}>{t("mixer.export")}</button>
+        <button type="button" className={secondary} disabled={busy||!exported} onClick={saveExport}>{t("mixer.saveMP4")}</button>
+        <button type="button" className={secondary} disabled={busy||!exported||!canShare} onClick={()=>void shareExport()}>{t("mixer.share")}</button>
+        {exportProgress!==null&&<button type="button" className={secondary} disabled={exportProgress>=1} onClick={()=>exportAbort.current?.abort()}>{t("mixer.cancelExport")}</button>}
       </div>
       {exportProgress!==null&&<div><progress className="w-full" max={1} value={exportProgress}/><p role="status" className="text-sm">{exportProgress>=1?"Saving local copy…":Math.floor(exportProgress*100)+"% · Encoding"}</p></div>}
-      {!exported&&project?.assets.export&&<button type="button" className={secondary} disabled={busy} onClick={()=>void saveLastExport()}>{t("前回のMP4を保存","Save last exported MP4 (previous settings)")}</button>}
-      {project?.assets.export&&<button type="button" className={secondary} disabled={readOnly||busy} onClick={()=>void detach("export")}>{t("保存済みMP4を取り外す","Remove saved MP4 from project")}</button>}
-      {exported&&!canShare&&<p className="text-xs text-neutral-500">{t("この環境では直接共有できません。MP4を保存して共有してください。","Native sharing is unavailable here. Use Save MP4 to share with other apps.")}</p>}
+      {!exported&&project?.assets.export&&<button type="button" className={secondary} disabled={busy} onClick={()=>void saveLastExport()}>{t("mixer.lastMP4")}</button>}
+      {project?.assets.export&&<button type="button" className={secondary} disabled={readOnly||busy} onClick={()=>void detach("export")}>{t("mixer.removeMP4")}</button>}
+      {exported&&!canShare&&<p className="text-xs text-neutral-500">{t("mixer.shareUnavailable")}</p>}
       {exported&&<p className="text-sm font-medium text-emerald-800">{(exported.file.size/1e6).toFixed(1)} MB · {exported.seconds.toFixed(1)} s encoding · {exported.speed.toFixed(2)}× real-time</p>}
-      <p className="text-xs text-neutral-500">{t("処理は端末内で行います。速度と容量は端末や素材により異なります。編集設定は作品として別途保存してください。利用権限のある素材のみ共有してください。","Encoding is local and uses your master audio timeline. Actual speed and size depend on the device and footage. Save the PARARI project separately to keep editing settings. Share only content you have permission to use.")}</p>
+      <p className="text-xs text-neutral-500">{t("mixer.exportHint")}</p>
     </div>
     <details className="rounded-xl border border-neutral-200 p-4 space-y-3">
-      <summary className="cursor-pointer font-semibold">{t("保存場所・バックアップ・復元","Project backup & restore")}</summary>
-      <p className="text-xs text-neutral-500">{t(".parariには動画・音源・編集設定・保存済みのMP4が含まれます。暗号化されていないファイルです。ご自身の保存場所で管理してください。","A .parari project contains the source videos, optional audio, current editing settings and the last locally saved MP4 (if present, possibly from earlier settings). It is a private, unencrypted file. Keep it in your own storage.")}</p>
+      <summary className="cursor-pointer font-semibold">{t("mixer.backup")}</summary>
+      <p className="text-xs text-neutral-500">{t("mixer.backupHint")}</p>
       <div className="flex flex-wrap gap-2">
-        <button type="button" className={secondary} disabled={busy||!project?.assets.videoA} onClick={()=>void prepareBackup(false)}>{t("バックアップを準備","Prepare backup")}</button>
-        <button type="button" className={secondary} disabled={busy||!preparedBackup} onClick={()=>preparedBackup&&downloadBackup(preparedBackup)}>{t("バックアップを保存","Download backup")}</button>
-        {folderAccess&&<button type="button" className={secondary} disabled={busy} onClick={()=>void selectBackupFolder()}>{t("保存先フォルダを選択","Choose project folder")}</button>}
-        {folderAccess&&<button type="button" className={secondary} disabled={busy||!folder||!project?.assets.videoA} onClick={()=>void prepareBackup(true)}>{t("指定フォルダに保存","Save to project folder")}</button>}
+        <button type="button" className={secondary} disabled={busy||!project?.assets.videoA} onClick={()=>void prepareBackup(false)}>{t("mixer.prepareBackup")}</button>
+        <button type="button" className={secondary} disabled={busy||!preparedBackup} onClick={()=>preparedBackup&&downloadBackup(preparedBackup)}>{t("mixer.downloadBackup")}</button>
+        {folderAccess&&<button type="button" className={secondary} disabled={busy} onClick={()=>void selectBackupFolder()}>{t("mixer.chooseFolder")}</button>}
+        {folderAccess&&<button type="button" className={secondary} disabled={busy||!folder||!project?.assets.videoA} onClick={()=>void prepareBackup(true)}>{t("mixer.saveFolder")}</button>}
       </div>
-      {folderAccess&&<p className="text-xs text-neutral-500">{folder?t("保存先：","Folder: ")+folder.name:t("iCloud Driveなどのフォルダを指定できます。","Choose an iCloud Drive or other synced folder on your computer.")}</p>}
-      <p className="text-sm font-semibold">{t("作品を.parariから復元","Restore this project from .parari")}</p>
+      {folderAccess&&<p className="text-xs text-neutral-500">{folder?t("mixer.folder")+folder.name:t("mixer.folderHint")}</p>}
+      <p className="text-sm font-semibold">{t("mixer.restore")}</p>
       <div className="flex flex-wrap items-center gap-3">
         <label className={"relative inline-flex rounded-full border border-neutral-300 bg-white px-4 py-2 text-sm font-medium focus-within:ring-2 focus-within:ring-emerald-700 "+(busy?"opacity-40 cursor-not-allowed":"cursor-pointer")}>
-          <input type="file" aria-label="Choose project backup" disabled={busy} className="sr-only" onChange={e=>{const file=e.target.files?.[0];e.target.value="";if(file)setRestoreFile(file)}}/>
-          {restoreFile?t("バックアップを変更","Replace backup"):t("バックアップを選択","Choose backup")}
+          <input type="file" aria-label={t("mixer.chooseBackup")} disabled={busy} className="sr-only" onChange={e=>{const file=e.target.files?.[0];e.target.value="";if(file)setRestoreFile(file)}}/>
+          {restoreFile?t("mixer.replaceBackup"):t("mixer.chooseBackup")}
         </label>
-        <span aria-live="polite" className="min-w-0 flex-1 break-all text-sm text-neutral-600">{restoreFile?.name??t("バックアップ未選択","No backup selected")}</span>
+        <span aria-live="polite" className="min-w-0 flex-1 break-all text-sm text-neutral-600">{restoreFile?.name??t("mixer.noBackup")}</span>
       </div>
-      <button type="button" className={secondary} disabled={readOnly||busy||!restoreFile} onClick={()=>void restoreBackup()}>{t("作品を復元","Restore project")}</button>
+      <button type="button" className={secondary} disabled={readOnly||busy||!restoreFile} onClick={()=>void restoreBackup()}>{t("mixer.restoreProject")}</button>
       <p role="status" aria-live="polite" className="break-words text-sm text-neutral-600">{backupMessage}</p>
-      <p className="text-xs text-neutral-500">{t("別端末では同じ会員でログインし、My LOCALの同じ作品を開いてバックアップを復元します。自動同期は行いません。","On another device, sign in, open the same video in My LOCAL, then select the backup from Files. Automatic synchronization is not enabled.")}</p>
+      <p className="text-xs text-neutral-500">{t("mixer.restoreHint")}</p>
     </details>
   </section>;
 }
