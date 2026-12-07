@@ -5,6 +5,8 @@
 "use client";
 
 import Link from "next/link";
+import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
+import PublicLocaleSelect from "@/components/parari/settings/PublicLocaleSelect";
 import {
   useEffect,
   useState,
@@ -43,6 +45,7 @@ function HomeCard({
   dismissError,
   studio = false,
 }: HomeCardProps) {
+  const {t}=usePreferredUiLocale("ja");
   return (
     <section className={`rounded-2xl border p-5 ${studio ? WORKSPACE_PALETTE.studio.header : "border-neutral-200 bg-white"}`}>
       <div className="flex items-center justify-between gap-4">
@@ -68,11 +71,11 @@ function HomeCard({
             type="button"
             onClick={onDismiss}
             disabled={dismissing}
-            aria-label="STUDIOの案内を非表示にする"
-            title="この案内を今後表示しない"
+            aria-label={t("library.hideStudioAria")}
+            title={t("library.hideStudio")}
             className="text-xs font-medium text-neutral-400 underline underline-offset-2 hover:text-neutral-700 disabled:opacity-50"
           >
-            {dismissing ? "保存中…" : "この案内を今後表示しない"}
+            {dismissing ? t("lecture.work.saving") : t("library.hideStudio")}
           </button>
           {dismissError ? <p role="alert" className="mt-2 text-xs text-rose-700">{dismissError}</p> : null}
         </div>
@@ -82,6 +85,7 @@ function HomeCard({
 }
 
 export default function MyPage() {
+  const {t,locale}=usePreferredUiLocale("ja");
   const {
     hasCalendar,
     hasMessages,
@@ -133,7 +137,7 @@ export default function MyPage() {
 
     if (error) {
       console.error("[LIBRARY HOME] Studio card dismissal save failed:", error);
-      setStudioCardDismissError("非表示設定を保存できませんでした。もう一度お試しください。");
+      setStudioCardDismissError(t("library.hideFailed"));
       setDismissingStudioCard(false);
       return;
     }
@@ -143,10 +147,11 @@ export default function MyPage() {
   }
 
   return (
-    <main className="min-h-screen bg-white">
+    <main lang={locale} className="min-h-screen bg-white">
       <div className="mx-auto w-full max-w-[768px] px-4 py-6 sm:px-6 sm:py-8">
         <MyAreaHeader title="HOME" area="library" navigation={<MyPrimaryTabs active="home" embedded />} />
 
+        <div className="mt-3 flex justify-end"><PublicLocaleSelect locale={locale} inPlace/></div>
         {notices.length > 0 ? (
           <div className="mt-5 space-y-2">
             {notices.map((notice) => (
@@ -167,25 +172,25 @@ export default function MyPage() {
 
         <div className="mt-6 space-y-4">
           <HomeCard
-            title="オープンスペース"
-            description="公開されている作品や作者を探せます。"
+            title={t("library.openSpace")}
+            description={t("library.discover")}
             href="/my/authors"
-            action="作品・作者を探す"
+            action={t("library.discoverAction")}
           />
 
           <HomeCard
-            title="本棚"
-            description="読むもの、あとで読むもの、参加しているBOOKがここに集まります。"
+            title={t("library.shelf")}
+            description={t("library.shelfDescription")}
             href="/my/bookshelf"
-            action="本棚を見る"
+            action={t("library.openShelf")}
           />
 
           {!loading && !studioEnabled && studioCardPreferenceLoaded && !studioCardDismissed ? (
             <HomeCard
-              title="STUDIOを無料で始める"
-              description="作品を作る・クラスを開く。作品を先に保存しなくても利用開始できます。"
+              title={t("library.studio")}
+              description={t("library.studioDescription")}
               href="/my/start-studio"
-              action="STUDIOを始める"
+              action={t("local.enableStudio")}
               onDismiss={() => void dismissStudioCard()}
               dismissing={dismissingStudioCard}
               dismissError={studioCardDismissError}
@@ -195,28 +200,28 @@ export default function MyPage() {
 
           {!loading && hasParticipationPurchase ? (
             <HomeCard
-            title="参加・購入"
-            description="申込状況、参加中のクラス、参加証、購入した作品をまとめて確認できます。"
+            title={t("library.records")}
+            description={t("library.recordsDescription")}
             href="/my/bookshelf/records?tab=participation"
-            action="まとめて見る"
+            action={t("library.recordsAction")}
             />
           ) : null}
 
           {!loading && hasCalendar ? (
             <HomeCard
-              title="カレンダー"
-              description="参加予定や、自分で登録した予定を確認できます。"
+              title={t("library.calendar")}
+              description={t("library.calendarDescription")}
               href="/my/calendar"
-              action="予定を見る"
+              action={t("library.calendarAction")}
             />
           ) : null}
 
           {!loading && hasMessages ? (
             <HomeCard
-              title="メッセージ"
-              description="PARARIでつながった相手とのメッセージを確認できます。"
+              title={t("library.messages")}
+              description={t("library.messagesDescription")}
               href="/my/messages"
-              action="開く"
+              action={t("lecture.work.open")}
             />
           ) : null}
         </div>
