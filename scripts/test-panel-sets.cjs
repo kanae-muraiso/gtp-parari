@@ -90,7 +90,7 @@ async function main(){
  await assert.rejects(()=>buildEpub(buildEpubModel(sample+'\n[FORM] 申込')),/変換できない/);
  const sampleArg=process.argv.indexOf('--sample');
  if(sampleArg>=0)fs.writeFileSync(process.argv[sampleArg+1],bytes);
- const dom=new JSDOM('<div id="root"></div>',{url:'https://editor.test/'});
+ const dom=new JSDOM('<div id="root"></div>',{url:'https://editor.test/?lang=ja'});
  for(const k of ['window','document','HTMLElement','HTMLSelectElement','Event','MouseEvent'])global[k]=dom.window[k];
  global.IS_REACT_ACT_ENVIRONMENT=true;
  const {createRoot}=require('react-dom/client');
@@ -103,7 +103,7 @@ async function main(){
  assert.equal(readPanelSet(saved),'kindle');
  assert.ok(saved.includes('[VIDEO] https://example.com/video'));
  assert.ok(document.body.textContent.includes('外部リンクとして出力'));
- const plus=document.querySelector('[aria-label="パネルを追加"]');
+ const plus=document.querySelector('[aria-label="パネルを追加"]');assert.ok(plus,'Japanese add panel control');
  await React.act(async()=>plus.click());
  assert.ok(![...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='メディア ▴'));
  const panels=[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='パネル ▴');
@@ -121,6 +121,10 @@ async function main(){
  else delete HTMLElement.prototype.scrollHeight;
  assert.ok([...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='表'));
  assert.ok(![...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='QA'));
+ const beforeLocaleChange=saved;
+ await React.act(async()=>{window.history.replaceState(null,'','/?lang=ko');window.dispatchEvent(new Event('parari-ui-language-changed'));});
+ assert.ok([...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='표'),'Korean table label');
+ assert.equal(saved,beforeLocaleChange,'Changing display locale must never mutate SSOT');
  await React.act(async()=>root.unmount());dom.window.close();
  console.log('PASS: panel sets, non-destructive SSOT, BOOK persistence, actual editor choices, static alternatives and blocked export.');
 }

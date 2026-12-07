@@ -13,6 +13,7 @@ try{
  const old=dictionaries.ko["common.save"];delete dictionaries.ko["common.save"];assert.equal(translate("ko","common.save"),"Save");dictionaries.ko["common.save"]=old;
  assert.equal(localizedHref("/extension?x=1#top","zh-TW"),"/extension?x=1&lang=zh-TW#top");assert.throws(()=>localizedHref("//evil.example","ja"));
  assert.match(fs.readFileSync("src/components/parari/settings/UiLanguage.tsx","utf8"),/t:\(ja:string,en:string\)=>language==="en"\?en:ja/);
+ assert.match(fs.readFileSync("src/components/parari/settings/UiLanguage.tsx","utf8"),/legacyUiLanguage\(getPreferredUiLocale\(\)\)/);
  for(const path of ["src/app/video-mixer/page.tsx","src/app/lecture-extractor/LectureMembership.tsx","src/app/packages/page.tsx"])assert.match(fs.readFileSync(path,"utf8"),/legacyUiLanguage\(locale\)/);
  assert.match(fs.readFileSync("src/components/parari/billing/VideoMembership.tsx","utf8"),/JSON\.stringify\(\{plan:"plus",currency,source,language,interval,uiLocale:locale\}\)/);
  const login=fs.readFileSync("src/app/login/page.tsx","utf8");assert.match(login,/lang=\$\{encodeURIComponent\(locale\)\}/);assert.match(login,/localizedHref\(raw,locale\)/);assert.match(login,/TURNSTILE_SITE_KEY && !captchaToken/);

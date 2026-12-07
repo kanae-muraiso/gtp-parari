@@ -5,7 +5,7 @@ const path = require('node:path');
 const Module = require('node:module');
 const ts = require('typescript');
 const { JSDOM } = require('jsdom');
-const dom = new JSDOM('<!doctype html><div id="root"></div>', { url: 'https://editor.test', pretendToBeVisual: true });
+const dom = new JSDOM('<!doctype html><div id="root"></div>', { url: 'https://editor.test/?lang=ja', pretendToBeVisual: true });
 for (const key of ['window', 'document', 'Node', 'Text', 'HTMLElement', 'Element', 'Event', 'MouseEvent', 'KeyboardEvent', 'MutationObserver', 'NodeFilter', 'DOMParser', 'Range']) global[key] = dom.window[key];
 global.self = dom.window;
 global.getComputedStyle = dom.window.getComputedStyle;
