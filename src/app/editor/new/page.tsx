@@ -8,6 +8,7 @@
 "use client";
 
 import React from "react";
+import {isVideoPage} from "@/lib/parari/video/videoPage";
 import {UiLanguageSwitch,useUiLanguage} from "@/components/parari/settings/UiLanguage";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
@@ -36,6 +37,8 @@ type CreateWorkResponse = {
 export default function EditorNewPage() {
   const router = useRouter();
   const {t}=useUiLanguage();
+  const [videoOnly,setVideoOnly]=React.useState(false);
+  React.useEffect(()=>setVideoOnly(new URLSearchParams(location.search).get("from")==="video"),[]);
   const [state, setState] = React.useState<CreateState>({
     type: "idle",
     message: "",
@@ -137,7 +140,7 @@ export default function EditorNewPage() {
     router.push(
       template.kind === "book"
         ? `/editor/book/${result.id}`
-        : `/writing/${result.id}${template.id==="video-composition"?"?mode=editing":""}`,
+        : `/writing/${result.id}${template.id==="video-composition"?("?mode=editing"+(videoOnly?"&from=video":"")):""}`,
     );
   };
 
@@ -223,10 +226,10 @@ export default function EditorNewPage() {
       <div className="mx-auto max-w-3xl">
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <a
-            href="/my/works"
+            href={videoOnly?"/my/video-mixer":"/my/works"}
             className="text-xs font-bold text-neutral-400 transition hover:text-neutral-700"
           >
-            {t("← 作品リストへ","← My WORKS")}
+            {videoOnly?"← My VIDEO":t("← 作品リストへ","← My WORKS")}
           </a>
           <UiLanguageSwitch />
           <ParticipationReturn />
@@ -245,7 +248,7 @@ export default function EditorNewPage() {
             </p>
           </div>
 
-          <div className="mb-4 rounded-2xl border border-emerald-200 bg-emerald-50/40 p-4">
+          {!videoOnly&&<div className="mb-4 rounded-2xl border border-emerald-200 bg-emerald-50/40 p-4">
             <div className="font-bold text-neutral-900">PDFの文章を取り込む（有料会員向け）</div>
             <p className="mt-1 text-sm leading-6 text-neutral-600">
               PDFの文字を抽出し、編集できる非公開PAGEを作ります。画像やレイアウトは取り込みません。
@@ -253,10 +256,10 @@ export default function EditorNewPage() {
             <a href="/my/import-pdf" className="mt-3 inline-flex rounded-full border border-emerald-300 bg-white px-4 py-2 text-sm font-semibold text-emerald-900 hover:bg-emerald-100">
               PDFから作成
             </a>
-          </div>
+          </div>}
 
           <div className="grid gap-3 md:grid-cols-3">
-            {defaultParariTemplates.filter((template) => template.kind !== "web" && template.id !== "blank-basic").map((template) => (
+            {defaultParariTemplates.filter((template) => template.kind !== "web" && template.id !== "blank-basic" && (!videoOnly||isVideoPage(template.ssot))).map((template) => (
               <button
                 key={template.id}
                 type="button"
@@ -273,7 +276,7 @@ export default function EditorNewPage() {
               </button>
             ))}
 
-            <button
+            {!videoOnly&&<button
               type="button"
               onClick={() => {
                 setState({
@@ -290,7 +293,7 @@ export default function EditorNewPage() {
               <div className="mt-2 text-xs leading-6 text-neutral-500">
                 旅行記・募集・教室案内など、目的別テンプレートを選ぶ入口です。
               </div>
-            </button>
+            </button>}
           </div>
 
           {state.message ? (
