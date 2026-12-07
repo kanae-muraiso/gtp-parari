@@ -230,12 +230,13 @@ export async function POST(request: NextRequest) {
       if(sessions.has_more||sessions.data.some(s=>s.mode==="subscription"&&s.metadata?.plan==="plus"))
         return NextResponse.json({error:"CHECKOUT_ALREADY_OPEN",message:"A PLUS checkout is already open. Complete or cancel it before starting another."},{status:409});
     }
-    const videoReturn=video?videoCheckoutReturn(origin):null;
+    const videoLanguage=body?.language==="ja"?"ja":body?.language==="en"?"en":currency==="usd"?"en":"ja";
+    const videoReturn=video?videoCheckoutReturn(origin,videoLanguage):null;
     const checkoutSession = await stripe.checkout.sessions.create({
       mode: "subscription",
       customer: stripeCustomerId,
       currency,
-      locale: video && currency === "usd" ? "en" : "ja",
+      locale: video ? videoLanguage : "ja",
       adaptive_pricing: { enabled: false },
       line_items: [
         {
