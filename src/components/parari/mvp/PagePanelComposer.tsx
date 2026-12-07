@@ -218,7 +218,7 @@ export function PagePanelComposer({
   const isMutatingRef = useRef(false);
   const videoBlocks=parseBlocks(value).filter(b=>b.kind!=="text"||b.raw.replace(/[\u200B\uFEFF]/g,"").trim());
   const hasMixer=videoBlocks.some(b=>b.kind==="panel"&&b.tag==="VIDEO_MIXER");
-  const canInsertMixer=allowVideoMixer&&!bookPage&&mode==="page"&&videoBlocks.length===1&&isPageInfoBlock(videoBlocks[0]);
+  const canInsertMixer=allowVideoMixer&&!bookPage&&mode==="page"&&videoBlocks.length===1&&videoBlocks[0].kind==="panel"&&videoBlocks[0].tag==="PAGE";
   const visibleContentInsertItems = useMemo(
     () =>
       CONTENT_INSERT_ITEMS.filter((item) => {
@@ -500,6 +500,7 @@ const waitForNextPaint = () =>
   };
 
   const deleteBlock = (blockId: string) => {
+    if (hasMixer) return; // A video composition retains its PAGE and local asset identity.
     if (deletionVersion !== deletionVersionRef.current) return;
     const targetBlock = renderBlocks.find((block) => block.id === blockId);
     if (!targetBlock || blockId === EMPTY_TEXT_BLOCK_ID) return;
@@ -896,7 +897,7 @@ const waitForNextPaint = () =>
           {!hideLeadingInsertSlot &&
           mode === "page" &&
           isPageInfoBlock(renderBlocks[0]) &&
-          !hasBookInfo ? (
+          !hasBookInfo && !hasMixer ? (
             <div className="relative z-10 h-3">
               <button
                 type="button"
@@ -1042,11 +1043,11 @@ const waitForNextPaint = () =>
                                         else void runLockedMutation(() => replaceBlockRaw(block.id, nextRaw));
                                       }}
                                       onDelete={
-                                        bookPage && /^(PAGE|PAGEINFO)$/.test(block.tag)
+                                        hasMixer || (bookPage && /^(PAGE|PAGEINFO)$/.test(block.tag))
                                           ? undefined
                                           : () => void runLockedMutation(() => deleteBlock(block.id))
                                       }
-                                      onInsertAfter={(raw) => {
+                                      onInsertAfter={hasMixer?undefined:(raw) => {
                                         void runLockedMutation(() => insertRawAfterBlockIndex(index, raw));
                                       }}
                                     />
