@@ -32,6 +32,20 @@ try {
   assert.deepEqual(videoTemplates.map(t=>t.kind),["page"]);
   assert.deepEqual(parseBlocks(videoTemplates[0].ssot).map(b=>b.tag),["PAGE","VIDEO_MIXER"]);
   console.log("PASS: shared video PAGE classification, future DANCE PAD tag and common template.");
+  const read=p=>fs.readFileSync(p,"utf8");
+  const list=read("src/components/parari/works/MyWorksList.tsx");
+  const create=read("src/app/editor/new/page.tsx"),editor=read("src/app/writing/[id]/page.tsx");
+  assert.match(list,/videoOnly\?"\/my\/video-mixer\/new":"\/editor\/new"/);
+  assert.doesNotMatch(list,/activateStudioForCurrentUser/);
+  assert.match(read("src/app/my/video-mixer/new/page.tsx"),/EditorNewPage/);
+  assert.match(read("src/app/my/video-mixer/edit/[id]/page.tsx"),/WritingWorkPage/);
+  assert.match(create,/videoOnly&&!isVideoPage\(template\.ssot\)/);
+  assert.match(editor,/fromVideo&&!isVideoPage\(data\.content\)/);
+  assert.match(read("src/components/parari/hooks/useParariExperience.ts"),/user\.user_metadata\?\.parari_home_workspace !== "video"/);
+  assert.match(read("src/app/page.tsx"),/parari_home_workspace==="video".*router\.replace\("\/my\/video-mixer"\)/);
+  assert.match(read("src/app/my/video-mixer/settings/page.tsx"),/activateStudioForCurrentUser/);
+  assert.doesNotMatch(read("src/components/parari/panels/videoMixer/VideoOfflineWorkspace.tsx"),/activateStudioForCurrentUser/);
+  console.log("PASS: independent VIDEO routes, no implicit STUDIO activation, account startup preference, explicit settings opt-in.");
 
   const raw = createVideoCompositionSsot("Test video");
   const panels = parseBlocks(raw);
