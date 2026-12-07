@@ -70,7 +70,7 @@ function Workspace({scope,initial,onChangeRaw}:{scope:MixerScope;initial:VideoMi
   const [masterUrl,setMasterUrl]=useState("");
   const [sizeA,setSizeA]=useState({width:960,height:540});
   const [sizeB,setSizeB]=useState({width:960,height:540});
-  const [message,setMessage]=useState("Opening local project…");
+  const [message,setMessage]=useState(t("mixer.status.opening"));
   const [busy,setBusy]=useState(true);
   const [loadingSources,setLoadingSources]=useState(true);
   const [pendingSource,setPendingSource]=useState<{role:MediaRole;name:string}|null>(null);
@@ -110,7 +110,7 @@ function Workspace({scope,initial,onChangeRaw}:{scope:MixerScope;initial:VideoMi
       for(const {role} of roles){const asset=p?.assets[role];if(!asset)continue;try{loaded[role]=await readLocalAsset(scope,asset);}catch{missing.push(role)}}
       if(cancelled)return;
       mediaRef.current=loaded;setMedia(loaded);
-      setMessage(missing.length?"Missing or damaged local media: "+missing.join(", ")+". Choose the source again.":loaded.videoA?"Local sources restored. Press Auto-sync to reopen the preview.":"Choose Video A to begin.");
+      setMessage(missing.length?t("mixer.status.missingMedia")+missing.join(", ")+". "+t("mixer.status.chooseAgain"):loaded.videoA?t("mixer.status.restoredSync"):t("mixer.status.begin"));
     }catch(e){if(!cancelled)setMessage(String(e instanceof Error?e.message:e));}
     finally{if(!cancelled){setBusy(false);setLoadingSources(false)}}})();
     return()=>{cancelled=true;live.current=false;exportAbort.current?.abort();audio.current?.pause();a.current?.pause();b.current?.pause();masterBuffer.current=null;};
@@ -124,33 +124,33 @@ function Workspace({scope,initial,onChangeRaw}:{scope:MixerScope;initial:VideoMi
   async function choose(role:MediaRole,event:ChangeEvent<HTMLInputElement>){
     const file=event.currentTarget.files?.[0];event.currentTarget.value="";
     if(!canEdit()||!file||lock.current)return;
-    lock.current=true;setBusy(true);setPendingSource({role,name:file.name});setMessage("Saving a local copy…");
+    lock.current=true;setBusy(true);setPendingSource({role,name:file.name});setMessage(t("mixer.savingCopy"));
     try{
       const next=await saveLocalAsset(scope,role,file,projectRef.current?.revision??0);
       if(!live.current)return;
       projectRef.current=next;setProject(next);
       const files={...mediaRef.current,[role]:file};mediaRef.current=files;setMedia(files);
       invalidate({...settingsRef.current,audioSource:role==="masterAudio"?"external":settingsRef.current.audioSource});
-      setMessage("Saved on this device. Press Auto-sync.");
-    }catch(e){if(live.current)setMessage("Save failed: "+(e instanceof Error?e.message:String(e)));}
+      setMessage(t("mixer.status.savedSync"));
+    }catch(e){if(live.current)setMessage(t("mixer.status.saveFailed")+(e instanceof Error?e.message:String(e)));}
     finally{lock.current=false;if(live.current){setBusy(false);setPendingSource(null);}}
   }
   async function detach(role:MediaRole){
     const asset=projectRef.current?.assets[role];if(!canEdit()||!asset||lock.current)return;
-    if(!window.confirm("Remove "+asset.name+" from this project? Its local copy will be retained under Personal Storage → Retired media. Cloud backups and original files are unchanged."))return;
+    if(!window.confirm(t("mixer.status.detachConfirm").replace("{name}",()=>asset.name)))return;
     lock.current=true;setBusy(true);
     try{
       const next=await removeActiveAsset(scope,role,projectRef.current!.revision);
       if(!live.current)return;
       projectRef.current=next;setProject(next);setPreparedBackup(null);
-      if(role==="export"){setExported(null);setMessage("Last exported MP4 moved to retired media.");}
+      if(role==="export"){setExported(null);setMessage(t("mixer.status.retiredMP4"));}
       else{
         const files={...mediaRef.current};delete files[role];mediaRef.current=files;setMedia(files);
         const s=settingsRef.current;
         invalidate({...s,audioSource:(role==="videoB"&&s.audioSource==="b")||(role==="masterAudio"&&s.audioSource==="external")?"a":s.audioSource});
-        setMessage("Source removed from project. Its local file is retained in Personal Storage.");
+        setMessage(t("mixer.status.removed"));
       }
-    }catch(e){if(live.current)setMessage("Remove failed: "+(e instanceof Error?e.message:String(e)));}
+    }catch(e){if(live.current)setMessage(t("mixer.status.removeFailed")+(e instanceof Error?e.message:String(e)));}
     finally{lock.current=false;if(live.current)setBusy(false);}
   }
   function metadata(el:HTMLVideoElement|null):Promise<void>{
@@ -166,7 +166,7 @@ function Workspace({scope,initial,onChangeRaw}:{scope:MixerScope;initial:VideoMi
   async function sync(){
     if(!canEdit()||lock.current||!mediaRef.current.videoA)return;
     lock.current=true;setBusy(true);stop();setReady(false);setMasterUrl("");masterBuffer.current=null;
-    setMessage("Analyzing master audio…");
+    setMessage(t("mixer.status.analyzing"));
     try{
       const m=mediaRef.current,s=settingsRef.current;
       const result=await analyzeMedia(m.videoA!,m.videoB??null,m.masterAudio??null,s.audioSource);
@@ -177,8 +177,8 @@ function Workspace({scope,initial,onChangeRaw}:{scope:MixerScope;initial:VideoMi
       masterBuffer.current=result.buffer;setMasterUrl(URL.createObjectURL(previewWav(result.buffer)));
       a.current!.currentTime=result.sync.offsetA;if(b.current&&result.sync.offsetB!==null)b.current.currentTime=result.sync.offsetB;
       update({...s,sync:result.sync});setTime(0);setReady(true);
-      setMessage("Synchronized · "+result.sync.duration.toFixed(2)+" s. Your source files are saved locally.");
-    }catch(e){if(live.current){update({...settingsRef.current,sync:null});setMessage("Sync failed: "+(e instanceof Error?e.message:String(e)));}}
+      setMessage(t("mixer.status.syncDone").replace("{seconds}",result.sync.duration.toFixed(2)));
+    }catch(e){if(live.current){update({...settingsRef.current,sync:null});setMessage(t("mixer.status.syncFailed")+(e instanceof Error?e.message:String(e)));}}
     finally{lock.current=false;if(live.current)setBusy(false);}
   }
   function align(force=false){
@@ -191,31 +191,31 @@ function Workspace({scope,initial,onChangeRaw}:{scope:MixerScope;initial:VideoMi
     if(!canEdit()||!ready||busy||!audio.current)return;
     if(!audio.current.paused){stop();return}
     try{if(audio.current.ended)audio.current.currentTime=0;align(true);await Promise.all([audio.current.play(),a.current?.play(),media.videoB?b.current?.play():undefined]);setPlaying(true);}
-    catch(e){stop();setMessage("Playback failed: "+(e instanceof Error?e.message:String(e)));}
+    catch(e){stop();setMessage(t("mixer.status.playFailed")+(e instanceof Error?e.message:String(e)));}
   }
   async function runExport(){
     const m=mediaRef.current,s=settingsRef.current,buffer=masterBuffer.current;
     if(!canEdit()||lock.current||!ready||!s.sync||!buffer||!m.videoA)return;
     const controller=new AbortController();exportAbort.current=controller;
-    lock.current=true;setBusy(true);stop();setExportProgress(0);setMessage("Encoding MP4 on this device… Keep this tab open.");
+    lock.current=true;setBusy(true);stop();setExportProgress(0);setMessage(t("mixer.status.encoding"));
     try{
       const result=await exportMp4({a:m.videoA,b:m.videoB,master:buffer,settings:s,layout:compact,signal:controller.signal,progress:f=>{if(live.current)setExportProgress(f)}});
       if(!live.current||controller.signal.aborted)return;
-      setExported(result);setPreparedBackup(null);setMessage("MP4 encoded. Saving local copy…");
+      setExported(result);setPreparedBackup(null);setMessage(t("mixer.status.encoded"));
       try{
         const next=await saveLocalAsset(scope,"export",result.file,projectRef.current?.revision??0);
         if(!live.current)return;
         projectRef.current=next;setProject(next);
-        setMessage("MP4 ready and saved on this device.");
-      }catch(e){if(live.current)setMessage("MP4 ready. Local copy failed; use Save MP4 now. "+(e instanceof Error?e.message:String(e)))}
-    }catch(e){if(live.current)setMessage(controller.signal.aborted?"Export cancelled.":"Export failed: "+(e instanceof Error?e.message:String(e)))}
+        setMessage(t("mixer.status.mp4Ready"));
+      }catch(e){if(live.current)setMessage(t("mixer.status.mp4CopyFailed")+(e instanceof Error?e.message:String(e)))}
+    }catch(e){if(live.current)setMessage(controller.signal.aborted?t("mixer.status.exportCancelled"):t("mixer.status.exportFailed")+(e instanceof Error?e.message:String(e)))}
     finally{exportAbort.current=null;lock.current=false;if(live.current){setBusy(false);setExportProgress(null)}}
   }
   async function saveLastExport(){
     const asset=projectRef.current?.assets.export;if(!asset||lock.current)return;
     lock.current=true;setBusy(true);
     try{const blob=await readLocalAsset(scope,asset);if(live.current)downloadBackup(new File([blob],asset.name,{type:asset.type}));}
-    catch(e){if(live.current)setMessage("Saved MP4 unavailable: "+(e instanceof Error?e.message:String(e)));}
+    catch(e){if(live.current)setMessage(t("mixer.status.mp4Missing")+(e instanceof Error?e.message:String(e)));}
     finally{lock.current=false;if(live.current)setBusy(false);}
   }
   function saveExport(){
@@ -247,7 +247,7 @@ function Workspace({scope,initial,onChangeRaw}:{scope:MixerScope;initial:VideoMi
       setPreparedBackup(file);
       if(toFolder&&folder){await writeBackupFolder(folder,file,{ownerId:scope.ownerId,workId:scope.workId},msg=>{if(live.current)setBackupMessage(msg)});if(live.current)setBackupMessage("Verified backup saved to "+folder.name+". Your cloud provider handles synchronization.");}
       else setBackupMessage("Backup ready · "+(file.size/1e6).toFixed(1)+" MB. Download it to your Files or cloud folder.");
-    }catch(e){if(live.current)setBackupMessage("Backup failed: "+(e instanceof Error?e.message:String(e)));}
+    }catch(e){if(live.current)setBackupMessage(t("mixer.status.backupFailed")+(e instanceof Error?e.message:String(e)));}
     finally{lock.current=false;if(live.current)setBusy(false);}
   }
   async function restoreBackup(){
@@ -262,8 +262,8 @@ function Workspace({scope,initial,onChangeRaw}:{scope:MixerScope;initial:VideoMi
       }
       if(!live.current)return;
       const changed=Object.keys(files).length>0||Object.keys(current?.assets??{}).some(role=>!backup.entries.some(e=>e.role===role));
-      if(current&&changed&&!window.confirm("Replace this device's active project sources with this backup? Older local media files will be retained.")){setBackupMessage("Restore cancelled.");return;}
-      if(!window.confirm("Restore this backup's layout, mirrors and synchronization settings? Save Project afterwards to update PARARI.")){setBackupMessage("Restore cancelled.");return;}
+      if(current&&changed&&!window.confirm(t("mixer.status.restoreSourcesConfirm"))){setBackupMessage(t("mixer.status.restoreCancelled"));return;}
+      if(!window.confirm(t("mixer.status.restoreSettingsConfirm"))){setBackupMessage(t("mixer.status.restoreCancelled"));return;}
       const next=changed||!current?await restoreLocalAssets(scope,files,current?.revision??0,reuse,async(source,stored)=>{if(await backupDigest(source)!==await backupDigest(stored))throw Error("Restored media verification failed.");}):current;
       if(!live.current)return;
       const loaded:Media={};for(const {role} of roles){const asset=next.assets[role];if(asset)loaded[role]=await readLocalAsset(scope,asset);}
@@ -271,9 +271,9 @@ function Workspace({scope,initial,onChangeRaw}:{scope:MixerScope;initial:VideoMi
       projectRef.current=next;setProject(next);mediaRef.current=loaded;setMedia(loaded);
       stop();masterBuffer.current=null;setMasterUrl("");setReady(false);setTime(0);
       update(backup.settings);scope.onRestoreTitle?.(backup.title);setRestoreFile(null);
-      setBackupMessage("Restored to this same project. Press Auto-sync to preview and Save Project to save settings.");
-      setMessage("Local sources restored.");
-    }catch(e){if(live.current)setBackupMessage("Restore failed: "+(e instanceof Error?e.message:String(e)));}
+      setBackupMessage(t("mixer.status.restoredProject"));
+      setMessage(t("mixer.status.restored"));
+    }catch(e){if(live.current)setBackupMessage(t("mixer.status.restoreFailed")+(e instanceof Error?e.message:String(e)));}
     finally{lock.current=false;if(live.current)setBusy(false);}
   }
   function videoStyle(i:number):CSSProperties{

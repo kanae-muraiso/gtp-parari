@@ -20,5 +20,7 @@ try{
  const checkout=fs.readFileSync("src/app/api/billing/checkout/route.ts","utf8");assert.match(checkout,/isUiLocale\(body\?\.uiLocale\)&&legacyUiLanguage\(body.uiLocale\)===videoLanguage/);
  const lecture=fs.readFileSync("src/app/lecture-extractor/LectureWorkspace.tsx","utf8");assert.match(lecture,/usePreferredUiLocale\("ja"\)/);assert.doesNotMatch(lecture,/navigator\.language|setLang\(/);assert.match(lecture,/writeLocal\(ownerId,projectKey/);
  const lectureView=fs.readFileSync("src/components/parari/panels/lecture/PersonalLectureViewer.tsx","utf8");assert.match(lectureView,/user\?\.id!==ownerId/);assert.match(lectureView,/findLecture\(ownerId,projectId\)/);
+ const mixer=fs.readFileSync("src/components/parari/panels/videoMixer/VideoMixerPanel.tsx","utf8");assert.match(mixer,/usePreferredUiLocale\("ja"\)/);assert.match(mixer,/mixer\.status\.detachConfirm/);assert.match(mixer,/mixer\.status\.restoreSourcesConfirm/);assert.match(mixer,/saveLocalAsset\(scope,role,file/);assert.match(mixer,/restoreLocalAssets\(scope,files/);
+ const list=fs.readFileSync("src/components/parari/works/MyWorksList.tsx","utf8");assert.match(list,/msg\("works.localDescription"\)/);assert.match(list,/isLocalToolPage\(w.content\)/);
  console.log("PASS: seven UI locales, negotiation, complete starter dictionaries, English fallback, legacy adapter and safe localized links.");
 }finally{if(original)require.extensions[".ts"]=original;else delete require.extensions[".ts"];}
