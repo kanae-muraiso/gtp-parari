@@ -68,6 +68,7 @@ export default function MyVideosPreview(){
       ownerRef.current=user.id;setOwner(user.id);setAllowed(profile.data?.is_monitor===true||getEffectivePlan(billing.data)!=="free");setWorks(list);
       try{const grant=readOfflineGrant();if(grant?.owner===user.id){writeOfflineGrant(user.id,list);setOfflineEnabled(true)}else if(grant)revokeOfflineGrant();}catch{}
       setStatus("Private preview. Media is saved on this device.");
+      const requested=new URLSearchParams(location.search).get("work"),match=list.find(w=>w.id===requested);if(match)open(match);
     }catch(e){if(!cancelled)setStatus(e instanceof Error?e.message:String(e));}
     finally{if(!cancelled)setBusy(false)}}
     void boot();
