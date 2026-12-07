@@ -69,7 +69,7 @@ export default function EditorNewPage() {
 
     setState({
       type: "creating",
-      message: `${template.title} を作成しています...`,
+      message: t(`${template.title} を作成しています...`,`Creating ${template.title}…`),
     });
 
     setWebSlugError("");
@@ -82,7 +82,7 @@ export default function EditorNewPage() {
     if (sessionError || !session?.access_token) {
       setState({
         type: "error",
-        message: "ログインセッションを確認できませんでした。",
+        message: t("ログインセッションを確認できませんでした。","Could not verify your session."),
       });
       return;
     }
@@ -120,7 +120,7 @@ export default function EditorNewPage() {
       ) {
         setWebSlugError(
           result.message ??
-            "このURL名は使用できません。",
+            t("このURL名は使用できません。","This URL is unavailable."),
         );
         setState({
           type: "idle",
@@ -133,7 +133,7 @@ export default function EditorNewPage() {
         type: "error",
         message:
           result?.message ??
-          "作品作成に失敗しました。",
+          t("作品作成に失敗しました。","Could not create the work."),
       });
       return;
     }
@@ -152,7 +152,7 @@ export default function EditorNewPage() {
 
     setState({
       type: "creating",
-      message: `${template.title} を作成しています...`,
+      message: t(`${template.title} を作成しています...`,`Creating ${template.title}…`),
     });
 
     const {
@@ -163,7 +163,7 @@ export default function EditorNewPage() {
     if (userError || !user) {
       setState({
         type: "error",
-        message: "作品を作成するにはログインが必要です。",
+        message: t("作品を作成するにはログインが必要です。","Sign in to create a work."),
       });
       return;
     }
@@ -187,7 +187,7 @@ export default function EditorNewPage() {
         setState({
           type: "error",
           message:
-            "ユーザー名の登録状況を確認できませんでした。",
+            t("ユーザー名の登録状況を確認できませんでした。","Could not check your username."),
         });
         return;
       }
@@ -245,17 +245,17 @@ export default function EditorNewPage() {
               {t("新規作成","New work")}
             </h1>
             <p className="mt-3 text-sm leading-7 text-neutral-500">
-              PARARIの新規作成は、目的に合ったテンプレートを作品としてインストールします。
+              {t("PARARIの新規作成は、目的に合ったテンプレートを作品としてインストールします。","Choose a template to create your PARARI work.")}
             </p>
           </div>
 
           {!videoOnly&&<div className="mb-4 rounded-2xl border border-emerald-200 bg-emerald-50/40 p-4">
-            <div className="font-bold text-neutral-900">PDFの文章を取り込む（有料会員向け）</div>
+            <div className="font-bold text-neutral-900">{t("PDFの文章を取り込む（有料会員向け）","Import PDF text (paid members)")}</div>
             <p className="mt-1 text-sm leading-6 text-neutral-600">
-              PDFの文字を抽出し、編集できる非公開PAGEを作ります。画像やレイアウトは取り込みません。
+              {t("PDFの文字を抽出し、編集できる非公開PAGEを作ります。画像やレイアウトは取り込みません。","Extract text into an editable private PAGE. Images and layout are not imported.")}
             </p>
             <a href="/my/import-pdf" className="mt-3 inline-flex rounded-full border border-emerald-300 bg-white px-4 py-2 text-sm font-semibold text-emerald-900 hover:bg-emerald-100">
-              PDFから作成
+              {t("PDFから作成","Create from PDF")}
             </a>
           </div>}
 
@@ -297,17 +297,17 @@ export default function EditorNewPage() {
               onClick={() => {
                 setState({
                   type: "idle",
-                  message: "テンプレート一覧は次の段階で追加します。",
+                  message: t("テンプレート一覧は次の段階で追加します。","More templates will be available later."),
                 });
               }}
               disabled={state.type === "creating"}
               className="rounded-3xl border border-dashed border-neutral-300 bg-neutral-50 p-5 text-left transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-60"
             >
               <div className="text-sm font-bold text-neutral-700">
-                テンプレートを利用する
+                {t("テンプレートを利用する","Use a template")}
               </div>
               <div className="mt-2 text-xs leading-6 text-neutral-500">
-                旅行記・募集・教室案内など、目的別テンプレートを選ぶ入口です。
+                {t("旅行記・募集・教室案内など、目的別テンプレートを選ぶ入口です。","Templates for travel journals, applications and class information.")}
               </div>
             </button>}
           </div>
@@ -352,16 +352,16 @@ export default function EditorNewPage() {
               id="web-create-title"
               className="text-lg font-bold text-neutral-950"
             >
-              WEBサイトを作成
+              {t("WEBサイトを作成","Create a website")}
             </div>
 
             <p className="mt-3 text-sm leading-7 text-neutral-600">
-              WEBサイトで使用する公開URLを決めてください。
+              {t("WEBサイトで使用する公開URLを決めてください。","Choose your website URL.")}
             </p>
 
             <label className="mt-5 block">
               <span className="text-xs font-bold text-neutral-700">
-                公開URL
+                {t("公開URL","Public URL")}
               </span>
 
               <div className="mt-2 rounded-2xl border border-neutral-200 bg-neutral-50 p-3">
@@ -417,7 +417,7 @@ export default function EditorNewPage() {
                 }}
                 className="rounded-xl border border-neutral-200 px-4 py-2.5 text-sm font-bold text-neutral-600 transition hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                キャンセル
+                {t("キャンセル","Cancel")}
               </button>
 
               <button
@@ -472,7 +472,7 @@ export default function EditorNewPage() {
               id="username-required-title"
               className="text-lg font-bold text-neutral-950"
             >
-              ユーザー名の設定が必要です
+              {t("ユーザー名の設定が必要です","A username is required")}
             </div>
 
             <p className="mt-3 text-sm leading-7 text-neutral-600">
@@ -494,7 +494,7 @@ export default function EditorNewPage() {
                 }}
                 className="rounded-xl border border-neutral-200 px-4 py-2.5 text-sm font-bold text-neutral-600 transition hover:bg-neutral-50"
               >
-                キャンセル
+                {t("キャンセル","Cancel")}
               </button>
 
               <button
@@ -504,7 +504,7 @@ export default function EditorNewPage() {
                 }}
                 className="rounded-xl bg-neutral-900 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-neutral-700"
               >
-                ユーザー名を設定する
+                {t("ユーザー名を設定する","Set username")}
               </button>
             </div>
           </div>
