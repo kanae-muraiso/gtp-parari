@@ -1656,12 +1656,12 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
                 const videoWork=isVideoPage(work.content);
                 const localMixer=hasLocalVideoMixer(work.content);
                 const localDraft=localMixer&&currentUserId?readVideoDraft(currentUserId,work.id):null;
-                const pendingDraft=!!localDraft&&localDraft.content!==work.content;
+                const pendingDraft=!!localDraft&&(localDraft.content!==work.content||localDraft.title!==work.title);
                 const editHref = pendingDraft?`/my/video-mixer?offline=1&work=${encodeURIComponent(work.id)}`:isReferenceBookSsot(work.content ?? "")
                   ? `/editor/book/${work.id}`
                   : isLegacyBookSsot(work.content ?? "")
                     ? `/editor-v2/${encodeURIComponent(work.id)}`
-                    : `/writing/${work.id}${kind === "Web" || videoWork ? "?mode=editing" : ""}`;
+                    : `/writing/${work.id}${kind === "Web" || videoWork ? "?mode=editing" : ""}${videoOnly?"&from=video":""}`;
                 const detailItem = "block w-full rounded-lg px-3 py-2 text-left text-xs font-semibold text-neutral-700 hover:bg-neutral-100 disabled:opacity-50";
 
                 return (
