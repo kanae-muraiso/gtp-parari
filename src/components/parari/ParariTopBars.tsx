@@ -10,6 +10,7 @@ type OwnerBarProps = {
   leftHref?: string;
   leftLabel?: string;
   hideLeftButton?: boolean;
+  suppressParticipationReturn?:boolean;
   fixed?: boolean;
   actions?: ReactNode;
   /** Enabled only by PublicViewerShell; editor navigation remains unchanged. */
@@ -21,6 +22,7 @@ export function ParariOwnerTopBar({
   leftHref = "/my/works",
   leftLabel = "作品リストへ",
   hideLeftButton = false,
+  suppressParticipationReturn=false,
   fixed = false,
   actions,
   readerNavigation = false,
@@ -55,7 +57,7 @@ export function ParariOwnerTopBar({
               </a>
             ) : null}
           </div>
-        ) : origin ? <ParticipationReturn dark /> : shouldShowLeftButton ? (
+        ) : origin&&!suppressParticipationReturn ? <ParticipationReturn dark /> : shouldShowLeftButton ? (
           <a
             href={leftHref}
             className="rounded-lg border border-white/25 px-3 py-1 text-sm font-semibold hover:bg-white/10"
