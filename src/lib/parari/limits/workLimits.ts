@@ -4,7 +4,7 @@ import { parseBlocks } from "@/lib/parari/ssot-v2/parseBlocks";
 import { parseBookPageRefs } from "@/lib/parari/book/pageRefs";
 import type { PlanEntitlements } from "@/lib/billing/plan";
 
-export type LimitWork = { id: string; content: string | null; is_deleted?: boolean | null; visibility?: string | null; is_public?: boolean | null };
+export type LimitWork = { id: string; content: string | null; created_at?: string | null; is_deleted?: boolean | null; visibility?: string | null; is_public?: boolean | null };
 export const workKind = (source: string | null) => /^\s*\[(BOOK|BOOKINFO)\b/i.test(source ?? "") ? "book" : /^\s*\[(WEB|WEBINFO)\b/i.test(source ?? "") ? "web" : "page";
 export function workUsage(works: LimitWork[]) {
   const active = works.filter(w => !w.is_deleted);
