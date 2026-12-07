@@ -27,7 +27,7 @@ import {
 
 import {isVideoMixerMonitor} from "@/lib/billing/productMonitor";
 import { videoSalesAvailability,videoCheckoutPrice,videoPriceAmount,videoCheckoutOrigin,videoCheckoutReturn,videoCurrencyForLanguage } from "@/lib/billing/videoMixerPricing";
-import { lectureSalesAvailability } from "@/lib/billing/lecturePricing";
+import { lectureSalesAvailability,lectureCheckoutPrice } from "@/lib/billing/lecturePricing";
 export const runtime = "nodejs";
 
 function getBearerToken(request: NextRequest): string | null {
@@ -102,12 +102,12 @@ export async function POST(request: NextRequest) {
     const video = body?.source === "video-mixer" || lecture;
     const currency = body?.currency;
     if(video&&(body?.language!=="ja"&&body?.language!=="en"||currency!==videoCurrencyForLanguage(body.language)))return NextResponse.json({error:"Unsupported currency for selected language"},{status:400});
-    if (currency !== "jpy" && !(video && !lecture && currency === "usd")) {
+    if (currency !== "jpy" && !(video && currency === "usd")) {
       return NextResponse.json({ error: "Unsupported currency" }, { status: 400 });
     }
 
     const sales = lecture ? lectureSalesAvailability(process.env) : videoSalesAvailability(process.env);
-    const priceId = lecture ? (currency === "jpy" && sales.jpy ? getWritersBJapanPriceId() : undefined) : video ? videoCheckoutPrice(currency,process.env) : getWritersBJapanPriceId();
+    const priceId = lecture ? lectureCheckoutPrice(currency,process.env) : video ? videoCheckoutPrice(currency,process.env) : getWritersBJapanPriceId();
     const appUrl = getAppUrl();
 
     if (!priceId) {

@@ -1,70 +1,21 @@
-"use client";
-import {useEffect,useState,useRef} from "react";
-import {supabase} from "@/lib/supabaseClient";
-import {getEffectivePlan} from "@/lib/billing/plan";
-import {LECTURE_MONTHLY_PRICE_JPY} from "@/lib/billing/lecturePricing";
-
-type Account="loading"|"guest"|"free"|"paid"|"billing"|"error";
+import VideoMembership from "@/components/parari/billing/VideoMembership";
+import {videoCurrencyForLanguage,videoPriceAmount} from "@/lib/billing/videoMixerPricing";
 const RETURN="/lecture";
-export default function LectureMembership({availability,requireMembership}:{availability:{mode:string;jpy:boolean};requireMembership:boolean}){
-
- const [account,setAccount]=useState<Account>("loading"),[message,setMessage]=useState(""),[accepted,setAccepted]=useState(false),[busy,setBusy]=useState(false),[pending,setPending]=useState(false);
- const lock=useRef(false),generation=useRef(0);
- async function refresh(sync=false){
-  const ticket=++generation.current;setAccount("loading");setMessage("");
-  try{
-   const {data:{session}}=await supabase.auth.getSession();
-   if(!session){if(ticket===generation.current)setAccount("guest");return;}
-   const {data:{user},error}=await supabase.auth.getUser();
-   if(error||!user||user.id!==session.user.id)throw Error("ログイン状態を確認できませんでした。");
-   if(sync){const response=await fetch("/api/billing/sync",{method:"POST",headers:{Authorization:"Bearer "+session.access_token},cache:"no-store"});if(!response.ok)throw Error("契約状態を同期できませんでした。");}
-   const [profile,billing]=await Promise.all([supabase.from("profiles").select("is_monitor").eq("user_id",user.id).maybeSingle(),supabase.from("user_billing").select("plan,billing_status").eq("user_id",user.id).maybeSingle()]);
-   if(profile.error||billing.error)throw Error("契約状態を確認できませんでした。");
-   if(ticket!==generation.current)return;
-
-   const allowed=profile.data?.is_monitor===true||getEffectivePlan(billing.data)!=="free";
-   setAccount(allowed?"paid":["past_due","unpaid","incomplete","paused"].includes(billing.data?.billing_status??"")?"billing":"free");
-   if(allowed){setPending(false);sessionStorage.removeItem("parari-lecture-checkout-pending");}
-  }catch(e){if(ticket===generation.current){setAccount("error");setMessage(e instanceof Error?e.message:"契約確認に失敗しました。");}}
- }
- useEffect(()=>{
-  
-  const outcome=new URLSearchParams(location.search).get("checkout");
-  if(outcome==="cancel")sessionStorage.removeItem("parari-lecture-checkout-pending");
-  const waiting=outcome==="success"||sessionStorage.getItem("parari-lecture-checkout-pending")==="1";
-  if(waiting)sessionStorage.setItem("parari-lecture-checkout-pending","1");
-  setPending(waiting);
-  if(outcome)history.replaceState(null,"",RETURN);
-  void refresh(waiting);
-  return()=>{generation.current++;};
- },[requireMembership,availability.jpy]);
- async function buy(){
-  if(lock.current||pending||!accepted||account!=="free"||!availability.jpy)return;
-  lock.current=true;setBusy(true);setMessage("");
-  try{
-   const {data:{session}}=await supabase.auth.getSession();
-   if(!session)throw Error("ログインしてください。");
-   const response=await fetch("/api/billing/checkout",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token},body:JSON.stringify({plan:"plus",currency:"jpy",source:"lecture-extractor",language:"ja"})});
-   const result=await response.json();
-   if(!response.ok||!result.url)throw Error(result.message||result.error||"決済を開始できませんでした。");
-   const url=new URL(result.url);if(url.protocol!=="https:"||url.hostname!=="checkout.stripe.com")throw Error("決済URLが不正です。");
-   sessionStorage.setItem("parari-lecture-checkout-pending","1");location.assign(url.href);
-  }catch(e){setMessage(e instanceof Error?e.message:"決済を開始できませんでした。");}
-  finally{lock.current=false;setBusy(false);}
- }
- const control=<section id="membership" className="mx-auto max-w-3xl rounded-2xl border bg-white p-5 text-sm text-neutral-700">
-  <p className="text-xl font-bold text-emerald-950">月額{LECTURE_MONTHLY_PRICE_JPY}円</p>
-  <p className="mt-2">FREEは端末内1作品。PARARI PLUSは作品数制限なし。既存のPLUS会員は追加料金なし。</p>
-  {!requireMembership&&<p className="mt-2 text-xs">プレビュー検証中は契約なしでお試しいただけます。</p>}
-  {availability.mode==="test"&&<p className="mt-2 text-xs text-amber-700">テスト決済のみ。実際の課金はありません。</p>}
-  {account==="loading"&&(requireMembership||availability.jpy)&&<p className="mt-3">契約状態を確認中…</p>}
-  {account==="guest"&&<a className="mt-3 inline-block underline" href={"/login?returnTo="+encodeURIComponent(RETURN)+"&lang=ja"}>ログイン・無料登録</a>}
-  {account==="paid"&&<p className="mt-3">現在の契約で利用できます。</p>}
-  {account==="error"&&<button className="mt-3 underline" onClick={()=>void refresh(pending)}>契約状態を再確認</button>}
-  {pending&&account!=="paid"?<div className="mt-3"><p>決済の反映を確認してください。二重申込みはしないでください。</p><button className="underline" onClick={()=>void refresh(true)}>契約状態を再確認</button></div>:account==="free"&&availability.jpy?<div className="mt-3"><label className="flex gap-2"><input type="checkbox" checked={accepted} onChange={e=>setAccepted(e.target.checked)}/>解約まで毎月自動更新されるPLUS契約に申し込みます。</label><button className="mt-3 rounded-lg bg-emerald-900 px-4 py-2 text-white disabled:opacity-40" disabled={!accepted||busy} onClick={()=>void buy()}>月額{LECTURE_MONTHLY_PRICE_JPY}円で申し込む</button></div>:null}
-  {!availability.jpy&&account!=="paid"&&<p className="mt-3">新規のお申し込みは準備中です。</p>}
-  {message&&<p role="alert" className="mt-2 text-red-700">{message}</p>}
-  <div className="mt-4 flex flex-wrap gap-4 text-xs"><a className="underline" href="/billing">契約・解約管理</a><a className="underline" href="/tokusho?lang=ja">特定商取引法に基づく表記</a><a className="underline" href="/privacy?lang=ja">プライバシー</a></div>
- </section>;
- return <main className="min-h-screen bg-[#f5f7f4] p-6"><div className="mx-auto mb-6 max-w-3xl"><header className="flex flex-wrap items-center justify-between gap-3"><a href="/" className="font-bold tracking-widest">PARARI</a><a href="/extension?lang=ja" className="text-sm underline">EXTENSIONS</a></header><h1 className="mt-6 text-4xl font-bold text-emerald-950">LECTURE</h1><img src="/lecture/opengraph-image" alt="LECTURE by PARARI — slides, audio and notes" width={1200} height={630} className="mt-5 w-full rounded-2xl"/><p className="mt-3">動画を選ぶだけ。スライド単位で講義を視聴し、メモを取れます。動画・画像・メモは端末内に保存されます。</p>{(account==="paid"||account==="free")&&<a className="mt-5 inline-block rounded-xl bg-emerald-900 px-5 py-3 font-bold text-white" href="/my/video-mixer">My LOCAL を開く</a>}</div>{control}</main>;
+export default function LectureMembership({availability,language}:{availability:{mode:string;jpy:boolean;usd:boolean};language:"ja"|"en"}){
+ const ja=language==="ja",currency=videoCurrencyForLanguage(language);
+ return <main lang={language} className="min-h-screen bg-[#f5f7f4] text-[#18332b]">
+  <div className="mx-auto max-w-6xl px-5 py-6 sm:px-8">
+   <header className="flex flex-wrap items-center justify-between gap-3"><a href="/" className="font-bold tracking-[.18em]">PARARI</a><div className="flex items-center gap-4 text-sm"><a href={"/extension?lang="+language} className="underline underline-offset-4">EXTENSIONS</a><a href={RETURN+"?lang="+(ja?"en":"ja")} className="underline underline-offset-4">{ja?"English":"日本語"}</a><a href={"/my/video-mixer?lang="+language} className="rounded-full border border-emerald-900/30 px-4 py-2 font-semibold">My LOCAL</a></div></header>
+   <section className="grid items-center gap-8 py-14 lg:grid-cols-2">
+    <div><p className="text-xs font-bold tracking-[.2em] text-emerald-800">PARARI · LECTURE</p><h1 className="mt-5 text-4xl font-bold leading-tight tracking-tight sm:text-5xl">{ja?"講義動画を、もっと見やすく。":"Your lecture. At your own pace."}</h1><p className="mt-5 text-lg leading-8 text-neutral-600">{ja?"録画した講義からスライドと音声を抽出。スライド単位で移動し、メモを残しながら自分のペースで復習できます。":"Extract slides and audio from recorded lectures. Jump between slides, add notes and review at your own pace."}</p><a href="#membership" className="mt-7 inline-flex rounded-full bg-emerald-900 px-7 py-4 font-bold text-white">{ja?"LECTUREを始める":"Get started"}</a></div>
+    <img src="/lecture/opengraph-image" alt="LECTURE by PARARI — slides, audio and notes" width={1200} height={630} className="w-full rounded-2xl"/>
+   </section>
+   <section id="membership" className="grid gap-8 rounded-3xl border border-emerald-900/10 bg-white p-6 sm:p-10 lg:grid-cols-2">
+    <div><p className="text-xs font-bold tracking-[.18em] text-emerald-800">ONE MEMBERSHIP</p><h2 className="mt-3 text-3xl font-bold">PARARI FREE / PLUS</h2><div className="mt-5 rounded-2xl bg-emerald-50 p-4"><p className="font-bold text-emerald-900">{ja?"FREE · 月額0円":"FREE · $0"}</p><p className="mt-2 text-sm text-neutral-700">{ja?"この端末に講義1作品を保存できます。":"Save one lecture on this device."}</p></div><p className="mt-5 text-sm font-bold">PLUS</p><p className="mt-3 text-4xl font-bold">{ja?videoPriceAmount(currency)+"円":"$"+videoPriceAmount(currency)/100} <span className="text-base font-normal text-neutral-500">/ {ja?"月":"month"}</span></p><p className="mt-5 text-sm leading-7 text-neutral-600">{ja?"LECTUREの端末内保存数の制限を解除します。既存のPLUS会員は追加料金なし。PARARI共通の作品数・端末の保存容量による制限は適用されます。":"Remove the LECTURE-specific local saving limit. Included in existing PLUS membership at no extra charge. General work limits and device storage capacity still apply."}</p></div>
+    <VideoMembership availability={availability} language={language} source="lecture-extractor"/>
+   </section>
+   <section className="mt-8 rounded-2xl border border-emerald-900/10 bg-white p-6 text-sm leading-7 text-neutral-600"><h2 className="font-bold text-[#18332b]">{ja?"端末内保存":"Local storage"}</h2><p className="mt-2">{ja?"講義の画像・音声・メモは端末内に保存され、公開されません。ブラウザのデータを消去すると失われる場合があります。重要な資料はバックアップしてください。":"Slides, audio and notes remain on your device and are not published. Browser data can be cleared; back up important material."}</p></section>
+   <footer className="py-10 text-center text-xs text-neutral-500">© PARARI · <a className="underline" href={"/privacy?lang="+language}>{ja?"プライバシー":"Privacy"}</a> · <a className="underline" href={"/tokusho?lang="+language}>{ja?"販売条件":"Sales terms"}</a></footer>
+  </div>
+ </main>;
 }
