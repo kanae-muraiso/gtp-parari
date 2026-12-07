@@ -25,6 +25,7 @@ import {
   getWritersBJapanPriceId,
 } from "@/lib/billing/writersPricing";
 
+import {isVideoMixerMonitor} from "@/lib/billing/productMonitor";
 import { videoSalesAvailability,videoCheckoutPrice,videoPriceAmount,videoCheckoutOrigin,videoCheckoutReturn } from "@/lib/billing/videoMixerPricing";
 export const runtime = "nodejs";
 
@@ -170,7 +171,7 @@ export async function POST(request: NextRequest) {
     if (video) {
       const {data:profile,error}=await supabaseAdmin.from("profiles").select("is_monitor").eq("user_id",user.id).maybeSingle();
       if(error)return NextResponse.json({error:"PLAN_CHECK_FAILED"},{status:503});
-      if(profile?.is_monitor===true)return NextResponse.json({error:"ALREADY_SUBSCRIBED",message:"Monitor access is already available."},{status:409});
+      if(profile?.is_monitor===true||isVideoMixerMonitor(user.app_metadata))return NextResponse.json({error:"ALREADY_SUBSCRIBED",message:"Monitor access is already available."},{status:409});
       if(["past_due","unpaid","incomplete","paused"].includes(String(billing.billing_status)))return NextResponse.json({error:"EXISTING_BILLING",message:"Please check your existing subscription in Billing before purchasing again."},{status:409});
     }
     let stripeCustomerId = billing.stripe_customer_id;
