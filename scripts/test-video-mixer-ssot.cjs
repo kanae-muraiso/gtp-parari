@@ -122,12 +122,35 @@ try {
   assert.equal(getVideoAccess(paid,false,[first,second]).canCreate,true);
   assert.equal(getVideoAccess(free,true,[first,second]).canCreate,true);
   assert.equal(videoOfflineExpiry(1000),1000+VIDEO_OFFLINE_LEASE_MS);
-  assert.match(read("src/app/api/works/create/route.ts"),/getVideoAccess\(billing,isMonitor,owned\)\.canCreate/);
+  assert.match(read("src/app/api/works/create/route.ts"),/getVideoAccess\(billing,isMonitor,owned,videoMonitor\)\.canCreate/);
   assert.match(read("src/app/api/works/update/route.ts"),/canEditVideoWork\(access,workId\)/);
   assert.match(read("src/components/parari/panels/videoMixer/VideoMixerPanel.tsx"),/scope\.accessUntil>Date\.now\(\)/);
   assert.match(read("src/components/parari/panels/videoMixer/VideoOfflineWorkspace.tsx"),/works\.filter\(w=>canEditVideoWork\(quota,w\.id\)\)/);
   assert.match(read("src/components/parari/navigation/ParticipationProvider.tsx"),/parari-video-offline-v3/);
   console.log("PASS: permanent FREE one-work quota, downgrade retention, ordinary VIDEO isolation and authorized offline grants.");
+  const {isVideoMixerMonitor,VIDEO_MIXER_MONITOR_KEY}=require("../src/lib/billing/productMonitor.ts");
+  const {getPlanEntitlements}=require("../src/lib/billing/plan.ts");
+  assert.equal(isVideoMixerMonitor({[VIDEO_MIXER_MONITOR_KEY]:true}),true);
+  assert.equal(isVideoMixerMonitor({[VIDEO_MIXER_MONITOR_KEY]:"true"}),false);
+  assert.equal(isVideoMixerMonitor({}),false);
+  const scoped=getVideoAccess(free,false,[first,second],true);
+  assert.equal(scoped.kind,"video_monitor");assert.equal(scoped.limit,null);
+  assert.equal(scoped.canCreate,true);assert.equal(canEditVideoWork(scoped,"second"),true);
+  assert.equal(getVideoAccess(free,false,[first,second],false).canCreate,false);
+  assert.equal(getVideoAccess(free,true,[first,second],true).kind,"monitor");
+  assert.equal(getPlanEntitlements("free",false).canExportEpub,false);
+  assert.equal(getPlanEntitlements("free",false).canManageCalendar,false);
+  const admin=read("src/app/api/operations/video-monitor/route.ts");
+  assert.match(admin,/row\?\.is_superuser!==true/);
+  assert.match(admin,/scoped\.rpc\("get_my_operations_access"\)/);
+  assert.match(admin,/app_metadata:\{\[VIDEO_MIXER_MONITOR_KEY\]:body\.enabled\}/);
+  assert.doesNotMatch(admin,/user_metadata|user_billing|\.from\("profiles"\)/);
+  assert.match(read("src/app/api/works/create/route.ts"),/!\(composition&&videoMonitor\)/);
+  assert.match(read("src/app/api/works/update/route.ts"),/alreadyMixer&&!mixers\.length/);
+  assert.match(read("src/app/api/works/limits/route.ts"),/isVideoMixerMonitor\(user\.app_metadata\)/);
+  assert.match(read("src/app/my/operations/admin/page.tsx"),/<VideoMonitorAccess key=\{user\.user_id\}/);
+  console.log("PASS: product-only monitor, ordinary FREE entitlements retained, authenticated SUPERUSER mutation and revocation.");
+
 
   const local = require("../src/lib/parari/personal-storage/localMedia.ts");
   const aa={id:"a",size:100,role:"videoA"},bb={id:"b",size:200,role:"videoB"},cc={id:"c",size:50,role:"export"};
