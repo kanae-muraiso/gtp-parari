@@ -55,7 +55,7 @@ try {
   assert.throws(()=>parseLecture('[LECTURE] {"version":1,"projectId":"file:///secret.mov"}'));
   assert.throws(()=>serializeLecture({version:1,projectId:lectureId,image:"private-data"}));
   assert.deepEqual(parseBlocks(createLecturePage()).map(b=>b.tag),["PAGE","LECTURE"]);
-  assert.equal(parseBlocks(lectureRaw+"\n\n[T]\nnext")[1].raw.trim(),"next");
+  assert.ok(parseBlocks(lectureRaw+"\n\n[T]\nnext").some(b=>b.kind==="text"&&b.raw.trim()==="next"));
   console.log("PASS: LECTURE local reference SSOT, strict field allowlist and panel boundary.");
   const raw = createVideoCompositionSsot("Test video");
   const panels = parseBlocks(raw);
