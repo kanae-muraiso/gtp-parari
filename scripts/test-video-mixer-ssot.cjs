@@ -341,3 +341,16 @@ try {
 }
 
 {const assert=require("node:assert/strict"),fs=require("node:fs");const read=p=>fs.readFileSync(p,"utf8");assert.match(read("src/lib/billing/videoMixerPricing.ts"),/interval==="year"\?10:1/);assert.match(read("src/app/api/billing/checkout/route.ts"),/recurring\?\.interval === interval/);assert.match(read("src/lib/billing/supabaseBilling.ts"),/STRIPE_PLUS_JPY_ANNUAL_PRICE_ID.*STRIPE_PLUS_USD_ANNUAL_PRICE_ID/);assert.match(read("src/components/parari/billing/PackageStore.tsx"),/source="writers"/);console.log("PASS: annual PLUS pricing, recognition, shared writers cards.");}
+
+// A scheduled change has two contiguous phases, never immediate proration or subscription cancellation.
+{
+ const assert=require("node:assert/strict"),fs=require("node:fs"),ts=require("typescript");
+ const mod={exports:{}};const source=fs.readFileSync("src/lib/billing/plusIntervalSchedule.ts","utf8");new Function("module","exports","require",ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText)(mod,mod.exports,require);
+ const {scheduleChangePhases,readScheduledChange}=mod.exports;
+ const phase={start_date:100,end_date:200,items:[{price:"old",quantity:1}],collection_method:"charge_automatically"};
+ const fixture={status:"active",current_phase:{start_date:100,end_date:200},phases:[phase],metadata:{}};
+ for(const interval of ["month","year"]){const p=scheduleChangePhases(fixture,"old","new",200,interval,150);assert.equal(p[0].end_date,200);assert.equal(p[1].start_date,200);assert.equal(p[1].duration.interval,interval);assert.equal(p[1].billing_cycle_anchor,"phase_start");assert.ok(p.every(x=>x.proration_behavior==="none"));}
+ assert.throws(()=>scheduleChangePhases(fixture,"old","new",200,"year",200));assert.throws(()=>scheduleChangePhases({...fixture,phases:[{...phase,discounts:["discount"]}]},"old","new",200,"year",150));assert.throws(()=>scheduleChangePhases({...fixture,phases:[phase,{start_date:200}]},"old","new",200,"year",150));
+ const pending={...fixture,metadata:{parari_purpose:"plus_interval_change",parari_effective_at:"200",parari_target_amount:"5000",parari_target_interval:"year"},phases:[phase,{start_date:200}]};assert.deepEqual(readScheduledChange(pending,150),{at:200,amount:5000,interval:"year"});assert.equal(readScheduledChange(pending,200),null);
+ const route=fs.readFileSync("src/app/api/billing/plus-interval/route.ts","utf8");assert.match(route,/subscriptionSchedules\.release/);assert.doesNotMatch(route,/subscriptionSchedules\.cancel/);assert.match(route,/expectedEnd!==end/);assert.match(route,/id\(sub.customer\)!==billing.stripe_customer_id/);console.log("PASS: scheduled PLUS billing interval change, contiguous phases and release-only cancellation.");
+}

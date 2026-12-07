@@ -1,5 +1,6 @@
 import Link from "next/link";
 import BillingPortalButton from "@/components/parari/billing/BillingPortalButton";
+import PlusBillingIntervalPanel from "@/components/parari/billing/PlusBillingIntervalPanel";
 import CurrentPlanPanel from "@/components/parari/billing/CurrentPlanPanel";
 import PackageStore from "@/components/parari/billing/PackageStore";
 import ClassBCheckoutPanel from "@/components/parari/billing/ClassBCheckoutPanel";
@@ -30,6 +31,7 @@ export default function BillingPage() {
           </header>
 
           <div className="mt-6"><CurrentPlanPanel /></div>
+          <div className="mt-4"><PlusBillingIntervalPanel /></div>
 
           <div className="mt-10"><PackageStore checkoutOnPage /></div>
           <ClassBCheckoutPanel />
