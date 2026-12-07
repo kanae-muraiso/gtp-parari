@@ -30,4 +30,4 @@ export function videoCheckoutOrigin(appUrl:string,requestOrigin:string){
     return configured.origin;
   }catch{return null}
 }
-export function videoCheckoutReturn(origin:string){return {success:origin+VIDEO_MIXER_PATH+"?checkout=success&session_id={CHECKOUT_SESSION_ID}",cancel:origin+VIDEO_MIXER_PATH+"?checkout=cancel"};}
+export function videoCheckoutReturn(origin:string,language?:"ja"|"en"){const suffix=language?"&lang="+language:"";return {success:origin+VIDEO_MIXER_PATH+"?checkout=success&session_id={CHECKOUT_SESSION_ID}"+suffix,cancel:origin+VIDEO_MIXER_PATH+"?checkout=cancel"+suffix};}
