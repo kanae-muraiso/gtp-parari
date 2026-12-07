@@ -14,14 +14,15 @@ export function videoSalesMode(env:Record<string,string|undefined>){
   if(env.VERCEL_ENV!=="production"&&env.PARARI_VIDEO_TEST_CHECKOUT==="1"&&/^(sk|rk)_test_/.test(key))return "test";
   return "closed";
 }
+export function videoUsdPriceId(env:Record<string,string|undefined>){return env.STRIPE_VIDEO_USD_PRICE_ID||env.STRIPE_PLUS_PRICE_ID;}
 export function videoSalesAvailability(env:Record<string,string|undefined>){
   const mode=videoSalesMode(env);
-  return {mode,jpy:mode!=="closed"&&!!env.STRIPE_PLUS_JPY_PRICE_ID,usd:mode!=="closed"&&env.PARARI_VIDEO_USD_ENABLED==="1"&&!!env.STRIPE_PLUS_PRICE_ID};
+  return {mode,jpy:mode!=="closed"&&!!env.STRIPE_PLUS_JPY_PRICE_ID,usd:mode!=="closed"&&env.PARARI_VIDEO_USD_ENABLED==="1"&&!!videoUsdPriceId(env)};
 }
 export function videoCheckoutPrice(currency:unknown,env:Record<string,string|undefined>){
   const config=videoSalesAvailability(env);
   if(currency==="jpy"&&config.jpy)return env.STRIPE_PLUS_JPY_PRICE_ID;
-  if(currency==="usd"&&config.usd)return env.STRIPE_PLUS_PRICE_ID;
+  if(currency==="usd"&&config.usd)return videoUsdPriceId(env);
   return undefined;
 }
 export function videoCheckoutOrigin(appUrl:string,requestOrigin:string){
