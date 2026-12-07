@@ -26,7 +26,7 @@ import {
 } from "@/lib/billing/writersPricing";
 
 import {isVideoMixerMonitor} from "@/lib/billing/productMonitor";
-import { videoSalesAvailability,videoCheckoutPrice,videoPriceAmount,videoCheckoutOrigin,videoCheckoutReturn } from "@/lib/billing/videoMixerPricing";
+import { videoSalesAvailability,videoCheckoutPrice,videoPriceAmount,videoCheckoutOrigin,videoCheckoutReturn,videoCurrencyForLanguage } from "@/lib/billing/videoMixerPricing";
 export const runtime = "nodejs";
 
 function getBearerToken(request: NextRequest): string | null {
@@ -99,6 +99,7 @@ export async function POST(request: NextRequest) {
 
     const video = body?.source === "video-mixer";
     const currency = body?.currency;
+    if(video&&(body?.language!=="ja"&&body?.language!=="en"||currency!==videoCurrencyForLanguage(body.language)))return NextResponse.json({error:"Unsupported currency for selected language"},{status:400});
     if (currency !== "jpy" && !(video && currency === "usd")) {
       return NextResponse.json({ error: "Unsupported currency" }, { status: 400 });
     }
