@@ -13,12 +13,19 @@ export function isPageLocalizationEligible(createdAt: unknown): boolean {
   return Number.isFinite(time) && time >= Date.parse(PAGE_LOCALIZATION_START);
 }
 
+// PAGEINFO opt-in is per PAGE, not per account. Missing/false is disabled.
+// Callers must obtain both values from the saved, authorized PAGE record.
+export function isPageLocalizationEnabled(createdAt: unknown, multilingual: unknown): boolean {
+  return isPageLocalizationEligible(createdAt) && multilingual === true;
+}
+
 export type PageContentLocale = UiLocale;
 export type PageTextField = Readonly<{ id: string; text: string }>;
 export type PageTranslationManifest = Readonly<{
   version: 1;
   pageId: string;
   createdAt: string;
+  multilingual: true;
   grammarVersion: typeof PAGE_TRANSLATION_GRAMMAR;
   // Server-issued SHA-256 of the source snapshot; never a client timestamp.
   sourceRevision: string;
@@ -51,7 +58,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 export function isPageTranslationManifest(value: unknown): value is PageTranslationManifest {
   if (!isRecord(value) || value.version !== 1 ||
       typeof value.pageId !== "string" || !value.pageId.trim() ||
-      !isPageLocalizationEligible(value.createdAt) || value.grammarVersion !== PAGE_TRANSLATION_GRAMMAR ||
+      !isPageLocalizationEnabled(value.createdAt, value.multilingual) || value.grammarVersion !== PAGE_TRANSLATION_GRAMMAR ||
       typeof value.sourceRevision !== "string" || !revisionPattern.test(value.sourceRevision) ||
       !(value.sourceLocale === null || isUiLocale(value.sourceLocale)) ||
       !Array.isArray(value.fields)) return false;
