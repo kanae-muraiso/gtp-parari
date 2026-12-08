@@ -28,12 +28,13 @@ type Props = {
  stamp: CalendarStamp;
  entries: readonly {id:string;stamp:CalendarStamp}[];
  onNavigate: (id:string)=>void;
- onCreate: ()=>void;
- onChange: (stamp:CalendarStamp)=>void;
+ onCreate?: ()=>void;
+ onChange?: (stamp:CalendarStamp)=>void;
+ showTitle?: boolean;
  disabled?: boolean;
 };
 
-export function CalendarPageHeader({stamp,entries,onNavigate,onCreate,onChange,disabled}:Props) {
+export function CalendarPageHeader({stamp,entries,onNavigate,onCreate,onChange,showTitle=true,disabled}:Props) {
  const {locale,create,calendar,date,time}=useCalendarPageLabels();
  const [expanded,setExpanded]=useState(false);
  const [month,setMonth]=useState(stamp.date.slice(0,7));
@@ -53,16 +54,16 @@ export function CalendarPageHeader({stamp,entries,onNavigate,onCreate,onChange,d
   else setSelected(day);
  };
  return <section className="space-y-3 rounded-xl border border-neutral-200 p-3">
-  <div className="flex items-center justify-between gap-3">
+  {(showTitle||onCreate||onChange)&&<div className="flex items-center justify-between gap-3">
    <div className="min-w-0 flex-1">
-    <h2 className="text-xl font-bold">{format(new Date(stamp.date+"T00:00:00Z"),{year:"numeric",month:"long",day:"numeric",weekday:"short"})}{stamp.time?" "+stamp.time:""}</h2>
-    <div className="mt-1 flex flex-wrap gap-2 text-xs">
+    {showTitle&&<h2 className="text-xl font-bold">{format(new Date(stamp.date+"T00:00:00Z"),{year:"numeric",month:"long",day:"numeric",weekday:"short"})}{stamp.time?" "+stamp.time:""}</h2>}
+    {onChange&&<div className="mt-1 flex flex-wrap gap-2 text-xs">
      <input type="date" aria-label={date} value={stamp.date} onChange={e=>{if(e.target.value&&/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)){onChange({...stamp,date:e.target.value});setMonth(e.target.value.slice(0,7));setSelected("");}}} />
      <input type="time" aria-label={time} value={stamp.time} onChange={e=>onChange({...stamp,time:e.target.value})}/>
-    </div>
+    </div>}
    </div>
-   <button type="button" aria-label={create} title={create} disabled={disabled} onClick={onCreate} className="grid h-14 w-14 shrink-0 place-items-center rounded-xl bg-neutral-900 text-4xl leading-none text-white disabled:opacity-50">+</button>
-  </div>
+   {onCreate&&<button type="button" aria-label={create} title={create} disabled={disabled} onClick={onCreate} className="grid h-14 w-14 shrink-0 place-items-center rounded-xl bg-neutral-900 text-4xl leading-none text-white disabled:opacity-50">+</button>}
+  </div>}
   <button type="button" aria-expanded={expanded} onClick={()=>{setExpanded(!expanded);setSelected("");}} className="flex w-full items-center justify-between rounded-lg bg-neutral-100 px-3 py-2 text-sm font-semibold">
    <span>{calendar} · {format(first,{year:"numeric",month:"long"})}</span><span aria-hidden="true">{expanded?"▴":"▾"}</span>
   </button>
