@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev -p 3001",
-    "build": "npm run test:collaboration-extension && npm run test:calendar-og && npm run test:calendar-page && npm run test:ui-i18n && npm run test:video-mixer-ssot && npm run test:pdf-import && npm run test:paste-envelope && npm run test:html-conversion && npm run test:text-split && npm run test:markdown-conversion && npm run test:markdown-security && npm run test:text-paste-wiring && npm run test:login-turnstile && npm run test:share-access && npm run test:unlisted-rls && npm run test:book-resolve-security && npm run test:reader-page-compat && npm run test:reader-interaction-compat && npm run test:reader-panel-matrix && npm run test:reader-functional-panels && next build",
+    "build": "npm run test:book-contributions && npm run test:collaboration-extension && npm run test:calendar-og && npm run test:calendar-page && npm run test:ui-i18n && npm run test:video-mixer-ssot && npm run test:pdf-import && npm run test:paste-envelope && npm run test:html-conversion && npm run test:text-split && npm run test:markdown-conversion && npm run test:markdown-security && npm run test:text-paste-wiring && npm run test:login-turnstile && npm run test:share-access && npm run test:unlisted-rls && npm run test:book-resolve-security && npm run test:reader-page-compat && npm run test:reader-interaction-compat && npm run test:reader-panel-matrix && npm run test:reader-functional-panels && next build",
     "start": "next start -p 3001",
     "typecheck": "tsc --noEmit && npm run test:class-b-payment && npm run test:class-b-checkin && npm run test:class-b-quotas && npm run test:class-b-lab && npm run test:class-b-operations && npm run test:class-b-stripe && npm run test:class-b-square-payments && npm run test:class-b-signed-webhook",
     "test:pdf-import": "node scripts/test-pdf-import.cjs",
@@ -49,7 +49,8 @@
     "test:ui-i18n": "node scripts/test-ui-i18n.cjs",
     "test:calendar-page": "node scripts/test-calendar-page.cjs",
     "test:calendar-og": "node scripts/test-calendar-og.cjs",
-    "test:collaboration-extension": "node scripts/test-collaboration-extension.cjs"
+    "test:collaboration-extension": "node scripts/test-collaboration-extension.cjs",
+    "test:book-contributions": "node scripts/test-book-contributions.cjs"
   },
   "dependencies": {
     "@lexical/link": "^0.43.0",
