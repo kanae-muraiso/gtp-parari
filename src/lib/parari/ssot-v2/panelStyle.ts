@@ -92,6 +92,14 @@ export function resolvePanelVisualStyle(
     };
   }
 
+  if (normalizedTag === "FORTUNE") {
+    return {
+      ...DEFAULT_PANEL_VISUAL_STYLE,
+      backgroundColor: "purple",
+      radius: "l",
+    };
+  }
+
   if (normalizedTag === "ACCORDION") {
     return {
       ...DEFAULT_PANEL_VISUAL_STYLE,
