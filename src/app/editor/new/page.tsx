@@ -316,7 +316,7 @@ export default function EditorNewPage() {
                 type="button"
                 onClick={() => createFromTemplate(template)}
                 disabled={state.type === "creating"||(template.id==="video-composition"&&!videoAccess?.canCreate)}
-                className="rounded-3xl border border-neutral-200 bg-white p-5 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-neutral-300 hover:shadow-md disabled:cursor-not-allowed disabled:opacity-60"
+                className={"rounded-3xl border bg-white p-5 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-neutral-300 hover:shadow-md disabled:cursor-not-allowed disabled:opacity-60 "+(videoOnly&&((selectedExtension==="video-mixer"&&template.id==="video-composition")||(selectedExtension==="lecture"&&template.id==="lecture"))?"border-emerald-700 ring-2 ring-emerald-200":"border-neutral-200")}
               >
                 <div className="text-sm font-bold text-neutral-950">
                   {template.id==="page-basic"?t(template.title,"Create a PAGE"):template.id==="book-basic"?t(template.title,"Create a BOOK"):template.title}

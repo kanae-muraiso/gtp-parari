@@ -17,7 +17,7 @@ export default function ExtensionStartPage(){
   const go=(path:string)=>{if(active)window.location.replace(path);};
   try{
    const {data:{session}}=await supabase.auth.getSession();
-   if(!session){go("/login?returnTo="+encodeURIComponent(extensionStartHref(id,lang))+"&lang="+encodeURIComponent(lang));return;}
+   if(!session){go("/login?returnTo="+encodeURIComponent(extensionStartHref(id,lang)+(query.get("checkout")==="success"?"&checkout=success":""))+"&lang="+encodeURIComponent(lang));return;}
    const {data:{user},error}=await supabase.auth.getUser();if(error||!user||user.id!==session.user.id)throw Error("auth");
    if(query.get("checkout")==="success"){
     const sync=await fetch("/api/billing/sync",{method:"POST",headers:{Authorization:"Bearer "+session.access_token},cache:"no-store"});if(!sync.ok)throw Error("billing");

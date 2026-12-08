@@ -6,7 +6,8 @@ const tool=extensionCatalog.find(tool=>tool.id==="collaboration");
 assert.equal(tool.path,"/collaboration");assert.equal(tool.languages.length,10);
 for(const locale of tool.languages)assert.ok(dictionaries[locale][tool.descriptionKey]);
 const settings=fs.readFileSync("src/components/parari/settings/LectureExtensionOption.tsx","utf8");
-assert.match(settings,/parari_extension_collaboration/);assert.match(settings,/useCollaborationExtension/);
+const {extensionSetup,isExtensionId,extensionStartHref,extensionUpgradeHref,extensionCreationHref,extensionCheckoutReturn}=require("../src/lib/parari/extensions/setup.ts");
+assert.equal(extensionSetup.collaboration.key,"parari_extension_collaboration");assert.match(settings,/useCollaborationExtension/);
 const list=fs.readFileSync("src/components/parari/works/MyWorksList.tsx","utf8");
 assert.match(list,/\(canUseCollaboration && collaborationExtension\.enabled\) \|\| isContributionBook\(work\.content\) \|\| workCollaborators\.length > 0/);
 assert.match(list,/if \(!canUseCollaboration \|\| \(!collaborationExtension\.enabled && !works\.some/);
@@ -27,11 +28,11 @@ for(const mode of ["personal","exchange"]){
  assert.doesNotMatch(template.ssot,/\n\[PAGE_REF/);
 }
 assert.equal(readDiaryMode("[BOOK]\ntitle: A\n\n[T]\ndiaryMode: personal"),null);
-assert.match(settings,/parari_extension_exchange_diary/);
-assert.match(settings,/parari_extension_calendar_page/);
+assert.equal(extensionSetup["exchange-diary"].key,"parari_extension_exchange_diary");
+assert.equal(extensionSetup["calendar-panel"].key,"parari_extension_calendar_page");
 const create=fs.readFileSync("src/app/editor/new/page.tsx","utf8");
 assert.match(create,/availableDiaryModes\(!diary\.loading&&diary\.enabled,!exchange\.loading&&exchange\.enabled\)/);
-assert.match(create,/!videoOnly&&diaryModes\.length>0/);
+assert.match(create,/!videoOnly&&<section id="extensions"/);
 assert.match(create,/action:"activate",bookId:result\.id/);
 const bookEditor=fs.readFileSync("src/app/editor/book/[id]/page.tsx","utf8");
 assert.match(bookEditor,/calendarExtension\.enabled\|\|diaryMode==="personal"/);
@@ -43,7 +44,13 @@ assert.match(exchangeEditor,/\/api\/collaboration\/add/);
 for(const locale of tool.languages) for(const key of ["diary.name","diary.exchangeName","diary.bookHint","diary.personalHint","diary.exchangeHint"]) assert.ok(dictionaries[locale][key]);
 const image=require("../src/app/collaboration/opengraph-image.tsx").default;
 const exchangeImage=require("../src/app/exchange-diary/opengraph-image.tsx").default;
-assert.equal(extensionCatalog.find(t=>t.id==="calendar-panel").name,"DIARY");
+assert.equal(extensionCatalog.find(t=>t.id==="calendar-panel").name,"CALENDAR PANEL");
+assert.deepEqual(extensionCatalog.map(t=>t.id),["video-mixer","lecture","calendar-panel","collaboration","exchange-diary"]);
+assert.equal(isExtensionId("__proto__"),false);assert.equal(isExtensionId("https://other.example"),false);
+for(const id of Object.keys(extensionSetup)){assert.ok(isExtensionId(id));assert.match(extensionStartHref(id,"ja"),/^\/extension\/start\?extension=/);assert.match(extensionCreationHref(id),/^\/editor\/new\?extension=.*#extensions$/);const urls=extensionCheckoutReturn("https://www.parari.app",id,"ja");assert.equal(new URL(urls.success).origin,"https://www.parari.app");assert.equal(new URL(urls.success).searchParams.get("extension"),id);assert.equal(new URL(urls.cancel).searchParams.get("extension"),id);}
+assert.equal(extensionSetup.collaboration.paid,true);assert.equal(extensionSetup["exchange-diary"].paid,true);
+assert.match(create,/video\.enabled/);assert.match(create,/lecture\.enabled/);assert.match(create,/collaboration\.enabled/);
+const start=fs.readFileSync("src/app/extension/start/page.tsx","utf8");assert.match(start,/getPlanEntitlements/);assert.match(start,/extensionSetup\[id\]\.key/);assert.match(start,/api\/billing\/sync/);assert.match(start,/activateStudioForCurrentUser/);
 assert.equal(extensionCatalog.find(t=>t.id==="exchange-diary").path,"/exchange-diary");
 (async()=>{
  const response=image();const bytes=Buffer.from(await response.arrayBuffer());
