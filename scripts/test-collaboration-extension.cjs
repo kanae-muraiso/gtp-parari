@@ -34,6 +34,23 @@ const create=fs.readFileSync("src/app/editor/new/page.tsx","utf8");
 assert.match(create,/availableDiaryModes\(!diary\.loading&&diary\.enabled,!exchange\.loading&&exchange\.enabled\)/);
 assert.match(create,/!videoOnly&&<section id="extensions"/);
 assert.match(create,/action:"activate",bookId:result\.id/);
+const {localizeTemplate,createErrorKey}=require("../src/lib/parari/templates/localizeTemplate.ts");
+const {defaultParariTemplates}=require("../src/lib/parari/templates/defaultTemplates.ts");
+const {translate}=require("../src/lib/parari/i18n/messages.ts");
+assert.doesNotMatch(create,/useUiLanguage|UiLanguageSwitch|template\.description/);
+assert.match(create,/<PublicLocaleSelect locale=\{locale\} inPlace/);
+assert.match(create,/localizeTemplate\(template,locale\)/);
+for(const locale of tool.languages){
+ for(const key of ["create.pageTitle","create.bookTitle","create.pageDescription","create.bookDescription","create.pdfTitle","create.pdfDescription","create.sessionFailed","create.createFailed","create.webSlugHelp","create.limitReached","create.createAction"])assert.ok(dictionaries[locale][key],locale+" "+key);
+ for(const [id,key] of [["page-basic","create.newPage"],["book-basic","create.newBook"],["video-composition","create.newVideo"],["lecture","create.newLecture"],["collaboration-book","create.newCollaboration"]]){
+  const original=defaultParariTemplates.find(t=>t.id===id),copy=localizeTemplate(original,locale);
+  assert.equal(copy.initialTitle,translate(locale,key));assert.ok(copy.ssot.includes("title: "+copy.initialTitle));assert.equal(copy.kind,original.kind);
+  if(id==="page-basic")assert.ok(copy.ssot.includes(translate(locale,"create.bodyPrompt")));
+ }
+}
+assert.equal(createErrorKey("BOOK_LIMIT_REACHED"),"create.limitReached");
+assert.equal(createErrorKey("COLLABORATION_REQUIRES_PLUS"),"diary.plusRequired");
+assert.equal(createErrorKey("VIDEO_LIMIT_REACHED"),"create.freeLimit");
 const bookEditor=fs.readFileSync("src/app/editor/book/[id]/page.tsx","utf8");
 assert.match(bookEditor,/calendarExtension\.enabled\|\|diaryMode==="personal"/);
 assert.match(bookEditor,/createPageWork\(\{title,ssot,privateWork:true\}\)/);
