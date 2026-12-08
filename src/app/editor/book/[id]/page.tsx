@@ -14,6 +14,7 @@ import { PanelSetControls } from "@/components/parari/editor-v2/PanelSetControls
 import { BookInfoPanelEditor } from "@/components/parari/panels/bookinfo/BookInfoPanelEditor";
 import { bookInfoDefinition } from "@/components/parari/panels/bookinfo/bookInfoDefinition";
 import { parseBlocks } from "@/lib/parari/ssot-v2/parseBlocks";
+import { parseRichText } from "@/lib/parari/richText/parseRichText";
 import { readPanelSet, writePanelSet } from "@/lib/parari/authoring/panelSets";
 import { PanelInsertSlot } from "@/components/parari/mvp/PanelInsertSlot";
 import { PagePanelComposer } from "@/components/parari/mvp/PagePanelComposer";
@@ -659,7 +660,14 @@ export default function ReferenceBookEditorPage() {
       try { schedulePageSave(work.id,writeCalendarStamp(withPageInfo(current),next)); }
       catch(error) {setMessage(error instanceof Error?error.message:"Invalid date");}
     };
-    return () => <CalendarPageHeader stamp={stamp} entries={calendarEntries} disabled={creatingPage||!!derivingPageId} onNavigate={navigateCalendarPage} onCreate={()=>void createCalendarPage(work.id)} onChange={changeStamp}/>;
+    const getShareText=()=>parseBlocks((pagesRef.current.get(work.id)??work).content??"")
+      .flatMap(block=>block.kind==="text"?parseRichText(block.raw).blocks:[])
+      .flatMap(block=>block.type==="panel"?[]:[block.inlines.map(inline=>typeof inline.text==="string"?inline.text:"").join("")])
+      .join("\n\n").replace(/\u200B/g,"")
+      .replace(/\[\[([^\]]+)\]\]\([^)]*\)/g,"$1")
+      .replace(/\[\[([^\]]+)\]\]\{[^}]*\}/g,"$1")
+      .replace(/\[\[([^\]|]+)\|[^\]]+\]\]/g,"$1").trim();
+    return () => <CalendarPageHeader stamp={stamp} entries={calendarEntries} disabled={creatingPage||!!derivingPageId} onNavigate={navigateCalendarPage} onCreate={()=>void createCalendarPage(work.id)} onChange={changeStamp} sharePageId={work.id} getShareText={getShareText}/>;
   };
 
   const deriveExistingPageAndAppend =
