@@ -93,3 +93,10 @@ URL・メール・装飾の保留判定は保守的な暫定ルールであり�
 - pageTranslationStorage.ts は下書きへの変換と保存行からの復元、原文言語・revision・文法版・全フィールド・サイズ（1 MiB）の検証を担当する。保存用 SQL/API 呼び出しはまだ接続しない。DB の JSON サイズ上限が最終判定。
 - 次工程: サーバーで正本から manifest を発行、権限と opt-in を再確認、文法対応と保護トークンの検証を完成させる。原文 revision と row_version の競合制御、下書き書込 API と明示的公開操作をトランザクションで実装する。Viewer は元作品へのアクセス権を確認した後のみ公開版を利用する。
 - 翻訳の実データ保存・復元の E2E、RLS の利用者実セッション試験、公開 API、固定プレビュー、本番反映は未完了。
+
+## 作者専用の翻訳データ交換 API
+- GET /api/works/page-translations?pageId=UUID は Bearer token を Supabase Auth で検証し、本人所有の未削除 PAGE だけを対象とする。保存済み created_at / PAGEINFO multilingual / sourceLocale / SSOT から manifest を生成。単独 PAGE、10言語、明示 opt-in、対象日、原文版の条件を満たす場合のみ利用可能。
+- locale を指定した GET は該当言語の下書き、rowVersion、旧版フラグを返す。旧版本文は返さない。未対応フィールドは deferred として通知する。
+- POST は {edition, expectedRowVersion} を受け、下書きのみ保存。新規は expectedRowVersion:null、更新は既存 row_version を条件に更新し、競合は 409。リクエストサイズを制限。原文・文法版・言語・フィールド集合を検証し、現段階では装飾構文の混入や未対応フィールドを持つ作品の保存を拒否する。
+- 書込直前に所有者と原文版を再取得する。ただし同時更新との原子的なロックは未実装であり、競合時に古い下書きが残る可能性がある。旧版は読込時に拒否する。公開機能を実装する際は作品行のロックと公開操作の原子性を必須とする。
+- 今回は API と回帰テストのコード追加まで。ブラウザ編集 UI への接続、実セッションでの保存・取得 E2E、翻訳の適用と公開は未実装。プラグインや外部AIは未接続。
