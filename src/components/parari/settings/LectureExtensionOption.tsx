@@ -2,11 +2,12 @@
 import {useEffect,useState} from "react";
 import {supabase} from "@/lib/supabaseClient";
 import {usePreferredUiLocale} from "./PreferredUiLocale";
-const KEY="parari_extension_lecture";
-const CALENDAR_KEY="parari_extension_calendar_page";
-const COLLABORATION_KEY="parari_extension_collaboration";
-const EXCHANGE_KEY="parari_extension_exchange_diary";
-const VIDEO_KEY="parari_extension_video_mixer";
+import {extensionSetup} from "@/lib/parari/extensions/setup";
+const KEY=extensionSetup["lecture"].key;
+const CALENDAR_KEY=extensionSetup["calendar-panel"].key;
+const COLLABORATION_KEY=extensionSetup["collaboration"].key;
+const EXCHANGE_KEY=extensionSetup["exchange-diary"].key;
+const VIDEO_KEY=extensionSetup["video-mixer"].key;
 const EVENT="parari-extensions-changed";
 // Authoring preference only; never use this for permissions or billing.
 function useExtensionPreference(key:string){

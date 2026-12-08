@@ -32,7 +32,7 @@ export default function ExtensionStartPage(){
    const {error:saveError}=await supabase.auth.updateUser({data:{[extensionSetup[id].key]:true}});if(saveError)throw saveError;
    window.dispatchEvent(new Event("parari-extensions-changed"));
    // VIDEO uses its existing local-only workspace for users not enrolled in STUDIO.
-   if(id==="video-mixer"){const local=await rememberVideoHome();if(active)go(extensionCreationHref(id,local));return;}
+   if(id==="video-mixer"){const local=await rememberVideoHome();if(local){go(extensionCreationHref(id,true));return;}}
    await activateStudioForCurrentUser();
    go(extensionCreationHref(id));
   }catch{if(active)setStatus("error");}

@@ -17,7 +17,8 @@ import PublicLocaleSelect from "@/components/parari/settings/PublicLocaleSelect"
 import { useRouter,usePathname } from "next/navigation";
 import {rememberVideoHome} from "@/lib/parari/workspace/videoHome";
 import { supabase } from "@/lib/supabaseClient";
-import {useCalendarPageExtension,useExchangeDiaryExtension} from "@/components/parari/settings/LectureExtensionOption";
+import {useCalendarPageExtension,useExchangeDiaryExtension,useLectureExtension,useVideoMixerExtension,useCollaborationExtension} from "@/components/parari/settings/LectureExtensionOption";
+import {isExtensionId,extensionSetup,extensionStartHref} from "@/lib/parari/extensions/setup";
 import {availableDiaryModes,makeDiaryTemplate,type DiaryMode} from "@/lib/parari/templates/diaryTemplates";
 import {BookWritingHint} from "@/components/parari/panels/bookinfo/BookWritingHint";
 import { ParticipationReturn } from "@/components/parari/navigation/ParticipationNav";
@@ -48,6 +49,9 @@ export default function EditorNewPage() {
   const {t:msg,locale}=usePreferredUiLocale("ja");
   const videoOnly=usePathname()==="/my/video-mixer/new";
   const diary=useCalendarPageExtension(),exchange=useExchangeDiaryExtension();
+  const lecture=useLectureExtension(),video=useVideoMixerExtension(),collaboration=useCollaborationExtension();
+  const [selectedExtension,setSelectedExtension]=React.useState<string|null>(null);
+  React.useEffect(()=>{const id=new URLSearchParams(location.search).get("extension");if(isExtensionId(id))setSelectedExtension(id);},[]);
   const [diaryDialog,setDiaryDialog]=React.useState<DiaryMode|null>(null);
   const [diaryTitle,setDiaryTitle]=React.useState("");
   const diaryRequest=React.useRef<{id:string;slug:string}|null>(null);
@@ -118,6 +122,7 @@ export default function EditorNewPage() {
           ssot: template.ssot,
           ...(template.id==="video-composition"?{videoComposition:true}:{}),
           ...(template.id==="lecture"?{lectureComposition:true}:{}),
+          ...(template.id==="collaboration-book"?{collaborationComposition:true}:{}),
         },
       }),
     });
@@ -149,14 +154,14 @@ export default function EditorNewPage() {
       setState({
         type: "error",
         message:
-          result?.message ??
+          result?.code==="COLLABORATION_REQUIRES_PLUS"?msg("diary.plusRequired"):result?.message ??
           t("作品作成に失敗しました。","Could not create the work."),
       });
       return;
     }
 
     router.push(
-      videoOnly?`/my/video-mixer/edit/${encodeURIComponent(result.id)}`:template.kind === "book"
+      videoOnly?`/my/video-mixer/edit/${encodeURIComponent(result.id)}`:template.id==="collaboration-book"?`/editor-v2/${encodeURIComponent(result.id)}`:template.kind === "book"
         ? `/editor/book/${result.id}`
         : `/writing/${result.id}${template.id==="video-composition"?("?mode=editing"+(videoOnly?"&from=video":"")):""}`,
     );
@@ -305,7 +310,7 @@ export default function EditorNewPage() {
 
           {videoOnly&&videoAccess&&!videoAccess.canCreate&&<p className="mb-4 text-sm text-neutral-600">{msg("create.freeLimit")} <a href={"/video-mixer?lang="+locale} className="font-bold underline">{msg("local.viewPlan")}</a></p>}
           <div className="grid gap-3 md:grid-cols-3">
-            {defaultParariTemplates.filter((template) => template.kind !== "web" && template.id !== "blank-basic" && (videoOnly?isVideoPage(template.ssot):template.id!=="lecture"&&template.id!=="video-composition")).map((template) => (
+            {defaultParariTemplates.filter((template) => template.kind !== "web" && template.id !== "blank-basic" && (videoOnly?isVideoPage(template.ssot):template.id==="page-basic"||template.id==="book-basic")).map((template) => (
               <button
                 key={template.id}
                 type="button"
@@ -338,15 +343,23 @@ export default function EditorNewPage() {
             </button>}
 
           </div>
-          {!videoOnly&&diaryModes.length>0&&<section className="mt-7 border-t border-neutral-200 pt-5">
-            <h2 className="mb-3 text-sm font-bold text-neutral-700">PARARI EXTENSIONS</h2>
-            <div className="grid gap-3 sm:grid-cols-2">{diaryModes.map(mode=><button key={mode} type="button" disabled={state.type==="creating"} onClick={()=>openDiary(mode)} className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-5 text-left hover:bg-emerald-50 disabled:opacity-50">
-              <span className="block text-base font-bold text-neutral-900">{msg(mode==="personal"?"diary.name":"diary.exchangeName")}</span>
+          {!videoOnly&&<section id="extensions" className="mt-7 scroll-mt-4 border-t border-neutral-200 pt-5">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 className="text-sm font-bold text-neutral-700">PARARI EXTENSIONS</h2><a href="/my/settings#extensions" className="rounded-lg border px-3 py-2 text-xs font-semibold">{msg("common.settings")}</a></div>
+            <div className="grid gap-3 sm:grid-cols-2">
+             {defaultParariTemplates.filter(template=>template.id==="video-composition"&&!video.loading&&video.enabled||template.id==="lecture"&&!lecture.loading&&lecture.enabled||template.id==="collaboration-book"&&!collaboration.loading&&collaboration.enabled).map(template=>{
+               const id=template.id==="video-composition"?"video-mixer":template.id==="lecture"?"lecture":"collaboration";
+               return <button key={template.id} type="button" disabled={state.type==="creating"||(id==="video-mixer"&&!videoAccess?.canCreate)} onClick={()=>void createFromTemplate(template)} className={"rounded-2xl border bg-emerald-50/50 p-5 text-left hover:bg-emerald-50 disabled:opacity-50 "+(selectedExtension===id?"border-emerald-700 ring-2 ring-emerald-200":"border-emerald-200")}>
+                 <span className="block font-bold">{id==="video-mixer"?"VIDEO MIXER":id==="lecture"?"LECTURE":"COLLABORATION"}</span><span className="mt-2 block text-sm text-neutral-600">{msg(id==="video-mixer"?"create.video":id==="lecture"?"create.lecture":"extensions.collaboration.description")}</span>
+               </button>;
+             })}
+             {diaryModes.map(mode=><button key={mode} type="button" disabled={state.type==="creating"} onClick={()=>openDiary(mode)} className={"rounded-2xl border bg-emerald-50/50 p-5 text-left hover:bg-emerald-50 disabled:opacity-50 "+(selectedExtension===(mode==="personal"?"calendar-panel":"exchange-diary")?"border-emerald-700 ring-2 ring-emerald-200":"border-emerald-200")}>
+              <span className="block text-base font-bold text-neutral-900">{mode==="personal"?"CALENDAR PANEL":msg("diary.exchangeName")}</span>
               <span className="mt-2 block text-sm leading-6 text-neutral-600">{msg(mode==="personal"?"diary.description":"diary.exchangeDescription")}</span>
-            </button>)}</div>
+             </button>)}
+            </div>
+            {!video.enabled&&!lecture.enabled&&!collaboration.enabled&&!diaryModes.length&&<p className="mt-3 text-sm text-neutral-500"><a href="/extension" className="underline">{msg("extensions.tools")} →</a></p>}
+            {isExtensionId(selectedExtension)&&!(selectedExtension==="calendar-panel"?diary.enabled:selectedExtension==="exchange-diary"?exchange.enabled:selectedExtension==="video-mixer"?video.enabled:selectedExtension==="lecture"?lecture.enabled:collaboration.enabled)&&<a href={extensionStartHref(selectedExtension,locale)} className="mt-3 inline-flex rounded-lg border px-3 py-2 text-sm">{extensionSetup[selectedExtension].name} · {msg("common.settings")}</a>}
           </section>}
-
-          {!videoOnly&&defaultParariTemplates.filter(template=>template.id==="video-composition").map(template=><div key={template.id} className="mt-8 border-t border-neutral-100 pt-4"><button type="button" onClick={()=>createFromTemplate(template)} disabled={state.type==="creating"||!videoAccess?.canCreate} className="text-left text-xs font-medium text-neutral-500 underline underline-offset-4 hover:text-neutral-800 disabled:opacity-50">VIDEO COMPOSITION</button></div>)}
 
           {state.message ? (
             <div

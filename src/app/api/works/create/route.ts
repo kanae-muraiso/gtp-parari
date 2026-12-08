@@ -36,6 +36,7 @@ type CreateWorkBody = {
     privateImport?: unknown;
     privateWork?: unknown;
     diaryMode?: unknown;
+    collaborationComposition?: unknown;
     videoComposition?: unknown;
     lectureComposition?: unknown;
   };
@@ -284,6 +285,10 @@ export async function POST(request: NextRequest) {
       if(kind!=="book"||(mode!=="personal"&&mode!=="exchange"))return NextResponse.json({ok:false,message:"Invalid diary format."},{status:400});
       if(mode==="exchange"&&!getPlanEntitlements(effectivePlan,isMonitor).canCollaborate)return NextResponse.json({ok:false,code:"COLLABORATION_REQUIRES_PLUS",message:"Exchange diary requires PLUS or higher."},{status:403});
     }
+    if(body?.template?.collaborationComposition===true){
+      if(kind!=="book")return NextResponse.json({ok:false,message:"Invalid collaboration format."},{status:400});
+      if(!getPlanEntitlements(effectivePlan,isMonitor).canCollaborate)return NextResponse.json({ok:false,code:"COLLABORATION_REQUIRES_PLUS",message:"Collaboration requires PLUS or higher."},{status:403});
+    }
     // PDF import must be authorized at the server, not only hidden in the UI.
     if (body?.template?.privateImport === true && !getPlanEntitlements(effectivePlan, isMonitor).canExportEpub) {
       return NextResponse.json({
@@ -518,7 +523,7 @@ export async function POST(request: NextRequest) {
           stable_slug: stableSlug,
           create_request_id: createRequestId,
           content: ssot,
-          visibility: composition || lectureComposition || body?.template?.privateImport === true || body?.template?.privateWork === true || body?.template?.diaryMode === "personal" || body?.template?.diaryMode === "exchange" ? "private" : "unlisted",
+          visibility: composition || lectureComposition || body?.template?.privateImport === true || body?.template?.privateWork === true || body?.template?.collaborationComposition === true || body?.template?.diaryMode === "personal" || body?.template?.diaryMode === "exchange" ? "private" : "unlisted",
           is_public: false,
           is_deleted: false,
           render_mode: kind === "book" ? "page" : "scroll",

@@ -19,6 +19,7 @@ export type ParariTemplate = {
 };
 
 export const defaultParariTemplates: ParariTemplate[] = [
+  {id:"collaboration-book",kind:"book",title:"COLLABORATION",description:"Write and edit the same manuscript together.",initialTitle:"COLLABORATION",ssot:"[BOOK]\ntitle: COLLABORATION\nsubtitle:\nauthor:\ncover: false\ntitlePage: false\ntoc: true\nvisibility: private\nworkType: book\n\n[PAGE]\ntitle:\n\n[T]\n\u200b\n"},
   {id:"lecture",kind:"page",title:"LECTURE",description:"講義のスライドと音声を抽出し、自分用の非公開PAGEに保存します。",initialTitle:"Lecture",ssot:createLecturePage()},
   {id:"video-composition",kind:"page",title:"VIDEO COMPOSITION",description:"VIDEO MIXERパネルを備えた非公開PAGE（PLUS）。",initialTitle:"Untitled video",ssot:createVideoCompositionSsot("Untitled video")},
   {
