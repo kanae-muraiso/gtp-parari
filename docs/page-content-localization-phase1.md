@@ -63,3 +63,20 @@ URL・メール・装飾の保留判定は保守的な暫定ルールであり�
 - OFF に戻すと翻訳版の公開・選択・新規翻訳処理を停止する。保存済み翻訳は消さず、再度 ON にした際に revision・文法版・公開条件を再検証する。
 - 設定は保存済みの認可された PAGEINFO からサーバーで取得する。クライアントからの自己申告で有効化しない。旧作品には切替を提供しない。
 - 今回は isPageLocalizationEnabled と翻訳 manifest の opt-in 検証、回帰テストを実装。PAGEINFO の実際の UI、設定の保存形式・読込、公開 Reader への組込は未実装。
+
+## 将来の AI 連携方針 — 2026-12-08
+翻訳コアは AI ベンダーに依存させない。初期はファイルの出力・取込で成立させ、後から同じデータ契約に MCP アダプターを追加する。PARARI 自身から LLM API を呼ぶことを必須としない。
+- OpenAI の現行プラグインはスキル（指示）と MCP サーバー（外部ツール）を組み合わせられる。構想名 PARARI ASSISTANT。翻訳は利用者の ChatGPT 側で実施し、PARARI は認可・抽出・検証・保存に専念する。ChatGPT 利用枠・プラン・審査やサーバー費用は別途確認する。
+- MVP: 作者が PAGEINFO で ON にした PAGE から翻訳対象言語を選び、バージョン付き翻訳用 JSON を出力。AI には不透明なフィールド ID と自然言語・必要な文脈・保護トークンのみ渡す。SSOT の命令・内部属性・秘匿情報・認証情報は渡さない。翻訳 JSON を取り込んで下書き保存し、作者が確認して公開する。
+- 将来の MCP ツール案（名前は暫定）: list_my_translatable_pages（必要なら）, get_page_translation_manifest(page_id, target_locales), validate_page_translation(page_id, source_revision, locale, values), save_page_translation_draft(page_id, source_revision, locale, values)。公開・原文変更・削除は MCP に公開しない。公開は PARARI の作者確認画面から。
+- OAuth 2.1 / PKCE を前提にした本人認証、発行元・audience・期限・scope の確認と作品別権限を毎回サーバーで確認する。本人の明示同意、読み取りと下書き書き込みの最小権限、原文 revision と grammarVersion、フィールド集合・保護トークン・サイズ上限を検証。原文変更との競合は拒否し再取得を要求する。連携解除・監査ログ（本文や秘密を不用意に保存しない）・レート制限も設計する。
+- PAGE の文章はモデルに対する命令ではなく翻訳対象データとして扱う。URL だけで非公開本文へのアクセスを許可しない。外部送信前に対象と用途を作者へ明示し、翻訳は下書きだけを更新する。
+- 公開プラグインの MCP 接続は現行 OpenAI 仕様では安定した公開 HTTPS の Streamable HTTP エンドポイント、ドメイン確認、提出・審査が必要。開発環境で私用の接続を検証した後に公開を検討する。MCP の追加を予定する場合は公開用パッケージ初回提出から MCP を含める（現行仕様では skills-only の公開済みプラグインへの MCP 追加非対応）。
+- 今回は連携設計の記録のみ。MCP サーバー・OAuth・プラグイン登録・AI API 接続は未実装。実装時に最新公式仕様を再確認する。
+
+参考（2026-12-08確認）:
+- https://developers.openai.com/plugins/concepts/plugins
+- https://developers.openai.com/plugins/build/auth
+- https://developers.openai.com/plugins/build/mcp-server
+- https://developers.openai.com/plugins/deploy/submission
+- https://help.openai.com/ja-jp/articles/20001519-custom-gpt-retirement-and-migration-faq
