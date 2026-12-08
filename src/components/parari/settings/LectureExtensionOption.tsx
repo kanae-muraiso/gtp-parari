@@ -5,6 +5,7 @@ import {usePreferredUiLocale} from "./PreferredUiLocale";
 const KEY="parari_extension_lecture";
 const CALENDAR_KEY="parari_extension_calendar_page";
 const COLLABORATION_KEY="parari_extension_collaboration";
+const EXCHANGE_KEY="parari_extension_exchange_diary";
 const EVENT="parari-extensions-changed";
 // Authoring preference only; never use this for permissions or billing.
 function useExtensionPreference(key:string){
@@ -22,15 +23,17 @@ function useExtensionPreference(key:string){
 export function useLectureExtension(){return useExtensionPreference(KEY);}
 export function useCalendarPageExtension(){return useExtensionPreference(CALENDAR_KEY);}
 export function useCollaborationExtension(){return useExtensionPreference(COLLABORATION_KEY);}
+export function useExchangeDiaryExtension(){return useExtensionPreference(EXCHANGE_KEY);}
 export function LectureExtensionOption(){
  const {enabled,loading}=useLectureExtension(),{t}=usePreferredUiLocale("ja");
  const collaboration=useCollaborationExtension();
  const calendar=useCalendarPageExtension();
+ const exchange=useExchangeDiaryExtension();
  const [busy,setBusy]=useState(false),[error,setError]=useState("");
  async function change(value:boolean,key=KEY){
   setBusy(true);setError("");
   try{const {error}=await supabase.auth.updateUser({data:{[key]:value}});if(error)throw error;window.dispatchEvent(new Event(EVENT));}
   catch{setError(t("extensions.saveFailed"));}finally{setBusy(false);}
  }
- return <section className="rounded-2xl border p-4"><h3 className="font-bold">PARARI EXTENSIONS</h3><p className="my-2 text-xs text-neutral-600">{t("extensions.settingsDescription")}</p><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={enabled} disabled={loading||busy} onChange={e=>void change(e.target.checked)}/>LECTURE</label><label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={calendar.enabled} disabled={calendar.loading||busy} onChange={e=>void change(e.target.checked,CALENDAR_KEY)}/>CALENDAR PANEL</label><label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={collaboration.enabled} disabled={collaboration.loading||busy} onChange={e=>void change(e.target.checked,COLLABORATION_KEY)}/>COLLABORATION</label>{error&&<p role="alert" className="text-xs text-red-700">{error}</p>}</section>;
+ return <section className="rounded-2xl border p-4"><h3 className="font-bold">PARARI EXTENSIONS</h3><p className="my-2 text-xs text-neutral-600">{t("extensions.settingsDescription")}</p><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={enabled} disabled={loading||busy} onChange={e=>void change(e.target.checked)}/>LECTURE</label><label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={calendar.enabled} disabled={calendar.loading||busy} onChange={e=>void change(e.target.checked,CALENDAR_KEY)}/>{t("diary.name")}</label><p className="ml-6 text-xs text-neutral-500">{t("diary.description")}</p><label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={exchange.enabled} disabled={exchange.loading||busy} onChange={e=>void change(e.target.checked,EXCHANGE_KEY)}/>{t("diary.exchangeName")}</label><p className="ml-6 text-xs text-neutral-500">{t("diary.exchangeDescription")}</p><label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={collaboration.enabled} disabled={collaboration.loading||busy} onChange={e=>void change(e.target.checked,COLLABORATION_KEY)}/>COLLABORATION</label>{error&&<p role="alert" className="text-xs text-red-700">{error}</p>}</section>;
 }

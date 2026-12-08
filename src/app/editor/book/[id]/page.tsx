@@ -10,6 +10,9 @@ import { BookSsotInspector } from "@/components/parari/BookSsotInspector";
 import { EpubExportButton } from "@/components/parari/EpubExportButton";
 import { useParams } from "next/navigation";
 import { isContributionBook } from "@/lib/parari/book/contributions";
+import {readDiaryMode} from "@/lib/parari/templates/diaryTemplates";
+import {BookWritingHint} from "@/components/parari/panels/bookinfo/BookWritingHint";
+import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
 import { supabase } from "@/lib/supabaseClient";
 import { PanelSetControls } from "@/components/parari/editor-v2/PanelSetControls";
 import { BookInfoPanelEditor } from "@/components/parari/panels/bookinfo/BookInfoPanelEditor";
@@ -50,12 +53,14 @@ type SaveState = "loading" | "idle" | "saving" | "saved" | "error";
 export default function ReferenceBookEditorPage() {
   const calendarLabels = useCalendarPageLabels();
   const calendarExtension = useCalendarPageExtension();
+  const {t:diaryMsg}=usePreferredUiLocale("ja");
   const params = useParams<{ id: string }>();
   const workId = decodeURIComponent(params.id);
 
   const [book, setBook] = React.useState<WorkRow | null>(null);
   const [pages, setPages] = React.useState<WorkRow[]>([]);
   const [bookHeader, setBookHeader] = React.useState("");
+  const diaryMode=readDiaryMode(bookHeader);
   const title = getWorkTitle({ title: book?.title ?? null, content: bookHeader });
   const authoringSet = readPanelSet(bookHeader);
   const bookInfo = React.useMemo(
@@ -147,7 +152,7 @@ export default function ReferenceBookEditorPage() {
         .eq("id", workId)
         .maybeSingle<WorkRow>();
 
-      if (!cancelled && !bookError && bookData && isContributionBook(bookData.content)) {
+      if (!cancelled && !bookError && bookData && (isContributionBook(bookData.content)||readDiaryMode(bookData.content)==="exchange")) {
         window.location.replace(`/collaboration/book/${encodeURIComponent(workId)}`);
         return;
       }
@@ -515,10 +520,12 @@ export default function ReferenceBookEditorPage() {
     title: pageTitle,
     ssot,
     privateImport = false,
+    privateWork = false,
   }: {
     title: string;
     ssot: string;
     privateImport?: boolean;
+    privateWork?: boolean;
   }): Promise<WorkRow> => {
     const {
       data: { session },
@@ -553,6 +560,7 @@ export default function ReferenceBookEditorPage() {
           template: {
             kind: "page",
             ...(privateImport ? {privateImport: true} : {}),
+            ...(privateWork ? {privateWork: true} : {}),
             initialTitle:
               pageTitle.trim() ||
               "新しいPAGE",
@@ -645,7 +653,7 @@ export default function ReferenceBookEditorPage() {
       const stamp=localCalendarStamp();
       const title=calendarTitle(stamp);
       const ssot=writeCalendarStamp(createBlankPageSsot(title,workId).replace("visibility: unlisted","visibility: private"),stamp);
-      const page=await createPageWork({title,ssot,privateImport:true});
+      const page=await createPageWork({title,ssot,privateWork:true});
       registerCreatedPage(page);
       const next=parseBookOutline(draftBookRef.current ?? bookRef.current?.content ?? "");
       const index=beforeId ? next.findIndex(entry=>entry.kind==="page" && entry.id===beforeId) : 0;
@@ -1001,7 +1009,7 @@ export default function ReferenceBookEditorPage() {
                   >
                     原稿の机
                   </button>
-                  <button
+                  {diaryMode!=="personal"&&<button
                     type="button"
                     disabled={creatingPage}
                     onClick={() =>
@@ -1012,24 +1020,27 @@ export default function ReferenceBookEditorPage() {
                     {creatingPage
                       ? "作成中…"
                       : "＋ 新しいPAGE"}
-                  </button>
-                  {calendarExtension.enabled&&<button type="button" disabled={creatingPage || !!derivingPageId} onClick={()=>void createCalendarPage()} className="rounded-full border border-neutral-300 px-3 py-2 text-xs font-bold disabled:opacity-50">＋ {calendarLabels.create}</button>}
+                  </button>}
+                  {(calendarExtension.enabled||diaryMode==="personal")&&<button type="button" disabled={creatingPage || !!derivingPageId} onClick={()=>void createCalendarPage()} className="rounded-full border border-neutral-300 px-3 py-2 text-xs font-bold disabled:opacity-50">＋ {diaryMode==="personal"?diaryMsg("diary.addEntry"):calendarLabels.create}</button>}
                 </div>
               </div>
 
               {bookInfo?.kind === "panel" ? (
                 <div className="mt-4">
                   <BookInfoPanelEditor
-                    collapsedByDefault
+                    collapsedByDefault={diaryMode!=="personal"}
                     block={bookInfo}
                     data={bookInfoDefinition.parse(bookInfo.raw.replace(/^(\s*\[)BOOKINFO(?=[:\s\]])/i, "$1BOOK"), bookInfo)}
                     onChangeRaw={(raw) => scheduleSave(outline, raw)}
                     settingsExtra={
+                      <>
+                      <BookWritingHint mode={diaryMode==="personal"?"personal":"book"}/>
                       <PanelSetControls
                         value={authoringSet}
                         source={bookHeader}
                         onChange={(value) => scheduleSave(outline, writePanelSet(bookHeader, value))}
                       />
+                      </>
                     }
                   />
                 </div>
@@ -1038,11 +1049,12 @@ export default function ReferenceBookEditorPage() {
                 <PanelInsertSlot
                   items={[]}
                   structureItems={[
-                    { tag: "PAGE", label: "先頭に新しいPAGEを作る" },
+                    { tag: "PAGE", label: diaryMode==="personal"?diaryMsg("diary.addEntry"):"先頭に新しいPAGEを作る" },
                     { tag: "CHAPTER", label: "章扉を挿入" },
                   ]}
                   onSelect={(tag) => {
                     if (tag === "CHAPTER") addChapter(0);
+                    else if(diaryMode==="personal")void createCalendarPage();
                     else void createBlankPageAndAppend(true);
                   }}
                 />
@@ -1054,7 +1066,7 @@ export default function ReferenceBookEditorPage() {
               </div>}
               {outline.length === 0 ? (
                 <div className="mt-4 rounded-2xl border border-dashed border-neutral-300 px-4 py-8 text-center text-sm text-neutral-400">
-                  まだPAGEがありません。「＋ 新しいPAGE」で書き始めるか、下の「既存のPAGEを取り込む」から書いたPAGEを選べます。
+                  {diaryMode==="personal"?diaryMsg("diary.personalHint"):"まだPAGEがありません。「＋ 新しいPAGE」で書き始めるか、下の「既存のPAGEを取り込む」から書いたPAGEを選べます。"}
                 </div>
               ) : (
                 <div className={showAllPages ? "mt-4 space-y-6" : "mt-4 space-y-2"}>
