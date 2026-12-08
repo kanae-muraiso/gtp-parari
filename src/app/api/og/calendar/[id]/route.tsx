@@ -34,20 +34,20 @@ export async function GET(_request:Request,{params}:{params:Promise<{id:string}>
    <div style={{display:"flex",flexDirection:"column",width:300,height:410,overflow:"hidden",borderRadius:isBook?12:24,background:"#f3f5f0",color:"#173a30",borderLeft:isBook?"18px solid #8cbca5":"0"}}>
     <div style={{display:"flex",height:100,alignItems:"center",justifyContent:"center",background:"#2b795c",color:"white",fontSize:32,fontWeight:font?400:700}}>{month}</div>
     {stamp?<div style={{display:"flex",flex:1,flexDirection:"column",alignItems:"center",justifyContent:"center"}}>
-     <div style={{fontSize:144,lineHeight:1.05,fontWeight:700}}>{Number(stamp.date.slice(8,10))}</div>
-     <div style={{fontSize:30,color:"#537066",marginTop:16}}>{stamp.date.slice(0,4)} · {weekday}</div>
+     <div style={{display:"flex",fontSize:144,lineHeight:1.05,fontWeight:700}}>{Number(stamp.date.slice(8,10))}</div>
+     <div style={{display:"flex",fontSize:30,color:"#537066",marginTop:16}}>{stamp.date.slice(0,4)+" · "+weekday}</div>
     </div>:<div style={{display:"flex",flex:1,flexDirection:"column",alignItems:"center",justifyContent:"center",gap:22}}>
-     <div style={{fontSize:42,fontWeight:700}}>DIARY</div>
+     <div style={{display:"flex",fontSize:42,fontWeight:700}}>DIARY</div>
      {[160,188,130,180].map((width,i)=><div key={i} style={{width,height:5,borderRadius:3,background:"#8cbca5"}}/>)}
     </div>}
    </div>
    <div style={{display:"flex",flex:1,minWidth:0,flexDirection:"column",height:410,justifyContent:"space-between"}}>
-    <div style={{fontSize:28,letterSpacing:5,color:"#a4d5bd"}}>PARARI</div>
+    <div style={{display:"flex",fontSize:28,letterSpacing:5,color:"#a4d5bd"}}>PARARI</div>
     <div style={{display:"flex",flexDirection:"column",gap:18}}>
-     <div style={{fontSize:isBook?(Array.from(title).length>30?40:58):62,lineHeight:1.25,wordBreak:"break-word",fontWeight:font?400:700}}>{isBook?title:stamp?.date.replaceAll("-",".")}</div>
-     {stamp?.time&&<div style={{fontSize:45,color:"#e1eee7"}}>{stamp.time}</div>}
+     <div style={{display:"flex",fontSize:isBook?(Array.from(title).length>30?40:58):62,lineHeight:1.25,wordBreak:"break-word",fontWeight:font?400:700}}>{isBook?title:stamp?.date.replaceAll("-",".")}</div>
+     {stamp?.time&&<div style={{display:"flex",fontSize:45,color:"#e1eee7"}}>{stamp.time}</div>}
     </div>
-    <div style={{display:"flex",flexDirection:"column",gap:12}}><div style={{fontSize:26,letterSpacing:2,color:"#a4d5bd"}}>CALENDAR PANEL</div><div style={{fontSize:20,color:"#e1eee7"}}>Every day, a new page.</div></div>
+    <div style={{display:"flex",flexDirection:"column",gap:12}}><div style={{display:"flex",fontSize:26,letterSpacing:2,color:"#a4d5bd"}}>CALENDAR PANEL</div><div style={{display:"flex",fontSize:20,color:"#e1eee7"}}>Every day, a new page.</div></div>
    </div>
   </div>,{width:1200,height:630,headers,...(font?{fonts:[{name:"Noto CJK",data:font,weight:400 as const,style:"normal" as const}]}:{})}
  );
