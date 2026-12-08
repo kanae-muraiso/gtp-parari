@@ -65,6 +65,20 @@ try {
       assert.equal(selectPageContentLocale(origin,editions,edition.locale).edition,edition);
     }
   }
+  const writing = fs.readFileSync("src/app/writing/[id]/page.tsx","utf8");
+  const composer = fs.readFileSync("src/components/parari/mvp/PagePanelComposer.tsx","utf8");
+  const card = fs.readFileSync("src/components/parari/editor-v2/PanelBlockCard.tsx","utf8");
+  const editor = fs.readFileSync("src/components/parari/panels/pageinfo/PageInfoPanelEditor.tsx","utf8");
+  assert.ok(writing.includes('id,owner,title,content,revision,visibility,created_at'));
+  assert.ok(writing.includes('isPageLocalizationEligible(work.created_at)'));
+  assert.ok(composer.includes('pageLocalizationEligible = false'));
+  assert.ok(composer.includes('!bookPage && !hasBookInfo && mode === "page"'));
+  assert.ok(card.includes('pageLocalizationEligible={pageLocalizationEligible}'));
+  assert.ok(editor.includes('pageLocalizationEligible = false'));
+  assert.ok(editor.includes('getMetaValue(fields, ["multilingual"], "") === "true"'));
+  assert.ok(editor.includes('updateMeta("multilingual",String(event.currentTarget.checked))'));
+  assert.ok(editor.includes('updateMeta("sourceLocale",event.currentTarget.value)'));
+  assert.ok(editor.includes('UI_LOCALES.map'));
   console.log("PASS: PAGE localization contract, ten source locales, complete editions, stale/draft/malformed rejection and legacy fallback.");
 } finally {
   if(original) require.extensions[".ts"]=original; else delete require.extensions[".ts"];
