@@ -56,6 +56,20 @@ revoke all on function private.parari_guard_contribution_sale() from public,anon
 create trigger parari_guard_contribution_sale before insert or update of work_id,product_type,active,listing_visibility
  on public.commerce_products for each row execute function private.parari_guard_contribution_sale();
 
+-- A contributed PAGE belongs to its writer, not the entire BOOK membership.
+-- Do not allow the ordinary same-PAGE collaborator grant on these entries.
+create or replace function private.parari_guard_contribution_invite() returns trigger
+language plpgsql security definer set search_path='' as $$
+begin
+ if exists(select 1 from public.parari_book_contributions where page_id=new.work_id) then
+  raise exception 'CONTRIBUTION_PAGE_AUTHOR_ONLY' using errcode='42501';
+ end if;
+ return new;
+end $$;
+revoke all on function private.parari_guard_contribution_invite() from public,anon,authenticated;
+create trigger parari_guard_contribution_invite before insert or update of work_id,user_id,role
+ on public.parari_work_collaborators for each row execute function private.parari_guard_contribution_invite();
+
 -- All three RPCs are invoker functions callable only by service_role. Actor ID
 -- must come from verified auth.getUser, never a caller-provided actor field.
 create or replace function public.parari_activate_contribution_book(p_book uuid,p_actor uuid)
@@ -63,7 +77,7 @@ returns jsonb language plpgsql security invoker set search_path='' as $$
 declare b public.parari_books%rowtype; src text;
 begin
  select * into b from public.parari_books where id=p_book for update;
- if not found or b.owner<>p_actor or b.is_deleted is true or (b.expires_at is not null and b.expires_at<=now()) then
+ if not found or p_actor is null or b.owner<>p_actor or b.is_deleted is true or (b.expires_at is not null and b.expires_at<=now()) then
   raise exception 'CONTRIBUTION_NOT_FOUND' using errcode='42501';
  end if;
  if b.visibility is distinct from 'private' or b.is_public is distinct from false then
@@ -119,7 +133,7 @@ begin
  end if;
  select page_id into old_id from public.parari_book_contributions where book_id=p_book and author_id=p_actor and request_id=p_request;
  if found then return jsonb_build_object('pageId',old_id,'reused',true); end if;
- if (select count(*) from public.parari_book_contributions where book_id=p_book)>=p_page_cap then
+ if (select count(*) from regexp_split_to_table(b.content,E'\n') as lines(line) where line ~ '^\s*\[PAGE_REF\s+id=[^\]]+\]')>=p_page_cap then
   raise exception 'CONTRIBUTION_BOOK_LIMIT' using errcode='22023';
  end if;
  -- Keep the existing standalone PAGE allowance for the author until contribution

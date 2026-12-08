@@ -1002,6 +1002,7 @@ function PhysicalPageSheet({
               {sheet.title}
             </h1>
           ) : null}
+          {sheet.contributionAuthor && <p className="mt-2 text-sm font-semibold text-neutral-600">{sheet.contributionAuthor}</p>}
           {sheet.subtitle ? (
             <p className="mt-2 text-sm leading-7 text-neutral-500">
               {sheet.subtitle}
@@ -1347,6 +1348,7 @@ function PageSheet({
             {sheet.title}
           </h1>
         ) : null}
+        {sheet.contributionAuthor && <p className="mt-2 text-sm font-semibold text-neutral-600">{sheet.contributionAuthor}</p>}
         {sheet.subtitle ? (
           <p className="mt-2 text-sm leading-7 text-neutral-500">
             {sheet.subtitle}

@@ -34,6 +34,7 @@ const request1="22222222-2222-4222-8222-222222222222", request2="33333333-3333-4
  await assert.rejects(db.query("update public.parari_books set content='[BOOK]' where id=$1",[book]),/DEDICATED_EDITOR/);
  await assert.rejects(db.query("insert into public.commerce_products values($1,'work',true,'public')",[book]),/NOT_FOR_SALE/);
  await assert.rejects(snap(stranger),/CONTRIBUTION_NOT_FOUND/);
+ await assert.rejects(db.query("insert into public.parari_work_collaborators values($1,$2,\'editor\')",[a.pageId,host]),/CONTRIBUTION_PAGE_AUTHOR_ONLY/);
  await db.query("delete from public.parari_work_collaborators where work_id=$1 and user_id=$2",[book,writer]);
  await assert.rejects(snap(writer),/CONTRIBUTION_NOT_FOUND/);
  await assert.rejects(append(writer,request1),/CONTRIBUTION_NOT_FOUND/);

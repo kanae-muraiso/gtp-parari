@@ -7,6 +7,8 @@ import { supabaseAdmin } from "@/lib/billing/supabaseAdmin";
 import { protectedSaleWorkIds } from "@/lib/parari/sales/server";
 import { hasEmbeddedBookPages, parseBookPageRefs, resolveBookPageRefs } from "@/lib/parari/book/pageRefs";
 import { compileReaderView, type CompiledReaderView } from "./compileReaderView";
+import { isContributionBook } from "@/lib/parari/book/contributions";
+import { loadContributionSnapshot } from "@/lib/parari/book/contributionsServer";
 
 type ReaderOptions = {
   pageSlug?: string | null;
@@ -35,6 +37,25 @@ export async function compileAuthorizedWork(
   options: ReaderOptions = {},
 ): Promise<AuthorizedReaderResult> {
   const source = String(work.content ?? "");
+  if(isContributionBook(source)){
+    if(!userId)return {reader:null,missingPageIds:[],error:true};
+    // The RPC independently rechecks the private BOOK and actual collaborator grant.
+    // Never accept a foreign PAGE_REF by itself, even for the host.
+    const snapshot=await loadContributionSnapshot(work.id,userId);
+    if(!snapshot||snapshot.owner!==work.owner)return {reader:null,missingPageIds:[],error:true};
+    const entries=new Map(snapshot.entries.map(e=>[e.id,e]));
+    const refs=parseBookPageRefs(snapshot.source);
+    const ordered=refs.flatMap(ref=>{const entry=entries.get(ref.id);return entry?[entry]:[];});
+    const contents=new Map(ordered.map(entry=>[entry.id,entry.content]));
+    const merged=resolveBookPageRefs(snapshot.source,contents);
+    const reader=compileReaderView(merged,work.id,{...options,privateLectureOwnerId:undefined});
+    if(!reader)return {reader:null,missingPageIds:[],error:true};
+    // The safe projection may not contain raw SSOT or unverified names.
+    if(ordered.length && reader.document.book.pageSheets.length!==ordered.length)return {reader:null,missingPageIds:[],error:true};
+    const names=new Map(reader.document.book.pageSheets.map((sheet,i)=>[sheet.id,ordered[i]?.authorName]));
+    for(const sheet of [...reader.document.book.sheets,...reader.document.book.pageSheets])if(names.get(sheet.id))sheet.contributionAuthor=names.get(sheet.id);
+    return {reader,missingPageIds:refs.filter(ref=>!entries.has(ref.id)).map(ref=>ref.id),error:false};
+  }
   const refs = parseBookPageRefs(source);
   if (!refs.length) {
     return { reader: compileReaderView(source, work.id, { ...options, privateLectureOwnerId: options.includePersonalLecture && userId && userId === work.owner ? userId : undefined }), missingPageIds: [], error: false };

@@ -30,6 +30,7 @@ export type BookSheet = {
   isImplicitPage?: boolean;
   isChapterStart?: boolean;
   calendarStamp?: CalendarStamp;
+  contributionAuthor?: string;
 };
 
 export type ViewerBook = {
