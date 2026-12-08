@@ -28,5 +28,14 @@ try{
  const panels=require("../src/lib/parari/i18n/panelLabels.ts");assert.equal(panels.translatePanelLabel("ko","文章"),"글");assert.equal(panels.translatePanelLabel("es","VIDEO MIXER"),"VIDEO MIXER");assert.equal(panels.translatePanelLabel("en","constructor"),"constructor");
  const editor=fs.readFileSync("src/app/writing/[id]/page.tsx","utf8");assert.match(editor,/t\("studio\.writing"\)/);assert.match(editor,/t\("studio\.editing"\)/);assert.match(editor,/flushSave/);
  const surface=fs.readFileSync("src/components/parari/writing/WritingSsotSurface.tsx","utf8");assert.match(surface,/parseBlocks\(value\)/);assert.match(surface,/onChange\(before \+ body \+ boundary \+ after\.replace/);
+ const {settingsCopy,settingsText}=require("../src/lib/parari/i18n/settingsCopy.ts");
+ const {bookInfoCopy,bookInfoText}=require("../src/lib/parari/i18n/bookInfoCopy.ts");
+ for(const {code} of UI_LOCALES){for(const [key,row] of Object.entries(settingsCopy)){assert.equal(row.length,10,key);assert.ok(settingsText(code,key).trim());}for(const [key,row] of Object.entries(bookInfoCopy)){assert.equal(row.length,10,key);assert.ok(bookInfoText(code,key).trim());}}
+ const settingsHome=fs.readFileSync("src/app/my/settings/page.tsx","utf8");
+ assert.match(settingsHome,/<PublicLocaleSelect locale=\{locale\} inPlace\/>/);assert.doesNotMatch(settingsHome,/useUiLanguage|UiLanguageSwitch/);
+ const bookInfoEditor=fs.readFileSync("src/components/parari/panels/bookinfo/BookInfoPanelEditor.tsx","utf8");
+ assert.match(bookInfoEditor,/bookInfoText\(locale,key\)/);assert.match(bookInfoEditor,/copy\("title"\)/);assert.match(bookInfoEditor,/copy\("readingMode"\)/);
+ assert.match(fs.readFileSync("src/components/parari/settings/UiLanguage.tsx","utf8"),/UiLanguageSwitch\(\)\{const \{locale\}=usePreferredUiLocale\("ja"\);return <PublicLocaleSelect/);
+ console.log("PASS: settings and BOOKINFO ten-language copy, shared language selector and document language.");
  console.log("PASS: ten UI locales, negotiation, complete starter dictionaries, English fallback, legacy adapter and safe localized links.");
 }finally{if(original)require.extensions[".ts"]=original;else delete require.extensions[".ts"];}
