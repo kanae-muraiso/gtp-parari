@@ -6,6 +6,7 @@ const KEY="parari_extension_lecture";
 const CALENDAR_KEY="parari_extension_calendar_page";
 const COLLABORATION_KEY="parari_extension_collaboration";
 const EXCHANGE_KEY="parari_extension_exchange_diary";
+const VIDEO_KEY="parari_extension_video_mixer";
 const EVENT="parari-extensions-changed";
 // Authoring preference only; never use this for permissions or billing.
 function useExtensionPreference(key:string){
@@ -20,12 +21,14 @@ function useExtensionPreference(key:string){
  },[key]);
  return {enabled,loading};
 }
+export function useVideoMixerExtension(){return useExtensionPreference(VIDEO_KEY);}
 export function useLectureExtension(){return useExtensionPreference(KEY);}
 export function useCalendarPageExtension(){return useExtensionPreference(CALENDAR_KEY);}
 export function useCollaborationExtension(){return useExtensionPreference(COLLABORATION_KEY);}
 export function useExchangeDiaryExtension(){return useExtensionPreference(EXCHANGE_KEY);}
 export function LectureExtensionOption(){
  const {enabled,loading}=useLectureExtension(),{t}=usePreferredUiLocale("ja");
+ const video=useVideoMixerExtension();
  const collaboration=useCollaborationExtension();
  const calendar=useCalendarPageExtension();
  const exchange=useExchangeDiaryExtension();
@@ -35,5 +38,5 @@ export function LectureExtensionOption(){
   try{const {error}=await supabase.auth.updateUser({data:{[key]:value}});if(error)throw error;window.dispatchEvent(new Event(EVENT));}
   catch{setError(t("extensions.saveFailed"));}finally{setBusy(false);}
  }
- return <section className="rounded-2xl border p-4"><h3 className="font-bold">PARARI EXTENSIONS</h3><p className="my-2 text-xs text-neutral-600">{t("extensions.settingsDescription")}</p><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={enabled} disabled={loading||busy} onChange={e=>void change(e.target.checked)}/>LECTURE</label><label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={calendar.enabled} disabled={calendar.loading||busy} onChange={e=>void change(e.target.checked,CALENDAR_KEY)}/>{t("diary.name")}</label><p className="ml-6 text-xs text-neutral-500">{t("diary.description")}</p><label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={exchange.enabled} disabled={exchange.loading||busy} onChange={e=>void change(e.target.checked,EXCHANGE_KEY)}/>{t("diary.exchangeName")}</label><p className="ml-6 text-xs text-neutral-500">{t("diary.exchangeDescription")}</p><label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={collaboration.enabled} disabled={collaboration.loading||busy} onChange={e=>void change(e.target.checked,COLLABORATION_KEY)}/>COLLABORATION</label>{error&&<p role="alert" className="text-xs text-red-700">{error}</p>}</section>;
+ return <section id="extensions" className="scroll-mt-4 rounded-2xl border p-4"><h3 className="font-bold">PARARI EXTENSIONS</h3><p className="my-2 text-xs text-neutral-600">{t("extensions.settingsDescription")}</p><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={video.enabled} disabled={video.loading||busy} onChange={e=>void change(e.target.checked,VIDEO_KEY)}/>VIDEO MIXER</label><label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={enabled} disabled={loading||busy} onChange={e=>void change(e.target.checked)}/>LECTURE</label><label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={calendar.enabled} disabled={calendar.loading||busy} onChange={e=>void change(e.target.checked,CALENDAR_KEY)}/>CALENDAR PANEL</label><p className="ml-6 text-xs text-neutral-500">{t("diary.description")}</p><label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={exchange.enabled} disabled={exchange.loading||busy} onChange={e=>void change(e.target.checked,EXCHANGE_KEY)}/>{t("diary.exchangeName")}</label><p className="ml-6 text-xs text-neutral-500">{t("diary.exchangeDescription")}</p><label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={collaboration.enabled} disabled={collaboration.loading||busy} onChange={e=>void change(e.target.checked,COLLABORATION_KEY)}/>COLLABORATION</label><a href="/editor/new#extensions" className="mt-4 inline-flex rounded-lg border px-3 py-2 text-sm font-bold">{t("create.title")} →</a>{error&&<p role="alert" className="text-xs text-red-700">{error}</p>}</section>;
 }
