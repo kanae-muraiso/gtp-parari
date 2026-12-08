@@ -1,0 +1,53 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const ts = require("typescript");
+const original = require.extensions[".ts"];
+require.extensions[".ts"] = (m, f) => m._compile(ts.transpileModule(fs.readFileSync(f, "utf8"), {
+  compilerOptions: {module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}
+}).outputText, f);
+try {
+  const {UI_LOCALES} = require("../src/lib/parari/i18n/locale.ts");
+  const {isPageTranslationManifest,isCompletePageEdition,selectPageContentLocale} =
+    require("../src/lib/parari/i18n/pageContentLocale.ts");
+  const manifest = {version:1,pageId:"page-1",sourceRevision:"a".repeat(64),sourceLocale:"ja",
+    fields:[{id:"title",text:"題名"},{id:"block.1.text",text:"本文"}]};
+  const en = {version:1,pageId:manifest.pageId,sourceRevision:manifest.sourceRevision,locale:"en",
+    status:"published",values:{title:"Title","block.1.text":"Body"}};
+  assert.ok(isPageTranslationManifest(manifest));
+  assert.ok(isCompletePageEdition(manifest,en));
+  assert.equal(selectPageContentLocale(manifest,[en],"en-US").edition,en);
+  assert.equal(selectPageContentLocale(manifest,[en],"ja").mode,"original");
+  assert.deepEqual(selectPageContentLocale(manifest,[en],"de").availableLocales,["ja","en"]);
+  assert.equal(selectPageContentLocale(manifest,[en],"de").displayedLocale,"ja");
+  assert.equal(selectPageContentLocale(manifest,[en],"de").mode,"fallback");
+  for (const invalid of [
+    {...en,sourceRevision:"b".repeat(64)}, {...en,pageId:"other"}, {...en,locale:"ja"},
+    {...en,locale:"ru"}, {...en,values:{title:"Title"}}, {...en,values:{...en.values,extra:"No"}},
+    {...en,values:{title:" ","block.1.text":"Body"}}, {...en,values:{title:42,"block.1.text":"Body"}},
+    {...en,values:Object.assign(Object.create({title:"Inherited"}),{"block.1.text":"Body"})}
+  ]) {
+    assert.equal(isCompletePageEdition(manifest,invalid),false);
+    assert.equal(selectPageContentLocale(manifest,[invalid],"en").edition,null);
+  }
+  assert.equal(selectPageContentLocale(manifest,[{...en,status:"draft"}],"en").edition,null);
+  assert.equal(selectPageContentLocale(manifest,[en,en],"en").edition,null);
+  assert.equal(isPageTranslationManifest({...manifest,fields:[...manifest.fields,manifest.fields[0]]}),false);
+  assert.equal(isPageTranslationManifest({...manifest,fields:[{id:"__proto__",text:"bad"}]}),false);
+  assert.equal(isPageTranslationManifest({...manifest,sourceRevision:"timestamp"}),false);
+  const legacy = {...manifest,sourceLocale:null};
+  assert.equal(isCompletePageEdition(legacy,en),false);
+  assert.equal(selectPageContentLocale(legacy,[en],"en").displayedLocale,null);
+  assert.deepEqual(selectPageContentLocale(legacy,[en],"en").availableLocales,[]);
+  for (const {code} of UI_LOCALES) {
+    const origin = {...manifest,sourceLocale:code};
+    assert.equal(selectPageContentLocale(origin,[],code).displayedLocale,code);
+    const editions = UI_LOCALES.filter(l=>l.code!==code).map(l=>({...en,locale:l.code}));
+    assert.equal(selectPageContentLocale(origin,editions,code).availableLocales.length,10);
+    for (const edition of editions) {
+      assert.equal(selectPageContentLocale(origin,editions,edition.locale).edition,edition);
+    }
+  }
+  console.log("PASS: PAGE localization contract, ten source locales, complete editions, stale/draft/malformed rejection and legacy fallback.");
+} finally {
+  if(original) require.extensions[".ts"]=original; else delete require.extensions[".ts"];
+}
