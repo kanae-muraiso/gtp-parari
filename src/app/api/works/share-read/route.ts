@@ -1,6 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/billing/supabaseAdmin";
 import { compileAuthorizedWork } from "@/lib/parari/reader/compileAuthorizedWork";
+import { buildSavedPageTranslationManifest } from "@/lib/parari/i18n/buildSavedPageTranslationManifest";
+import { decodePageTranslationRow } from "@/lib/parari/i18n/pageTranslationStorage";
+import { selectPageContentLocale } from "@/lib/parari/i18n/pageContentLocale";
+import { applyPageTranslation } from "@/lib/parari/i18n/pageTranslationFields";
+import { UI_LOCALES } from "@/lib/parari/i18n/locale";
+import type { PageTranslationEdition } from "@/lib/parari/i18n/pageContentLocale";
 
 export const runtime = "nodejs";
 
@@ -22,7 +28,7 @@ export async function GET(request: NextRequest) {
   // Use the privileged key ONLY inside this server route. Never return hidden
   // rows or entire result sets to a browser.
   let query = supabaseAdmin.from("parari_books")
-    .select("id,title,content,owner,is_public,visibility,slug,stable_slug,custom_slug,render_mode,physical_pagination,entry_mode,updated_at,is_deleted,expires_at");
+    .select("id,title,content,owner,is_public,visibility,slug,stable_slug,custom_slug,render_mode,physical_pagination,entry_mode,updated_at,is_deleted,expires_at,created_at");
   query = byId
     ? query.eq("id", identifier)
     : query.or(["slug", "stable_slug", "custom_slug"]
@@ -90,8 +96,37 @@ export async function GET(request: NextRequest) {
   if (!compiled.reader) {
     return NextResponse.json({ ok: false, message: "この作品の表示形式を準備できませんでした。" }, { status: 422, headers });
   }
+  // This runs only after all existing work access and purchase checks.
+  // Never expose draft rows, translation payloads, or a second public route.
+  let reader=compiled.reader;
+  let localization:null|{availableLocales:string[];displayedLocale:string|null;sourceLocale:string|null;mode:string}=null;
+  if(reader.document.format==="page") {
+    try {
+      const built=buildSavedPageTranslationManifest(work);
+      if(built.ok===true&&!built.deferred.length) {
+        const {manifest}=built;
+        const result=await supabaseAdmin.from("parari_page_translations")
+          .select("page_id,locale,source_locale,grammar_version,source_revision,status,translated_values")
+          .eq("page_id",work.id).eq("status","published");
+        if(!result.error) {
+          const valid:PageTranslationEdition[]=[];
+          for(const row of result.data??[]) {
+            const edition=decodePageTranslationRow(manifest,row);
+            if(edition&&edition.status==="published"&&applyPageTranslation(reader,manifest,edition))valid.push(edition);
+          }
+          const requested=request.nextUrl.searchParams.get("contentLang")??manifest.sourceLocale;
+          const selection=selectPageContentLocale(manifest,valid,requested);
+          if(selection.edition)reader=applyPageTranslation(reader,manifest,selection.edition)??reader;
+          if(selection.availableLocales.length>1)localization={
+            availableLocales:UI_LOCALES.map(l=>l.code).filter(code=>selection.availableLocales.includes(code)),
+            displayedLocale:selection.displayedLocale,sourceLocale:manifest.sourceLocale,mode:selection.mode,
+          };
+        }
+      }
+    }catch{ /* Translation failure must never prevent reading the original. */ }
+  }
   return NextResponse.json({
-    ok: true, reader: compiled.reader, missingPageIds: compiled.missingPageIds, book: {
+    ok: true, reader, localization, missingPageIds: compiled.missingPageIds, book: {
       id: work.id, title: work.title, content: null, owner: work.owner,
       is_public: work.is_public, visibility: work.visibility,
       slug: work.slug, stable_slug: work.stable_slug,
