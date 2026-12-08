@@ -1,5 +1,7 @@
 import { characterGrowthIssue, workKind, workUsage, pageCount as countPagePanels } from "@/lib/parari/limits/workLimits";
 import { loadOwnedWorks } from "@/lib/parari/limits/loadOwnedWorks";
+import { reconcilePageTranslationSource } from "@/lib/parari/i18n/pageTranslationSource";
+import { splitPageTranslationSsot } from "@/lib/parari/i18n/pageTranslationSsot";
 import { parseBlocks } from "@/lib/parari/ssot-v2/parseBlocks";
 import { parseVideoMixer } from "@/lib/parari/video-mixer/videoMixerSsot";
 // src/app/api/works/update/route.ts
@@ -34,6 +36,7 @@ type CurrentWorkRow = {
   owner: string;
   title: string | null;
   content: string | null;
+  created_at: string | null;
   is_deleted: boolean | null;
   visibility: string | null;
   stable_slug: string | null;
@@ -223,7 +226,7 @@ export async function POST(request: NextRequest) {
       await supabaseAdmin
         .from("parari_books")
       .select(
-        "id,owner,title,content,is_deleted,stable_slug,revision,visibility",
+        "id,owner,title,content,is_deleted,stable_slug,revision,visibility,created_at",
       )
       .eq("id", workId)
         .maybeSingle();
@@ -389,7 +392,7 @@ export async function POST(request: NextRequest) {
     if(mixers.length){const access=getVideoAccess(billing,isMonitor,await loadOwnedWorks(ownerUserId),isVideoMixerMonitor(user.app_metadata));const already=parseBlocks(currentWork.content??"").some(b=>b.kind==="panel"&&b.tag==="VIDEO_MIXER");if(!(already?canEditVideoWork(access,workId):access.canCreate))return NextResponse.json({ok:false,code:"VIDEO_LIMIT_REACHED",message:"FREE includes one editable VIDEO MIXER work. Upgrade to PLUS to edit additional works."},{status:403});}
     // 2026-10-31 JST — PART: Preserve existing oversize content; block only growth.
     if (!isMonitor) {
-      const issue = characterGrowthIssue(currentWork.content ?? "", content, limits);
+      const issue = characterGrowthIssue(splitPageTranslationSsot(currentWork.content ?? "").source, splitPageTranslationSsot(content).source, limits);
       if (issue) return NextResponse.json({ok:false,code:"PAGE_CHARACTER_LIMIT_REACHED",message:issue + " 原稿は切り詰めていません。分割するか、原稿をダウンロードして保管してください。"},{status:403});
       if (workKind(currentWork.content) !== "book" && workKind(content) === "book") {
         const usage = workUsage(await loadOwnedWorks(ownerUserId));
@@ -497,6 +500,9 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    let canonicalContent:string;
+    try { canonicalContent=reconcilePageTranslationSource(currentWork.content??"",content,currentWork.created_at); }
+    catch { return NextResponse.json({ok:false,code:"TRANSLATION_STATE_CONFLICT",message:"多言語データを保護するため保存できませんでした。原稿は変更していません。"},{status:409}); }
     const updatedAt = new Date().toISOString();
 
       const updatePayload: {
@@ -507,7 +513,7 @@ export async function POST(request: NextRequest) {
         stable_slug?: string | null;
       } = {
         title,
-        content,
+        content:canonicalContent,
         updated_at: updatedAt,
         updated_by: user.id,
       };
