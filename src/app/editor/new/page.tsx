@@ -344,16 +344,22 @@ export default function EditorNewPage() {
           {!videoOnly&&<section id="extensions" className="mt-7 scroll-mt-4 border-t border-neutral-200 pt-5">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 className="text-sm font-bold text-neutral-700">PARARI EXTENSIONS</h2><a href="/my/settings#extensions" className="rounded-lg border px-3 py-2 text-xs font-semibold">{msg("common.settings")}</a></div>
             <div className="grid gap-3 sm:grid-cols-2">
-             {defaultParariTemplates.filter(template=>template.id==="lecture"&&!lecture.loading&&lecture.enabled||template.id==="collaboration-book"&&!collaboration.loading&&collaboration.enabled).map(template=>{
-               const id=template.id==="lecture"?"lecture":"collaboration";
+             {defaultParariTemplates.filter(template=>template.id==="collaboration-book"&&!collaboration.loading&&collaboration.enabled).map(template=>{
+               const id="collaboration";
                return <button key={template.id} type="button" disabled={state.type==="creating"} onClick={()=>void createFromTemplate(template)} className={"rounded-2xl border bg-emerald-50/50 p-5 text-left hover:bg-emerald-50 disabled:opacity-50 "+(selectedExtension===id?"border-emerald-700 ring-2 ring-emerald-200":"border-emerald-200")}>
-                 <span className="block font-bold">{id==="lecture"?"LECTURE":"COLLABORATION"}</span><span className="mt-2 block text-sm text-neutral-600">{msg(id==="lecture"?"create.lecture":"extensions.collaboration.description")}</span>
+                 <span className="block font-bold">COLLABORATION</span><span className="mt-2 block text-sm text-neutral-600">{msg("extensions.collaboration.description")}</span>
                </button>;
              })}
              {diaryModes.map(mode=><button key={mode} type="button" disabled={state.type==="creating"} onClick={()=>openDiary(mode)} className={"rounded-2xl border bg-emerald-50/50 p-5 text-left hover:bg-emerald-50 disabled:opacity-50 "+(selectedExtension===(mode==="personal"?"calendar-panel":"exchange-diary")?"border-emerald-700 ring-2 ring-emerald-200":"border-emerald-200")}>
               <span className="block text-base font-bold text-neutral-900">{mode==="personal"?"CALENDAR PANEL":msg("diary.exchangeName")}</span>
               <span className="mt-2 block text-sm leading-6 text-neutral-600">{msg(mode==="personal"?"diary.description":"diary.exchangeDescription")}</span>
              </button>)}
+             {defaultParariTemplates.filter(template=>template.id==="lecture"&&!lecture.loading&&lecture.enabled).map(template=>{
+               const id="lecture";
+               return <button key={template.id} type="button" disabled={state.type==="creating"} onClick={()=>void createFromTemplate(template)} className={"rounded-2xl border bg-emerald-50/50 p-5 text-left hover:bg-emerald-50 disabled:opacity-50 "+(selectedExtension===id?"border-emerald-700 ring-2 ring-emerald-200":"border-emerald-200")}>
+                 <span className="block font-bold">LECTURE</span><span className="mt-2 block text-sm text-neutral-600">{msg("create.lecture")}</span>
+               </button>;
+             })}
              {defaultParariTemplates.filter(template=>template.id==="video-composition"&&!video.loading&&video.enabled).map(template=><button key={template.id} type="button" disabled={state.type==="creating"||!videoAccess?.canCreate} onClick={()=>void createFromTemplate(template)} className={"rounded-2xl border bg-emerald-50/50 p-5 text-left hover:bg-emerald-50 disabled:opacity-50 "+(selectedExtension==="video-mixer"?"border-emerald-700 ring-2 ring-emerald-200":"border-emerald-200")}>
                <span className="block font-bold">VIDEO MIXER</span><span className="mt-2 block text-sm text-neutral-600">{msg("create.video")}</span>
              </button>)}
