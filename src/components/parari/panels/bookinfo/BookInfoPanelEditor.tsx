@@ -7,6 +7,8 @@
 
 "use client";
 
+import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
+import {bookInfoText} from "@/lib/parari/i18n/bookInfoCopy";
 import { heicTo, isHeic } from "heic-to";
 import { supabase } from "@/lib/supabaseClient";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -62,6 +64,8 @@ export function BookInfoPanelEditor({
   settingsExtra,
   collapsedByDefault = false,
 }: PanelEditorProps<BookInfoPanelData> & { settingsExtra?: ReactNode; collapsedByDefault?: boolean }) {
+  const {locale,t}=usePreferredUiLocale("ja");
+  const copy=(key:Parameters<typeof bookInfoText>[1])=>bookInfoText(locale,key);
   const coverImageInputId = "bookinfo-cover-image-input";
 
   const [draftRaw, setDraftRaw] = useState(data.raw);
@@ -126,7 +130,7 @@ export function BookInfoPanelEditor({
           ? "paged"
           : "page-scroll";
     
-  const previewTitle = title || "Untitled BOOK";
+  const previewTitle = title || t("create.newBook");
 
   const commitRaw = (nextRaw = draftRaw) => {
     onChangeRaw?.(normalizeBookInfoRaw(nextRaw));
@@ -211,23 +215,23 @@ export function BookInfoPanelEditor({
 
   const handlePickCoverImageFile = async (file: File) => {
     if (!file.type.startsWith("image/") && !/\.(heic|heif)$/i.test(file.name)) {
-      setCoverImageUploadStatus("画像ファイルを選んでください");
+      setCoverImageUploadStatus(copy("chooseFile"));
       return;
     }
 
     setIsUploadingCoverImage(true);
-    setCoverImageUploadStatus("画像を準備中…");
+    setCoverImageUploadStatus(copy("preparing"));
 
     try {
       if (!supabase) {
-        setCoverImageUploadStatus("Supabaseの接続設定を確認できませんでした");
+        setCoverImageUploadStatus(copy("imageFailed"));
         return;
       }
 
       const { data: userData, error: userErr } = await supabase.auth.getUser();
 
       if (userErr || !userData.user) {
-        setCoverImageUploadStatus("ログインしてください");
+        setCoverImageUploadStatus(t("library.loginNeeded"));
         return;
       }
 
@@ -243,7 +247,7 @@ export function BookInfoPanelEditor({
         .toString(16)
         .slice(2)}.jpg`;
 
-      setCoverImageUploadStatus("画像をアップロード中…");
+      setCoverImageUploadStatus(copy("uploading"));
 
       const { error: uploadError } = await supabase.storage
         .from("parari-images")
@@ -253,7 +257,7 @@ export function BookInfoPanelEditor({
         });
 
       if (uploadError) {
-        setCoverImageUploadStatus(`アップロード失敗: ${uploadError.message}`);
+        setCoverImageUploadStatus(copy("imageFailed"));
         return;
       }
 
@@ -269,7 +273,7 @@ export function BookInfoPanelEditor({
 
       setDraftRaw(nextRaw);
       onChangeRaw?.(normalizeBookInfoRaw(nextRaw));
-      setCoverImageUploadStatus("画像を設定しました");
+      setCoverImageUploadStatus(copy("imageSaved"));
     } catch (error) {
       console.error("[BOOKINFO image] FORCE-CATCH-20260705", error);
 
@@ -287,7 +291,7 @@ export function BookInfoPanelEditor({
         }
       }
 
-      setCoverImageUploadStatus(`アップロード失敗 FORCE-CATCH-20260705: ${message}`);
+      setCoverImageUploadStatus(copy("imageFailed"));
     } finally {
       setIsUploadingCoverImage(false);
     }
@@ -302,7 +306,7 @@ export function BookInfoPanelEditor({
           <div className="grid gap-3 md:grid-cols-2">
             <label className="block">
               <span className="text-[11px] font-bold text-neutral-500">
-                BOOKタイトル
+                {copy("title")}
               </span>
               <input
               onKeyDown={stopTitleInputShortcutKeys}
@@ -313,39 +317,39 @@ export function BookInfoPanelEditor({
                   commitTitle(event.currentTarget.value)
                 }
                 className="mt-1 w-full rounded-xl border border-amber-200 bg-white px-3 py-2 text-sm text-neutral-900 outline-none focus:border-amber-400"
-                placeholder="BOOKタイトル"
+                placeholder={copy("title")}
               />
             </label>
 
             <label className="block">
               <span className="text-[11px] font-bold text-neutral-500">
-                サブタイトル
+                {copy("subtitle")}
               </span>
               <input
               onKeyDown={stopTitleInputShortcutKeys}
                 value={subtitle}
                 onChange={(event) => updateMeta("subtitle", event.target.value)}
                 className="mt-1 w-full rounded-xl border border-amber-200 bg-white px-3 py-2 text-sm text-neutral-900 outline-none focus:border-amber-400"
-                placeholder="副題・説明など"
+                placeholder={copy("subtitleHint")}
               />
             </label>
 
             <label className="block">
               <span className="text-[11px] font-bold text-neutral-500">
-                著者名
+                {copy("author")}
               </span>
               <input
               onKeyDown={stopTitleInputShortcutKeys}
                 value={author}
                 onChange={(event) => updateMeta("author", event.target.value)}
                 className="mt-1 w-full rounded-xl border border-amber-200 bg-white px-3 py-2 text-sm text-neutral-900 outline-none focus:border-amber-400"
-                placeholder="著者名"
+                placeholder={copy("author")}
               />
             </label>
 
             <div className="mt-2 space-y-2 md:col-span-2">
               <div className="text-[11px] font-bold text-neutral-500">
-                表紙画像
+                {copy("coverImage")}
               </div>
 
               <input
@@ -375,7 +379,7 @@ export function BookInfoPanelEditor({
                       : "cursor-pointer",
                   ].join(" ")}
                 >
-                  {isUploadingCoverImage ? "アップロード中…" : "画像を選ぶ"}
+                  {isUploadingCoverImage ? copy("uploading") : copy("chooseImage")}
                 </label>
 
                 {coverImageUploadStatus ? (
@@ -384,7 +388,7 @@ export function BookInfoPanelEditor({
                   </span>
                 ) : (
                   <span className="text-xs text-neutral-400">
-                    スマホでは写真ライブラリやカメラから選べます
+                    {copy("imageHint")}
                   </span>
                 )}
               </div>
@@ -416,7 +420,7 @@ export function BookInfoPanelEditor({
 
           <div className="rounded-2xl border border-amber-100 bg-white p-3">
             <div className="mb-3 text-[11px] font-bold text-neutral-500">
-              読者向けに表示するシート
+              {copy("sheets")}
             </div>
 
             <div className="grid gap-2 sm:grid-cols-3">
@@ -424,21 +428,21 @@ export function BookInfoPanelEditor({
                 checked={hasCover}
                 onChange={(checked) => updateBooleanMeta("cover", checked)}
               >
-                表紙
+                {copy("cover")}
               </CheckboxField>
 
               <CheckboxField
                 checked={hasTitlePage}
                 onChange={(checked) => updateBooleanMeta("titlePage", checked)}
               >
-                扉
+                {copy("titlePage")}
               </CheckboxField>
 
               <CheckboxField
                 checked={hasToc}
                 onChange={(checked) => updateBooleanMeta("toc", checked)}
               >
-                目次
+                {copy("toc")}
               </CheckboxField>
             </div>
           </div>
@@ -450,7 +454,7 @@ export function BookInfoPanelEditor({
                 updateBooleanMeta("coverTitleOverlay", checked)
               }
             >
-              表紙画像にタイトルを重ねる
+              {copy("overlay")}
             </CheckboxField>
           </div>
 
@@ -460,7 +464,7 @@ export function BookInfoPanelEditor({
               onClick={() => setIsDetailEditing(true)}
               className="rounded-full bg-white px-3 py-1.5 text-xs font-bold text-amber-700 ring-1 ring-amber-200 transition hover:bg-amber-50"
             >
-              詳細編集
+              {copy("advanced")}
             </button>
           </div>
         </div>
@@ -472,14 +476,14 @@ export function BookInfoPanelEditor({
               onClick={() => setIsDetailEditing(false)}
               className="rounded-full bg-white px-3 py-1.5 text-xs font-bold text-amber-700 ring-1 ring-amber-200 transition hover:bg-amber-50"
             >
-              簡易編集に戻る
+              {copy("simple")}
             </button>
           </div>
 
           <div className="grid gap-3 md:grid-cols-2">
             <label className="block">
               <span className="text-[11px] font-bold text-neutral-500">
-                BOOKタイトル
+                {copy("title")}
               </span>
               <input
               onKeyDown={stopTitleInputShortcutKeys}
@@ -490,39 +494,39 @@ export function BookInfoPanelEditor({
                   commitTitle(event.currentTarget.value)
                 }
                 className="mt-1 w-full rounded-xl border border-amber-200 bg-white px-3 py-2 text-sm text-neutral-900 outline-none focus:border-amber-400"
-                placeholder="BOOKタイトル"
+                placeholder={copy("title")}
               />
             </label>
 
             <label className="block">
               <span className="text-[11px] font-bold text-neutral-500">
-                サブタイトル
+                {copy("subtitle")}
               </span>
               <input
               onKeyDown={stopTitleInputShortcutKeys}
                 value={subtitle}
                 onChange={(event) => updateMeta("subtitle", event.target.value)}
                 className="mt-1 w-full rounded-xl border border-amber-200 bg-white px-3 py-2 text-sm text-neutral-900 outline-none focus:border-amber-400"
-                placeholder="副題・説明など"
+                placeholder={copy("subtitleHint")}
               />
             </label>
 
             <label className="block">
               <span className="text-[11px] font-bold text-neutral-500">
-                著者名
+                {copy("author")}
               </span>
               <input
               onKeyDown={stopTitleInputShortcutKeys}
                 value={author}
                 onChange={(event) => updateMeta("author", event.target.value)}
                 className="mt-1 w-full rounded-xl border border-amber-200 bg-white px-3 py-2 text-sm text-neutral-900 outline-none focus:border-amber-400"
-                placeholder="著者名"
+                placeholder={copy("author")}
               />
             </label>
 
             <label className="block md:col-span-2">
               <span className="text-[11px] font-bold text-neutral-500">
-                表紙画像URL
+                {copy("coverUrl")}
               </span>
               <input
               onKeyDown={stopTitleInputShortcutKeys}
@@ -540,14 +544,14 @@ export function BookInfoPanelEditor({
                   updateBooleanMeta("coverTitleOverlay", checked)
                 }
               >
-                表紙画像にタイトルを重ねる
+                {copy("overlay")}
               </CheckboxField>
             </div>
           </div>
 
           <div className="rounded-2xl border border-amber-100 bg-white p-3">
             <div className="mb-3 text-[11px] font-bold text-neutral-500">
-              読者向けに生成するシート
+              {copy("sheets")}
             </div>
 
             <div className="grid gap-2 sm:grid-cols-3">
@@ -555,28 +559,28 @@ export function BookInfoPanelEditor({
                 checked={hasCover}
                 onChange={(checked) => updateBooleanMeta("cover", checked)}
               >
-                表紙
+                {copy("cover")}
               </CheckboxField>
 
               <CheckboxField
                 checked={hasTitlePage}
                 onChange={(checked) => updateBooleanMeta("titlePage", checked)}
               >
-                扉
+                {copy("titlePage")}
               </CheckboxField>
 
               <CheckboxField
                 checked={hasToc}
                 onChange={(checked) => updateBooleanMeta("toc", checked)}
               >
-                目次
+                {copy("toc")}
               </CheckboxField>
             </div>
           </div>
 
           <details className="rounded-2xl border border-amber-100 bg-white p-3">
             <summary className="cursor-pointer text-[11px] font-bold text-neutral-500">
-              内部メタ・表示設定
+              {copy("internal")}
             </summary>
 
             <div className="mt-3 grid gap-3 md:grid-cols-2">
@@ -621,46 +625,46 @@ export function BookInfoPanelEditor({
 
               <label className="block">
                 <span className="text-[11px] font-bold text-neutral-500">
-                  日時
+                  {copy("date")}
                 </span>
                 <input
               onKeyDown={stopTitleInputShortcutKeys}
                   value={time}
                   onChange={(event) => updateMeta("time", event.target.value)}
                   className="mt-1 w-full rounded-xl border border-amber-200 bg-white px-3 py-2 text-sm text-neutral-900 outline-none focus:border-amber-400"
-                  placeholder="2026年6月 など"
+                  placeholder={copy("date")}
                 />
               </label>
 
               <label className="block">
                 <span className="text-[11px] font-bold text-neutral-500">
-                  場所
+                  {copy("place")}
                 </span>
                 <input
               onKeyDown={stopTitleInputShortcutKeys}
                   value={place}
                   onChange={(event) => updateMeta("place", event.target.value)}
                   className="mt-1 w-full rounded-xl border border-amber-200 bg-white px-3 py-2 text-sm text-neutral-900 outline-none focus:border-amber-400"
-                  placeholder="Kyoto / Honolulu など"
+                  placeholder={copy("place")}
                 />
               </label>
 
               <label className="block">
                 <span className="text-[11px] font-bold text-neutral-500">
-                  トピック
+                  {copy("topics")}
                 </span>
                 <input
               onKeyDown={stopTitleInputShortcutKeys}
                   value={topics}
                   onChange={(event) => updateMeta("topics", event.target.value)}
                   className="mt-1 w-full rounded-xl border border-amber-200 bg-white px-3 py-2 text-sm text-neutral-900 outline-none focus:border-amber-400"
-                  placeholder="旅行 / 読書 / 教材 など"
+                  placeholder={copy("topics")}
                 />
               </label>
 
               <label className="block md:col-span-2">
                 <span className="text-[11px] font-bold text-neutral-500">
-                  読者が最初に開いたときの表示
+                  {copy("readingMode")}
                 </span>
            <select
              value={defaultDisplayMode}
@@ -674,42 +678,42 @@ export function BookInfoPanelEditor({
              }
                   className="mt-1 w-full rounded-xl border border-amber-200 bg-white px-3 py-2 text-sm text-neutral-900 outline-none focus:border-amber-400"
                 >
-           <option value="full-scroll">全文スクロール</option>
-           <option value="page-scroll">PAGEスクロール</option>
-           <option value="paged">ページめくり</option>                </select>
+           <option value="full-scroll">{copy("fullScroll")}</option>
+           <option value="page-scroll">{copy("pageScroll")}</option>
+           <option value="paged">{copy("paged")}</option>                </select>
                 <p className="mt-1 text-[10px] leading-4 text-neutral-400">
-                  読者は読書中に表示方法を自由に変更できます。
+                  {copy("readerChoice")}
                 </p>
               </label>
             </div>
 
             <p className="mt-3 text-[11px] leading-5 text-neutral-400">
-              ここで設定した内部メタは、BOOKINFOから生成される表紙・扉・目次には直接表示しません。
+              {copy("internalHint")}
             </p>
           </details>
         </div>
       )}
 
       <div className="mb-2 text-[11px] font-bold text-amber-700">
-        生成される読者向けシート
+        {copy("preview")}
       </div>
 
       <div className="grid gap-3 md:grid-cols-3">
-        <BookSheetPreviewCard title="表紙">
+        <BookSheetPreviewCard title={copy("cover")}>
           {hasCover ? (
             <CoverPreview
               title={previewTitle}
               subtitle={subtitle}
               author={author}
               coverImage={coverImage}
-              emptyImageLabel="coverImageなし"
+              emptyImageLabel={copy("noImage")}
             />
           ) : (
-            <EmptyBookPreview label="表紙なし" />
+            <EmptyBookPreview label={copy("noCover")} />
           )}
         </BookSheetPreviewCard>
 
-        <BookSheetPreviewCard title="扉">
+        <BookSheetPreviewCard title={copy("titlePage")}>
           {hasTitlePage ? (
             <TitlePagePreview
               title={previewTitle}
@@ -717,12 +721,12 @@ export function BookInfoPanelEditor({
               author={author}
             />
           ) : (
-            <EmptyBookPreview label="扉なし" />
+            <EmptyBookPreview label={copy("noTitlePage")} />
           )}
         </BookSheetPreviewCard>
 
-        <BookSheetPreviewCard title="目次">
-          {hasToc ? <TocPreview /> : <EmptyBookPreview label="目次なし" />}
+        <BookSheetPreviewCard title={copy("toc")}>
+          {hasToc ? <TocPreview /> : <EmptyBookPreview label={copy("noToc")} />}
         </BookSheetPreviewCard>
       </div>
     </>
@@ -735,7 +739,7 @@ export function BookInfoPanelEditor({
           {previewTitle}
         </h2>
         <details className="mt-3 rounded-xl border border-amber-200 bg-white px-3 py-2">
-          <summary className="cursor-pointer text-xs font-bold text-amber-800">BOOK設定</summary>
+          <summary className="cursor-pointer text-xs font-bold text-amber-800">{copy("bookSettings")}</summary>
           <div className="mt-4">{settings}</div>
         </details>
       </div>
@@ -748,7 +752,7 @@ export function BookInfoPanelEditor({
         <div>
           <div className="text-xs font-bold text-amber-700">BOOKINFO</div>
           <div className="mt-1 text-[11px] leading-5 text-amber-700/80">
-            BOOKのタイトル・著者・表紙・読者向けシートを設定します。
+            {copy("bookHint")}
           </div>
         </div>
 
@@ -856,10 +860,11 @@ function TitlePagePreview({
 }
 
 function TocPreview() {
+  const {locale}=usePreferredUiLocale("ja");
   return (
     <div className="flex min-h-[170px] items-center justify-center rounded-xl border border-neutral-100 bg-white px-5 py-8 text-center">
       <div className="text-base font-bold tracking-[0.2em] text-neutral-800">
-        目次
+        {bookInfoText(locale,"toc")}
       </div>
     </div>
   );
