@@ -43,7 +43,8 @@ try {
   const create=read("src/app/editor/new/page.tsx"),editor=read("src/app/writing/[id]/page.tsx");
   assert.match(list,/videoOnly\?"\/my\/video-mixer\/new":"\/editor\/new"/);
   assert.match(list,/allWorks\.filter\(w=>isLocalToolPage\(w\.content\)\)/);
-  assert.match(create,/!videoOnly&&defaultParariTemplates\.filter\(template=>template\.id==="video-composition"\)/);
+  assert.match(create,/!videoOnly&&<section id="extensions"/);
+  assert.match(create,/template\.id==="video-composition"&&!video\.loading&&video\.enabled/);
   assert.match(list,/My LOCAL/);
   assert.doesNotMatch(list,/activateStudioForCurrentUser/);
   assert.match(read("src/app/my/video-mixer/new/page.tsx"),/EditorNewPage/);
