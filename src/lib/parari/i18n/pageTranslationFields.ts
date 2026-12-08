@@ -3,6 +3,8 @@
 // Snapshot-local IDs must only be used with the matching source revision.
 import type { CompiledReaderView, SafeReaderBlock } from "../reader/compileReaderView";
 import type { RichDocument } from "../richText/types";
+import { readerInlinePattern, looksLikeReaderInlineUrl } from "../richText/readerInlineGrammar";
+import { isRichTextColorName } from "../richText/textColors";
 import { isCompletePageEdition, type PageTextField, type PageTranslationManifest } from "./pageContentLocale";
 
 export const PAGE_TRANSLATION_PANEL_POLICY = {
@@ -23,12 +25,9 @@ export type PageFieldExtraction = Readonly<{
   deferred: readonly DeferredPageField[];
 }>;
 
-// Ordinary TEXT is still a string consumed by an inline parser, unlike the
-// structured legacy cards. Only plain lines / simple heading text are exposed
-// in this first pass. Rich links, ruby, notes, colors and code need a shared
-// syntax-aware tokenizer before they can be translated and reassembled.
-// Also hold back embedded literal URLs and email addresses.
-const syntax = /[\[\]{}<>*#|\\\x60]|!!|！！|(?:https?:\/\/|mailto:|tel:|www\.)|(?:[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,})|(?:\b[a-z0-9-]+\.(?:com|org|net|jp|app|io|edu|gov)\b)/i;
+// Reject unsupported syntax and unstructured addresses; recognized inline
+// constructs are separated before this guard is applied.
+const syntax = /[⟦⟧｜\[\]{}<>*#|\\\x60]|!!|！！|(?:https?:\/\/|mailto:|tel:|www\.)|(?:[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,})|(?:\b[a-z0-9-]+\.(?:com|org|net|jp|app|io|edu|gov)\b)/i;
 
 function traversePageFields(reader: CompiledReaderView, replacements?: Readonly<Record<string,string>>): PageFieldExtraction | null {
   if (reader.document.format !== "page" || reader.document.book.sheets.length !== 1) return null;
@@ -41,21 +40,59 @@ function traversePageFields(reader: CompiledReaderView, replacements?: Readonly<
   function add<T>(id: string, value: T): T {
     if (typeof value !== "string" || !value.trim()) return value;
     // Numeric values and punctuation alone are shared, not language.
+    if (syntax.test(value) || looksLikeReaderInlineUrl(value)) { hold(id,"inline-grammar"); return value; }
     if (!/\p{L}/u.test(value)) return value;
-    // Never offer a string containing a protected address or syntax in this
-    // phase, even if it comes from an otherwise eligible display field.
-    if (syntax.test(value)) { hold(id,"inline-grammar"); return value; }
     fields.push({id,text:value});
     if (!replacements) return value;
     return replacements[id] as T;
+  }
+  // The viewer's exact token grammar decides which bytes are structural.
+  // All delimiters and URL strings are copied from the original, never from
+  // a translation payload. IDs distinguish pronunciation from note prose.
+  function inlineLine(id:string,line:string):string {
+    const matches=[...line.matchAll(readerInlinePattern())];
+    if(!matches.length) return add(id,line);
+    let cursor=0, output="";
+    for(let i=0;i<matches.length;i++){
+      const m=matches[i], at=m.index??0, key=id+".run."+i;
+      output+=add(key+".before",line.slice(cursor,at));
+      if(m[1]!==undefined) {
+        output+="[["+add(key+".link.label",m[1])+"]]("+m[2]+")";
+      } else if(m[3]!==undefined) {
+        output+="[["+add(key+".note.label",m[3])+"]]{"+add(key+".note.body",m[4])+"}";
+      } else if(m[5]!==undefined) {
+        const left=m[5],right=m[6];
+        if(looksLikeReaderInlineUrl(left)) output+="[["+left+"|"+add(key+".link.label",right)+"]]";
+        else if(looksLikeReaderInlineUrl(right)) output+="[["+add(key+".link.label",left)+"|"+right+"]]";
+        else output+="[["+add(key+".ruby.base",left)+"|"+add(key+".ruby.reading",right)+"]]";
+      } else if(m[7]!==undefined) {
+        let body=m[7], prefix="", suffix="";
+        const named=body.match(/^([a-z]+(?:\+[a-z]+)*)\|([\s\S]*)$/i);
+        const tags=named?.[1].toLowerCase().split("+")??[];
+        if(named&&isRichTextColorName(tags[0])) {prefix=named[1]+"|";body=named[2];}
+        if(!tags.includes("bold")&&body.startsWith("**")&&body.endsWith("**")&&body.length>=4) {
+          prefix+="**";suffix="**";body=body.slice(2,-2);
+        } else if(!tags.includes("italic")&&body.startsWith("*")&&body.endsWith("*")&&body.length>=2) {
+          prefix+="*";suffix="*";body=body.slice(1,-1);
+        }
+        output+="!!"+prefix+add(key+".color.text",body)+suffix+"!!";
+      } else if(m[8]!==undefined) {
+        output+="**"+add(key+".bold",m[8])+"**";
+      } else {
+        output+="*"+add(key+".italic",m[9])+"*";
+      }
+      cursor=at+m[0].length;
+    }
+    output+=add(id+".tail",line.slice(cursor));
+    return output;
   }
   function textLines(id: string, text: string) {
     return text.split(/(\r\n|\r|\n)/).map((line,i) => {
       if(i%2) return line;
       const key = id+".line."+(i/2);
       const heading = line.match(/^(\s*#{2,3}\s+)(.+)$/);
-      if (heading) return heading[1]+add(key,heading[2]);
-      return add(key,line);
+      if (heading) return heading[1]+inlineLine(key,heading[2]);
+      return inlineLine(key,line);
     }).join("");
   }
   function rich(id: string, doc: RichDocument) {
@@ -153,7 +190,9 @@ export function applyPageTranslation(reader:CompiledReaderView,manifest:PageTran
   const replacements:Record<string,string>=Object.create(null);
   for(const field of manifest.fields) {
     const value=candidate.values[field.id];
-    if(!validatePageTranslatedText(field.text,value)) return null;
+    if(!validatePageTranslatedText(field.text,value)||looksLikeReaderInlineUrl(value)) return null;
+    if(field.id.includes(".run.") && /!/.test(value)) return null;
+    if(field.id.endsWith(".tail") && /!/.test(value)) return null;
     const [before,after]=whitespaceEdges(field.text);
     // A multiline source field needs exact existing line breaks. Do not
     // strip them when normalizing boundary whitespace.
