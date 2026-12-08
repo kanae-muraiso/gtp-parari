@@ -8,6 +8,8 @@ import { useParams } from "next/navigation";
 import PublicViewerShell from "../../../components/parari/PublicViewerShell";
 import { supabase } from "../../../lib/supabaseClient";
 import { ParariBrandTopBar } from "@/components/parari/ParariTopBars";
+import { UI_LOCALES, isUiLocale, type UiLocale } from "@/lib/parari/i18n/locale";
+import { getPreferredUiLocale } from "@/components/parari/settings/PreferredUiLocale";
 import type { CompiledReaderView } from "@/lib/parari/reader/compileReaderView";
 
 type RenderMode = "scroll" | "cover-scroll" | "page-scroll" | "page";
@@ -30,6 +32,8 @@ export default function PublicPage() {
   const params = useParams<{ id: string }>();
   const id = params?.id ?? "";
 
+  const [contentLang,setContentLang]=React.useState<UiLocale|null>(null);
+  const [localization,setLocalization]=React.useState<{availableLocales:UiLocale[];displayedLocale:UiLocale;sourceLocale:UiLocale;mode:string}|null>(null);
   const [loading, setLoading] = React.useState(true);
   const [book, setBook] = React.useState<BookRow | null>(null);
   const [compiledReader, setCompiledReader] = React.useState<CompiledReaderView | null>(null);
@@ -38,9 +42,14 @@ export default function PublicPage() {
     React.useState(false);
 
   React.useEffect(() => {
+    let active=true;
+    const controller=new AbortController();
+    setLoading(true);setNotFound(false);setLocalization(null);
+    const requested=contentLang??(()=>{const value=new URLSearchParams(window.location.search).get("contentLang");return isUiLocale(value)?value:getPreferredUiLocale();})();
     const showSaleOrNotFound = async () => {
       const response = await fetch(`/api/commerce/work-preview?workId=${encodeURIComponent(id)}`).catch(()=>null);
       const result = await response?.json().catch(()=>null);
+      if (!active) return;
       if (typeof result?.href === "string" && /^\/buy\/[0-9a-f-]+$/i.test(result.href)) {
         window.location.replace(result.href);
         return;
@@ -56,16 +65,18 @@ export default function PublicPage() {
       }
 
       const { data: { session } } = await supabase.auth.getSession();
+      if(!active)return;
       const response = await fetch(
-        `/api/works/share-read?id=${encodeURIComponent(id)}`,
+        `/api/works/share-read?id=${encodeURIComponent(id)}&contentLang=${encodeURIComponent(requested)}`,
         {
           headers: session?.access_token
             ? { Authorization: `Bearer ${session.access_token}` }
             : undefined,
-          cache: "no-store",
+          cache: "no-store", signal:controller.signal,
         },
       ).catch(() => null);
       const result = await response?.json().catch(() => null);
+      if(!active)return;
       if (!response?.ok || !result?.ok || !result.book) {
         await showSaleOrNotFound();
         return;
@@ -78,12 +89,15 @@ export default function PublicPage() {
       // supplied the compiled reader. There is no client-side SSOT fetch.
       setHasPurchasedAccess(purchasedAccess);
       setCompiledReader(readable);
+      const loc=result.localization;
+      if(loc&&Array.isArray(loc.availableLocales)&&loc.availableLocales.every(isUiLocale)&&isUiLocale(loc.displayedLocale)&&isUiLocale(loc.sourceLocale)) setLocalization(loc);
       setBook(data);
       setLoading(false);
     };
 
     void load();
-  }, [id]);
+    return()=>{active=false;controller.abort();};
+  }, [id,contentLang]);
 
   if (loading) {
     return <main className="min-h-screen bg-white" />;
@@ -112,7 +126,10 @@ export default function PublicPage() {
         </div>
       ) : null}
 
+      {localization && localization.availableLocales.length>1 ? <div className="mx-auto flex max-w-[720px] items-center justify-end gap-2 px-3 py-2"><label className="flex items-center gap-2 text-sm"><span aria-hidden="true">🌐</span><select aria-label="Content language / 本文の言語" className="rounded-lg border border-neutral-300 bg-white px-2 py-1" value={localization.displayedLocale} onChange={e=>{const value=e.target.value;if(!isUiLocale(value))return;const url=new URL(window.location.href);url.searchParams.set("contentLang",value);window.history.replaceState(window.history.state,"",url);setContentLang(value);}}>{UI_LOCALES.filter(l=>localization.availableLocales.includes(l.code)).map(l=><option key={l.code} value={l.code}>{l.label}</option>)}</select></label></div>:null}
+      <div lang={localization?.displayedLocale}>
       <PublicViewerShell
+        key={book.id+":"+(localization?.displayedLocale??"original")}
         content={book.content ?? ""}
         compiledReader={compiledReader}
         renderMode={book.render_mode ?? null}
@@ -120,6 +137,7 @@ export default function PublicPage() {
         bookId={book.id}
         ownerId={book.owner ?? null}
       />
+      </div>
     </>
   );
 }
