@@ -193,7 +193,6 @@ export default function SettingsHomePage() {
               <>
                 <StartDestinationPanel />
                 <EnglishAuthoringSettings />
-                <LectureExtensionOption />
                 <StudioPausePanel />
               </>
             ) : !loading ? (
@@ -207,6 +206,7 @@ export default function SettingsHomePage() {
               <p className="text-sm text-neutral-500">{t("利用できる設定を確認しています…","Checking available settings…")}</p>
             )}
           </SettingsGroup>
+          {!loading && <LectureExtensionOption />}
           <SettingsCard
             title="PARARI宣言 / PARARI Manifesto"
             description={t("PARARIの理念と目指す世界を、日本語と英語で読むことができます。","Read the PARARI manifesto in Japanese or English.")}
