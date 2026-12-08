@@ -6,7 +6,8 @@ import { FORTUNE_METHODS, FORTUNE_STYLES, FORTUNE_PERIODS, serializeFortunePanel
 import { calculate, localDay, dayKey, parseBirth, type FortuneResult } from "./fortuneEngine";
 import { fortuneCopy, fortuneText } from "./fortuneCopy";
 const inputClass="w-full rounded-lg border border-neutral-300 bg-transparent px-3 py-2";
-const buttonClass="rounded-xl border border-neutral-300 px-3 py-2 text-sm hover:bg-neutral-100 disabled:opacity-40";
+const birthDateClass="w-full rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-neutral-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600";
+const buttonClass="rounded-xl border border-purple-300 bg-purple-200 px-3 py-2 text-sm font-medium text-purple-950 transition-colors enabled:hover:bg-purple-300 aria-expanded:bg-purple-700 aria-expanded:border-purple-700 aria-expanded:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-600 disabled:cursor-not-allowed disabled:bg-purple-100 disabled:text-purple-700";
 export function FortunePanelEditor({data,onChangeRaw}:PanelEditorProps<FortuneConfig>) {
  const {locale}=usePreferredUiLocale(), c=fortuneCopy(locale);
  const change=(patch:Partial<FortuneConfig>)=>onChangeRaw?.(serializeFortunePanel({...data,...patch}));
@@ -34,7 +35,7 @@ export function FortunePanelRenderer({data}:PanelRendererProps<FortuneConfig>) {
  return <section className="space-y-4 rounded-2xl border border-neutral-300 p-4 text-inherit">
   <div className="text-center"><div aria-hidden="true" className="text-3xl text-amber-600">{data.method==="omikuji"?"吉":data.method==="numerology"?"⑦":"✧"}</div><h3 className="text-lg font-semibold">{data.title||c.methods[FORTUNE_METHODS.indexOf(data.method)]}</h3></div>
   {data.method==="omikuji"?<button type="button" className={buttonClass+" w-full"} aria-expanded={!!active} onClick={()=>draw("day")}>{active?c.labels[6]:c.labels[5]}</button>:<>
-   <label className="block text-sm">{c.labels[4]}<input type="date" className={inputClass} min="1900-01-01" max={dayKey(localDay())} value={birth} onChange={e=>{setBirth(e.target.value);setResult(null);}}/></label>
+   <label className="block text-sm">{c.labels[4]}<input type="date" className={birthDateClass} min="1900-01-01" max={dayKey(localDay())} value={birth} onChange={e=>{setBirth(e.target.value);setResult(null);}}/></label>
    <div className="flex flex-wrap gap-2">{FORTUNE_PERIODS.filter(p=>data.periods.includes(p)).map(p=><button key={p} type="button" className={buttonClass+" flex-1"} disabled={!valid} aria-expanded={active?.period===p} onClick={()=>draw(p)}>{c.periods[FORTUNE_PERIODS.indexOf(p)]}</button>)}</div>
   </>}
   {active&&<div aria-live="polite" className="space-y-2 border-t border-neutral-300 pt-4">
