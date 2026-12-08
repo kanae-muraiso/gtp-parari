@@ -47,7 +47,7 @@ export default function VideoMembership({availability,language="en",locale=langu
      if(!mounted.current||ticket!==generation.current)return;
      const next:Account=(profile.data?.is_monitor===true||(!lecture&&!writers&&isVideoMixerMonitor(user.app_metadata)))?"monitor":getEffectivePlan(billing.data)!=="free"?"paid":["past_due","unpaid","incomplete","paused"].includes(billing.data?.billing_status??"")?"billing":"free";
      paid.current=next==="paid"||next==="monitor";setAccount(next);
-     if(paid.current){setPending(false);setMessage(t.ready);sessionStorage.removeItem("parari-video-checkout-pending");if(sync&&selectedExtension)window.location.replace(extensionStartHref(selectedExtension,locale));}
+     if(paid.current){setPending(false);setMessage(t.ready);sessionStorage.removeItem("parari-video-checkout-pending");}
    }catch{if(mounted.current&&ticket===generation.current){setAccount("error");setMessage(t.failed);}}
  }
  useEffect(()=>{

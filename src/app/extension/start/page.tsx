@@ -29,6 +29,7 @@ export default function ExtensionStartPage(){
     if(!paid){if(query.get("checkout")==="success"){if(active)setStatus("payment");return;}go(extensionUpgradeHref(id,lang));return;}
    }
    if(!active)return;
+   if(query.get("checkout")==="success")sessionStorage.removeItem("parari-video-checkout-pending");
    const {error:saveError}=await supabase.auth.updateUser({data:{[extensionSetup[id].key]:true}});if(saveError)throw saveError;
    window.dispatchEvent(new Event("parari-extensions-changed"));
    // VIDEO uses its existing local-only workspace for users not enrolled in STUDIO.
