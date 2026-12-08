@@ -70,3 +70,67 @@ assert.match(route,/current\.built\.manifest\.sourceRevision!==manifest\.sourceR
 assert.match(route,/deferred\.length \|\| !manifest\.fields\.length/);
 assert.match(route,/private, no-store/);
 console.log("PASS: saved source manifests, opt-in, source revision, and draft API wiring.");
+
+
+// Full round trip through the real compiler and existing renderer.
+const {applyPageTranslation,validatePageTranslatedText}=require("../src/lib/parari/i18n/pageTranslationFields.ts");
+const {UI_LOCALES}=require("../src/lib/parari/i18n/locale.ts");
+const {ParariViewer}=require("../src/components/parari/viewer-v2/ParariViewer.tsx");
+const React=require("react");
+const {renderToStaticMarkup}=require("react-dom/server");
+const {JSDOM}=require("jsdom");
+const source=[
+ "[PAGE]","title: 元タイトル","subtitle: 副題","multilingual: true","sourceLocale: ja","mainImage: https://example.com/cover.jpg","",
+ "[T pstyle.width=75]","## 見出し","","本文です。","",
+ "[BUTTON:red:right pstyle.width=50] 詳しくはこちら | https://example.com/button","",
+ "[IMAGE] https://example.com/image.jpg","[CAPTION] 写真説明","",
+ "[TABLE]","caption: 表の説明","header: true","|名前|数量|","|りんご|123|","[/TABLE]","",
+ "[NOTICE:danger] 注意","**重要**","",
+ "[LINKS:danger] 公式 | https://example.com/official","",
+ "[T]","最後の文章"
+].join("\n");
+const base=compileReaderView(source,work.id);
+const ready=buildSavedPageTranslationManifest({...work,content:source});
+assert.ok(base&&ready.ok);
+assert.deepEqual(ready.deferred,[]);
+const baseSnapshot=JSON.stringify(base);
+const languageSamples={en:"Translated",ko:"번역된 문장","zh-CN":"翻译文本","zh-TW":"翻譯文字",es:"Traducción", "pt-BR":"Tradução",de:"Übersetzung",fr:"Traduction",it:"Traduzione"};
+const originalBlocks=base.blocksBySheetId[base.document.book.sheets[0].id];
+for(const {code} of UI_LOCALES.filter(l=>l.code!=="ja")){
+  const values=Object.fromEntries(ready.manifest.fields.map((f,i)=>[f.id,languageSamples[code]+" "+i]));
+  const edition={version:1,pageId:work.id,grammarVersion:ready.manifest.grammarVersion,sourceRevision:ready.manifest.sourceRevision,locale:code,status:"draft",values};
+  const view=applyPageTranslation(base,ready.manifest,edition);
+  assert.ok(view,code);
+  assert.equal(JSON.stringify(base),baseSnapshot,"do not mutate original reader");
+  const blocks=view.blocksBySheetId[view.document.book.sheets[0].id];
+  assert.deepEqual(blocks.map(b=>b.kind),originalBlocks.map(b=>b.kind));
+  assert.deepEqual(blocks.map(b=>b.style),originalBlocks.map(b=>b.style));
+  const button=blocks.find(b=>b.kind==="button");
+  assert.equal(button.url,"https://example.com/button");
+  assert.equal(button.align,"right");
+  const image=blocks.find(b=>b.kind==="image");
+  assert.equal(image.src,"https://example.com/image.jpg");
+  const table=blocks.find(b=>b.kind==="table");
+  assert.equal(table.rows[1][1],"123");
+  assert.deepEqual(table.rows.map(row=>row.length),[2,2]);
+  const title=blocks.find(b=>b.kind==="pageInfo").data.title;
+  assert.equal(view.document.book.title,title);
+  assert.equal(view.document.book.sheets[0].title,title);
+  assert.match(blocks.find(b=>b.kind==="text").text,/^## /);
+  const doc=new JSDOM(renderToStaticMarkup(React.createElement(ParariViewer,{content:"",workId:work.id,compiledReader:view}))).window.document;
+  assert.ok(doc.body.textContent.includes(languageSamples[code]));
+  assert.ok(doc.querySelector('a[href="https://example.com/button"]'));
+  assert.ok(doc.querySelector('img[src="https://example.com/image.jpg"]'));
+  assert.ok([...doc.querySelectorAll("strong")].some(el=>el.textContent.includes(languageSamples[code])));
+  const first=ready.manifest.fields[0].id;
+  assert.equal(applyPageTranslation(base,ready.manifest,{...edition,values:{...values,[first]:"[[bad]](https://evil.example)"}}),null);
+  assert.equal(applyPageTranslation(base,ready.manifest,{...edition,values:{...values,[first]:"a\nb"}}),null);
+  assert.equal(applyPageTranslation(base,ready.manifest,{...edition,sourceRevision:"b".repeat(64)}),null);
+  assert.equal(applyPageTranslation(base,ready.manifest,{...edition,values:{...values,extra:"bad"}}),null);
+}
+assert.equal(validatePageTranslatedText("原文","**追加装飾**"),false);
+assert.equal(validatePageTranslatedText("原文","example.com"),false);
+assert.equal(validatePageTranslatedText("原文","Translated text."),true);
+assert.match(route,/applyPageTranslation\(reader,manifest,input\.edition\)/);
+assert.match(route,/get\("preview"\)==="1"/);
+console.log("PASS: nine translated reader projections, title synchronization, layout/URL preservation and unsafe translation rejection.");
