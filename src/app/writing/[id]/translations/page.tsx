@@ -24,13 +24,117 @@ const copy:Record<UiLocale,readonly string[]>={
  it:["Traduzioni","Torna all’editor","Lingua di destinazione","Ricarica","Copia richiesta","Risultato (JSON)","Salva bozza","Anteprima bozza","Salvato","Non tradotto","L’originale è cambiato","Richiesta non riuscita","Contenuto non supportato","Copiato","Controlla il testo prima di inviarlo a un’IA esterna.","Le traduzioni non sono ancora pubblicate."]
 };
 
+// Publication labels, independently localized in all supported UI languages.
+const publicationCopy:Record<UiLocale,readonly string[]>={
+  "ja": [
+    "翻訳版を公開",
+    "公開済み",
+    "原文変更により公開停止",
+    "公開済みの翻訳を更新",
+    "原文バージョン",
+    "下書きをプレビューで確認してから公開してください。公開範囲は元のPAGEに従います。",
+    "この翻訳版を公開しますか？",
+    "翻訳版を公開しました。"
+  ],
+  "en": [
+    "Publish translation",
+    "Published",
+    "Publication suspended: source changed",
+    "Update published translation",
+    "Source version",
+    "Review the draft preview before publishing. The original PAGE's access rules apply.",
+    "Publish this translation?",
+    "Translation published."
+  ],
+  "ko": [
+    "번역 공개",
+    "공개됨",
+    "원문 변경으로 공개 중단",
+    "공개된 번역 업데이트",
+    "원문 버전",
+    "공개 전에 초안을 미리 확인하세요. 원래 PAGE의 공개 범위가 적용됩니다.",
+    "이 번역을 공개하시겠습니까?",
+    "번역이 공개되었습니다."
+  ],
+  "zh-CN": [
+    "发布翻译",
+    "已发布",
+    "原文更改，已暂停发布",
+    "更新已发布的翻译",
+    "原文版本",
+    "发布前请预览草稿。访问权限与原 PAGE 一致。",
+    "发布此翻译？",
+    "翻译已发布。"
+  ],
+  "zh-TW": [
+    "發布翻譯",
+    "已發布",
+    "原文變更，已停止發布",
+    "更新已發布的翻譯",
+    "原文版本",
+    "發布前請預覽草稿。存取權限與原 PAGE 一致。",
+    "發布此翻譯？",
+    "翻譯已發布。"
+  ],
+  "es": [
+    "Publicar traducción",
+    "Publicada",
+    "Publicación suspendida: cambió el original",
+    "Actualizar traducción publicada",
+    "Versión del original",
+    "Revisa la vista previa antes de publicar. Se aplican los permisos de la PAGE original.",
+    "¿Publicar esta traducción?",
+    "Traducción publicada."
+  ],
+  "pt-BR": [
+    "Publicar tradução",
+    "Publicada",
+    "Publicação suspensa: original alterado",
+    "Atualizar tradução publicada",
+    "Versão do original",
+    "Revise a prévia antes de publicar. As permissões da PAGE original se aplicam.",
+    "Publicar esta tradução?",
+    "Tradução publicada."
+  ],
+  "de": [
+    "Übersetzung veröffentlichen",
+    "Veröffentlicht",
+    "Veröffentlichung ausgesetzt: Original geändert",
+    "Veröffentlichte Übersetzung aktualisieren",
+    "Originalversion",
+    "Prüfen Sie die Vorschau vor dem Veröffentlichen. Die Zugriffsregeln der Original-PAGE gelten.",
+    "Diese Übersetzung veröffentlichen?",
+    "Übersetzung veröffentlicht."
+  ],
+  "fr": [
+    "Publier la traduction",
+    "Publiée",
+    "Publication suspendue : original modifié",
+    "Mettre à jour la traduction publiée",
+    "Version de l’original",
+    "Vérifiez l’aperçu avant de publier. Les droits d’accès de la PAGE originale s’appliquent.",
+    "Publier cette traduction ?",
+    "Traduction publiée."
+  ],
+  "it": [
+    "Pubblica traduzione",
+    "Pubblicata",
+    "Pubblicazione sospesa: originale modificato",
+    "Aggiorna traduzione pubblicata",
+    "Versione originale",
+    "Controlla l’anteprima prima di pubblicare. Si applicano i permessi della PAGE originale.",
+    "Pubblicare questa traduzione?",
+    "Traduzione pubblicata."
+  ]
+};
 const btn="rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm font-semibold disabled:opacity-40";
-type DraftState={manifest:PageTranslationManifest;canSaveDraft:boolean;rowVersion:number|null;stale:boolean;hasDraft:boolean};
+type DraftState={manifest:PageTranslationManifest;canSaveDraft:boolean;rowVersion:number|null;stale:boolean;hasDraft:boolean;sourceVersion:number;published:boolean;publicationStale:boolean;draftMatchesPublished:boolean};
 
 export default function PageTranslationsPage(){
  const {id}=useParams<{id:string}>();
  const {locale}=usePreferredUiLocale("ja");
  const t=copy[locale];
+ const p=publicationCopy[locale];
  const [state,setState]=useState<DraftState|null>(null);
  const [target,setTarget]=useState<UiLocale|null>(null);
  const [busy,setBusy]=useState(false);
@@ -63,7 +167,7 @@ export default function PageTranslationsPage(){
         return;
       }
       const validDraft=isCompletePageEdition(result.manifest,result.draft)&&result.draft.status==="draft"&&result.draft.locale===target;
-      setState({manifest:result.manifest,canSaveDraft:result.canSaveDraft===true,rowVersion:result.rowVersion??null,stale:result.stale===true,hasDraft:validDraft});
+      setState({manifest:result.manifest,canSaveDraft:result.canSaveDraft===true,rowVersion:result.rowVersion??null,stale:result.stale===true,hasDraft:validDraft,sourceVersion:result.sourceVersion,published:result.published===true,publicationStale:result.publicationStale===true,draftMatchesPublished:result.draftMatchesPublished===true});
       const initialInput=validDraft?JSON.stringify(result.draft,null,2):"";
       setInput(initialInput);setSavedInput(initialInput);
     }catch(e){if(active)setMessage(e instanceof Error?e.message:"request_failed");}
@@ -94,7 +198,7 @@ export default function PageTranslationsPage(){
    if(!isCompletePageEdition(state.manifest,edition)||edition.locale!==target||edition.status!=="draft")throw new Error("invalid_or_stale_edition");
    const result=await request("",{edition,expectedRowVersion:state.rowVersion});
    if(!isCompletePageEdition(state.manifest,result.draft)||result.draft.status!=="draft")throw new Error("invalid_response");
-   setState({...state,hasDraft:true,stale:false,rowVersion:result.rowVersion});
+   setState({...state,hasDraft:true,stale:false,rowVersion:result.rowVersion,draftMatchesPublished:false});
    const saved=JSON.stringify(result.draft,null,2);setInput(saved);setSavedInput(saved);setMessage("saved");
   }catch(e){setMessage(e instanceof Error?e.message:"request_failed");}
   finally{setBusy(false);}
@@ -110,25 +214,41 @@ export default function PageTranslationsPage(){
   finally{setBusy(false);}
  }
  const dirty=input!==savedInput;
+ const canPublish=Boolean(state?.canSaveDraft&&state.hasDraft&&!state.stale&&!state.draftMatchesPublished&&state.rowVersion!==null&&preview&&target&&!dirty&&!busy);
+ async function publish(){
+  if(!state||!target||!canPublish)return;
+  if(!window.confirm(p[6]))return;
+  setBusy(true);setMessage("");
+  try{
+   const result=await request("",{action:"publish",locale:target,sourceRevision:state.manifest.sourceRevision,expectedRowVersion:state.rowVersion});
+   if(result.published!==true)throw new Error("invalid_response");
+   setState({...state,published:true,publicationStale:false,draftMatchesPublished:true});
+   setMessage("published");
+  }catch(e){setPreview(null);setMessage(e instanceof Error?e.message:"request_failed");}
+  finally{setBusy(false);}
+ }
  useEffect(()=>{if(!dirty)return;const guard=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue="";};window.addEventListener("beforeunload",guard);return()=>window.removeEventListener("beforeunload",guard);},[dirty]);
- const status=message==="copied"?t[13]:message==="saved"?t[8]:message?t[11]+" ("+message+")":"";
+ const status=message==="published"?p[7]:message==="copied"?t[13]:message==="saved"?t[8]:message?t[11]+" ("+message+")":"";
  return <main className="mx-auto max-w-[780px] space-y-4 px-4 py-6">
    <a className="text-sm text-sky-700 underline" href={"/writing/"+encodeURIComponent(id)+"?mode=editing"}>{t[1]}</a>
    <h1 className="text-2xl font-bold">{t[0]}</h1>
-   <p className="text-sm text-neutral-600">{t[15]}</p>
+   <p className="text-sm text-neutral-600">{p[5]}</p>
    <div className="flex flex-wrap items-end gap-3">
     {state&&target&&<label className="flex flex-col gap-1 text-sm">{t[2]}<select className="rounded-lg border p-2" value={target} disabled={busy||dirty} onChange={e=>setTarget(e.target.value as UiLocale)}>{UI_LOCALES.filter(l=>l.code!==state.manifest.sourceLocale).map(l=><option key={l.code} value={l.code}>{l.label}</option>)}</select></label>}
     <button type="button" className={btn} disabled={busy||dirty} onClick={()=>{setTarget(null);setReload(n=>n+1);}}>{t[3]}</button>
    </div>
    {status&&<p role="status" className="break-words text-sm">{status}</p>}
    {state&&<>
-    <p className="text-sm">{state.stale?t[10]:state.hasDraft?t[8]:t[9]} · {state.manifest.fields.length}</p>
+    <p className="text-sm">{p[4]}: {state.sourceVersion} · {state.manifest.fields.length}</p>
+    <p className="text-sm">{state.stale?t[10]:state.hasDraft?t[8]:t[9]}</p>
+    {state.publicationStale&&<p role="status" className="rounded-lg border border-amber-300 p-2 text-sm text-amber-800">{p[2]}</p>}
+    {state.published&&<p className="text-sm text-emerald-700">{p[1]}</p>}
     {!state.canSaveDraft&&<p className="text-sm text-amber-800">{t[12]}</p>}
     <p className="text-xs text-neutral-600">{t[14]}</p>
     <details className="rounded-lg border p-3"><summary className="cursor-pointer text-sm">{t[4]}</summary><pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words text-xs">{translationRequest()}</pre><button type="button" className={btn} disabled={busy||!state.canSaveDraft} onClick={()=>void copyRequest()}>{t[4]}</button></details>
     <label className="block space-y-1 text-sm"><span>{t[5]}</span><textarea className="block min-h-48 w-full rounded-lg border p-3 font-mono text-xs" value={input} disabled={busy||!state.canSaveDraft} onChange={e=>{setInput(e.target.value);setPreview(null);}} spellCheck={false}/></label>
     {dirty&&<button type="button" className={btn} disabled={busy} onClick={()=>{setInput(savedInput);setPreview(null);}}>{t[3]}</button>}
-    <div className="flex flex-wrap gap-2"><button type="button" className={btn} disabled={busy||!state.canSaveDraft||!input.trim()} onClick={()=>void save()}>{t[6]}</button><button type="button" className={btn} disabled={busy||dirty||!state.hasDraft||!state.canSaveDraft} onClick={()=>void showPreview()}>{t[7]}</button></div>
+    <div className="flex flex-wrap gap-2"><button type="button" className={btn} disabled={busy||!state.canSaveDraft||!input.trim()} onClick={()=>void save()}>{t[6]}</button><button type="button" className={btn} disabled={busy||dirty||!state.hasDraft||!state.canSaveDraft} onClick={()=>void showPreview()}>{t[7]}</button><button type="button" className="rounded-lg bg-sky-700 px-3 py-2 text-sm font-semibold text-white disabled:opacity-40" disabled={!canPublish} onClick={()=>void publish()}>{state.published?p[3]:p[0]}</button></div>
    </>}
    {preview&&<section className="rounded-lg border" lang={target??undefined}><ParariViewer key={target+":"+state?.rowVersion} content="" workId={id} compiledReader={preview}/></section>}
  </main>;
