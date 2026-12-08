@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import {NOTIFICATION_CHANGED} from "@/components/parari/notifications/NotificationBell";
 
 import {
   supabase,
@@ -251,10 +252,19 @@ export default function MessageThreadPanel({
               null,
           );
 
-          setMessages(
-            result.messages ??
-              [],
-          );
+          const loaded=result.messages??[];
+          setMessages(loaded);
+          const loadedThread=result.conversation?.thread_id;
+          const received=loaded.filter(m=>!m.is_mine).map(m=>m.id);
+          if(loadedThread&&received.length){
+            // Do not mark messages that arrived after this fetch as read.
+            for(let i=0;i<received.length;i+=1000){
+              try{
+                const mark=await fetch("/api/notifications",{method:"POST",headers:{Authorization:"Bearer "+session.access_token,"Content-Type":"application/json"},body:JSON.stringify({action:"readMessages",threadId:loadedThread,messageIds:received.slice(i,i+1000)})});
+                if(mark.ok)window.dispatchEvent(new Event(NOTIFICATION_CHANGED));
+              }catch{/* Existing conversation remains usable if notifications are unavailable. */}
+            }
+          }
         } catch (error) {
           console.error(
             "[MESSAGE panel] load failed:",

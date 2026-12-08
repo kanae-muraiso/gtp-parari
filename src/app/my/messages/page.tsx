@@ -206,6 +206,8 @@ export default function MyMessagesPage() {
 
 
   React.useEffect(() => {
+    const requested=new URLSearchParams(window.location.search).get("threadId");
+    if(requested&&/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(requested))setSelectedThreadId(requested);
     void loadThreads();
   }, [
     loadThreads,
@@ -233,9 +235,8 @@ export default function MyMessagesPage() {
               <button
                 type="button"
                 onClick={() => {
-                  setSelectedThreadId(
-                    null,
-                  );
+                  setSelectedThreadId(null);
+                  window.history.replaceState(null,"","/my/messages");
 
                   void loadThreads();
                 }}

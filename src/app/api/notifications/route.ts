@@ -30,6 +30,11 @@ export async function POST(request:NextRequest){
    const {error}=await supabaseAdmin.rpc("parari_notification_read",{p_actor:user,p_id:body.action==="readAll"?null:body.id});
    return error?json({ok:false},503):json({ok:true});
   }
+  if(body?.action==="readMessages"){
+   if(!isContributionUuid(body.threadId)||!Array.isArray(body.messageIds)||body.messageIds.length>1000||!body.messageIds.every(isContributionUuid))return json({ok:false},400);
+   const {error}=await supabaseAdmin.rpc("parari_notification_read_messages",{p_actor:user,p_thread:body.threadId,p_messages:[...new Set(body.messageIds)]});
+   return error?json({ok:false},503):json({ok:true});
+  }
   if(body?.action==="preference"&&sources.includes(body.source)&&typeof body.enabled==="boolean"){
    const {error}=await supabaseAdmin.from("parari_notification_preferences").upsert({user_id:user,source:body.source,enabled:body.enabled},{onConflict:"user_id,source"});
    return error?json({ok:false},503):json({ok:true});
