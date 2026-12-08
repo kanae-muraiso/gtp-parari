@@ -8,12 +8,39 @@ for(const locale of tool.languages)assert.ok(dictionaries[locale][tool.descripti
 const settings=fs.readFileSync("src/components/parari/settings/LectureExtensionOption.tsx","utf8");
 assert.match(settings,/parari_extension_collaboration/);assert.match(settings,/useCollaborationExtension/);
 const list=fs.readFileSync("src/components/parari/works/MyWorksList.tsx","utf8");
-assert.match(list,/\(canUseCollaboration && collaborationExtension\.enabled\) \|\| workCollaborators\.length > 0/);
-assert.match(list,/if \(!collaborationExtension\.enabled \|\| !canUseCollaboration\) return/);
+assert.match(list,/\(canUseCollaboration && collaborationExtension\.enabled\) \|\| isContributionBook\(work\.content\) \|\| workCollaborators\.length > 0/);
+assert.match(list,/if \(!canUseCollaboration \|\| \(!collaborationExtension\.enabled && !works\.some/);
 assert.match(list,/status === "ready" && sharedWorks\.length > 0/);
 assert.match(list,/getPlanEntitlements\(plan, profile\.data\?\.is_monitor === true\)\.canCollaborate/);
 assert.match(list,/!isReferenceBookSsot\(work\.content \?\? ""\) && <Link/);
 assert.match(list,/collaboration\.referenceBookPending/);
+const {makeDiaryTemplate,readDiaryMode,availableDiaryModes}=require("../src/lib/parari/templates/diaryTemplates.ts");
+assert.deepEqual(availableDiaryModes(false,false),[]);
+assert.deepEqual(availableDiaryModes(true,false),["personal"]);
+assert.deepEqual(availableDiaryModes(false,true),["exchange"]);
+assert.deepEqual(availableDiaryModes(true,true),["personal","exchange"]);
+for(const mode of ["personal","exchange"]){
+ const template=makeDiaryTemplate(mode,"Diary\n[PAGE_REF id=bad]");
+ assert.equal(template.kind,"book");
+ assert.equal(readDiaryMode(template.ssot),mode);
+ assert.match(template.ssot,/visibility: private/);
+ assert.doesNotMatch(template.ssot,/\n\[PAGE_REF/);
+}
+assert.equal(readDiaryMode("[BOOK]\ntitle: A\n\n[T]\ndiaryMode: personal"),null);
+assert.match(settings,/parari_extension_exchange_diary/);
+assert.match(settings,/parari_extension_calendar_page/);
+const create=fs.readFileSync("src/app/editor/new/page.tsx","utf8");
+assert.match(create,/availableDiaryModes\(!diary\.loading&&diary\.enabled,!exchange\.loading&&exchange\.enabled\)/);
+assert.match(create,/!videoOnly&&diaryModes\.length>0/);
+assert.match(create,/action:"activate",bookId:result\.id/);
+const bookEditor=fs.readFileSync("src/app/editor/book/[id]/page.tsx","utf8");
+assert.match(bookEditor,/calendarExtension\.enabled\|\|diaryMode==="personal"/);
+assert.match(bookEditor,/createPageWork\(\{title,ssot,privateWork:true\}\)/);
+assert.match(bookEditor,/BookWritingHint/);
+const exchangeEditor=fs.readFileSync("src/app/collaboration/book/[id]/page.tsx","utf8");
+assert.match(exchangeEditor,/BookWritingHint mode="exchange"/);
+assert.match(exchangeEditor,/\/api\/collaboration\/add/);
+for(const locale of tool.languages) for(const key of ["diary.name","diary.exchangeName","diary.bookHint","diary.personalHint","diary.exchangeHint"]) assert.ok(dictionaries[locale][key]);
 const image=require("../src/app/collaboration/opengraph-image.tsx").default;
 (async()=>{
  const response=image();const bytes=Buffer.from(await response.arrayBuffer());
