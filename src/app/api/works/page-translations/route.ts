@@ -29,7 +29,7 @@ async function ownerPage(request:NextRequest) {
   if(error) return {ok:false,response:fail("unavailable",503)} as const;
   if(!page||page.is_deleted) return {ok:false,response:fail("not_found",404)} as const;
   const built=buildSavedPageTranslationManifest(page);
-  if(!built.ok) return {ok:false,response:fail(built.code,422)} as const;
+  if(built.ok===false) return {ok:false,response:fail(built.code,422)} as const;
   return {ok:true,page,built,userId} as const;
 }
 
@@ -62,7 +62,7 @@ async function boundedJson(request:NextRequest):Promise<unknown> {
 
 export async function GET(request:NextRequest) {
   const access=await ownerPage(request);
-  if(!access.ok) return access.response;
+  if(access.ok===false) return access.response;
   const {manifest,deferred}=access.built;
   const locale=request.nextUrl.searchParams.get("locale");
   if(locale!==null && (!isUiLocale(locale)||locale===manifest.sourceLocale)) return fail("invalid_locale",400);
@@ -85,7 +85,7 @@ export async function GET(request:NextRequest) {
 
 export async function POST(request:NextRequest) {
   const access=await ownerPage(request);
-  if(!access.ok) return access.response;
+  if(access.ok===false) return access.response;
   const {manifest,deferred}=access.built;
   if(deferred.length || !manifest.fields.length) return fail("unsupported_fields",422);
   let body:unknown;
@@ -93,8 +93,9 @@ export async function POST(request:NextRequest) {
   catch(error){return fail(error instanceof Error&&error.message==="too_large"?"too_large":"invalid_body",error instanceof Error&&error.message==="too_large"?413:400);}
   if(!body||typeof body!=="object"||Array.isArray(body)) return fail("invalid_body",400);
   const input=body as Record<string,unknown>;
-  const expected=input.expectedRowVersion;
-  if(expected!==null && (typeof expected!=="number"||!Number.isSafeInteger(expected)||expected<1||expected>=2147483647)) return fail("invalid_row_version",400);
+  const rawVersion=input.expectedRowVersion;
+  const expected=typeof rawVersion==="number" ? rawVersion : null;
+  if(rawVersion!==null && (expected===null||!Number.isSafeInteger(expected)||expected<1||expected>=2147483647)) return fail("invalid_row_version",400);
   const row=preparePageTranslationDraft(manifest,input.edition);
   if(!row) return fail("invalid_or_stale_edition",409);
   // Validate through the exact same field traversal used for previews.
@@ -105,7 +106,7 @@ export async function POST(request:NextRequest) {
   // edition: all future reads are revision-bound. Publication will require
   // a separate transaction locking the PAGE row.
   const current=await ownerPage(request);
-  if(!current.ok) return current.response;
+  if(current.ok===false) return current.response;
   if(current.built.manifest.sourceRevision!==manifest.sourceRevision) return fail("source_changed",409);
   const updated_at=new Date().toISOString();
   const result=expected===null
