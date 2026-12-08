@@ -16,7 +16,7 @@ function headerEnd(lines: string[]): number {
   if (!/^\s*\[(?:PAGE|PAGEINFO)(?=[:\s\]])[^\]]*\]/i.test(lines[0] ?? "")) return 0;
   let i = 1;
   for (; i < lines.length; i++) {
-    if (!lines[i].trim()) continue;
+    if (!lines[i].trim()) break;
     if (!/^\s*[A-Za-z][A-Za-z0-9_-]*\s*:/.test(lines[i])) break;
   }
   return i;
