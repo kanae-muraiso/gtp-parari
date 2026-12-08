@@ -13,20 +13,12 @@
 import type { Metadata } from "next";
 import React from "react";
 import { supabaseAdmin } from "@/lib/billing/supabaseAdmin";
+import { fetchOgWorkByIdentifier, calendarOgImageFor } from "@/lib/parari/metadata/calendarOgServer";
 import {
   type AuthorBrandImages,
   buildDefaultPublicMetadata,
   buildPublicWorkMetadata,
 } from "@/lib/parari/metadata/publicWorkMetadata";
-
-type BookRow = {
-  id: string;
-  owner: string | null;
-  title: string | null;
-  content: string | null;
-  is_public?: boolean | null;
-  visibility?: string | null;
-};
 
 type LayoutProps = {
   children: React.ReactNode;
@@ -39,36 +31,6 @@ type LayoutProps = {
  * - /p/[id] の現行 page.tsx と同じ検索条件を使う
  * - 公開 / 限定公開のみ metadata 対象にする
  */
-async function fetchPublicBook(id: string): Promise<BookRow | null> {
-  const supabase = supabaseAdmin;
-  if (!id) return null;
-
-  const { data, error } = await supabase
-    .from("parari_books")
-    .select("id, owner, title, content, is_public, visibility")
-    .or(
-      [
-        `id.eq.${id}`,
-        `slug.eq.${id}`,
-        `stable_slug.eq.${id}`,
-        `custom_slug.eq.${id}`,
-      ].join(",")
-    )
-    .limit(1)
-    .maybeSingle<BookRow>();
-
-  if (error || !data) return null;
-
-  const isVisible =
-    data.visibility === "public" ||
-    data.visibility === "unlisted" ||
-    (!data.visibility && data.is_public === true);
-
-  if (!isVisible) return null;
-
-  return data;
-}
-
 async function fetchAuthorBrandImages(
   ownerId: string | null,
 ): Promise<AuthorBrandImages | null> {
@@ -95,7 +57,7 @@ export async function generateMetadata({
   params,
 }: LayoutProps): Promise<Metadata> {
   const { id } = await params;
-  const book = await fetchPublicBook(id);
+  const book = await fetchOgWorkByIdentifier(id);
   const publicUrl = `https://www.parari.app/p/${id}`;
 
   if (!book) {
@@ -109,6 +71,7 @@ export async function generateMetadata({
       content: book.content ?? "",
       fallbackTitle: book.title,
       brandImages,
+      calendarImage: await calendarOgImageFor(book),
       url: `https://www.parari.app/p/${book.id}`,
     }),
     // /p is a compatibility/share URL. Search the canonical author/work URL instead.

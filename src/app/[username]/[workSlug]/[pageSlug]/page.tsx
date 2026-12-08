@@ -9,6 +9,8 @@ import PublicViewerShell from "@/components/parari/PublicViewerShell";
 import { buildPublicReadableText } from "@/lib/parari/seo/publicReadableText";
 import { compileAuthorizedWork } from "@/lib/parari/reader/compileAuthorizedWork";
 import { supabaseAdmin } from "@/lib/billing/supabaseAdmin";
+import { calendarOgImageFor } from "@/lib/parari/metadata/calendarOgServer";
+import { isOgVisible } from "@/lib/parari/metadata/calendarOg";
 
 import {
   type AuthorBrandImages,
@@ -48,6 +50,8 @@ type PublicWorkRow = {
   render_mode: RenderMode | null;
   physical_pagination: boolean | null;
   updated_at: string | null;
+  is_deleted: boolean | null;
+  expires_at: string | null;
 };
 
 type PublicPageData = {
@@ -79,6 +83,7 @@ export async function generateMetadata(
     content: pageData.work.content ?? "",
     fallbackTitle: pageData.work.title,
     brandImages: pageData.profile,
+    calendarImage: await calendarOgImageFor(pageData.work),
     url: publicUrl,
     }),
     robots: { index: indexable, follow: indexable },
@@ -188,6 +193,8 @@ async function findPublicPageData(
         "render_mode",
         "physical_pagination",
         "updated_at",
+        "is_deleted",
+        "expires_at",
       ].join(","),
     )
     .eq("owner", profile.user_id)
@@ -201,7 +208,7 @@ async function findPublicPageData(
     )
     .maybeSingle<PublicWorkRow>();
 
-  if (error || !data) {
+  if (error || !data || !isOgVisible(data)) {
     return null;
   }
 
