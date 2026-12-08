@@ -98,6 +98,17 @@ try {
   assert.match(migration,/enable row level security/);
   assert.match(migration,/revoke all on table public.parari_page_translations from public, anon, authenticated/);
   assert.match(migration,/primary key \(page_id, locale, status\)/);
+  const manager = fs.readFileSync("src/app/writing/[id]/translations/page.tsx","utf8");
+  assert.ok(writing.includes('await flushSave()) router.push'));
+  assert.ok(editor.includes('onClick={onOpenPageTranslations}'));
+  assert.ok(manager.includes('manifest.fields'));
+  assert.ok(manager.includes('expectedRowVersion:state.rowVersion'));
+  assert.ok(manager.includes('edition.status!=="draft"'));
+  assert.ok(manager.includes('&preview=1'));
+  assert.ok(manager.includes('Authorization:"Bearer "+session.access_token'));
+  assert.ok(manager.includes('input!==savedInput'));
+  assert.ok(manager.includes('navigator.clipboard.writeText(translationRequest())'));
+  assert.ok(!manager.includes('api.openai.com'));
   console.log("PASS: PAGE localization contract, ten source locales, complete editions, stale/draft/malformed rejection and legacy fallback.");
 } finally {
   if(original) require.extensions[".ts"]=original; else delete require.extensions[".ts"];
