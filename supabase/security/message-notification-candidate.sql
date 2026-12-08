@@ -53,7 +53,7 @@ language sql stable security invoker set search_path='' as $$
  join public.messages m on m.id=n.message_id and m.thread_id=t.id and m.sender_user_id=n.actor_id
  where r.user_id=p_actor and r.dismissed_at is null and n.source='messages' and n.kind='message.received'
  and ((t.user_a_id=p_actor and t.user_b_id=m.sender_user_id) or (t.user_b_id=p_actor and t.user_a_id=m.sender_user_id));
-$;
+$$;
 create or replace function public.parari_notification_inbox(p_actor uuid,p_unread boolean default false,p_offset int default 0)
 returns jsonb language sql stable security invoker set search_path='' as $$
  select jsonb_build_object(
