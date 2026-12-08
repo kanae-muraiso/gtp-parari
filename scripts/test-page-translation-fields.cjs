@@ -213,3 +213,23 @@ assert.equal(splitPageTranslationSsot(broken).source,canonicalSource);
 assert.throws(()=>reconcilePageTranslationSource(broken,canonicalSource,work.created_at));
 assert.throws(()=>reconcilePageTranslationSource(canonical,"[BOOK]\ntitle: changed type",work.created_at));
 console.log("PASS: canonical PAGE SSOT round trip, source version, stale publication, restored source, metadata isolation, editor tamper protection and OFF preservation.");
+
+
+// Publication UI must use explicit approval and the saved current revision.
+const publicationUi=require("node:fs").readFileSync("src/app/writing/[id]/translations/page.tsx","utf8");
+assert.match(publicationUi,/window\.confirm\(p\[6\]\)/);
+assert.match(publicationUi,/action:"publish",locale:target,sourceRevision:state\.manifest\.sourceRevision,expectedRowVersion:state\.rowVersion/);
+assert.match(publicationUi,/disabled=\{!canPublish\}/);
+assert.match(publicationUi,/const canPublish=.*!state\.stale.*preview.*!dirty/);
+assert.match(publicationUi,/state\.publicationStale/);
+assert.match(route,/input\.sourceRevision!==manifest\.sourceRevision/);
+assert.match(route,/data\?\.rowVersion!==version/);
+assert.match(route,/draftMatchesPublished/);
+assert.match(route,/publicationStale/);
+const revisedDraft={...draftEdition,values:Object.fromEntries(initialManifest.fields.map(f=>[f.id,"New translation"]))};
+const editedDraft=putPageEdition(withPublished,revisedDraft,1);
+assert.ok(editedDraft);
+assert.deepEqual(storedPageEdition(editedDraft,"en","published").values,draftEdition.values);
+assert.deepEqual(storedPageEdition(editedDraft,"en","draft").values,revisedDraft.values);
+assert.equal(putPageEdition(editedDraft,revisedDraft,1),null);
+console.log("PASS: explicit preview-confirmed publication, revision guard and independent published/draft editions.");
