@@ -39,6 +39,7 @@ type PanelBlockCardProps = {
   onDelete?: () => void;
   onInsertAfter?: (raw: string) => void;
   publicBasePath?: string;
+  pageLocalizationEligible?: boolean;
   ownerUsername?: string;
   siteSlug?: string;
   onSiteSlugChange?: (nextSlug: string) => void;
@@ -59,6 +60,7 @@ export function PanelBlockCard({
   onDelete,
   onInsertAfter,
   publicBasePath,
+  pageLocalizationEligible,
   ownerUsername,
   siteSlug,
   onSiteSlugChange,
@@ -378,6 +380,7 @@ export function PanelBlockCard({
                     onReplaceWithSsot={onReplaceWithSsot}
                     onInsertAfter={onInsertAfter}
                     publicBasePath={publicBasePath}
+                    pageLocalizationEligible={pageLocalizationEligible}
                     ownerUsername={ownerUsername}
                     siteSlug={siteSlug}
                     onSiteSlugChange={onSiteSlugChange}
