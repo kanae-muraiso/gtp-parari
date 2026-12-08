@@ -24,9 +24,7 @@ function reset() {
 const admin = {
   auth: {getUser: async token => ({data:{user:token ? {id:userId} : null}})},
   from(table) {
-    if(table==="parari_page_translations") translationReads++;
     const collections = {
-      parari_page_translations:translationRows,
       parari_books: rows,
       commerce_products: activeSale ? [{id:"sale",work_id:UUID,product_type:"work",active:true}] : [],
       parari_work_collaborators: collaborator ? [{work_id:UUID,user_id:userId,role:"editor"}] : [],
@@ -75,7 +73,8 @@ mod.require=name=>{
   if(name==="@/lib/parari/i18n/buildSavedPageTranslationManifest") return {
     buildSavedPageTranslationManifest:()=>translationEnabled?{ok:true,deferred:[],manifest:{sourceLocale:"ja"}}:{ok:false}
   };
-  if(name==="@/lib/parari/i18n/pageTranslationStorage") return {decodePageTranslationRow:(_m,row)=>row};
+  if(name==="@/lib/parari/i18n/pageTranslationSource") return {resolvePageTranslationSource:()=>{translationReads++;return {state:{editions:translationRows}};}};
+  if(name==="@/lib/parari/i18n/pageTranslationSsot") return {currentPageEdition:(_state,row)=>row};
   if(name==="@/lib/parari/i18n/pageTranslationFields") return {applyPageTranslation:(reader,_m,edition)=>({...reader,blocksBySheetId:{"reader-page-1":[{kind:"text",text:edition.text}]}})};
   if(name==="@/lib/parari/i18n/pageContentLocale") return {
     selectPageContentLocale:(_m,editions,requested)=>{
