@@ -6,6 +6,7 @@ const {readCalendarStamp,writeCalendarStamp,localCalendarStamp,calendarTitle,sor
 const src="[PAGE] old\ntitle: old\nvisibility: private\noriginBookId: book-a\n\n[T]\ncalendarDate: 2020-01-01\nOriginal body\n[IMAGE] https://example.com/photo.jpg\n";
 const stamp={date:"2026-12-08",time:"11:47"};
 assert.equal(readCalendarStamp(src),null);
+assert.equal(readCalendarStamp('[PAGE] ordinary\ntitle: ordinary\n\ncalendarDate: 2020-01-01'),null);
 const saved=writeCalendarStamp(src,stamp);
 assert.deepEqual(readCalendarStamp(saved),stamp);
 assert.ok(saved.includes("title: 2026-12-08 11:47"));
