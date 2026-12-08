@@ -7,6 +7,7 @@ import { resolvePageTranslationSource } from "@/lib/parari/i18n/pageTranslationS
 import { joinPageTranslationSsot,storedPageEdition,currentPageEdition,putPageEdition,type PageTranslationState } from "@/lib/parari/i18n/pageTranslationSsot";
 import { isUiLocale } from "@/lib/parari/i18n/locale";
 import { compileReaderView } from "@/lib/parari/reader/compileReaderView";
+import { isCompletePageEdition } from "@/lib/parari/i18n/pageContentLocale";
 import { applyPageTranslation } from "@/lib/parari/i18n/pageTranslationFields";
 
 export const runtime = "nodejs";
@@ -78,12 +79,16 @@ export async function GET(request:NextRequest) {
   if(access.ok===false) return access.response;
   const {manifest,deferred}=access.built;
   const locale=request.nextUrl.searchParams.get("locale");
-  if(locale===null) return reply({ok:true,manifest,deferred,canSaveDraft:deferred.length===0&&manifest.fields.length>0});
+  if(locale===null) return reply({ok:true,manifest,deferred,sourceVersion:access.resolved.state.sourceVersion,canSaveDraft:deferred.length===0&&manifest.fields.length>0});
   if(!isUiLocale(locale)||locale===manifest.sourceLocale) return fail("invalid_locale",400);
   const state=access.resolved.state;
   const data=storedPageEdition(state,locale,"draft");
   const draft=currentPageEdition(state,data,manifest.pageId,manifest.grammarVersion,manifest.sourceRevision);
-  const published=currentPageEdition(state,storedPageEdition(state,locale,"published"),manifest.pageId,manifest.grammarVersion,manifest.sourceRevision);
+  const storedPublished=storedPageEdition(state,locale,"published");
+  const published=currentPageEdition(state,storedPublished,manifest.pageId,manifest.grammarVersion,manifest.sourceRevision);
+  const currentPublished=Boolean(published && !deferred.length && isCompletePageEdition(manifest,published));
+  const draftMatchesPublished=Boolean(currentPublished && draft && published &&
+    isCompletePageEdition(manifest,draft) && manifest.fields.every(f=>draft.values[f.id]===published.values[f.id]));
   // Explicit owner-only preview: return the existing safe reader projection,
   // never raw SSOT. Public reading remains completely unchanged.
   if(request.nextUrl.searchParams.get("preview")==="1") {
@@ -94,7 +99,8 @@ export async function GET(request:NextRequest) {
     return reply({ok:true,reader:translated,locale:draft.locale,sourceRevision:manifest.sourceRevision,rowVersion:data?.rowVersion??null});
   }
   return reply({ok:true,manifest,deferred,canSaveDraft:deferred.length===0&&manifest.fields.length>0,
-    draft,rowVersion:data?.rowVersion??null,stale:Boolean(data&&!draft),published:Boolean(published)});
+    draft,rowVersion:data?.rowVersion??null,stale:Boolean(data&&!draft),sourceVersion:state.sourceVersion,
+    published:currentPublished,publicationStale:Boolean(storedPublished&&!currentPublished),draftMatchesPublished});
 }
 
 export async function POST(request:NextRequest) {
