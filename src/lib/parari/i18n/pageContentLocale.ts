@@ -2,14 +2,27 @@
 // Phase 1: versioned translation contract. No AI, DB or reader wiring here.
 import { isUiLocale, normalizeUiLocale, UI_LOCALES, type UiLocale } from "./locale";
 
+// Scope is based on the trusted, immutable database creation timestamp (JST).
+export const PAGE_LOCALIZATION_START = "2026-12-07T15:00:00.000Z";
+// Translation grammar profile, independent of the manifest transport version.
+// Creation/validation wiring must assign this only to conforming SSOT.
+export const PAGE_TRANSLATION_GRAMMAR = "page-i18n-v1" as const;
+export function isPageLocalizationEligible(createdAt: unknown): boolean {
+  if (typeof createdAt !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/i.test(createdAt)) return false;
+  const time = Date.parse(createdAt);
+  return Number.isFinite(time) && time >= Date.parse(PAGE_LOCALIZATION_START);
+}
+
 export type PageContentLocale = UiLocale;
 export type PageTextField = Readonly<{ id: string; text: string }>;
 export type PageTranslationManifest = Readonly<{
   version: 1;
   pageId: string;
+  createdAt: string;
+  grammarVersion: typeof PAGE_TRANSLATION_GRAMMAR;
   // Server-issued SHA-256 of the source snapshot; never a client timestamp.
   sourceRevision: string;
-  // Legacy pages must not be assigned a language based on the viewer's UI.
+  // Newly eligible pages may still await explicit source-language selection.
   sourceLocale: PageContentLocale | null;
   // IDs come from a server-side, explicit allowlist of translatable fields.
   fields: readonly PageTextField[];
@@ -17,6 +30,7 @@ export type PageTranslationManifest = Readonly<{
 export type PageTranslationEdition = Readonly<{
   version: 1;
   pageId: string;
+  grammarVersion: typeof PAGE_TRANSLATION_GRAMMAR;
   sourceRevision: string;
   locale: PageContentLocale;
   status: "draft" | "published";
@@ -37,6 +51,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 export function isPageTranslationManifest(value: unknown): value is PageTranslationManifest {
   if (!isRecord(value) || value.version !== 1 ||
       typeof value.pageId !== "string" || !value.pageId.trim() ||
+      !isPageLocalizationEligible(value.createdAt) || value.grammarVersion !== PAGE_TRANSLATION_GRAMMAR ||
       typeof value.sourceRevision !== "string" || !revisionPattern.test(value.sourceRevision) ||
       !(value.sourceLocale === null || isUiLocale(value.sourceLocale)) ||
       !Array.isArray(value.fields)) return false;
@@ -60,6 +75,7 @@ export function isCompletePageEdition(
   if (!isPageTranslationManifest(manifest) || !manifest.sourceLocale ||
       !manifest.fields.length || !isRecord(candidate) || candidate.version !== 1 ||
       candidate.pageId !== manifest.pageId || candidate.sourceRevision !== manifest.sourceRevision ||
+      candidate.grammarVersion !== manifest.grammarVersion ||
       !isUiLocale(candidate.locale) || candidate.locale === manifest.sourceLocale ||
       !(candidate.status === "draft" || candidate.status === "published") ||
       !isRecord(candidate.values)) return false;
