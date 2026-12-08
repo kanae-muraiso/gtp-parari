@@ -3,7 +3,7 @@
 // Snapshot-local IDs must only be used with the matching source revision.
 import type { CompiledReaderView, SafeReaderBlock } from "../reader/compileReaderView";
 import type { RichDocument } from "../richText/types";
-import type { PageTextField } from "./pageContentLocale";
+import { isCompletePageEdition, type PageTextField, type PageTranslationManifest } from "./pageContentLocale";
 
 export const PAGE_TRANSLATION_PANEL_POLICY = {
   PAGE:"fields", T:"fields", TOC:"derived",
@@ -30,7 +30,7 @@ export type PageFieldExtraction = Readonly<{
 // Also hold back embedded literal URLs and email addresses.
 const syntax = /[\[\]{}<>*#|\\\x60]|!!|！！|(?:https?:\/\/|mailto:|tel:|www\.)|(?:[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,})|(?:\b[a-z0-9-]+\.(?:com|org|net|jp|app|io|edu|gov)\b)/i;
 
-export function collectPageTranslationFields(reader: CompiledReaderView): PageFieldExtraction | null {
+function traversePageFields(reader: CompiledReaderView, replacements?: Readonly<Record<string,string>>): PageFieldExtraction | null {
   if (reader.document.format !== "page" || reader.document.book.sheets.length !== 1) return null;
   const sheet = reader.document.book.sheets[0];
   const blocks = reader.blocksBySheetId[sheet.id];
@@ -38,29 +38,32 @@ export function collectPageTranslationFields(reader: CompiledReaderView): PageFi
   const fields: PageTextField[] = [];
   const deferred: DeferredPageField[] = [];
   const hold = (id: string, reason: DeferredPageField["reason"]) => deferred.push({id,reason});
-  function add(id: string, value: unknown) {
-    if (typeof value !== "string" || !value.trim()) return;
+  function add<T>(id: string, value: T): T {
+    if (typeof value !== "string" || !value.trim()) return value;
     // Numeric values and punctuation alone are shared, not language.
-    if (!/\p{L}/u.test(value)) return;
+    if (!/\p{L}/u.test(value)) return value;
     // Never offer a string containing a protected address or syntax in this
     // phase, even if it comes from an otherwise eligible display field.
-    if (syntax.test(value)) { hold(id,"inline-grammar"); return; }
+    if (syntax.test(value)) { hold(id,"inline-grammar"); return value; }
     fields.push({id,text:value});
+    if (!replacements) return value;
+    return replacements[id] as T;
   }
   function textLines(id: string, text: string) {
-    text.split(/\r\n|\r|\n/).forEach((line,i) => {
-      const key = id+".line."+i;
+    return text.split(/(\r\n|\r|\n)/).map((line,i) => {
+      if(i%2) return line;
+      const key = id+".line."+(i/2);
       const heading = line.match(/^(\s*#{2,3}\s+)(.+)$/);
-      if (heading) add(key,heading[2]);
-      else add(key,line);
-    });
+      if (heading) return heading[1]+add(key,heading[2]);
+      return add(key,line);
+    }).join("");
   }
   function rich(id: string, doc: RichDocument) {
     doc.blocks.forEach((block,i) => {
       const key = id+".block."+i;
       if (block.type === "panel") { hold(key,"special-panel"); return; }
       block.inlines.forEach((inline,j) => {
-        if (typeof inline.text === "string") add(key+".inline."+j,inline.text);
+        if (typeof inline.text === "string") { const next=add(key+".inline."+j,inline.text); if(replacements) inline.text=next; }
         else hold(key+".inline."+j,"inline-grammar");
       });
     });
@@ -69,20 +72,20 @@ export function collectPageTranslationFields(reader: CompiledReaderView): PageFi
     items.forEach((block,i) => {
       const id = prefix+"."+i;
       switch(block.kind) {
-        case "text": textLines(id+".text",block.text); break;
-        case "pageInfo": add(id+".title",block.data.title); add(id+".subtitle",block.data.subtitle); break;
-        case "image": add(id+".caption",block.caption); break;
-        case "button": add(id+".label",block.label); break;
+        case "text": {const next=textLines(id+".text",block.text); if(replacements) block.text=next; break;}
+        case "pageInfo": {const title=add(id+".title",block.data.title), subtitle=add(id+".subtitle",block.data.subtitle); if(replacements){block.data.title=title;block.data.subtitle=subtitle;} break;}
+        case "image": {const next=add(id+".caption",block.caption); if(replacements) block.caption=next; break;}
+        case "button": {const next=add(id+".label",block.label); if(replacements) block.label=next; break;}
         case "table":
-          add(id+".caption",block.caption);
-          block.rows.forEach((row,r)=>row.forEach((cell,c)=>add(id+".row."+r+".cell."+c,cell)));
+          {const next=add(id+".caption",block.caption); if(replacements) block.caption=next;}
+          block.rows.forEach((row,r)=>row.forEach((cell,c)=>{const next=add(id+".row."+r+".cell."+c,cell); if(replacements) row[c]=next;}));
           break;
         case "legacyUi":
           block.blocks.forEach((item,j)=>{
             const key=id+".ui."+j;
-            if(item.kind==="links") item.items.forEach((link,k)=>add(key+".link."+k+".label",link.label));
+            if(item.kind==="links") item.items.forEach((link,k)=>{const next=add(key+".link."+k+".label",link.label); if(replacements) link.label=next;});
             else {
-              if(item.kind==="card"||item.kind==="accordion") add(key+".title",item.title);
+              if(item.kind==="card"||item.kind==="accordion") {const next=add(key+".title",item.title); if(replacements) item.title=next;}
               rich(key+".document",item.document);
               if(item.kind==="card") item.items.forEach((doc,k)=>rich(key+".item."+k,doc));
             }
@@ -97,13 +100,13 @@ export function collectPageTranslationFields(reader: CompiledReaderView): PageFi
         case "panel":
           switch(block.tag) {
             case "VIDEO": case "AUDIO": case "YOUTUBE": case "INSTAGRAM":
-              add(id+".title",block.data.title); add(id+".caption",block.data.caption);
-              if(block.tag==="AUDIO") add(id+".transcript",block.data.transcript);
+              {const title=add(id+".title",block.data.title), caption=add(id+".caption",block.data.caption); if(replacements){block.data.title=title;block.data.caption=caption;}}
+              if(block.tag==="AUDIO") {const next=add(id+".transcript",block.data.transcript); if(replacements) block.data.transcript=next;}
               break;
-            case "FORTUNE": add(id+".title",block.data.title); break;
+            case "FORTUNE": {const next=add(id+".title",block.data.title); if(replacements) block.data.title=next; break;}
             case "MENU":
               if(Array.isArray(block.data.items)) block.data.items.forEach((item,j)=>{
-                if(item && typeof item==="object") add(id+".item."+j+".label",item.label);
+                if(item && typeof item==="object") {const next=add(id+".item."+j+".label",item.label); if(replacements) item.label=next;}
               });
               break;
             case "MARKDOWN": case "ETTEXT": hold(id,"special-panel"); break;
@@ -120,4 +123,50 @@ export function collectPageTranslationFields(reader: CompiledReaderView): PageFi
   // The visible PAGE title lives in pageInfo. The reader's duplicate toolbar
   // title will be synchronized when applying the translated projection.
   return {fields,deferred};
+}
+
+
+export function collectPageTranslationFields(reader: CompiledReaderView): PageFieldExtraction | null {
+  return traversePageFields(reader);
+}
+
+// The same conservative field grammar is used for import and rendering.
+// Preserve line breaks and leading/trailing whitespace (including gaps
+// between separately styled inline runs), and disallow new syntax.
+function whitespaceEdges(text:string):[string,string] {
+  return [text.match(/^\s*/)?.[0]??"",text.match(/\s*$/)?.[0]??""];
+}
+export function validatePageTranslatedText(source:string,value:string):boolean {
+  if(!value.trim()||syntax.test(value)||/[⟦⟧｜\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/.test(value)) return false;
+  const breaks=(text:string)=>text.match(/\r\n|\r|\n/g)??[];
+  if(JSON.stringify(breaks(source))!==JSON.stringify(breaks(value))) return false;
+  return true;
+}
+
+// Only use with a server-generated manifest and reader compiled from that
+// same authorized saved snapshot. No raw SSOT reconstruction or parsing of
+// translated text as a new panel. Unsupported fields fail closed.
+export function applyPageTranslation(reader:CompiledReaderView,manifest:PageTranslationManifest,candidate:unknown):CompiledReaderView|null {
+  if(!isCompletePageEdition(manifest,candidate)||reader.document.book.storageId!==manifest.pageId) return null;
+  const extracted=collectPageTranslationFields(reader);
+  if(!extracted||extracted.deferred.length||JSON.stringify(extracted.fields)!==JSON.stringify(manifest.fields)) return null;
+  const replacements:Record<string,string>=Object.create(null);
+  for(const field of manifest.fields) {
+    const value=candidate.values[field.id];
+    if(!validatePageTranslatedText(field.text,value)) return null;
+    const [before,after]=whitespaceEdges(field.text);
+    // A multiline source field needs exact existing line breaks. Do not
+    // strip them when normalizing boundary whitespace.
+    replacements[field.id]=/[\r\n]/.test(field.text)?value:before+value.trim()+after;
+  }
+  const translated=structuredClone(reader);
+  traversePageFields(translated,replacements);
+  const book=translated.document.book;
+  const sheet=book.sheets[0];
+  const header=translated.blocksBySheetId[sheet.id].find(block=>block.kind==="pageInfo");
+  if(header?.kind==="pageInfo" && header.data.title.trim()) {
+    book.title=header.data.title;
+    for(const s of [...book.sheets,...book.pageSheets]) if(s.id===sheet.id) s.title=header.data.title;
+  }
+  return translated;
 }
