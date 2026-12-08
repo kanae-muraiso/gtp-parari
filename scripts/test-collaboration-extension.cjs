@@ -66,7 +66,8 @@ assert.deepEqual(extensionCatalog.map(t=>t.id),["video-mixer","lecture","calenda
 assert.equal(isExtensionId("__proto__"),false);assert.equal(isExtensionId("https://other.example"),false);
 for(const id of Object.keys(extensionSetup)){assert.ok(isExtensionId(id));assert.match(extensionStartHref(id,"ja"),/^\/extension\/start\?extension=/);assert.match(extensionCreationHref(id),/^\/editor\/new\?extension=.*#extensions$/);const urls=extensionCheckoutReturn("https://www.parari.app",id,"ja");assert.equal(new URL(urls.success).origin,"https://www.parari.app");assert.equal(new URL(urls.success).searchParams.get("extension"),id);assert.equal(new URL(urls.cancel).searchParams.get("extension"),id);}
 assert.equal(extensionSetup.collaboration.paid,true);assert.equal(extensionSetup["exchange-diary"].paid,true);
-assert.match(create,/video\.enabled/);assert.match(create,/lecture\.enabled/);assert.match(create,/collaboration\.enabled/);
+assert.match(create,/video\.enabled/);
+assert.ok(create.indexOf("{diaryModes.map")<create.indexOf('filter(template=>template.id==="video-composition"&&!video.loading&&video.enabled)'),"VIDEO MIXER is last in the common extension cards");assert.match(create,/lecture\.enabled/);assert.match(create,/collaboration\.enabled/);
 const start=fs.readFileSync("src/app/extension/start/page.tsx","utf8");assert.match(start,/getPlanEntitlements/);assert.match(start,/extensionSetup\[id\]\.key/);assert.match(start,/api\/billing\/sync/);assert.match(start,/activateStudioForCurrentUser/);
 assert.equal(extensionCatalog.find(t=>t.id==="exchange-diary").path,"/exchange-diary");
 (async()=>{
