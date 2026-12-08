@@ -9,6 +9,7 @@ import dynamic from "next/dynamic";
 import { BookSsotInspector } from "@/components/parari/BookSsotInspector";
 import { EpubExportButton } from "@/components/parari/EpubExportButton";
 import { useParams } from "next/navigation";
+import { isContributionBook } from "@/lib/parari/book/contributions";
 import { supabase } from "@/lib/supabaseClient";
 import { PanelSetControls } from "@/components/parari/editor-v2/PanelSetControls";
 import { BookInfoPanelEditor } from "@/components/parari/panels/bookinfo/BookInfoPanelEditor";
@@ -146,6 +147,10 @@ export default function ReferenceBookEditorPage() {
         .eq("id", workId)
         .maybeSingle<WorkRow>();
 
+      if (!cancelled && !bookError && bookData && isContributionBook(bookData.content)) {
+        window.location.replace(`/collaboration/book/${encodeURIComponent(workId)}`);
+        return;
+      }
       if (
         cancelled ||
         bookError ||

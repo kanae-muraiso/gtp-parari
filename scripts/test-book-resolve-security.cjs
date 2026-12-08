@@ -9,7 +9,7 @@ const bookId="11111111-1111-4111-8111-111111111111";
 const firstId="22222222-2222-4222-8222-222222222222";
 const paidPageId="33333333-3333-4333-8333-333333333333";
 const owner="author";
-let rows,activeIds,tokenUser,grant,brokenSale;
+let rows,activeIds,tokenUser,grant,brokenSale,contributionSnapshot,contributionActors;
 const bookSource="[BOOK]\ntitle: Example\n[PAGE_REF id="+firstId+"]\n[PAGE_REF id="+paidPageId+"]";
 function reset(){
  rows=[
@@ -17,15 +17,20 @@ function reset(){
   {id:firstId,owner,title:"Public page",content:"[PAGE pstyle.width=75]\ntitle: Public\n\n[T]\nPUBLIC TEXT",visibility:"private",is_public:false,is_deleted:false},
   {id:paidPageId,owner,title:"Sold page",content:"[PAGE]\ntitle: Paid\n\nPAID SECRET",visibility:"private",is_public:false,is_deleted:false}
  ];
- activeIds=new Set([paidPageId]);tokenUser=null;grant=false;brokenSale=false;
+ activeIds=new Set([paidPageId]);tokenUser=null;grant=false;brokenSale=false;contributionSnapshot=null;contributionActors=new Set();
 }
 const admin={
+ rpc:async(name,{p_book,p_actor})=>{
+  assert.equal(name,"parari_contribution_snapshot");
+  return contributionSnapshot&&p_book===bookId&&contributionActors.has(p_actor)?{data:contributionSnapshot,error:null}:{data:null,error:{message:"denied"}};
+ },
  auth:{getUser:async t=>({data:{user:t?{id:tokenUser}:null}})},
  from(table){
   let data=table==="parari_books"?rows:
     table==="commerce_products"?[...activeIds].map(id=>({id:"sale-"+id,work_id:id,product_type:"work",active:true,listing_visibility:"unlisted"})):
     table==="commerce_entitlements"?(grant?[{id:"entitlement",user_id:tokenUser,work_id:bookId,status:"active",remaining_uses:null,starts_at:"2020-01-01"}]:[]):
-    table==="parari_work_collaborators"?[]:[];
+    table==="parari_work_collaborators"?(contributionActors.has(tokenUser)?[{work_id:bookId,user_id:tokenUser,role:"editor"}]:[]):
+    table==="profiles"?[{user_id:"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",display_name:"Writer A"},{user_id:"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",display_name:"Writer B"}]:[];
   const q={
    select(){return q},
    eq(k,v){data=data.filter(x=>x[k]===v);return q},
@@ -97,5 +102,19 @@ const req=(token=null)=>route.GET({nextUrl:new URL("https://test.invalid/api/wor
  r=await req();assert.equal(r.status,404,"expired BOOK cannot be resolved");
  reset();brokenSale=true;
  r=await req();assert.notEqual(r.status,200,"sales validation failure must deny body");
+ // Explicit contributions extend only the private membership path.
+ reset();
+ const hostId="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",writerId="bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",strangerId="cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+ const dated=(body)=>"[PAGE] 2026-12-08\ncalendarDate: 2026-12-08\ncalendarTime: 11:00\n\n[T]\n"+body;
+ rows[0].owner=hostId; rows[0].visibility="private";rows[0].content="[BOOK]\ntitle: Private diary\ncollaborationMode: contributions\n[PAGE_REF id="+firstId+"]\n[PAGE_REF id="+paidPageId+"]";
+ contributionSnapshot={bookId,owner:hostId,title:"Private diary",source:rows[0].content,entries:[{id:firstId,authorId:writerId,title:"Date",content:dated("WRITER TEXT"),createdAt:"2026-12-08"},{id:"44444444-4444-4444-8444-444444444444",authorId:hostId,title:"Not referenced",content:dated("UNREGISTERED TEXT")}]};
+ contributionActors=new Set([hostId,writerId]);
+ tokenUser=writerId;r=await req("writer");j=await r.json();assert.equal(r.status,200);assert.match(JSON.stringify(j.reader),/WRITER TEXT/);assert.match(JSON.stringify(j.reader),/Writer B/);assert.doesNotMatch(JSON.stringify(j.reader),/UNREGISTERED TEXT|PAID SECRET|\[PAGE_REF/);
+ tokenUser=hostId;r=await req("owner");assert.equal(r.status,200);
+ tokenUser=strangerId;r=await req("stranger");assert.equal(r.status,403);
+ // A paid entitlement is not a contribution membership.
+ grant=true;r=await req("stranger");assert.notEqual(r.status,200);
+ contributionActors.delete(writerId);grant=false;tokenUser=writerId;r=await req("writer");assert.equal(r.status,403);
+ console.log("PASS: authorized private contribution reader, verified author label, no unregistered PAGEs, revocation and source isolation.");
  console.log("PASS: BOOK/PAGE permissions, stale visibility, expiry, independent PAGE sale");
 })().catch(e=>{console.error(e);process.exitCode=1});

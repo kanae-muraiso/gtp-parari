@@ -2,6 +2,7 @@
 
 import { WorkLimitsNotice, DraftRecovery } from "@/components/parari/WorkLimitsNotice";
 import { isLegacyBookSsot } from "@/lib/parari/book/pageRefs";
+import { isContributionBook } from "@/lib/parari/book/contributions";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter,usePathname } from "next/navigation";
 import {isVideoPage} from "@/lib/parari/video/videoPage";
@@ -82,6 +83,10 @@ export default function WritingWorkPage() {
 
       if (cancelled) return;
 
+      if (!error && data && isContributionBook(data.content)) {
+        router.replace(`/collaboration/book/${encodeURIComponent(data.id)}`);
+        return;
+      }
       if (error || !data || data.owner !== user.id) {
         setState("error");
         setMessage(t("studio.openFailed"));

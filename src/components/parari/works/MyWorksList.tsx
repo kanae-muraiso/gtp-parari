@@ -1697,7 +1697,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
                               event.target.value as Visibility,
                             )
                           }
-                          disabled={changingVisibilityWorkId === work.id || localMixer}
+                          disabled={changingVisibilityWorkId === work.id || localMixer || contributionBook}
                           className="rounded-full border-0 bg-neutral-100 px-2.5 py-1 text-[11px] font-bold text-neutral-500 outline-none disabled:cursor-not-allowed disabled:opacity-50"
                           aria-label={t(`${title}の公開設定`,`Visibility for ${title}`)}
                         >
