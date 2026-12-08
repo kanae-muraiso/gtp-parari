@@ -47,6 +47,7 @@ import { PanelSetControls } from "@/components/parari/editor-v2/PanelSetControls
 type PagePanelComposerProps = {
   bookPage?: boolean;
   pageLocalizationEligible?: boolean;
+  onOpenPageTranslations?: () => void;
   renderCalendarPageHeader?: () => ReactNode;
   allowVideoMixer?: boolean;
   videoTitleDisabled?: boolean;
@@ -201,6 +202,7 @@ function normalizePageHeadersFromTitle(ssot: string): string {
 export function PagePanelComposer({
   bookPage = false,
   pageLocalizationEligible = false,
+  onOpenPageTranslations,
   renderCalendarPageHeader,
   allowVideoMixer = false,
   videoTitleDisabled = false,
@@ -1056,6 +1058,7 @@ const waitForNextPaint = () =>
                                     <PanelBlockCard
                                       block={block}
                                       compactSpacing
+                                      onOpenPageTranslations={onOpenPageTranslations}
                                       pageLocalizationEligible={pageLocalizationEligible && !bookPage && !hasBookInfo && mode === "page" && isPageInfoBlock(block) && renderBlocks.filter(isPageInfoBlock).length === 1}
                                       publicBasePath={publicBasePath}
                                       renderNestedPanelEditor={
