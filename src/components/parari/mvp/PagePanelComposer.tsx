@@ -71,6 +71,7 @@ type PagePanelComposerProps = {
 
 import { initialLectureSettings,serializeLecture } from "@/lib/parari/lecture/lectureSsot";
 import { initialVideoMixerSettings,serializeVideoMixer } from "@/lib/parari/video-mixer/videoMixerSsot";
+import { createFortunePanel } from "@/components/parari/panels/fortune/fortuneSsot";
 import { createTablePanel } from "@/components/parari/panels/table/tableSsot";
 
 const EMPTY_TEXT_BLOCK_ID = "__parari_empty_rich_text_panel__";
@@ -105,6 +106,7 @@ const CONTENT_INSERT_ITEMS: PanelInsertItem[] = [
   { tag: "NOTICE", label: "お知らせ" },
   { tag: "LIST", label: "リスト" },
   { tag: "TABLE", label: "表" },
+  { tag: "FORTUNE", label: "FORTUNE" },
   { tag: "MARKDOWN", label: "コード挿入" },
   { tag: "BUTTON", label: "ボタン" },
   { tag: "ACCORDION", label: "開閉" },
@@ -846,6 +848,9 @@ const waitForNextPaint = () =>
         case "NOTICE":
           return "[NOTICE]\nお知らせ\n\nここに内容を書きます";
 
+        case "FORTUNE":
+          return createFortunePanel();
+
         case "TABLE":
           return createTablePanel();
 
@@ -1074,7 +1079,7 @@ const waitForNextPaint = () =>
                                       }
                                       onReplaceWithSsot={(nextSsot)=>replaceBlockWithSsot(block.id,nextSsot)}
                                       onChangeRaw={(nextRaw) => {
-                                        if (block.tag === "TABLE" || block.tag === "VIDEO_MIXER" || block.tag === "LECTURE") replaceBlockRaw(block.id, nextRaw);
+                                        if (block.tag === "TABLE" || block.tag === "FORTUNE" || block.tag === "VIDEO_MIXER" || block.tag === "LECTURE") replaceBlockRaw(block.id, nextRaw);
                                         else void runLockedMutation(() => replaceBlockRaw(block.id, nextRaw));
                                       }}
                                       onDelete={

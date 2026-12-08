@@ -55,6 +55,7 @@ export const DEFAULT_IMPLEMENTED_PANEL_TAGS = [
   "MENU",
   "LIST",
   "TABLE",
+  "FORTUNE",
   "MARKDOWN",
   "IMAGE",
   "VIDEO",

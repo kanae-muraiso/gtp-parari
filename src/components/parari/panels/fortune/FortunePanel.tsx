@@ -1,0 +1,49 @@
+"use client";
+import { useState } from "react";
+import type { PanelEditorProps, PanelRendererProps } from "../panelDefinitionTypes";
+import { usePreferredUiLocale } from "@/components/parari/settings/PreferredUiLocale";
+import { FORTUNE_METHODS, FORTUNE_STYLES, FORTUNE_PERIODS, serializeFortunePanel, type FortuneConfig, type FortunePeriod } from "./fortuneSsot";
+import { calculate, localDay, dayKey, parseBirth, type FortuneResult } from "./fortuneEngine";
+import { fortuneCopy, fortuneText } from "./fortuneCopy";
+const inputClass="w-full rounded-lg border border-neutral-300 bg-transparent px-3 py-2";
+const buttonClass="rounded-xl border border-neutral-300 px-3 py-2 text-sm hover:bg-neutral-100 disabled:opacity-40";
+export function FortunePanelEditor({data,onChangeRaw}:PanelEditorProps<FortuneConfig>) {
+ const {locale}=usePreferredUiLocale(), c=fortuneCopy(locale);
+ const change=(patch:Partial<FortuneConfig>)=>onChangeRaw?.(serializeFortunePanel({...data,...patch}));
+ return <div className="space-y-3">
+  <label className="block text-sm">{c.labels[0]}<select className={inputClass} value={data.method} onChange={e=>change({method:e.target.value as FortuneConfig["method"]})}>{FORTUNE_METHODS.map((m,i)=><option key={m} value={m}>{c.methods[i]}</option>)}</select></label>
+  <label className="block text-sm">{c.labels[1]}<input className={inputClass} maxLength={120} value={data.title} onChange={e=>change({title:e.target.value})}/></label>
+  <label className="block text-sm">{c.labels[2]}<select className={inputClass} value={data.style} onChange={e=>change({style:e.target.value as FortuneConfig["style"]})}>{FORTUNE_STYLES.map((s,i)=><option key={s} value={s}>{c.styles[i]}</option>)}</select></label>
+  {data.method!=="omikuji"&&<fieldset className="space-y-1"><legend>{c.labels[3]}</legend>{FORTUNE_PERIODS.map((p,i)=><label key={p} className="mr-3 inline-flex items-center gap-1 text-sm"><input type="checkbox" checked={data.periods.includes(p)} disabled={data.periods.length===1&&data.periods.includes(p)} onChange={e=>change({periods:e.target.checked?[...data.periods,p]:data.periods.filter(x=>x!==p)})}/>{c.periods[i]}</label>)}</fieldset>}
+  <FortunePanelRenderer key={JSON.stringify(data)} block={{id:"preview",kind:"panel",tag:"FORTUNE",raw:"",start:0,end:0,implemented:true}} data={data}/>
+ </div>;
+}
+export function FortunePanelRenderer({data}:PanelRendererProps<FortuneConfig>) {
+ const {locale}=usePreferredUiLocale(),c=fortuneCopy(locale);
+ const [birth,setBirth]=useState("");
+ const [result,setResult]=useState<{value:FortuneResult;period:FortunePeriod;signature:string}|null>(null);
+ const signature=JSON.stringify(data);
+ const active=result?.signature===signature?result:null;
+ const birthDate=parseBirth(birth);
+ const valid=!!birthDate&&dayKey(birthDate)<=dayKey(localDay());
+ function draw(period:FortunePeriod) {
+   if(active?.period===period){setResult(null);return;}
+   const value=calculate(data,birthDate,localDay(),period,data.method==="omikuji"?(globalThis.crypto?.randomUUID?.()??Math.random().toString()):"");
+   if(value)setResult({value,period,signature});
+ }
+ return <section className="space-y-4 rounded-2xl border border-neutral-300 p-4 text-inherit">
+  <div className="text-center"><div aria-hidden="true" className="text-3xl text-amber-600">{data.method==="omikuji"?"吉":data.method==="numerology"?"⑦":"✧"}</div><h3 className="text-lg font-semibold">{data.title||c.methods[FORTUNE_METHODS.indexOf(data.method)]}</h3></div>
+  {data.method==="omikuji"?<button type="button" className={buttonClass+" w-full"} aria-expanded={!!active} onClick={()=>draw("day")}>{active?c.labels[6]:c.labels[5]}</button>:<>
+   <label className="block text-sm">{c.labels[4]}<input type="date" className={inputClass} min="1900-01-01" max={dayKey(localDay())} value={birth} onChange={e=>{setBirth(e.target.value);setResult(null);}}/></label>
+   <div className="flex flex-wrap gap-2">{FORTUNE_PERIODS.filter(p=>data.periods.includes(p)).map(p=><button key={p} type="button" className={buttonClass+" flex-1"} disabled={!valid} aria-expanded={active?.period===p} onClick={()=>draw(p)}>{c.periods[FORTUNE_PERIODS.indexOf(p)]}</button>)}</div>
+  </>}
+  {active&&<div aria-live="polite" className="space-y-2 border-t border-neutral-300 pt-4">
+   <div className="text-center text-xl font-semibold">{active.value.fortune!==undefined?c.fortunes[active.value.fortune]:c.themes[active.value.theme]}</div>
+   {active.value.sign!==undefined&&<p>{c.labels[7]}: {c.signs[active.value.sign]}</p>}
+   {active.value.number!==undefined&&<p>{c.labels[8]}: {active.value.number}</p>}
+   {data.method!=="omikuji"&&<p className="text-xs opacity-70">{active.value.start}</p>}
+   <p>{fortuneText(data,active.value,locale)}</p>
+  </div>}
+  <p className="text-xs opacity-70">{c.disclaimer}</p>
+ </section>;
+}
