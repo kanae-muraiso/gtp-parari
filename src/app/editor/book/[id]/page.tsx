@@ -2,6 +2,7 @@
 
 import { WorkLimitsNotice, DraftRecovery } from "@/components/parari/WorkLimitsNotice";
 import React from "react";
+import { useCalendarPageExtension } from "@/components/parari/settings/LectureExtensionOption";
 import { CalendarPageHeader, useCalendarPageLabels } from "@/components/parari/book/CalendarPageHeader";
 import { readCalendarStamp, writeCalendarStamp, localCalendarStamp, calendarTitle, sortCalendarOutline, type CalendarStamp } from "@/lib/parari/page/calendarPage";
 import dynamic from "next/dynamic";
@@ -46,6 +47,7 @@ type SaveState = "loading" | "idle" | "saving" | "saved" | "error";
 
 export default function ReferenceBookEditorPage() {
   const calendarLabels = useCalendarPageLabels();
+  const calendarExtension = useCalendarPageExtension();
   const params = useParams<{ id: string }>();
   const workId = decodeURIComponent(params.id);
 
@@ -998,7 +1000,7 @@ export default function ReferenceBookEditorPage() {
                       ? "作成中…"
                       : "＋ 新しいPAGE"}
                   </button>
-                  <button type="button" disabled={creatingPage || !!derivingPageId} onClick={()=>void createCalendarPage()} className="rounded-full border border-neutral-300 px-3 py-2 text-xs font-bold disabled:opacity-50">＋ {calendarLabels.create}</button>
+                  {calendarExtension.enabled&&<button type="button" disabled={creatingPage || !!derivingPageId} onClick={()=>void createCalendarPage()} className="rounded-full border border-neutral-300 px-3 py-2 text-xs font-bold disabled:opacity-50">＋ {calendarLabels.create}</button>}
                 </div>
               </div>
 
