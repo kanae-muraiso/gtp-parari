@@ -26,16 +26,16 @@ export type PageInfoPanelData = {
 };
 
 const PAGE_LOCALIZATION_COPY = {
- ja:["多言語対応","原文の言語","言語を選択","翻訳の保存・公開機能は準備中です。"],
- en:["Multilingual","Original language","Select a language","Translation storage and publishing are not yet available."],
- ko:["다국어 지원","원문 언어","언어 선택","번역 저장 및 공개 기능은 준비 중입니다."],
- "zh-CN":["多语言支持","原文语言","选择语言","翻译保存和发布功能尚未开放。"],
- "zh-TW":["多語言支援","原文語言","選擇語言","翻譯儲存及發布功能尚未開放。"],
- es:["Multilingüe","Idioma original","Selecciona un idioma","El guardado y la publicación de traducciones aún no están disponibles."],
- "pt-BR":["Multilíngue","Idioma original","Selecione um idioma","O armazenamento e a publicação de traduções ainda não estão disponíveis."],
- de:["Mehrsprachig","Originalsprache","Sprache auswählen","Speichern und Veröffentlichen von Übersetzungen sind noch nicht verfügbar."],
- fr:["Multilingue","Langue originale","Choisir une langue","L’enregistrement et la publication des traductions ne sont pas encore disponibles."],
- it:["Multilingue","Lingua originale","Seleziona una lingua","Il salvataggio e la pubblicazione delle traduzioni non sono ancora disponibili."]
+ ja:["多言語対応","原文の言語","言語を選択","翻訳管理を開く"],
+ en:["Multilingual","Original language","Select a language","Manage translations"],
+ ko:["다국어 지원","원문 언어","언어 선택","번역 관리 열기"],
+ "zh-CN":["多语言支持","原文语言","选择语言","打开翻译管理"],
+ "zh-TW":["多語言支援","原文語言","選擇語言","開啟翻譯管理"],
+ es:["Multilingüe","Idioma original","Selecciona un idioma","Gestionar traducciones"],
+ "pt-BR":["Multilíngue","Idioma original","Selecione um idioma","Gerenciar traduções"],
+ de:["Mehrsprachig","Originalsprache","Sprache auswählen","Übersetzungen verwalten"],
+ fr:["Multilingue","Langue originale","Choisir une langue","Gérer les traductions"],
+ it:["Multilingue","Lingua originale","Seleziona una lingua","Gestisci traduzioni"]
 } as const;
 
 type RenderModeValue = "page-scroll" | "page" | "book" | "plain";
@@ -79,6 +79,7 @@ export function PageInfoPanelEditor({
   onChangeRaw,
   publicBasePath,
   pageLocalizationEligible = false,
+  onOpenPageTranslations,
 }: PanelEditorProps<PageInfoPanelData>) {
   const {locale} = usePreferredUiLocale("ja");
   const localizationLabels = PAGE_LOCALIZATION_COPY[locale];
@@ -386,7 +387,7 @@ export function PageInfoPanelEditor({
                     {UI_LOCALES.map(language=><option key={language.code} value={language.code}>{language.label}</option>)}
                   </select>
                 </label>
-                <p className="text-xs text-neutral-500">{localizationLabels[3]}</p>
+                {onOpenPageTranslations && <button type="button" disabled={!sourceLocale} onClick={onOpenPageTranslations} className="rounded-lg border border-sky-300 bg-white px-3 py-2 text-sm font-semibold text-sky-700 disabled:opacity-40">{localizationLabels[3]}</button>}
               </>}
             </div>
           )}
