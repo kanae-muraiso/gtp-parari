@@ -7,6 +7,7 @@ import {supabase} from "@/lib/supabaseClient";
 import {rememberVideoHome} from "@/lib/parari/workspace/videoHome";
 import {isVideoMixerMonitor} from "@/lib/billing/productMonitor";
 import {getEffectivePlan,PLAN_ENTITLEMENTS} from "@/lib/billing/plan";
+import {extensionSetup,extensionStartHref,extensionUpgradeHref,type ExtensionId} from "@/lib/parari/extensions/setup";
 import {videoCurrencyForLanguage,videoPriceAmount,type PlusInterval} from "@/lib/billing/videoMixerPricing";
 type Availability={mode:string;jpy:boolean;usd:boolean};
 type Account="loading"|"guest"|"free"|"paid"|"monitor"|"billing"|"error";
@@ -15,7 +16,7 @@ const consentCopy={
  ja:"月額契約です。解約まで毎月自動更新されます。料金・解約条件を確認してからお申し込みください。",
  en:"Monthly subscription. Renews automatically until canceled. Review pricing and cancellation terms before checkout."
 };
-export default function VideoMembership({availability,language="en",locale=language,source="video-mixer",annual={jpy:false,usd:false}}:{availability:Availability;language?:"en"|"ja";locale?:UiLocale;source?:"video-mixer"|"lecture-extractor"|"writers";annual?:{jpy:boolean;usd:boolean}}){
+export default function VideoMembership({availability,language="en",locale=language,source="video-mixer",annual={jpy:false,usd:false},extensionId}:{availability:Availability;language?:"en"|"ja";locale?:UiLocale;source?:"video-mixer"|"lecture-extractor"|"writers";annual?:{jpy:boolean;usd:boolean};extensionId?:ExtensionId}){
  const msg=(key:MessageKey)=>translate(locale,key),ja=language==="ja";
  const t={consent:consentCopy[language],sign:msg("common.signIn"),open:msg("pricing.open"),checking:msg("pricing.checking"),retry:msg("pricing.retry"),subscribe:msg("pricing.subscribe"),checkingPayment:msg("pricing.activation"),pending:msg("pricing.pending"),billing:msg("pricing.billing"),closed:msg("pricing.closed"),test:msg("pricing.test"),failed:msg("pricing.failed"),ready:msg("pricing.ready"),preparing:msg("pricing.preparing")};
  const currency=videoCurrencyForLanguage(language);
@@ -25,7 +26,9 @@ export default function VideoMembership({availability,language="en",locale=langu
  const mounted=useRef(false),lock=useRef(false),generation=useRef(0),paid=useRef(false);
  const secondary="block w-full rounded-full border border-neutral-300 px-5 py-3 text-center text-sm font-semibold disabled:opacity-40";
  const lecture=source==="lecture-extractor",writers=source==="writers";
- const returnPath=(lecture?"/lecture":writers?"/packages":"/video-mixer")+"?lang="+locale;
+ const selectedExtension=extensionId??(lecture?"lecture":writers?undefined:"video-mixer");
+ const requiresPaid=selectedExtension?extensionSetup[selectedExtension].paid:false;
+ const returnPath=extensionId?extensionUpgradeHref(extensionId,locale):(lecture?"/lecture":writers?"/packages":"/video-mixer")+"?lang="+locale;
  const signUpHref="/login?returnTo="+encodeURIComponent(returnPath+"&intent=subscribe&interval="+interval)+"&lang="+locale;
  async function check(sync=false){
    const ticket=++generation.current;setAccount("loading");setMessage("");
@@ -44,7 +47,7 @@ export default function VideoMembership({availability,language="en",locale=langu
      if(!mounted.current||ticket!==generation.current)return;
      const next:Account=(profile.data?.is_monitor===true||(!lecture&&!writers&&isVideoMixerMonitor(user.app_metadata)))?"monitor":getEffectivePlan(billing.data)!=="free"?"paid":["past_due","unpaid","incomplete","paused"].includes(billing.data?.billing_status??"")?"billing":"free";
      paid.current=next==="paid"||next==="monitor";setAccount(next);
-     if(paid.current){setPending(false);setMessage(t.ready);sessionStorage.removeItem("parari-video-checkout-pending");}
+     if(paid.current){setPending(false);setMessage(t.ready);sessionStorage.removeItem("parari-video-checkout-pending");if(sync&&selectedExtension)window.location.replace(extensionStartHref(selectedExtension,locale));}
    }catch{if(mounted.current&&ticket===generation.current){setAccount("error");setMessage(t.failed);}}
  }
  useEffect(()=>{
@@ -67,7 +70,7 @@ export default function VideoMembership({availability,language="en",locale=langu
      const {data:{session}}=await supabase.auth.getSession();
      if(!session)throw Error(t.failed);
      setPreferredUiLocale(locale);if(!writers)await rememberVideoHome();
-     const response=await fetch("/api/billing/checkout",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token},body:JSON.stringify({plan:"plus",currency,source,language,interval,uiLocale:locale})});
+     const response=await fetch("/api/billing/checkout",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token},body:JSON.stringify({plan:"plus",currency,source,language,interval,uiLocale:locale,...(selectedExtension?{extensionId:selectedExtension}:{})})});
      const result=await response.json();
      if(!response.ok||!result.url)throw Error(result.message??result.error??t.failed);
      const url=new URL(result.url);
@@ -79,9 +82,9 @@ export default function VideoMembership({availability,language="en",locale=langu
  }
  const name=lecture?"LECTURE":"VIDEO MIXER";
  const paidAccess=account==="paid"||account==="monitor";
- const workspaceHref=writers?"/my/start-studio":"/my/video-mixer?lang="+locale;
+ const workspaceHref=selectedExtension?extensionStartHref(selectedExtension,locale):writers?"/my/start-studio":"/my/video-mixer?lang="+locale;
  const openLabel=writers?msg("pricing.create"):t.open;
- const signInHref="/login?returnTo="+encodeURIComponent(returnPath)+"&lang="+locale;
+ const signInHref="/login?returnTo="+encodeURIComponent(selectedExtension?extensionStartHref(selectedExtension,locale):returnPath)+"&lang="+locale;
  const inactive=account==="loading"||account==="error"||pending||account==="billing";
  const features=(lecture?["pricing.lectureExtract","pricing.lectureNav","pricing.lectureNotes","pricing.lectureLocal"]:["pricing.videoSync","pricing.videoLayouts","pricing.videoExport","pricing.backup"]).map(key=>msg(key as MessageKey));
  const plusFeatures=writers?writerFeatures("plus",locale):[name+" · "+msg("pricing.removeLimit"),msg("pricing.otherTools"),msg("pricing.moreWorks")];
@@ -99,7 +102,7 @@ export default function VideoMembership({availability,language="en",locale=langu
      <p className="mt-2 min-h-12 text-sm leading-6 text-neutral-600">{writers?(msg("pricing.writerFree")):msg("pricing.one")}</p>
      <p className="mt-3 flex items-baseline gap-2"><span className="text-4xl font-bold tracking-tight text-neutral-950">{ja?"¥0":"$0"}</span><span className="text-sm text-neutral-500">/ {msg("pricing.month")}</span></p>
      <p className="mt-2 min-h-6 text-xs text-neutral-500">{msg("pricing.noLimit")}</p>
-     <div className="mt-5">{freeAction}</div>
+     <div className="mt-5">{requiresPaid?<p className="text-sm text-neutral-600">{msg("diary.plusRequired")}</p>:freeAction}</div>
      <div className="mt-6 border-t border-neutral-200 pt-5"><h4 className="text-sm font-bold">{msg("pricing.included")}</h4><ul className="mt-4 space-y-3 text-sm leading-6 text-neutral-700">{freeFeatures.map(item=><li key={item} className="flex gap-3"><span aria-hidden="true" className="font-bold text-emerald-800">✓</span><span>{item}</span></li>)}</ul></div>
     </article>
     <article className="flex min-w-0 flex-col rounded-2xl border-2 border-emerald-800 bg-emerald-50/40 p-6 sm:p-8" data-plan="plus">

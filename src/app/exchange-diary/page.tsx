@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import {requestUiLocale} from "@/lib/parari/i18n/server";
 import {localizedHref} from "@/lib/parari/i18n/locale";
 import {translate} from "@/lib/parari/i18n/messages";
+import ExtensionStartButton from "@/components/parari/extensions/ExtensionStartButton";
 import PublicLocaleSelect from "@/components/parari/settings/PublicLocaleSelect";
 
 const url="https://www.parari.app/exchange-diary";
@@ -27,7 +28,7 @@ export default async function ExchangeDiaryPage({searchParams}:{searchParams:Pro
     <div><p className="text-sm font-bold tracking-[.12em]">{t("diary.exchangeName")}</p>
      <h1 className="mt-4 text-4xl font-bold tracking-tight sm:text-5xl">{t("diary.exchangeName")}</h1>
      <p className="mt-5 text-lg leading-8 text-neutral-600">{t("diary.exchangeDescription")}</p>
-     <a href={localizedHref("/my/settings",locale)} className="mt-6 inline-flex rounded-xl bg-[#18332b] px-5 py-3 font-semibold text-white">{t("common.settings")} →</a>
+     <ExtensionStartButton id="exchange-diary" locale={locale}/>
     </div>
     <img src="/exchange-diary/opengraph-image" alt="EXCHANGE DIARY by PARARI" width={1200} height={630} className="h-auto w-full rounded-2xl shadow-sm"/>
    </section>

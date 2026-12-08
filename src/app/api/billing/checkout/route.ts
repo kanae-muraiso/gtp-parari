@@ -28,6 +28,7 @@ import {
 
 import {isVideoMixerMonitor} from "@/lib/billing/productMonitor";
 import { videoSalesAvailability,videoCheckoutPrice,videoPriceAmount,videoCheckoutOrigin,videoCheckoutReturn,videoCurrencyForLanguage } from "@/lib/billing/videoMixerPricing";
+import {isExtensionId,extensionCheckoutReturn} from "@/lib/parari/extensions/setup";
 import { lectureSalesAvailability,lectureCheckoutPrice } from "@/lib/billing/lecturePricing";
 export const runtime = "nodejs";
 
@@ -88,6 +89,8 @@ export async function POST(request: NextRequest) {
 
     const body = await request.json().catch(() => ({}));
     const requestedPlan = body?.plan ?? "plus";
+    const extensionId=isExtensionId(body?.extensionId)?body.extensionId:null;
+    if(body?.extensionId!==undefined&&!extensionId)return NextResponse.json({error:"INVALID_EXTENSION"},{status:400});
 
     // Currently the storefront sells only WRITERS B (legacy Plus).
     // Keep older Organizer/Host/Pro subscriptions intact, but do not accept
@@ -243,6 +246,8 @@ export async function POST(request: NextRequest) {
     const uiLocale=isUiLocale(body?.uiLocale)&&legacyUiLanguage(body.uiLocale)===videoLanguage?body.uiLocale:videoLanguage;
     const standardReturn=baseReturn?{success:baseReturn.success.replace(/&lang=(ja|en)$/,"&lang="+uiLocale),cancel:baseReturn.cancel.replace(/&lang=(ja|en)$/,"&lang="+uiLocale)}:null;
     const videoReturn=lecture&&standardReturn?{success:standardReturn.success.replace("/video-mixer?","/lecture?"),cancel:standardReturn.cancel.replace("/video-mixer?","/lecture?")}:writers&&standardReturn?{success:standardReturn.success.replace("/video-mixer?","/packages?"),cancel:standardReturn.cancel.replace("/video-mixer?","/packages?")}:standardReturn;
+    // Return only to a fixed same-origin allowlisted activation route, never a caller URL.
+    const extensionReturn=extensionId&&video?extensionCheckoutReturn(origin,extensionId,uiLocale):null;
     const checkoutSession = await stripe.checkout.sessions.create({
       mode: "subscription",
       customer: stripeCustomerId,
@@ -256,13 +261,14 @@ export async function POST(request: NextRequest) {
           quantity: 1,
         },
       ],
-      success_url: videoReturn?.success ?? `${appUrl}/billing?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: videoReturn?.cancel ?? `${appUrl}/billing?checkout=cancel`,
+      success_url: extensionReturn?.success ?? videoReturn?.success ?? `${appUrl}/billing?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: extensionReturn?.cancel ?? videoReturn?.cancel ?? `${appUrl}/billing?checkout=cancel`,
       client_reference_id: user.id,
       metadata: {
         supabase_user_id: user.id,
         plan: requestedPlan,
         ...(video?{source:lecture?"lecture-extractor":writers?"writers":"video-mixer"}:{}),
+        ...(extensionId?{extension_id:extensionId}:{}),
       },
       subscription_data: {
         metadata: {
@@ -271,7 +277,7 @@ export async function POST(request: NextRequest) {
         },
       },
       allow_promotion_codes: false,
-    },video?{idempotencyKey:"video-plus-"+user.id+"-"+currency+"-"+interval+"-"+Math.floor(Date.now()/300000)}:undefined);
+    },video?{idempotencyKey:"video-plus-"+user.id+"-"+currency+"-"+interval+"-"+(extensionId??"base")+"-"+Math.floor(Date.now()/300000)}:undefined);
 
     if (!checkoutSession.url) {
       return NextResponse.json(
