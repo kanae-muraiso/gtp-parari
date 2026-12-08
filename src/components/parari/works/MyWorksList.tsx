@@ -20,6 +20,7 @@ import {rememberVideoHome} from "@/lib/parari/workspace/videoHome";
 import VideoHeader from "@/components/parari/panels/videoMixer/VideoHeader";
 import {useUiLanguage} from "@/components/parari/settings/UiLanguage";
 import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
+import {useCollaborationExtension} from "@/components/parari/settings/LectureExtensionOption";
 import { EpubExportButton } from "@/components/parari/EpubExportButton";
 import { KindlePublishingGuide } from "@/components/parari/KindlePublishingGuide";
 
@@ -103,6 +104,7 @@ let ownerListCache: {
 export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
   const {t}=useUiLanguage();
   const {t:msg,locale}=usePreferredUiLocale("ja");
+  const collaborationExtension=useCollaborationExtension();
   const {studioEnabled,loading:studioLoading}=useParariExperience();
   const [videoAccess,setVideoAccess]=React.useState<VideoAccess|null>(null);
   const [allWorks,setWorks]=React.useState<WorkRow[]>([]);
@@ -531,7 +533,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
       title: string,
     ) => {
       const username = window.prompt(
-        `「${title}」の共同編集者のユーザー名を入力してください。`,
+        msg("collaboration.usernamePrompt").replace("{title}",title),
       );
 
       if (!username?.trim()) {
@@ -1567,7 +1569,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
                   );
 
                   const showCollaborationButton =
-                    canUseCollaboration || workCollaborators.length > 0;
+                    (canUseCollaboration && collaborationExtension.enabled) || workCollaborators.length > 0;
 
                   const activeDetails = openWorkDetails?.workId === work.id
                     ? openWorkDetails.section
@@ -1791,7 +1793,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
                               className={detailItem}
                               onClick={() => setOpenWorkDetails({ workId: work.id, section: "collaboration" })}
                             >
-                              {t("共同編集","Collaborators")}
+                              {msg("collaboration.manage")}
                             </button>
                           ) : null}
                           {!videoOnly&&kind !== "Web" && !localMixer ? (
@@ -2133,11 +2135,11 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
                             <div className="flex items-center justify-between gap-3">
                               <div>
                                 <div className="text-sm font-bold text-neutral-900">
-                                  共同編集者
+                                  {msg("collaboration.manage")}
                                 </div>
 
                                 <div className="mt-1 text-xs text-neutral-500">
-                                  この作品を共同で編集できるユーザーです。
+                                  {msg("collaboration.manageDescription")}
                                 </div>
                               </div>
 
@@ -2188,7 +2190,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
                                         }
                                         className="shrink-0 rounded-full px-3 py-1.5 text-[11px] font-bold text-red-600 ring-1 ring-red-200 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
                                       >
-                                        {isRemoving ? "解除中..." : "解除"}
+                                        {isRemoving ? msg("collaboration.removing") : msg("collaboration.remove")}
                                       </button>
                                     </div>
                                   );
@@ -2196,11 +2198,11 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
                               </div>
                             ) : (
                               <div className="mt-3 rounded-xl bg-white px-3 py-3 text-xs text-neutral-500 ring-1 ring-neutral-200">
-                                共同編集者はまだ登録されていません。
+                                {msg("collaboration.empty")}
                               </div>
                             )}
 
-                            {canUseCollaboration ? (
+                            {canUseCollaboration && collaborationExtension.enabled ? (
                               <button
                                 type="button"
                                 onClick={() =>
@@ -2210,8 +2212,8 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
                                 className="mt-3 inline-flex rounded-full bg-neutral-900 px-4 py-2 text-xs font-bold text-white transition hover:bg-neutral-700 disabled:cursor-not-allowed disabled:opacity-40"
                               >
                                 {addingCollaboratorWorkId === work.id
-                                  ? "追加中..."
-                                  : "＋ 共同編集者を追加"}
+                                  ? msg("collaboration.adding")
+                                  : msg("collaboration.add")}
                               </button>
                             ) : null}
                           </div>
@@ -2232,7 +2234,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
                   </div>
 
                   <h2 className="mt-1 text-lg font-bold text-neutral-950">
-                    共同編集している作品
+                    {msg("collaboration.sharedWorks")}
                   </h2>
                 </div>
 
@@ -2273,7 +2275,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
                                 event.target.value as Visibility,
                               )
                             }
-                            disabled={changingVisibilityWorkId === work.id}
+                            disabled
                             className="rounded-full border-0 bg-neutral-100 px-2.5 py-1 text-[11px] font-bold text-neutral-500 outline-none disabled:cursor-not-allowed disabled:opacity-50"
                             aria-label={t(`${title}の公開設定`,`Visibility for ${title}`)}
                           >
@@ -2298,16 +2300,14 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
                           
                           <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:justify-end">
 
-                          <Link
+                          {!isReferenceBookSsot(work.content ?? "") && <Link
                             href={
-                              isLegacyBookSsot(String(work.content ?? ""))
-                                ? `/editor-v2/${encodeURIComponent(work.id)}`
-                                : `/writing/${work.id}?mode=editing`
+                              `/editor-v2/${encodeURIComponent(work.id)}`
                             }
                             className={`inline-flex w-full justify-center rounded-full px-2.5 py-1.5 text-[11px] font-bold transition sm:w-auto ${WORKSPACE_PALETTE.studio.button}`}
                           >
-                            編集
-                          </Link>
+                            {msg("works.edit")}
+                          </Link>}
                           
                           <Link
                             href={publicHref}
