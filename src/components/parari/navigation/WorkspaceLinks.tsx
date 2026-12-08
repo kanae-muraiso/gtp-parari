@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRef } from "react";
 import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
 import PublicLocaleSelect from "@/components/parari/settings/PublicLocaleSelect";
+import {localizedHref} from "@/lib/parari/i18n/locale";
 
 import LogoutButton from "./LogoutButton";
 import NotificationBell from "@/components/parari/notifications/NotificationBell";
@@ -76,6 +77,7 @@ export default function WorkspaceLinks({ area }: WorkspaceLinksProps) {
       </div>
 
       <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
+        <Link href={localizedHref("/extension",locale)} className="shrink-0 rounded-lg px-2 py-1.5 text-xs font-bold tracking-wide text-neutral-700 hover:bg-white/70 hover:text-neutral-950">EXTENSIONS</Link>
         <PublicLocaleSelect locale={locale} inPlace/>
         <NotificationBell/>
         <div className="relative shrink-0">

@@ -108,6 +108,7 @@ export default function SettingsHomePage() {
         <MyAreaHeader title={t("設定","Settings")} area="settings" />
 
         <div className="mx-auto mt-8 max-w-3xl space-y-3">
+          {!loading && <LectureExtensionOption />}
           <section className="rounded-3xl border border-neutral-200 bg-white p-5"><h2 className="text-sm font-bold">{t("表示言語","Interface language")}</h2><p className="my-2 text-xs text-neutral-500">{t("このブラウザで使用する表示言語を設定します。作品本文は変わりません。","Choose the interface language for this browser. Your work content will not change.")}</p><UiLanguageSwitch /></section>
           <SettingsGroup
             title={t("アカウント","Account")}
@@ -206,7 +207,6 @@ export default function SettingsHomePage() {
               <p className="text-sm text-neutral-500">{t("利用できる設定を確認しています…","Checking available settings…")}</p>
             )}
           </SettingsGroup>
-          {!loading && <LectureExtensionOption />}
           <SettingsCard
             title="PARARI宣言 / PARARI Manifesto"
             description={t("PARARIの理念と目指す世界を、日本語と英語で読むことができます。","Read the PARARI manifesto in Japanese or English.")}
