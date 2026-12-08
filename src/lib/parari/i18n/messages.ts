@@ -6,6 +6,9 @@ import zhCN from "./messages/zh-CN";
 import zhTW from "./messages/zh-TW";
 import es from "./messages/es";
 import ptBR from "./messages/pt-BR";
+import de from "./messages/de";
+import fr from "./messages/fr";
+import it from "./messages/it";
 export type MessageKey=keyof typeof en;
-export const dictionaries:Record<UiLocale,Partial<Record<MessageKey,string>>>={en,ja,ko,"zh-CN":zhCN,"zh-TW":zhTW,es,"pt-BR":ptBR};
+export const dictionaries:Record<UiLocale,Partial<Record<MessageKey,string>>>={en,ja,ko,"zh-CN":zhCN,"zh-TW":zhTW,es,"pt-BR":ptBR,de,fr,it};
 export function translate(locale:UiLocale,key:MessageKey):string{return dictionaries[locale][key]??en[key];}
