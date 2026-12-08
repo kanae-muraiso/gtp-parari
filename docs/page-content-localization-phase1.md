@@ -31,3 +31,17 @@ pageContentLocale.ts: 原文言語（未指定の既存作品は null）、原�
 - 原文と翻訳は同一作品 ID と権限を共有し、既存 SSOT とパネル構造を変更しない。
 - 未翻訳、未公開、旧 revision を翻訳済みとして表示しない。
 - 実際の編集・保存・公開 Viewer・全パネル互換・モバイルを通過するまでは完成扱いにしない。
+
+## 2026-12-08 追記 — 言語情報の抽出
+pageTranslationFields.ts に全登録パネルの分類と単独 PAGE の表示データからの抽出処理を追加。
+原文の正本を解析する既存 compileReaderView を再利用し、SSOT の全文翻訳は行わない。
+- PAGE: title/subtitle。T: プレーン行・単純見出し。装飾構文を含む行は保留。
+- NOTICE/LIST/ACCORDION: 構造化された見出しと rich inline の文章。LINKS/MENU/BUTTON: ラベルのみ。
+- TABLE: caption/セル。IMAGE: caption。VIDEO/AUDIO/YOUTUBE/INSTAGRAM: title/caption、AUDIO の文字起こし。
+- FORTUNE: 作者設定の title。TOC: 本文から生成。CAROUSEL: 子パネルを再帰処理。
+- QA: 正答文字列の比較と整序判定があるため、判定を固定 ID に切り離すまで保留。
+- MARKDOWN/ETTEXT: 構文・文字位置・音声同期に対応するまで保留。
+- FORM/APPLICATION/CALENDAR/MEMBERSHIP: 参照先を別途翻訳。LECTURE/VIDEO_MIXER: ローカル機能、個人データを抽出しない。
+- BOOK/CHAPTER/WEB: コンテナ側は別途実装。
+抽出 ID はスナップショット内の位置であり、原文 revision と組み合わせる。抽出保留があるページは完全翻訳として公開しない。現段階では翻訳版を表示へ適用する処理も未実装。
+URL・メール・装飾の保留判定は保守的な暫定ルールであり、全記法の厳密なトークン化を代替するものではない。
