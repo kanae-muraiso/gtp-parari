@@ -1056,7 +1056,7 @@ const waitForNextPaint = () =>
                                     <PanelBlockCard
                                       block={block}
                                       compactSpacing
-                                      pageLocalizationEligible={pageLocalizationEligible && !bookPage && mode === "page" && isPageInfoBlock(block)}
+                                      pageLocalizationEligible={pageLocalizationEligible && !bookPage && !hasBookInfo && mode === "page" && isPageInfoBlock(block) && renderBlocks.filter(isPageInfoBlock).length === 1}
                                       publicBasePath={publicBasePath}
                                       renderNestedPanelEditor={
                                         mode === "page"
