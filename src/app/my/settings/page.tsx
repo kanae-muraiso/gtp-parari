@@ -5,7 +5,9 @@
 "use client";
 
 import Link from "next/link";
-import {useUiLanguage,UiLanguageSwitch} from "@/components/parari/settings/UiLanguage";
+import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
+import PublicLocaleSelect from "@/components/parari/settings/PublicLocaleSelect";
+import {settingsText} from "@/lib/parari/i18n/settingsCopy";
 
 import SquareConnectionPanel from "@/components/parari/billing/SquareConnectionPanel";
 import useParariExperience from "@/components/parari/hooks/useParariExperience";
@@ -100,30 +102,31 @@ function GuideStep({
 
 export default function SettingsHomePage() {
   const { studioEnabled, loading } = useParariExperience();
-  const {t}=useUiLanguage();
+  const {t,locale}=usePreferredUiLocale("ja");
+  const copy=(key:Parameters<typeof settingsText>[1])=>settingsText(locale,key);
 
   return (
-    <main className="min-h-screen bg-neutral-50">
+    <main lang={locale} className="min-h-screen bg-neutral-50">
       <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-8">
-        <MyAreaHeader title={t("設定","Settings")} area="settings" />
+        <MyAreaHeader title={t("common.settings")} area="settings" />
 
         <div className="mx-auto mt-8 max-w-3xl space-y-3">
           {!loading && <LectureExtensionOption />}
-          <section className="rounded-3xl border border-neutral-200 bg-white p-5"><h2 className="text-sm font-bold">{t("表示言語","Interface language")}</h2><p className="my-2 text-xs text-neutral-500">{t("このブラウザで使用する表示言語を設定します。作品本文は変わりません。","Choose the interface language for this browser. Your work content will not change.")}</p><UiLanguageSwitch /></section>
+          <section className="rounded-3xl border border-neutral-200 bg-white p-5"><h2 className="text-sm font-bold">{t("common.language")}</h2><p className="my-2 text-xs text-neutral-500">{copy("languageHint")}</p><PublicLocaleSelect locale={locale} inPlace/></section>
           <SettingsGroup
-            title={t("アカウント","Account")}
-            description={t("氏名などの基本情報と、利用中のプランを設定します。","Manage personal information and membership.")}
+            title={copy("account")}
+            description={copy("accountHint")}
             defaultOpen
           >
             <SettingsCard
-              title={t("基本設定","Basic settings")}
-              description={t("氏名や表示名など、アカウントの情報を設定します。","Manage your name and account profile.")}
+              title={copy("basic")}
+              description={copy("basicHint")}
               href="/my/profile?returnTo=/my/settings"
             />
             {!loading && studioEnabled ? (
               <SettingsCard
-                title={t("プラン","Plan")}
-                description={t("現在のプランや利用できる機能を確認します。","Check your current plan and available features.")}
+                title={copy("plan")}
+                description={copy("planHint")}
                 href="/billing"
               />
             ) : null}
@@ -132,50 +135,50 @@ export default function SettingsHomePage() {
           {!loading && studioEnabled ? (
             <>
               <SettingsGroup
-                title={t("作品・公開","Works & publishing")}
-                description={t("作品の発表方法や、作者としての見え方を設定します。","Manage publishing and your author profile.")}
+                title={copy("publishing")}
+                description={copy("publishingHint")}
               >
                 <section aria-labelledby="publish-work" className="rounded-2xl border border-neutral-200 p-4">
-                  <h3 id="publish-work" className="text-sm font-bold text-neutral-950">{t("作品を発表する","Publish your works")}</h3>
+                  <h3 id="publish-work" className="text-sm font-bold text-neutral-950">{copy("publish")}</h3>
                   <p className="mt-1 text-xs leading-6 text-neutral-600">
-                    {t("作品のURLを知らせる方法や、PARARIで見つけてもらうための設定を確認できます。","Learn how to share your work URLs and make them discoverable on PARARI.")}
+                    {copy("publishHint")}
                   </p>
                   <details className="mt-2">
-                    <summary className="cursor-pointer text-sm font-semibold text-neutral-800">{t("作品を読んでもらう方法を見る","How readers discover your work")}</summary>
+                    <summary className="cursor-pointer text-sm font-semibold text-neutral-800">{copy("discover")}</summary>
                     <ol className="mt-4 list-decimal space-y-4 pl-5 text-sm">
-                      <GuideStep title={t("作品のURLを知らせる","Share your work URL")} action={{ label: t("作品一覧でURLを確認する","View URLs in My WORKS"), href: "/my/works" }}>
-                        {t("作品を「限定公開」にして、URLをメッセージで送ったり、自分のサイトに載せたりできます。URLを知っている人なら誰でも読めます。","Set a work to Unlisted and share its URL in a message or on your website. Anyone with the URL can read it.")}
+                      <GuideStep title={copy("share")} action={{ label: copy("shareAction"), href: "/my/works" }}>
+                        {copy("shareHint")}
                       </GuideStep>
-                      <GuideStep title={t("ユーザーネームを決める","Choose a username")} action={{ label: t("ユーザーネームを設定する","Set username"), href: "/my/profile?returnTo=/my/settings" }}>
-                        {t("ユーザーネームを決めると、www.parari.app/あなたのユーザーネーム/ が公開ページのURLになります。初期設定では、公開作品の一覧が表示されます。","Your username creates a public page at www.parari.app/your-username/. It initially lists your public works.")}
+                      <GuideStep title={copy("username")} action={{ label: t("create.setUsername"), href: "/my/profile?returnTo=/my/settings" }}>
+                        {copy("usernameHint")}
                       </GuideStep>
-                      <GuideStep title={t("PARARIで作品を見つけてもらう","Make your work discoverable")} action={{ label: t("作品の公開設定を開く","Open publishing settings"), href: "/my/works" }}>
-                        {t("公開プロフィールに掲載した作品は、LIBRARYの「作品・作者を探す」で作品名から検索できます。","Works listed in your public profile can be found by title through LIBRARY.")}
+                      <GuideStep title={copy("discover")} action={{ label: copy("discoverAction"), href: "/my/works" }}>
+                        {copy("discoverHint")}
                       </GuideStep>
-                      <GuideStep title={t("ファンになってもらう","Connect with fans")}>
-                        {t("公開作品を読んだ人が「ファンになる」を押すと、その読者の本棚から、あなたの作品をまとめて見られるようになります。","Readers who become your fans can see your works together in their bookshelves.")}
+                      <GuideStep title={copy("fans")}>
+                        {copy("fansHint")}
                       </GuideStep>
                     </ol>
                     <Link className="mt-4 inline-block text-sm font-semibold text-sky-800 underline underline-offset-4" href="/my/profile/public">
-                      {t("公開プロフィールを編集する","Edit public profile")}
+                      {copy("editProfile")}
                     </Link>
                   </details>
                 </section>
 
                 <SettingsCard
-                  title={t("作者の書棚設定","Author bookshelf")}
-                  description={t("公開する作品の並び方や、作者としての掲載を設定します。","Manage the arrangement and display of your published works.")}
+                  title={copy("shelf")}
+                  description={copy("shelfHint")}
                   href="/my/author-library-settings"
                 />
               </SettingsGroup>
 
               <SettingsGroup
-                title={t("販売・決済","Sales & payments")}
-                description={t("販売者情報、Square接続、作品の販売管理をまとめています。","Manage seller information, Square and work sales.")}
+                title={copy("sales")}
+                description={copy("salesHint")}
               >
                 <SettingsCard
-                  title={t("販売者情報・特定商取引法・個人情報の取扱い","Seller information & legal disclosures")}
-                  description={t("有料販売に必要な表示を登録し、購入者に公開します。Square接続とは別に必要です。","Provide required seller disclosures separately from Square.")}
+                  title={copy("seller")}
+                  description={copy("sellerHint")}
                   href="/my/settings/seller"
                 />
                 <SquareConnectionPanel />
@@ -184,10 +187,10 @@ export default function SettingsHomePage() {
           ) : null}
 
           <SettingsGroup
-            title={studioEnabled ? t("STUDIOの利用","STUDIO preferences") : t("STUDIOを始める","Start STUDIO")}
+            title={studioEnabled ? copy("studioPrefs") : t("library.studio")}
             description={studioEnabled
-              ? t("起動時の画面や執筆支援、利用の休止を設定します。","Manage startup, writing assistance and workspace availability.")
-              : t("作品づくりやクラス運営を始めるための環境です。","Start creating works and managing classes.")}
+              ? copy("studioPrefsHint")
+              : t("library.studioDescription")}
             defaultOpen={!loading && !studioEnabled}
           >
             {!loading && studioEnabled ? (
@@ -199,17 +202,17 @@ export default function SettingsHomePage() {
             ) : !loading ? (
               <div className={`rounded-2xl border p-4 ${WORKSPACE_PALETTE.studio.header}`}>
                 <p className="mb-4 text-sm leading-7 text-blue-950/80">
-                  {t("PARARIのSTUDIOは、作品をつくる人もクラスを開く人も使う、共通の制作・運営環境です。無料で利用を開始できます。","STUDIO is the shared workspace for creators and class organizers. You can start for free.")}
+                  {t("studio.startIntro")}
                 </p>
                 <StudioCreateEntry />
               </div>
             ) : (
-              <p className="text-sm text-neutral-500">{t("利用できる設定を確認しています…","Checking available settings…")}</p>
+              <p className="text-sm text-neutral-500">{t("common.loading")}</p>
             )}
           </SettingsGroup>
           <SettingsCard
             title="PARARI宣言 / PARARI Manifesto"
-            description={t("PARARIの理念と目指す世界を、日本語と英語で読むことができます。","Read the PARARI manifesto in Japanese or English.")}
+            description={copy("manifestoHint")}
             href="/my/settings/manifesto"
           />
         </div>
