@@ -11,7 +11,7 @@ assert.deepEqual(Object.keys(PAGE_TRANSLATION_PANEL_POLICY).sort(),[...getRegist
 const ssot=[
  "[PAGE]","title: 日本語タイトル","subtitle: 副題","mainImage: https://example.com/cover.jpg","privateEditorMetadata: NEVER_SEND",
  "",
- "[T]","## 見出し","","本文です。","","[[参照先]](https://example.com/protected)","",
+ "[T]","## 見出し","","本文です。","","[[参照先]](https://example.com/protected)","","**未完了の装飾","",
  "[BUTTON:red:right pstyle.width=50] 詳しくはこちら | https://example.com/button","",
  "[IMAGE] https://example.com/image.jpg","[CAPTION] 写真説明","",
  "[TABLE]","caption: 表の説明","header: true","|名前|数量|","|りんご|123|","[/TABLE]","",
@@ -61,7 +61,8 @@ for(const bad of [
  {...work,content:"[BOOK]\ntitle: Book\n\n"+work.content}
 ]) assert.equal(buildSavedPageTranslationManifest(bad).ok,false);
 const richWork=buildSavedPageTranslationManifest({...work,content:work.content+"\n\n[[参照]](https://example.com/protected)"});
-assert.ok(richWork.ok&&richWork.deferred.length>0);
+assert.ok(richWork.ok&&richWork.deferred.length===0);
+assert.ok(richWork.manifest.fields.some(f=>f.text==="参照"));
 const route=require("node:fs").readFileSync("src/app/api/works/page-translations/route.ts","utf8");
 assert.match(route,/auth\.getUser\(token\)/);
 assert.match(route,/\.eq\("id",pageId\)\.eq\("owner",userId\)/);
@@ -134,3 +135,34 @@ assert.equal(validatePageTranslatedText("原文","Translated text."),true);
 assert.match(route,/applyPageTranslation\(reader,manifest,input\.edition\)/);
 assert.match(route,/get\("preview"\)==="1"/);
 console.log("PASS: nine translated reader projections, title synchronization, layout/URL preservation and unsafe translation rejection.");
+
+
+// TEXT inline grammar: keep every delimiter and URL from the source.
+const inlineSource=work.content+"\n\n**重要** *斜体* !!blue+bold|青色!! [[参照]](https://example.com/path) [[注釈]]{補足説明} [[漢字|かんじ]] [[https://example.com/left|左リンク]] [[右リンク|/local]]";
+const inlineReady=buildSavedPageTranslationManifest({...work,content:inlineSource});
+assert.ok(inlineReady.ok);
+assert.deepEqual(inlineReady.deferred,[]);
+const labels={"日本語":"Title","本文です。":"Body","重要":"Important","斜体":"Italic","青色":"Blue","参照":"Reference","注釈":"Note","補足説明":"Explanation","漢字":"Kanji","かんじ":"kanji","左リンク":"Left","右リンク":"Right"};
+const inlineFields=inlineReady.manifest.fields;
+assert.ok(inlineFields.some(f=>f.id.endsWith(".ruby.reading")&&f.text==="かんじ"));
+assert.ok(inlineFields.some(f=>f.id.endsWith(".note.body")&&f.text==="補足説明"));
+assert.doesNotMatch(JSON.stringify(inlineFields),/https:|\/local|blue\+bold/);
+const inlineValues=Object.fromEntries(inlineFields.map(f=>[f.id,labels[f.text.trim()]??f.text]));
+const inlineEdition={version:1,pageId:work.id,grammarVersion:inlineReady.manifest.grammarVersion,sourceRevision:inlineReady.manifest.sourceRevision,locale:"en",status:"draft",values:inlineValues};
+const inlineReader=compileReaderView(inlineSource,work.id);
+const inlineResult=applyPageTranslation(inlineReader,inlineReady.manifest,inlineEdition);
+assert.ok(inlineResult);
+const inlineText=inlineResult.blocksBySheetId[inlineResult.document.book.sheets[0].id].find(b=>b.kind==="text").text;
+assert.ok(inlineText.includes("**Important** *Italic* !!blue+bold|Blue!! [[Reference]](https://example.com/path) [[Note]]{Explanation} [[Kanji|kanji]] [[https://example.com/left|Left]] [[Right|/local]]"));
+const inlineDoc=new JSDOM(renderToStaticMarkup(React.createElement(ParariViewer,{content:"",workId:work.id,compiledReader:inlineResult}))).window.document;
+assert.ok([...inlineDoc.querySelectorAll("strong")].some(e=>e.textContent==="Important"));
+assert.ok([...inlineDoc.querySelectorAll("em")].some(e=>e.textContent==="Italic"));
+assert.ok(inlineDoc.querySelector('a[href="https://example.com/path"]'));
+assert.ok(inlineDoc.querySelector('a[href="https://example.com/left"]'));
+assert.ok(inlineDoc.querySelector('a[href="/local"]'));
+const linkField=inlineFields.find(f=>f.id.endsWith(".link.label"));
+for(const bad of ["https://evil.example","/evil","example.xyz","[[bad]]","**bad**","bad\nline"]) {
+  assert.equal(applyPageTranslation(inlineReader,inlineReady.manifest,{...inlineEdition,values:{...inlineValues,[linkField.id]:bad}}),null);
+}
+assert.equal(applyPageTranslation(inlineReader,inlineReady.manifest,{...inlineEdition,grammarVersion:"page-i18n-v1"}),null);
+console.log("PASS: shared TEXT inline grammar, protected links, emphasis, color, note and ruby fields.");
