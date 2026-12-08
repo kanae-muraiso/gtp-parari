@@ -79,6 +79,25 @@ try {
   assert.ok(editor.includes('updateMeta("multilingual",String(event.currentTarget.checked))'));
   assert.ok(editor.includes('updateMeta("sourceLocale",event.currentTarget.value)'));
   assert.ok(editor.includes('UI_LOCALES.map'));
+  const {preparePageTranslationDraft,decodePageTranslationRow,PAGE_TRANSLATION_MAX_BYTES} = require("../src/lib/parari/i18n/pageTranslationStorage.ts");
+  assert.equal(preparePageTranslationDraft(manifest,en),null,"cannot save a client-supplied published edition");
+  const draft={...en,status:"draft"};
+  const storage=preparePageTranslationDraft(manifest,draft);
+  assert.ok(storage);
+  assert.deepEqual(decodePageTranslationRow(manifest,storage),draft);
+  assert.deepEqual(decodePageTranslationRow(manifest,{...storage,status:"published"}),en);
+  for(const bad of [
+    {...storage,source_locale:"ko"}, {...storage,source_revision:"b".repeat(64)},
+    {...storage,page_id:"other"}, {...storage,grammar_version:"future"}, {...storage,status:"invalid"},
+    {...storage,translated_values:{title:"missing field"}}
+  ]) assert.equal(decodePageTranslationRow(manifest,bad),null);
+  assert.equal(preparePageTranslationDraft({...manifest,multilingual:false},draft),null);
+  assert.equal(preparePageTranslationDraft(manifest,{...draft,values:{...draft.values,title:"漢".repeat(PAGE_TRANSLATION_MAX_BYTES)}}),null);
+  assert.equal(decodePageTranslationRow(manifest,{...storage,translated_values:{...storage.translated_values,title:"漢".repeat(PAGE_TRANSLATION_MAX_BYTES)}}),null);
+  const migration=fs.readFileSync("supabase/migrations/20261208114415_page_content_translation_storage.sql","utf8");
+  assert.match(migration,/enable row level security/);
+  assert.match(migration,/revoke all on table public.parari_page_translations from public, anon, authenticated/);
+  assert.match(migration,/primary key \(page_id, locale, status\)/);
   console.log("PASS: PAGE localization contract, ten source locales, complete editions, stale/draft/malformed rejection and legacy fallback.");
 } finally {
   if(original) require.extensions[".ts"]=original; else delete require.extensions[".ts"];
