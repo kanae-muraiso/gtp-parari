@@ -692,6 +692,7 @@ export default function WritingWorkPage() {
             <VideoMixerOwnerContext.Provider value={work.visibility==="private"&&(mixerAllowed||hasMixer)?{ownerId:work.owner,workId:work.id,title,accessUntil:mixerAccessUntil,onRestoreTitle:changeTitle,onBusy:setMixerBusy}:null}>
             <PagePanelComposer
               pageLocalizationEligible={!fromVideo && !hasMixer && isPageLocalizationEligible(work.created_at)}
+              onOpenPageTranslations={()=>{void (async()=>{if(!mixerBusy && await flushSave()) router.push(`/writing/${encodeURIComponent(work.id)}/translations`);})();}}
               allowVideoMixer={mixerAllowed&&work.visibility==="private"}
               videoTitleDisabled={mixerBusy||(hasMixer&&!mixerAllowed)}
               value={ssot}
