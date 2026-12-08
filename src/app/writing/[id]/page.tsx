@@ -1,5 +1,6 @@
 "use client";
 
+import { splitPageTranslationSsot } from "@/lib/parari/i18n/pageTranslationSsot";
 import { WorkLimitsNotice, DraftRecovery } from "@/components/parari/WorkLimitsNotice";
 import { isLegacyBookSsot } from "@/lib/parari/book/pageRefs";
 import { isContributionBook } from "@/lib/parari/book/contributions";
@@ -117,7 +118,7 @@ export default function WritingWorkPage() {
           ? ""
           : String(data.title ?? ""));
 
-      const loadedSsot = data.content ?? createBlankPageSsot();
+      const loadedSsot = splitPageTranslationSsot(data.content ?? createBlankPageSsot()).source;
 
       // A new, genuinely blank PAGE opens in Writing. Existing work with
       // written text, media or other content opens straight in Editing.
