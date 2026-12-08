@@ -37,6 +37,8 @@ export default {
   "notification.empty": "通知はありません。",
   "notification.error": "通知の処理に失敗しました。再度お試しください。",
   "notification.delivered": "共同BOOKに新しい記録が届きました。",
+  "notification.messageReceived": "新しいメッセージが届きました。",
+  "notification.openMessage": "会話を開く",
   "notification.openBook": "共同BOOKを開く",
   "notification.more": "さらに表示",
   "notification.preferences": "通知設定",

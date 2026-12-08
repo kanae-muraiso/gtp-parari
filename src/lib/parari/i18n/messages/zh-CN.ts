@@ -37,6 +37,8 @@ export default {
   "notification.empty": "没有通知。",
   "notification.error": "处理失败，请重试。",
   "notification.delivered": "共享 BOOK 收到新记录。",
+  "notification.messageReceived": "收到新消息。",
+  "notification.openMessage": "打开对话",
   "notification.openBook": "打开共享 BOOK",
   "notification.more": "查看更多",
   "notification.preferences": "通知设置",

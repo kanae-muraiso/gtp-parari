@@ -37,6 +37,8 @@ export default {
   "notification.empty": "Keine Benachrichtigungen.",
   "notification.error": "Vorgang fehlgeschlagen. Bitte erneut versuchen.",
   "notification.delivered": "Ein neuer Eintrag im geteilten BOOK ist da.",
+  "notification.messageReceived": "Eine neue Nachricht ist angekommen.",
+  "notification.openMessage": "Unterhaltung öffnen",
   "notification.openBook": "Geteiltes BOOK öffnen",
   "notification.more": "Mehr anzeigen",
   "notification.preferences": "Benachrichtigungseinstellungen",

@@ -37,6 +37,8 @@ export default {
   "notification.empty": "Nessuna notifica.",
   "notification.error": "Operazione non riuscita. Riprova.",
   "notification.delivered": "È arrivata una nuova voce in un BOOK condiviso.",
+  "notification.messageReceived": "È arrivato un nuovo messaggio.",
+  "notification.openMessage": "Apri conversazione",
   "notification.openBook": "Apri BOOK condiviso",
   "notification.more": "Mostra altro",
   "notification.preferences": "Preferenze notifiche",

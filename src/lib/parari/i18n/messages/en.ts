@@ -37,6 +37,8 @@ export default {
   "notification.empty": "No notifications.",
   "notification.error": "Could not complete the request. Try again.",
   "notification.delivered": "A new entry arrived in a shared BOOK.",
+  "notification.messageReceived": "A new message arrived.",
+  "notification.openMessage": "Open conversation",
   "notification.openBook": "Open shared BOOK",
   "notification.more": "Show more",
   "notification.preferences": "Notification preferences",

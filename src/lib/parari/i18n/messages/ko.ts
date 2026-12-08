@@ -37,6 +37,8 @@ export default {
   "notification.empty": "알림이 없습니다.",
   "notification.error": "처리하지 못했습니다. 다시 시도하세요.",
   "notification.delivered": "공유 BOOK에 새 기록이 도착했습니다.",
+  "notification.messageReceived": "새 메시지가 도착했습니다.",
+  "notification.openMessage": "대화 열기",
   "notification.openBook": "공유 BOOK 열기",
   "notification.more": "더 보기",
   "notification.preferences": "알림 설정",
