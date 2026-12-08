@@ -85,3 +85,11 @@ URL・メール・装飾の保留判定は保守的な暫定ルールであり�
 - 通常の単独 PAGE の Writing/Editing ルートで DB created_at を取得し、対象日以降の作品だけ設定を表示する。BOOK 内包 PAGE、WEB、カード内、VIDEO MIXER は今回の UI 対象外。
 - PAGEINFO の既存保存経路で multilingual: true/false と sourceLocale: (10言語コード、未指定は空欄) を保持する。原文言語は作者が選択し、UI 言語から推測しない。切替初期値は OFF。ON でのみ原文言語を表示。翻訳保存・公開は未実装と10言語で表示する。
 - これは編集設定の接続のみ。認可済みサーバーでの文法適合・対象判定、翻訳データ格納・取得・検証、Viewer 切替、他の編集経路、実機保存復元テストは残る。設定の存在だけでは完全翻訳とみなさない。
+
+## 翻訳データ保存基盤 — 2026-12-08
+- 開発 Supabase parari-dev に migration 20261208114415_page_content_translation_storage を適用し、同一 SQL をリポジトリへ記録。本番 gtp は未変更。
+- parari_page_translations は作品 ID・翻訳言語・draft/published の組を主キーとする。公開済み翻訳を新規下書きで上書きしない。原文言語、原文 SHA-256、文法版、翻訳フィールド、行版、時刻を保持。原文の物理削除時のみ FK により関連行を削除する。OFF 時は消さない。
+- RLS 有効、anon/authenticated/PUBLIC の直接権限を剥奪し service_role に限定。開発 DB で権限と空テーブルを確認。実テーブル構造を複製した一時テーブルで、下書き・公開の共存と重複、同一言語、不正 revision、非 object の拒否を検証した。作品行や本番データは変更していない。
+- pageTranslationStorage.ts は下書きへの変換と保存行からの復元、原文言語・revision・文法版・全フィールド・サイズ（1 MiB）の検証を担当する。保存用 SQL/API 呼び出しはまだ接続しない。DB の JSON サイズ上限が最終判定。
+- 次工程: サーバーで正本から manifest を発行、権限と opt-in を再確認、文法対応と保護トークンの検証を完成させる。原文 revision と row_version の競合制御、下書き書込 API と明示的公開操作をトランザクションで実装する。Viewer は元作品へのアクセス権を確認した後のみ公開版を利用する。
+- 翻訳の実データ保存・復元の E2E、RLS の利用者実セッション試験、公開 API、固定プレビュー、本番反映は未完了。
