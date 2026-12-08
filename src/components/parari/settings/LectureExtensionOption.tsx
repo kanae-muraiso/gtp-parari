@@ -35,7 +35,7 @@ export function LectureExtensionOption(){
  const calendar=useCalendarPageExtension();
  const exchange=useExchangeDiaryExtension();
  const [busy,setBusy]=useState(false),[error,setError]=useState("");
- async function change(value:boolean,key=KEY){
+ async function change(value:boolean,key:(typeof extensionSetup)[keyof typeof extensionSetup]["key"]=KEY){
   setBusy(true);setError("");
   try{const {error}=await supabase.auth.updateUser({data:{[key]:value}});if(error)throw error;window.dispatchEvent(new Event(EVENT));}
   catch{setError(t("extensions.saveFailed"));}finally{setBusy(false);}
