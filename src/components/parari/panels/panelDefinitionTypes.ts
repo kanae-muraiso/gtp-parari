@@ -28,6 +28,7 @@ export type PanelEditorProps<TData = unknown> = {
   onInsertAfter?: (raw: string) => void;
   publicBasePath?: string;
   pageLocalizationEligible?: boolean;
+  onOpenPageTranslations?: () => void;
   renderNestedPanelEditor?: NestedPanelEditorRenderer;
 
   /**
