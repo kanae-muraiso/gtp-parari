@@ -19,6 +19,7 @@ const fixtures={
  BUTTON:["[BUTTON:red:right] Button | https://example.com/button"],
  LINKS:["[LINKS:danger] Link | https://example.com/link"],
  MENU:["[MENU:white:full] Menu | /home"],
+ FORTUNE:["[FORTUNE]",'config: {"id":"fixture-fortune","method":"astrology","title":"Test fortune","style":"gentle","periods":["day","week","month"]}',"[/FORTUNE]"],
  TABLE:["[TABLE]","caption: Table","header: true","|H|","|Cell|","[/TABLE]"],
  MARKDOWN:["[MARKDOWN]","# Heading","**Markdown body**","[/MARKDOWN]"],
  QA:["[QA:select]","[Q] Question","[A]","*Correct","Wrong","[ANS] Correct"],

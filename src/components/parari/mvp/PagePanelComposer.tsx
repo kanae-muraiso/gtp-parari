@@ -12,7 +12,7 @@ import type {
   SsotBlock,
   TextBlock,
 } from "@/lib/parari/ssot-v2/panelTypes";
-import {useLectureExtension} from "@/components/parari/settings/LectureExtensionOption";
+import {useLectureExtension,useFortuneExtension} from "@/components/parari/settings/LectureExtensionOption";
 import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
 
 import { VideoMixerPanelEditor } from "@/components/parari/panels/videoMixer/VideoMixerPanel";
@@ -71,6 +71,7 @@ type PagePanelComposerProps = {
 
 import { initialLectureSettings,serializeLecture } from "@/lib/parari/lecture/lectureSsot";
 import { initialVideoMixerSettings,serializeVideoMixer } from "@/lib/parari/video-mixer/videoMixerSsot";
+import { createFortunePanel } from "@/components/parari/panels/fortune/fortuneSsot";
 import { createTablePanel } from "@/components/parari/panels/table/tableSsot";
 
 const EMPTY_TEXT_BLOCK_ID = "__parari_empty_rich_text_panel__";
@@ -105,6 +106,7 @@ const CONTENT_INSERT_ITEMS: PanelInsertItem[] = [
   { tag: "NOTICE", label: "お知らせ" },
   { tag: "LIST", label: "リスト" },
   { tag: "TABLE", label: "表" },
+  { tag: "FORTUNE", label: "FORTUNE" },
   { tag: "MARKDOWN", label: "コード挿入" },
   { tag: "BUTTON", label: "ボタン" },
   { tag: "ACCORDION", label: "開閉" },
@@ -217,6 +219,7 @@ export function PagePanelComposer({
   const {t}=usePreferredUiLocale("ja");
   const textPlaceholder=suppliedPlaceholder??t("editor.bodyPlaceholder");
   const {enabled:lectureEnabled}=useLectureExtension();
+   const {enabled:fortuneEnabled,loading:fortuneLoading}=useFortuneExtension();
   const panelSet = authoringSet ?? readPanelSet(value);
   const showPanelSetControls =
     !bookPage &&
@@ -238,7 +241,8 @@ export function PagePanelComposer({
       CONTENT_INSERT_ITEMS.filter((item) => {
         if(hasMixer)return false;
         if(item.tag==="VIDEO_MIXER")return canInsertMixer&&panelInSet(item.tag,panelSet);
-        if(item.tag==="LECTURE")return lectureEnabled&&!bookPage&&mode==="page"&&panelInSet(item.tag,panelSet);
+        if(item.tag==="FORTUNE")return !fortuneLoading&&fortuneEnabled&&panelInSet(item.tag,panelSet);
+         if(item.tag==="LECTURE")return lectureEnabled&&!bookPage&&mode==="page"&&panelInSet(item.tag,panelSet);
         if (!panelInSet(item.tag, panelSet)) return false;
         if(item.tag==="MARKDOWN"&&!codeInsertEnabled)return false;
         switch (item.tag) {
@@ -252,7 +256,7 @@ export function PagePanelComposer({
             return true;
         }
       }),
-    [entitlements, panelSet, codeInsertEnabled,hasMixer,canInsertMixer,bookPage,mode,lectureEnabled],
+    [entitlements, panelSet, codeInsertEnabled,hasMixer,canInsertMixer,bookPage,mode,lectureEnabled,fortuneEnabled,fortuneLoading],
   );
 const waitForNextPaint = () =>
     new Promise<void>((resolve) => {
@@ -846,6 +850,9 @@ const waitForNextPaint = () =>
         case "NOTICE":
           return "[NOTICE]\nお知らせ\n\nここに内容を書きます";
 
+        case "FORTUNE":
+          return createFortunePanel();
+
         case "TABLE":
           return createTablePanel();
 
@@ -1074,7 +1081,7 @@ const waitForNextPaint = () =>
                                       }
                                       onReplaceWithSsot={(nextSsot)=>replaceBlockWithSsot(block.id,nextSsot)}
                                       onChangeRaw={(nextRaw) => {
-                                        if (block.tag === "TABLE" || block.tag === "VIDEO_MIXER" || block.tag === "LECTURE") replaceBlockRaw(block.id, nextRaw);
+                                        if (block.tag === "TABLE" || block.tag === "FORTUNE" || block.tag === "VIDEO_MIXER" || block.tag === "LECTURE") replaceBlockRaw(block.id, nextRaw);
                                         else void runLockedMutation(() => replaceBlockRaw(block.id, nextRaw));
                                       }}
                                       onDelete={
