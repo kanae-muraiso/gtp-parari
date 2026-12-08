@@ -1,4 +1,4 @@
-// Owner-only translation draft exchange; never publishes or mutates SSOT.
+// Owner-only translation management; publication never mutates SSOT.
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/billing/supabaseAdmin";
 import { buildSavedPageTranslationManifest } from "@/lib/parari/i18n/buildSavedPageTranslationManifest";
@@ -70,6 +70,10 @@ export async function GET(request:NextRequest) {
   const {data,error}=await readDraft(access.page.id,locale);
   if(error) return fail("storage_unavailable",503);
   const draft=data?decodePageTranslationRow(manifest,data):null;
+  const publishedResult=await supabaseAdmin.from("parari_page_translations").select(rowFields)
+    .eq("page_id",access.page.id).eq("locale",locale).eq("status","published").maybeSingle();
+  if(publishedResult.error) return fail("storage_unavailable",503);
+  const published=publishedResult.data?decodePageTranslationRow(manifest,publishedResult.data):null;
   // Explicit owner-only preview: return the existing safe reader projection,
   // never raw SSOT. Public reading remains completely unchanged.
   if(request.nextUrl.searchParams.get("preview")==="1") {
@@ -80,7 +84,7 @@ export async function GET(request:NextRequest) {
     return reply({ok:true,reader:translated,locale:draft.locale,sourceRevision:manifest.sourceRevision,rowVersion:data?.row_version??null});
   }
   return reply({ok:true,manifest,deferred,canSaveDraft:deferred.length===0&&manifest.fields.length>0,
-    draft,rowVersion:data?.row_version??null,stale:Boolean(data&&!draft)});
+    draft,rowVersion:data?.row_version??null,stale:Boolean(data&&!draft),published:Boolean(published)});
 }
 
 export async function POST(request:NextRequest) {
@@ -93,6 +97,26 @@ export async function POST(request:NextRequest) {
   catch(error){return fail(error instanceof Error&&error.message==="too_large"?"too_large":"invalid_body",error instanceof Error&&error.message==="too_large"?413:400);}
   if(!body||typeof body!=="object"||Array.isArray(body)) return fail("invalid_body",400);
   const input=body as Record<string,unknown>;
+  if(input.action==="publish"){
+    const locale=input.locale;
+    const version=input.expectedRowVersion;
+    if(!isUiLocale(locale)||locale===manifest.sourceLocale||typeof version!=="number"||!Number.isSafeInteger(version)||version<1||input.sourceRevision!==manifest.sourceRevision) return fail("invalid_or_stale_edition",409);
+    const {data,error}=await readDraft(access.page.id,locale);
+    if(error)return fail("storage_unavailable",503);
+    const draft=data?decodePageTranslationRow(manifest,data):null;
+    if(!draft||data.row_version!==version)return fail("draft_conflict",409);
+    const reader=compileReaderView(access.page.content??"",access.page.id);
+    if(!reader||!applyPageTranslation(reader,manifest,draft))return fail("unsupported_translation_syntax",422);
+    const result=await supabaseAdmin.rpc("publish_page_translation",{
+      p_page_id:access.page.id,p_owner:access.userId,p_content:access.page.content,p_revision:access.page.revision,
+      p_locale:locale,p_source_revision:manifest.sourceRevision,p_grammar_version:manifest.grammarVersion,
+      p_draft_version:version,p_values:draft.values
+    });
+    if(result.error)return fail("storage_unavailable",503);
+    if(result.data!==true)return fail("source_or_draft_changed",409);
+    return reply({ok:true,published:true});
+  }
+  if(input.action!==undefined && input.action!=="save") return fail("invalid_action",400);
   const rawVersion=input.expectedRowVersion;
   const expected=typeof rawVersion==="number" ? rawVersion : null;
   if(rawVersion!==null && (expected===null||!Number.isSafeInteger(expected)||expected<1||expected>=2147483647)) return fail("invalid_row_version",400);
