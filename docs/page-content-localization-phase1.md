@@ -80,3 +80,8 @@ URL・メール・装飾の保留判定は保守的な暫定ルールであり�
 - https://developers.openai.com/plugins/build/mcp-server
 - https://developers.openai.com/plugins/deploy/submission
 - https://help.openai.com/ja-jp/articles/20001519-custom-gpt-retirement-and-migration-faq
+
+## PAGEINFO UI 接続 — 2026-12-08
+- 通常の単独 PAGE の Writing/Editing ルートで DB created_at を取得し、対象日以降の作品だけ設定を表示する。BOOK 内包 PAGE、WEB、カード内、VIDEO MIXER は今回の UI 対象外。
+- PAGEINFO の既存保存経路で multilingual: true/false と sourceLocale: (10言語コード、未指定は空欄) を保持する。原文言語は作者が選択し、UI 言語から推測しない。切替初期値は OFF。ON でのみ原文言語を表示。翻訳保存・公開は未実装と10言語で表示する。
+- これは編集設定の接続のみ。認可済みサーバーでの文法適合・対象判定、翻訳データ格納・取得・検証、Viewer 切替、他の編集経路、実機保存復元テストは残る。設定の存在だけでは完全翻訳とみなさない。
