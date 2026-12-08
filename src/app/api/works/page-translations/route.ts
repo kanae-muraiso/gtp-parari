@@ -1,0 +1,113 @@
+// Owner-only translation draft exchange; never publishes or mutates SSOT.
+import { NextRequest, NextResponse } from "next/server";
+import { supabaseAdmin } from "@/lib/billing/supabaseAdmin";
+import { buildSavedPageTranslationManifest } from "@/lib/parari/i18n/buildSavedPageTranslationManifest";
+import { decodePageTranslationRow, preparePageTranslationDraft, PAGE_TRANSLATION_MAX_BYTES } from "@/lib/parari/i18n/pageTranslationStorage";
+import { isUiLocale } from "@/lib/parari/i18n/locale";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+const headers = {"Cache-Control":"private, no-store"};
+const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const rowFields="page_id,locale,source_locale,grammar_version,source_revision,status,translated_values,row_version";
+const reply=(body:object,status=200)=>NextResponse.json(body,{status,headers});
+const fail=(code:string,status:number)=>reply({ok:false,code},status);
+
+async function ownerPage(request:NextRequest) {
+  const pageId=request.nextUrl.searchParams.get("pageId")??"";
+  if(!uuid.test(pageId)) return {response:fail("invalid_page",400)} as const;
+  const token=request.headers.get("authorization")?.match(/^Bearer\s+(\S+)$/i)?.[1];
+  if(!token) return {response:fail("login_required",401)} as const;
+  const {data:auth,error:authError}=await supabaseAdmin.auth.getUser(token);
+  if(authError||!auth.user) return {response:fail("login_required",401)} as const;
+  const userId=auth.user.id;
+  const {data:page,error}=await supabaseAdmin.from("parari_books")
+    .select("id,owner,content,created_at,is_deleted,revision")
+    .eq("id",pageId).eq("owner",userId).maybeSingle();
+  if(error) return {response:fail("unavailable",503)} as const;
+  if(!page||page.is_deleted) return {response:fail("not_found",404)} as const;
+  const built=buildSavedPageTranslationManifest(page);
+  if(!built.ok) return {response:fail(built.code,422)} as const;
+  return {page,built,userId} as const;
+}
+
+async function readDraft(pageId:string,locale:string) {
+  return supabaseAdmin.from("parari_page_translations").select(rowFields)
+    .eq("page_id",pageId).eq("locale",locale).eq("status","draft").maybeSingle();
+}
+
+// Bound the request before parsing; Content-Length alone is not reliable.
+async function boundedJson(request:NextRequest):Promise<unknown> {
+  if(!request.headers.get("content-type")?.toLowerCase().startsWith("application/json")||!request.body) throw new Error("invalid_body");
+  const limit=PAGE_TRANSLATION_MAX_BYTES+65536;
+  const reader=request.body.getReader();
+  let size=0;
+  const chunks:Uint8Array[]=[];
+  try {
+    while(true) {
+      const {done,value}=await reader.read();
+      if(done) break;
+      size+=value.byteLength;
+      if(size>limit) {await reader.cancel(); throw new Error("too_large");}
+      chunks.push(value);
+    }
+  } finally {reader.releaseLock();}
+  const bytes=new Uint8Array(size);
+  let offset=0;
+  for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}
+  return JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes));
+}
+
+export async function GET(request:NextRequest) {
+  const access=await ownerPage(request);
+  if("response" in access) return access.response;
+  const {manifest,deferred}=access.built;
+  const locale=request.nextUrl.searchParams.get("locale");
+  if(locale!==null && (!isUiLocale(locale)||locale===manifest.sourceLocale)) return fail("invalid_locale",400);
+  if(locale===null) return reply({ok:true,manifest,deferred,canSaveDraft:deferred.length===0&&manifest.fields.length>0});
+  const {data,error}=await readDraft(access.page.id,locale);
+  if(error) return fail("storage_unavailable",503);
+  const draft=data?decodePageTranslationRow(manifest,data):null;
+  return reply({ok:true,manifest,deferred,canSaveDraft:deferred.length===0&&manifest.fields.length>0,
+    draft,rowVersion:data?.row_version??null,stale:Boolean(data&&!draft)});
+}
+
+export async function POST(request:NextRequest) {
+  const access=await ownerPage(request);
+  if("response" in access) return access.response;
+  const {manifest,deferred}=access.built;
+  if(deferred.length || !manifest.fields.length) return fail("unsupported_fields",422);
+  let body:unknown;
+  try {body=await boundedJson(request);}
+  catch(error){return fail(error instanceof Error&&error.message==="too_large"?"too_large":"invalid_body",error instanceof Error&&error.message==="too_large"?413:400);}
+  if(!body||typeof body!=="object"||Array.isArray(body)) return fail("invalid_body",400);
+  const input=body as Record<string,unknown>;
+  const expected=input.expectedRowVersion;
+  if(expected!==null && (typeof expected!=="number"||!Number.isSafeInteger(expected)||expected<1||expected>=2147483647)) return fail("invalid_row_version",400);
+  const row=preparePageTranslationDraft(manifest,input.edition);
+  if(!row) return fail("invalid_or_stale_edition",409);
+  // Only plain text is supported in the first draft import path. Reject
+  // newly introduced inline syntax, links and paragraph changes. No HTML/SSOT.
+  for(const field of manifest.fields) {
+    const value=row.translated_values[field.id];
+    if(/[\[\]{}<>*#|\\\x60]|!!|！！|https?:\/\/|mailto:|tel:|www\.|[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/i.test(value) ||
+      (!/[\r\n]/.test(field.text)&&/[\r\n]/.test(value))) return fail("unsupported_translation_syntax",422);
+  }
+  // Recheck owner and saved source immediately before writing. A concurrent
+  // source change after this read may leave a stale draft, never a public
+  // edition: all future reads are revision-bound. Publication will require
+  // a separate transaction locking the PAGE row.
+  const current=await ownerPage(request);
+  if("response" in current) return current.response;
+  if(current.built.manifest.sourceRevision!==manifest.sourceRevision) return fail("source_changed",409);
+  const updated_at=new Date().toISOString();
+  const result=expected===null
+    ? await supabaseAdmin.from("parari_page_translations").insert({...row,row_version:1,updated_at}).select(rowFields).single()
+    : await supabaseAdmin.from("parari_page_translations").update({...row,row_version:expected+1,updated_at})
+      .eq("page_id",row.page_id).eq("locale",row.locale).eq("status","draft").eq("row_version",expected).select(rowFields).maybeSingle();
+  if(result.error) return fail(result.error.code==="23505"?"draft_conflict":"storage_unavailable",result.error.code==="23505"?409:503);
+  if(!result.data) return fail("draft_conflict",409);
+  const draft=decodePageTranslationRow(manifest,result.data);
+  if(!draft) return fail("storage_unavailable",503);
+  return reply({ok:true,draft,rowVersion:result.data.row_version});
+}
