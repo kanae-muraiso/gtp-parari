@@ -4,7 +4,7 @@
 
 "use client";
 
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { parseBlocks } from "@/lib/parari/ssot-v2/parseBlocks";
 import { serializeBlocks } from "@/lib/parari/ssot-v2/serializeBlocks";
 import { deleteEditorPanelSource, isImplicitEmptyTextPanel } from "@/lib/parari/ssot-v2/editorTextPanels";
@@ -46,6 +46,7 @@ import { PanelSetControls } from "@/components/parari/editor-v2/PanelSetControls
 
 type PagePanelComposerProps = {
   bookPage?: boolean;
+  renderCalendarPageHeader?: () => ReactNode;
   allowVideoMixer?: boolean;
   videoTitleDisabled?: boolean;
   hideLeadingInsertSlot?: boolean;
@@ -196,6 +197,7 @@ function normalizePageHeadersFromTitle(ssot: string): string {
 
 export function PagePanelComposer({
   bookPage = false,
+  renderCalendarPageHeader,
   allowVideoMixer = false,
   videoTitleDisabled = false,
   hideLeadingInsertSlot = false,
@@ -1039,6 +1041,8 @@ const waitForNextPaint = () =>
                                    </PanelFrame>
 
                                  </div>
+                               ) : isPageInfoBlock(block) && renderCalendarPageHeader ? (
+                                  renderCalendarPageHeader()
                                ) : (
                                     <PanelBlockCard
                                       block={block}

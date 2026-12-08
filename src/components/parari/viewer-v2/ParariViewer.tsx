@@ -10,6 +10,8 @@
 "use client";
 
 import React from "react";
+import { CalendarPageHeader, useCalendarPageLabels } from "@/components/parari/book/CalendarPageHeader";
+import { calendarTitle } from "@/lib/parari/page/calendarPage";
 import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
 import {translateReaderSheetLabel} from "./readerProgress";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -753,6 +755,7 @@ export function ParariViewer(props: ViewerDocumentInput & { endActions?: React.R
                 <PhysicalPageSheet
                   sheet={currentSheet}
                   part={currentItem.physicalPart}
+                   calendarNavigation={currentItem.physicalPart.showHeader ? <ReaderCalendarNavigation book={book} sheet={currentSheet} onSelectSheet={goToSheetId}/> : null}
                   textClassName={textClassName}
                   dictionaryMode={dictionaryMode}
                   rubyMode={rubyMode}
@@ -946,6 +949,7 @@ function ReaderSheetContent({
   return (
     <PageSheet
       sheet={sheet}
+      calendarNavigation={<ReaderCalendarNavigation book={book} sheet={sheet} onSelectSheet={onSelectSheet}/>}
       textClassName={textClassName}
       dictionaryMode={dictionaryMode}
       rubyMode={rubyMode}
@@ -953,15 +957,22 @@ function ReaderSheetContent({
   );
 }
 
+function ReaderCalendarNavigation({book,sheet,onSelectSheet}:{book:ViewerBook;sheet:BookSheet;onSelectSheet:(id:string)=>void}) {
+  if(!sheet.calendarStamp) return null;
+  const entries=book.pageSheets.flatMap(page=>page.calendarStamp?[{id:page.id,stamp:page.calendarStamp}]:[]);
+  return <div className="mb-4"><CalendarPageHeader key={sheet.id} stamp={sheet.calendarStamp} entries={entries} showTitle={false} onNavigate={onSelectSheet}/></div>;
+}
 function PhysicalPageSheet({
   sheet,
   part,
+  calendarNavigation,
   textClassName,
   dictionaryMode,
   rubyMode,
 }: {
   sheet: BookSheet;
   part: PhysicalPagePart;
+  calendarNavigation?: React.ReactNode;
   textClassName: string;
   dictionaryMode: ReaderDictionaryMode;
   rubyMode: ReaderRubyMode;
@@ -999,6 +1010,7 @@ function PhysicalPageSheet({
         </header>
       ) : null}
 
+      {calendarNavigation}
       {part.showImage && part.imageUrl ? (
         <img
           src={part.imageUrl}
@@ -1155,6 +1167,8 @@ function BookTocSheet({
   pageNumberBySheetId: Record<string, number>;
 }) {
   const {t}=usePreferredUiLocale("ja");
+  const labels=useCalendarPageLabels();
+  const [calendarSort,setCalendarSort]=React.useState<"original"|"asc"|"desc">("original");
   const visibleChapterIds = new Set(
     book.chapterSheets
       .filter((sheet) => sheet.showInToc !== false)
@@ -1185,6 +1199,10 @@ function BookTocSheet({
     return sheet.showInToc !== false && (!sheet.chapterId || visibleChapterIds.has(sheet.chapterId));
   });
 
+  const dated=tocSheets.filter(sheet=>sheet.calendarStamp);
+  const sortedDates=[...dated].sort((a,b)=>(calendarSort==="desc"?-1:1)*calendarTitle(a.calendarStamp!).localeCompare(calendarTitle(b.calendarStamp!)));
+  let dateIndex=0;
+  const ordered=calendarSort==="original"?tocSheets:tocSheets.map(sheet=>sheet.calendarStamp?sortedDates[dateIndex++]:sheet);
   return (
     <div className="mx-auto max-w-xl py-4">
       <div className="text-xs font-bold tracking-[0.22em] text-neutral-400">
@@ -1192,8 +1210,9 @@ function BookTocSheet({
       </div>
       <h1 className="mt-3 text-2xl font-bold text-neutral-950">{t("reader.contents")}</h1>
 
+      {dated.length>1&&<div className="mt-4 flex flex-wrap gap-2"><button type="button" aria-pressed={calendarSort==="original"} onClick={()=>setCalendarSort("original")} className="rounded-lg border px-3 py-2 text-xs">↺</button><button type="button" aria-pressed={calendarSort==="asc"} onClick={()=>setCalendarSort("asc")} className="rounded-lg border px-3 py-2 text-xs">{labels.ascending}</button><button type="button" aria-pressed={calendarSort==="desc"} onClick={()=>setCalendarSort("desc")} className="rounded-lg border px-3 py-2 text-xs">{labels.descending}</button></div>}
       <div className="mt-6 divide-y divide-neutral-100">
-        {tocSheets.map((sheet) => {
+        {ordered.map((sheet) => {
           const active = sheet.id === currentSheetId;
           const isChapter =
             sheet.kind === "chapter" || sheet.isChapterStart === true;
@@ -1292,11 +1311,13 @@ function ChapterSheet({
 
 function PageSheet({
   sheet,
+  calendarNavigation,
   textClassName,
   dictionaryMode,
   rubyMode,
 }: {
   sheet: BookSheet;
+  calendarNavigation?: React.ReactNode;
   textClassName: string;
   dictionaryMode: ReaderDictionaryMode;
   rubyMode: ReaderRubyMode;
@@ -1333,6 +1354,7 @@ function PageSheet({
         ) : null}
       </header>
 
+      {calendarNavigation}
       {sheet.mainImage ? (
         <img
           src={sheet.mainImage}

@@ -16,6 +16,7 @@ type BuildPublicWorkMetadataInput = {
   url: string;
   fallbackTitle?: string | null;
   brandImages?: AuthorBrandImages | null;
+  calendarImage?: string | null;
 };
 
 function normalizeText(value: string): string {
@@ -147,6 +148,18 @@ function extractWorkImage(content: string): string {
   return "";
 }
 
+function extractCalendarExplicitImage(content:string):string {
+ const source=content.trimStart().split(/\r?\n/);
+ const book=/^\[(BOOK|BOOKINFO)(?=[:\s\]])/i.test(source[0]??"");
+ const key=book?"coverImage":"mainImage";
+ for(const line of source.slice(1)) {
+  if(!line.trim()||/^\s*\[/.test(line)) break;
+  const match=line.match(new RegExp("^\\s*"+key+"\\s*:\\s*(.+)$","i"));
+  if(match?.[1]) {const image=normalizeOgImageUrl(match[1]);if(image)return image;}
+ }
+ return "";
+}
+
 /**
  * OGP画像の作者ブランド優先順位:
  * 1. homepage_header_logo_url
@@ -243,11 +256,12 @@ export function buildPublicWorkMetadata({
   url,
   fallbackTitle,
   brandImages,
+  calendarImage,
 }: BuildPublicWorkMetadataInput): Metadata {
   const title = pickTitle(content, fallbackTitle);
   const description = pickDescription(content);
   const image =
-    extractWorkImage(content) ||
+    (calendarImage ? extractCalendarExplicitImage(content) || calendarImage : extractWorkImage(content)) ||
     pickAuthorBrandImage(brandImages) ||
     DEFAULT_OG_IMAGE;
 

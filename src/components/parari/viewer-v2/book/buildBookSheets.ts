@@ -7,6 +7,8 @@
 // - CHAPTERINFOのない既存BOOKは従来どおりPAGEだけで表示する
 // - pageNumberはPAGEにだけ振り、CHAPTERはページ数制限に含めない
 
+import { readCalendarStamp, type CalendarStamp } from "@/lib/parari/page/calendarPage";
+
 export type BookSheetKind = "cover" | "titlePage" | "toc" | "chapter" | "page";
 export type ReadingMode = "paged" | "scroll";
 
@@ -27,6 +29,7 @@ export type BookSheet = {
   tocTitle?: string;
   isImplicitPage?: boolean;
   isChapterStart?: boolean;
+  calendarStamp?: CalendarStamp;
 };
 
 export type ViewerBook = {
@@ -280,12 +283,14 @@ function createPageSheet(
   const { meta, bodyLines } = splitLeadingMetaLines(segment.bodyLines);
   const title = getMeta(meta, ["title", "name"], "") || segment.markerTitle || `PAGE ${index + 1}`;
   const tocMode = getMeta(meta, ["tocMode"], "title");
+  const calendarStamp = readCalendarStamp([segment.markerLine, ...segment.bodyLines].join("\n"));
 
     return {
       id: `book-sheet-page-${index + 1}`,
       kind: "page",
       chapterId: chapterId || undefined,
       title,
+      ...(calendarStamp ? { calendarStamp } : {}),
       tocTitle: tocMode === "section" ? `第${sectionNumber}節　${title}` : undefined,
       showInToc: tocMode !== "hidden",
       showTitle: getBooleanMeta(
