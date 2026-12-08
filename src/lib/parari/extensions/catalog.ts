@@ -4,4 +4,5 @@ import {UI_LOCALES} from "../i18n/locale";
 export const extensionCatalog = [
  { id:"video-mixer", name:"VIDEO MIXER", path:"/video-mixer", ogp:"/ogp/video-mixer-ogp.jpg", alt:"VIDEO MIXER by PARARI — two videos, one rhythm", descriptionKey:"extensions.videoMixer.description", languages:UI_LOCALES.map(x=>x.code) },
  { id:"lecture", name:"LECTURE", path:"/lecture", ogp:"/lecture/opengraph-image", alt:"LECTURE by PARARI — slides, audio and notes", descriptionKey:"extensions.lecture.description", languages:UI_LOCALES.map(x=>x.code) },
+ { id:"calendar-panel", name:"CALENDAR PANEL", path:"/calendar-panel", ogp:"/calendar-panel/opengraph-image", alt:"CALENDAR PANEL by PARARI — Every day, a new page", descriptionKey:"extensions.calendar.description", languages:UI_LOCALES.map(x=>x.code) },
 ] as const;
