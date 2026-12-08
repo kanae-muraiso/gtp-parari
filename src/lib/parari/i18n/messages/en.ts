@@ -23,6 +23,7 @@ export default {
   "collaboration.permissions": "Hosts need PLUS or higher; invited participants may use FREE.",
   "collaboration.start": "Enable COLLABORATION in PARARI EXTENSIONS in Settings, then manage collaborators from My Works.",
   "collaboration.future": "Contributed PAGEs and exchange diaries with CALENDAR PANEL are in development.",
+  "collaboration.referenceBookPending": "This new BOOK format currently supports shared reading. Collaborative writing is in development.",
   "collaboration.usernamePrompt": "Enter the PARARI username of a collaborator for “{title}”.",
   "collaboration.manage": "Collaborators",
   "collaboration.manageDescription": "Users who can edit this work together.",

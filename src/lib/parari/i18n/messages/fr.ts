@@ -23,6 +23,7 @@ export default {
   "collaboration.permissions": "L’hôte doit avoir PLUS ou plus ; les invités peuvent utiliser FREE.",
   "collaboration.start": "Activez COLLABORATION dans PARARI EXTENSIONS, dans les paramètres, puis gérez les collaborateurs depuis vos œuvres.",
   "collaboration.future": "L’écriture avec des PAGE individuelles et les journaux partagés avec CALENDAR PANEL sont en développement.",
+  "collaboration.referenceBookPending": "Ce nouveau format BOOK permet actuellement la lecture partagée. L’écriture collaborative est en développement.",
   "collaboration.usernamePrompt": "Saisissez le nom d’utilisateur PARARI d’un collaborateur pour « {title} ».",
   "collaboration.manage": "Collaborateurs",
   "collaboration.manageDescription": "Utilisateurs pouvant modifier cette œuvre ensemble.",

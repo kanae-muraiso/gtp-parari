@@ -1,0 +1,23 @@
+const assert=require("node:assert/strict"),fs=require("node:fs"),ts=require("typescript");
+for(const ext of [".ts",".tsx"]) require.extensions[ext]=(m,f)=>m._compile(ts.transpileModule(fs.readFileSync(f,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText,f);
+const {extensionCatalog}=require("../src/lib/parari/extensions/catalog.ts");
+const {dictionaries}=require("../src/lib/parari/i18n/messages.ts");
+const tool=extensionCatalog.find(tool=>tool.id==="collaboration");
+assert.equal(tool.path,"/collaboration");assert.equal(tool.languages.length,10);
+for(const locale of tool.languages)assert.ok(dictionaries[locale][tool.descriptionKey]);
+const settings=fs.readFileSync("src/components/parari/settings/LectureExtensionOption.tsx","utf8");
+assert.match(settings,/parari_extension_collaboration/);assert.match(settings,/useCollaborationExtension/);
+const list=fs.readFileSync("src/components/parari/works/MyWorksList.tsx","utf8");
+assert.match(list,/\(canUseCollaboration && collaborationExtension\.enabled\) \|\| workCollaborators\.length > 0/);
+assert.match(list,/if \(!collaborationExtension\.enabled \|\| !canUseCollaboration\) return/);
+assert.match(list,/status === "ready" && sharedWorks\.length > 0/);
+assert.match(list,/getPlanEntitlements\(plan, profile\.data\?\.is_monitor === true\)\.canCollaborate/);
+assert.match(list,/!isReferenceBookSsot\(work\.content \?\? ""\) && <Link/);
+assert.match(list,/collaboration\.referenceBookPending/);
+const image=require("../src/app/collaboration/opengraph-image.tsx").default;
+(async()=>{
+ const response=image();const bytes=Buffer.from(await response.arrayBuffer());
+ assert.equal(bytes.subarray(0,8).toString("hex"),"89504e470d0a1a0a");
+ assert.equal(bytes.readUInt32BE(16),1200);assert.equal(bytes.readUInt32BE(20),630);
+ console.log("PASS: COLLABORATION optional UI, preserved shared access, ten-language catalog and PNG OGP.");
+})().catch(e=>{console.error(e);process.exitCode=1;});

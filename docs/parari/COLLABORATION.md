@@ -1,0 +1,16 @@
+# COLLABORATION extension — design and release boundaries
+## Phase 1: existing shared editing
+- Optional authoring preference: `parari_extension_collaboration`. User metadata is a UI preference only, not authorization. Existing database collaborator grants, owner billing, locks, revision checks, and removal are unchanged.
+- When OFF, hide new invitation actions; existing grants and management remain available. Invitees can see their shared works even without enabling the extension or paying for PLUS.
+- Legacy BOOK/PAGE/WEB collaborators use editor-v2, which checks the actual editor grant and uses collaboration locks. Reference BOOK collaborators currently have read access, not the owner-only reference editor.
+- Landing and catalog explain current capabilities. Never advertise contribution mode as already available.
+## Phase 2: contributed PAGEs (exchange diary / collaborative publication)
+A reference BOOK aggregates independently owned PAGE records. A writer should remain the PAGE owner, not a mutable name in SSOT. Do not broaden the existing same-owner query in compileAuthorizedWork to all PAGE_REF IDs. A foreign ID typed into BOOK SSOT is not an access grant.
+Proposed explicit server-managed relation: book_id, page_id, author_id, created_at; unique (book_id,page_id), immutable author, backed by FKs. Store explicit BOOK mode independently of user-editable preferences, and keep BOOK private in first release.
+- Existing collaborator registration remains the membership source. In contribution mode, a BOOK grant is not permission to update another writer's PAGE or the BOOK outline arbitrarily. Avoid the ordinary work update endpoint for contributor outline writes.
+- Append operation: authenticate, verify current BOOK owner or collaborator grant and owner plan, validate mode, make PAGE owned by authenticated author with private visibility, enforce limits, insert relation and PAGE_REF atomically with revision/concurrency checks. Idempotent retry; no silent orphaned pages.
+- Reading: verify BOOK access then resolve only explicitly authorized contributions; same-owner existing pages continue using existing reader policy. No global PAGE access and no unpublished child content in OGP. Use safe DTOs. Recheck deletion, expiry and paid status.
+- Author can edit their own PAGE; host cannot overwrite it. Removing a participant immediately stops their access to BOOK and other writers' content; retain their independently owned PAGEs and already shared entries by default, subject to an explicit withdrawal policy. Owner may detach refs without deleting the source PAGE.
+- Lock publication in initial private mode; publication of a contributed BOOK must be designed with author consent. Individual PAGE shares require explicit author visibility. Preserve existing collaboration mode for old works.
+- Calendar uses existing date/time SSOT and CalendarPageHeader; render verified author display name from relation, not a caller-provided name. Notifications after committed creation only, no private body in notification payload.
+- Before enabling: isolated migration and tests for two users, wrong-owner refs, revocation, concurrent creation, plan limits, private shares, owner bypass, deletion and publication. Test on development Supabase only; production remains unchanged until approval.

@@ -23,6 +23,7 @@ export default {
   "collaboration.permissions": "주최자는 PLUS 이상이어야 하며 초대받은 참가자는 FREE도 가능합니다.",
   "collaboration.start": "설정의 PARARI EXTENSIONS에서 COLLABORATION을 활성화하고 작품 목록에서 공동 편집자를 관리하세요.",
   "collaboration.future": "각자의 PAGE를 모으는 공동 집필과 CALENDAR PANEL을 이용한 교환 일기는 개발 중입니다.",
+  "collaboration.referenceBookPending": "새 BOOK 형식은 현재 공동 열람만 지원합니다. 공동 집필은 개발 중입니다.",
   "collaboration.usernamePrompt": "‘{title}’의 공동 편집자 PARARI 사용자 이름을 입력하세요.",
   "collaboration.manage": "공동 편집자",
   "collaboration.manageDescription": "이 작품을 함께 편집할 수 있는 사용자입니다.",

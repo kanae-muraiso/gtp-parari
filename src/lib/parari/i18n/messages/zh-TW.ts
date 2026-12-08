@@ -23,6 +23,7 @@ export default {
   "collaboration.permissions": "發起人需為 PLUS 或更高級別；受邀參與者可使用 FREE。",
   "collaboration.start": "在設定的 PARARI EXTENSIONS 中啟用 COLLABORATION，然後在作品列表管理協作者。",
   "collaboration.future": "彙集各自 PAGE 的共同寫作與結合 CALENDAR PANEL 的交換日記正在開發中。",
+  "collaboration.referenceBookPending": "此新版 BOOK 格式目前僅支援共同閱讀。共同寫作正在開發中。",
   "collaboration.usernamePrompt": "請輸入「{title}」的協作者 PARARI 使用者名稱。",
   "collaboration.manage": "協作者",
   "collaboration.manageDescription": "可共同編輯此作品的使用者。",

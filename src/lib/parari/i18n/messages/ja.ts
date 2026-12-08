@@ -23,6 +23,7 @@ export default {
   "collaboration.permissions": "主催者はPLUS以上。参加者はFREEでも参加できます。",
   "collaboration.start": "設定のPARARI EXTENSIONSでCOLLABORATIONを有効にし、作品一覧から共同編集者を管理してください。",
   "collaboration.future": "各自のPAGEを集める共同執筆と、CALENDAR PANELを組み合わせた交換日記は開発中です。",
+  "collaboration.referenceBookPending": "この新しいBOOK形式は現在、共同閲覧のみ対応しています。共同執筆は準備中です。",
   "collaboration.usernamePrompt": "「{title}」の共同編集者のユーザー名を入力してください。",
   "collaboration.manage": "共同編集者",
   "collaboration.manageDescription": "この作品を共同で編集できるユーザーです。",

@@ -272,7 +272,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
         if (billing.error) console.warn("[my/works] billing load failed:", billing.error);
         const plan = getEffectivePlan(billing.data);
         if(!profile.error&&!billing.error&&videoOnly){const access=await loadVideoAccess().catch(()=>null);if(!cancelled)setVideoAccess(access);}
-        setCanUseCollaboration(profile.data?.is_monitor === true || plan === "plus" || plan === "pro");
+        setCanUseCollaboration(getPlanEntitlements(plan, profile.data?.is_monitor === true).canCollaborate);
         setCanExportPublishing(getPlanEntitlements(plan, profile.data?.is_monitor === true).canExportEpub);
       }
 
@@ -532,6 +532,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
       workId: string,
       title: string,
     ) => {
+      if (!collaborationExtension.enabled || !canUseCollaboration) return;
       const username = window.prompt(
         msg("collaboration.usernamePrompt").replace("{title}",title),
       );
@@ -2139,7 +2140,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
                                 </div>
 
                                 <div className="mt-1 text-xs text-neutral-500">
-                                  {msg("collaboration.manageDescription")}
+                                  {isReferenceBookSsot(work.content ?? "") ? msg("collaboration.referenceBookPending") : msg("collaboration.manageDescription")}
                                 </div>
                               </div>
 
@@ -2308,6 +2309,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
                           >
                             {msg("works.edit")}
                           </Link>}
+                          {isReferenceBookSsot(work.content ?? "") && <p className="col-span-2 max-w-56 text-xs text-neutral-500">{msg("collaboration.referenceBookPending")}</p>}
                           
                           <Link
                             href={publicHref}
