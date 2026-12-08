@@ -40,3 +40,19 @@ for(const method of ["astrology","numerology","omikuji"]){
 assert.equal(calculate(a,parseBirth("2099-01-01"),today,"day"),null);
 assert.ok(calculate({...a,method:"omikuji"},null,today,"day","test"));
 console.log("FORTUNE: codec, compiled reader, calendar, zodiac, numerology and deterministic output passed.");
+
+const {fortuneCopy}=require("../src/components/parari/panels/fortune/fortuneCopy.ts");
+const {UI_LOCALES}=require("../src/lib/parari/i18n/locale.ts");
+const {extensionSetup}=require("../src/lib/parari/extensions/setup.ts");
+const {extensionCatalog}=require("../src/lib/parari/extensions/catalog.ts");
+const {translate}=require("../src/lib/parari/i18n/messages.ts");
+assert.equal(extensionSetup.fortune.paid,false);
+assert.equal(extensionCatalog.find(t=>t.id==="fortune").languages.length,10);
+for(const {code} of UI_LOCALES){
+ const c=fortuneCopy(code);assert.equal(c.methods.length,3);assert.equal(c.signs.length,12);assert.equal(c.labels.length,9);assert.equal(c.advice.length,6);
+ for(let theme=0;theme<6;theme++)for(let variant=0;variant<4;variant++)assert.ok(fortuneText(a,{theme,variant},code));
+ assert.ok(translate(code,"extensions.fortune.description"));
+ if(code!=="en")assert.notEqual(c.disclaimer,fortuneCopy("en").disclaimer);
+}
+const og=require("../src/app/fortune/opengraph-image.tsx").default;
+(async()=>{const bytes=Buffer.from(await og().arrayBuffer());assert.equal(bytes.subarray(0,8).toString("hex"),"89504e470d0a1a0a");assert.equal(bytes.readUInt32BE(16),1200);assert.equal(bytes.readUInt32BE(20),630);console.log("FORTUNE: ten locales, extension catalog and PNG OGP passed.");})().catch(e=>{console.error(e);process.exitCode=1;});
