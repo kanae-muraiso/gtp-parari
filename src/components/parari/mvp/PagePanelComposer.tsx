@@ -12,7 +12,7 @@ import type {
   SsotBlock,
   TextBlock,
 } from "@/lib/parari/ssot-v2/panelTypes";
-import {useLectureExtension} from "@/components/parari/settings/LectureExtensionOption";
+import {useLectureExtension,useFortuneExtension} from "@/components/parari/settings/LectureExtensionOption";
 import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
 
 import { VideoMixerPanelEditor } from "@/components/parari/panels/videoMixer/VideoMixerPanel";
@@ -219,6 +219,7 @@ export function PagePanelComposer({
   const {t}=usePreferredUiLocale("ja");
   const textPlaceholder=suppliedPlaceholder??t("editor.bodyPlaceholder");
   const {enabled:lectureEnabled}=useLectureExtension();
+   const {enabled:fortuneEnabled,loading:fortuneLoading}=useFortuneExtension();
   const panelSet = authoringSet ?? readPanelSet(value);
   const showPanelSetControls =
     !bookPage &&
@@ -240,7 +241,8 @@ export function PagePanelComposer({
       CONTENT_INSERT_ITEMS.filter((item) => {
         if(hasMixer)return false;
         if(item.tag==="VIDEO_MIXER")return canInsertMixer&&panelInSet(item.tag,panelSet);
-        if(item.tag==="LECTURE")return lectureEnabled&&!bookPage&&mode==="page"&&panelInSet(item.tag,panelSet);
+        if(item.tag==="FORTUNE")return !fortuneLoading&&fortuneEnabled&&panelInSet(item.tag,panelSet);
+         if(item.tag==="LECTURE")return lectureEnabled&&!bookPage&&mode==="page"&&panelInSet(item.tag,panelSet);
         if (!panelInSet(item.tag, panelSet)) return false;
         if(item.tag==="MARKDOWN"&&!codeInsertEnabled)return false;
         switch (item.tag) {
@@ -254,7 +256,7 @@ export function PagePanelComposer({
             return true;
         }
       }),
-    [entitlements, panelSet, codeInsertEnabled,hasMixer,canInsertMixer,bookPage,mode,lectureEnabled],
+    [entitlements, panelSet, codeInsertEnabled,hasMixer,canInsertMixer,bookPage,mode,lectureEnabled,fortuneEnabled,fortuneLoading],
   );
 const waitForNextPaint = () =>
     new Promise<void>((resolve) => {

@@ -5,6 +5,7 @@ export const extensionSetup={
  "calendar-panel":{key:"parari_extension_calendar_page",path:"/calendar-panel",name:"CALENDAR PANEL",paid:false},
  collaboration:{key:"parari_extension_collaboration",path:"/collaboration",name:"COLLABORATION",paid:true},
  "exchange-diary":{key:"parari_extension_exchange_diary",path:"/exchange-diary",name:"EXCHANGE DIARY",paid:true},
+ fortune:{key:"parari_extension_fortune",path:"/fortune",name:"FORTUNE PANEL",paid:false},
 } as const;
 export type ExtensionId=keyof typeof extensionSetup;
 export function isExtensionId(v:unknown):v is ExtensionId{return typeof v==="string"&&Object.prototype.hasOwnProperty.call(extensionSetup,v);}
