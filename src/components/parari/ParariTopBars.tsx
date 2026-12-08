@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import NotificationBell from "@/components/parari/notifications/NotificationBell";
 import ReaderHistoryBackButton from "./navigation/ReaderHistoryBackButton";
 import { ParticipationReturn } from "./navigation/ParticipationNav";
 import { useParticipations } from "./navigation/ParticipationProvider";
@@ -76,6 +77,7 @@ export function ParariOwnerTopBar({
           "flex items-center gap-2",
           readerNavigation ? "shrink-0 whitespace-nowrap" : "flex-wrap",
         ].join(" ")}>
+          <NotificationBell dark/>
           {actions}
         </div>
       </div>
@@ -185,6 +187,7 @@ export function ParariBrandTopBar({
           "flex items-center gap-2",
           readerNavigation ? "shrink-0 whitespace-nowrap" : "",
         ].join(" ")}>
+          <NotificationBell dark/>
           {actions}
         </div>
       </div>

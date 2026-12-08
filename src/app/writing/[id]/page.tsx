@@ -40,6 +40,10 @@ export default function WritingWorkPage() {
   const [mixerBusy,setMixerBusy]=useState(false);
   const [privatizing,setPrivatizing]=useState(false);
   const [work, setWork] = useState<WorkRow | null>(null);
+  const [contribution,setContribution]=useState<{bookId:string;deliveredAt:string|null}|null>(null);
+  const [delivering,setDelivering]=useState(false);
+  const deliveryLock=useRef(false);
+  useEffect(()=>{let live=true;setContribution(null);async function check(){try{const {data:{session}}=await supabase.auth.getSession();if(!session)return;const r=await fetch("/api/collaboration/contribution-status?pageId="+encodeURIComponent(workId),{headers:{Authorization:"Bearer "+session.access_token},cache:"no-store"});const j=await r.json();if(live&&r.ok&&j.ok)setContribution(j.contribution);}catch{}}void check();return()=>{live=false;};},[workId]);
   const [title, setTitle] = useState("");
   const [mainImageUrl, setMainImageUrl] = useState("");
   const [showTitle, setShowTitle] = useState(false);
@@ -264,6 +268,17 @@ export default function WritingWorkPage() {
   }
 
   // The participation switcher uses its own navigation guard.
+  async function deliverContribution(){
+    if(!contribution||contribution.deliveredAt||deliveryLock.current)return;
+    deliveryLock.current=true;setDelivering(true);
+    try{
+      if(!await flushSave())return;
+      const {data:{session}}=await supabase.auth.getSession();if(!session)throw Error("auth");
+      const r=await fetch("/api/collaboration/contributions",{method:"POST",headers:{Authorization:"Bearer "+session.access_token,"Content-Type":"application/json"},body:JSON.stringify({action:"deliver",bookId:contribution.bookId,pageId:workId})});
+      const j=await r.json();if(!r.ok||!j.ok){setMessage(t(j.code==="CONTRIBUTION_EMPTY_PAGE"?"notification.emptyDraft":"notification.error"));setState("error");return;}
+      setContribution(old=>old?{...old,deliveredAt:j.deliveredAt}:old);setMessage(t("notification.sent"));setState("saved");
+    }catch{setMessage(t("notification.error"));setState("error");}finally{deliveryLock.current=false;setDelivering(false);}
+  }
   useParticipationLeaveGuard(async()=>!mixerBusy&&await flushSave());
 
   // Browser refresh/close cannot wait for a network save; protect dirty work.
@@ -591,6 +606,7 @@ export default function WritingWorkPage() {
             <span className="hidden text-xs text-white/60 sm:inline" aria-live="polite">
               {statusText}
             </span>
+            {contribution&&<><ParariTopBarButton href={"/collaboration/book/"+encodeURIComponent(contribution.bookId)}>{t("collaboration.openBook")}</ParariTopBarButton>{contribution.deliveredAt?<span className="text-xs text-white/80">{t("notification.sent")}</span>:<ParariTopBarButton onClick={()=>void deliverContribution()} disabled={delivering}>{t("notification.deliver")}</ParariTopBarButton>}</>}
             {!fromVideo&&<div className="flex items-center gap-1.5">
               <span className="hidden text-xs font-medium text-white/65 lg:inline">
                 {t("studio.workspace")}

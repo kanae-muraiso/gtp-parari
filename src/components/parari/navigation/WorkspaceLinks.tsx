@@ -6,6 +6,7 @@ import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLoca
 import PublicLocaleSelect from "@/components/parari/settings/PublicLocaleSelect";
 
 import LogoutButton from "./LogoutButton";
+import NotificationBell from "@/components/parari/notifications/NotificationBell";
 
 import useParariExperience from "@/components/parari/hooks/useParariExperience";
 import useParariStaff from "@/components/parari/hooks/useParariStaff";
@@ -76,6 +77,7 @@ export default function WorkspaceLinks({ area }: WorkspaceLinksProps) {
 
       <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
         <PublicLocaleSelect locale={locale} inPlace/>
+        <NotificationBell/>
         <div className="relative shrink-0">
           <details ref={accountMenu}>
             <summary className="cursor-pointer list-none rounded-full bg-white px-3 py-2 text-xs font-bold text-neutral-600 ring-1 ring-neutral-200 transition hover:bg-neutral-50">

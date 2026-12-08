@@ -2,12 +2,13 @@
 import {useCallback,useEffect,useRef,useState} from "react";
 import {useParams,useRouter} from "next/navigation";
 import Link from "next/link";
+import NotificationBell from "@/components/parari/notifications/NotificationBell";
 import {supabase} from "@/lib/supabaseClient";
 import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
 import {CalendarPageHeader,useCalendarPageLabels} from "@/components/parari/book/CalendarPageHeader";
 import {localCalendarStamp,calendarTitle,type CalendarStamp} from "@/lib/parari/page/calendarPage";
 
-type Entry={id:string;title:string;authorName:string;stamp:CalendarStamp;canEdit:boolean};
+type Entry={id:string;title:string;authorName:string;stamp:CalendarStamp;canEdit:boolean;deliveredAt:string|null};
 type View={ok:true;title:string;active:boolean;canActivate?:boolean;available?:boolean;entries?:Entry[];isOwner?:boolean};
 export default function ContributionBookPage(){
  const {id}=useParams<{id:string}>(),router=useRouter(),{t}=usePreferredUiLocale("ja"),labels=useCalendarPageLabels();
@@ -32,9 +33,10 @@ export default function ContributionBookPage(){
   catch(e){setError(e instanceof Error?e.message:"unavailable");}finally{inFlight.current=false;setBusy(false);}
  }
  const entries=[...(view?.entries??[])].sort((a,b)=>calendarTitle(b.stamp).localeCompare(calendarTitle(a.stamp)));
+ useEffect(()=>{if(!loading&&view?.active&&window.location.hash.startsWith("#entry-"))document.getElementById(window.location.hash.slice(1))?.scrollIntoView({block:"center"});},[loading,view]);
  const errorLabel=error==="CONTRIBUTION_BOOK_LIMIT"||error==="CONTRIBUTION_WRITER_LIMIT"?t("collaboration.limitReached"):t("collaboration.unavailable");
  return <main className="min-h-screen bg-[#f5f7f4] text-[#18332b]"><div className="mx-auto max-w-3xl px-4 py-6">
-  <header className="flex flex-wrap items-center justify-between gap-3"><Link href="/my/works" className="text-sm font-bold tracking-wide">PARARI</Link><span className="text-sm font-bold">COLLABORATION</span><button type="button" onClick={()=>void load()} className="rounded-lg border px-3 py-2 text-sm" disabled={loading||busy}>↻</button></header>
+  <header className="flex flex-wrap items-center justify-between gap-3"><Link href="/my/works" className="text-sm font-bold tracking-wide">PARARI</Link><span className="text-sm font-bold">COLLABORATION</span><NotificationBell/><button type="button" onClick={()=>void load()} className="rounded-lg border px-3 py-2 text-sm" disabled={loading||busy}>↻</button></header>
   <h1 className="mt-8 text-3xl font-bold">{view?.title||"COLLABORATION"}</h1>
   {loading?<p className="mt-4 text-neutral-500">…</p>:null}
   {error&&<p role="alert" className="mt-4 rounded-xl bg-rose-50 p-3 text-sm text-rose-800">{errorLabel}</p>}
@@ -47,7 +49,7 @@ export default function ContributionBookPage(){
    <p className="text-sm text-neutral-600">{t("collaboration.contributionDescription")}</p>
    <div className="flex flex-wrap gap-3"><Link href={"/p/"+encodeURIComponent(id)} className="rounded-xl border bg-white px-4 py-3 font-bold">{t("works.view")}</Link>{view.isOwner&&<Link href="/my/works" className="rounded-xl border bg-white px-4 py-3 font-bold">{t("collaboration.manage")}</Link>}</div>
    {entries.length>0?<CalendarPageHeader stamp={entries[0].stamp} entries={entries.map(e=>({id:e.id,stamp:e.stamp}))} showTitle={false} onNavigate={entryId=>document.getElementById("entry-"+entryId)?.scrollIntoView({block:"center",behavior:"smooth"})} onCreate={()=>void append()} disabled={busy}/>:<button type="button" disabled={busy} onClick={()=>void append()} className="w-full rounded-xl bg-[#18332b] p-4 text-lg font-bold text-white disabled:opacity-50">＋ {labels.create}</button>}
-   {entries.map(e=><article key={e.id} id={"entry-"+e.id} className="scroll-mt-4 rounded-xl border bg-white p-4"><div className="flex items-center justify-between gap-4"><div><h2 className="font-bold">{calendarTitle(e.stamp)}</h2><p className="mt-1 text-sm text-neutral-600">{e.authorName}</p></div>{e.canEdit?<Link href={"/writing/"+encodeURIComponent(e.id)} className="rounded-lg border px-3 py-2 text-sm font-bold">{t("works.edit")}</Link>:<span className="text-xs text-neutral-500">🔒</span>}</div></article>)}
+   {entries.map(e=><article key={e.id} id={"entry-"+e.id} className="scroll-mt-4 rounded-xl border bg-white p-4"><div className="flex items-center justify-between gap-4"><div><h2 className="font-bold">{calendarTitle(e.stamp)}</h2><p className="mt-1 text-sm text-neutral-600">{e.authorName}{!e.deliveredAt&&" · "+t("notification.draft")}</p></div>{e.canEdit?<Link href={"/writing/"+encodeURIComponent(e.id)} className="rounded-lg border px-3 py-2 text-sm font-bold">{t("works.edit")}</Link>:<span className="text-xs text-neutral-500">🔒</span>}</div></article>)}
   </section>}
  </div></main>;
 }

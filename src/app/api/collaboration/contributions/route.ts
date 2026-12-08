@@ -46,7 +46,7 @@ export async function GET(request:NextRequest){
    return json({ok:true,active:false,title:book.title,canActivate:!error&&plan.canCollaborate&&isReferenceBookSsot(book.content??"")&&parseBookOutline(book.content??"").length===0,available:!error});
   }
   const snapshot=await loadContributionSnapshot(id,user);if(!snapshot)return json({ok:false},403);
-  return json({ok:true,active:true,title:snapshot.title,isOwner:snapshot.owner===user,entries:snapshot.entries.map(e=>({id:e.id,title:e.title,authorName:e.authorName,stamp:e.stamp,canEdit:e.authorId===user}))});
+  return json({ok:true,active:true,title:snapshot.title,isOwner:snapshot.owner===user,entries:snapshot.entries.map(e=>({id:e.id,title:e.title,authorName:e.authorName,stamp:e.stamp,deliveredAt:e.deliveredAt??null,canEdit:e.authorId===user}))});
  }catch{return json({ok:false,code:"CONTRIBUTION_UNAVAILABLE"},503);}
 }
 export async function POST(request:NextRequest){
@@ -62,6 +62,11 @@ export async function POST(request:NextRequest){
    if(!isReferenceBookSsot(book.content??"")||(!isContributionBook(book.content)&&parseBookOutline(book.content??"").length!==0))return json({ok:false,code:"CONTRIBUTION_EMPTY_BOOK_REQUIRED"},409);
    const {data,error}=await supabaseAdmin.rpc("parari_activate_contribution_book",{p_book:id,p_actor:user});
    return error?failed(error):json({ok:true,active:data?.active===true});
+  }
+  if(body?.action==="deliver"){
+   if(!isContributionBook(book.content)||!isContributionUuid(body.pageId))return json({ok:false},400);
+   const {data,error}=await supabaseAdmin.rpc("parari_deliver_contribution",{p_book:id,p_page:body.pageId,p_actor:user});
+   return error?failed(error):json({ok:true,deliveredAt:data?.deliveredAt,reused:data?.reused===true});
   }
   if(body?.action!=="append"||!isContributionBook(book.content)||!isContributionUuid(body.requestId)||!validContributionStamp(body.date,body.time))return json({ok:false,code:"CONTRIBUTION_INVALID"},400);
   const authorPlan=await limits(user);

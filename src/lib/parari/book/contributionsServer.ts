@@ -4,7 +4,7 @@ import {isContributionBook,isContributionUuid,isValidContributionPage} from "./c
 import {readCalendarStamp,type CalendarStamp} from "@/lib/parari/page/calendarPage";
 import {parseBookPageRefs} from "./pageRefs";
 
-type Entry={id:string;authorId:string;title:string;content:string;createdAt:string;authorName:string;stamp:CalendarStamp};
+type Entry={id:string;authorId:string;title:string;content:string;createdAt:string;deliveredAt?:string|null;authorName:string;stamp:CalendarStamp};
 export type ContributionSnapshot={bookId:string;owner:string;title:string;source:string;entries:Entry[]};
 export async function loadContributionSnapshot(bookId:string,actorId:string):Promise<ContributionSnapshot|null>{
  if(!isContributionUuid(bookId)||!isContributionUuid(actorId))return null;
