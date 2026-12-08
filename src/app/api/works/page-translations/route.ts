@@ -15,20 +15,20 @@ const fail=(code:string,status:number)=>reply({ok:false,code},status);
 
 async function ownerPage(request:NextRequest) {
   const pageId=request.nextUrl.searchParams.get("pageId")??"";
-  if(!uuid.test(pageId)) return {response:fail("invalid_page",400)} as const;
+  if(!uuid.test(pageId)) return {ok:false,response:fail("invalid_page",400)} as const;
   const token=request.headers.get("authorization")?.match(/^Bearer\s+(\S+)$/i)?.[1];
-  if(!token) return {response:fail("login_required",401)} as const;
+  if(!token) return {ok:false,response:fail("login_required",401)} as const;
   const {data:auth,error:authError}=await supabaseAdmin.auth.getUser(token);
-  if(authError||!auth.user) return {response:fail("login_required",401)} as const;
+  if(authError||!auth.user) return {ok:false,response:fail("login_required",401)} as const;
   const userId=auth.user.id;
   const {data:page,error}=await supabaseAdmin.from("parari_books")
     .select("id,owner,content,created_at,is_deleted,revision")
     .eq("id",pageId).eq("owner",userId).maybeSingle();
-  if(error) return {response:fail("unavailable",503)} as const;
-  if(!page||page.is_deleted) return {response:fail("not_found",404)} as const;
+  if(error) return {ok:false,response:fail("unavailable",503)} as const;
+  if(!page||page.is_deleted) return {ok:false,response:fail("not_found",404)} as const;
   const built=buildSavedPageTranslationManifest(page);
-  if(!built.ok) return {response:fail(built.code,422)} as const;
-  return {page,built,userId} as const;
+  if(!built.ok) return {ok:false,response:fail(built.code,422)} as const;
+  return {ok:true,page,built,userId} as const;
 }
 
 async function readDraft(pageId:string,locale:string) {
@@ -60,7 +60,7 @@ async function boundedJson(request:NextRequest):Promise<unknown> {
 
 export async function GET(request:NextRequest) {
   const access=await ownerPage(request);
-  if("response" in access) return access.response;
+  if(!access.ok) return access.response;
   const {manifest,deferred}=access.built;
   const locale=request.nextUrl.searchParams.get("locale");
   if(locale!==null && (!isUiLocale(locale)||locale===manifest.sourceLocale)) return fail("invalid_locale",400);
@@ -74,7 +74,7 @@ export async function GET(request:NextRequest) {
 
 export async function POST(request:NextRequest) {
   const access=await ownerPage(request);
-  if("response" in access) return access.response;
+  if(!access.ok) return access.response;
   const {manifest,deferred}=access.built;
   if(deferred.length || !manifest.fields.length) return fail("unsupported_fields",422);
   let body:unknown;
@@ -98,7 +98,7 @@ export async function POST(request:NextRequest) {
   // edition: all future reads are revision-bound. Publication will require
   // a separate transaction locking the PAGE row.
   const current=await ownerPage(request);
-  if("response" in current) return current.response;
+  if(!current.ok) return current.response;
   if(current.built.manifest.sourceRevision!==manifest.sourceRevision) return fail("source_changed",409);
   const updated_at=new Date().toISOString();
   const result=expected===null
