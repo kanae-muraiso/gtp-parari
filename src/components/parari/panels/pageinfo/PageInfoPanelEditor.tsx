@@ -17,11 +17,26 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { compressImageToJpeg } from "../image/imageUploadUtils";
 import type { PanelEditorProps } from "../panelDefinitionTypes";
 import { getMetaValue, parseMetaFields } from "../shared/metaFields";
+import { UI_LOCALES, isUiLocale } from "@/lib/parari/i18n/locale";
+import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
 import { viewerImageWidthClass } from "../../viewer/viewerWidthRules";
 
 export type PageInfoPanelData = {
   raw: string;
 };
+
+const PAGE_LOCALIZATION_COPY = {
+ ja:["多言語対応","原文の言語","言語を選択","翻訳の保存・公開機能は準備中です。"],
+ en:["Multilingual","Original language","Select a language","Translation storage and publishing are not yet available."],
+ ko:["다국어 지원","원문 언어","언어 선택","번역 저장 및 공개 기능은 준비 중입니다."],
+ "zh-CN":["多语言支持","原文语言","选择语言","翻译保存和发布功能尚未开放。"],
+ "zh-TW":["多語言支援","原文語言","選擇語言","翻譯儲存及發布功能尚未開放。"],
+ es:["Multilingüe","Idioma original","Selecciona un idioma","El guardado y la publicación de traducciones aún no están disponibles."],
+ "pt-BR":["Multilíngue","Idioma original","Selecione um idioma","O armazenamento e a publicação de traduções ainda não estão disponíveis."],
+ de:["Mehrsprachig","Originalsprache","Sprache auswählen","Speichern und Veröffentlichen von Übersetzungen sind noch nicht verfügbar."],
+ fr:["Multilingue","Langue originale","Choisir une langue","L’enregistrement et la publication des traductions ne sont pas encore disponibles."],
+ it:["Multilingue","Lingua originale","Seleziona una lingua","Il salvataggio e la pubblicazione delle traduzioni non sono ancora disponibili."]
+} as const;
 
 type RenderModeValue = "page-scroll" | "page" | "book" | "plain";
 
@@ -63,7 +78,10 @@ export function PageInfoPanelEditor({
   data,
   onChangeRaw,
   publicBasePath,
+  pageLocalizationEligible = false,
 }: PanelEditorProps<PageInfoPanelData>) {
+  const {locale} = usePreferredUiLocale("ja");
+  const localizationLabels = PAGE_LOCALIZATION_COPY[locale];
   const mainImageInputId = "pageinfo-main-image-input";
 
   const [draftRaw, setDraftRaw] = useState(data.raw);
@@ -85,6 +103,9 @@ export function PageInfoPanelEditor({
 
   // parseMetaFieldsは値をtrimするため、タイトル入力中は専用stateを使う。
   // これにより、語の途中のスペースと日本語IMEの変換状態を保持できる。
+  const multilingual = getMetaValue(fields, ["multilingual"], "") === "true";
+  const savedSourceLocale = getMetaValue(fields, ["sourceLocale"], "");
+  const sourceLocale = isUiLocale(savedSourceLocale) ? savedSourceLocale : "";
   const title = titleDraft;
   const subtitle = getMetaValue(fields, ["subtitle"], "");
   const author = getMetaValue(fields, ["author"], "");
@@ -348,6 +369,27 @@ export function PageInfoPanelEditor({
               「節として表示」を選ぶと、目次の項目に「第1節」などの番号が付きます。
             </span>
           </label>
+          {pageLocalizationEligible && (
+            <div className="space-y-2 rounded-xl border border-sky-200 bg-white p-3">
+              <label className="flex items-center justify-between gap-2 text-xs font-bold text-neutral-700">
+                <span>{localizationLabels[0]}</span>
+                <input type="checkbox" checked={multilingual}
+                  onChange={event=>updateMeta("multilingual",String(event.currentTarget.checked))}
+                  className="h-4 w-4 rounded border-sky-300"/>
+              </label>
+              {multilingual && <>
+                <label className="block space-y-1 text-xs text-neutral-700">
+                  <span>{localizationLabels[1]}</span>
+                  <select value={sourceLocale} onChange={event=>updateMeta("sourceLocale",event.currentTarget.value)}
+                    className="w-full rounded-lg border border-neutral-200 bg-white p-2 text-sm">
+                    <option value="">{localizationLabels[2]}</option>
+                    {UI_LOCALES.map(language=><option key={language.code} value={language.code}>{language.label}</option>)}
+                  </select>
+                </label>
+                <p className="text-xs text-neutral-500">{localizationLabels[3]}</p>
+              </>}
+            </div>
+          )}
           {!isDetailEditing ? (
             <div className="space-y-4">
               <label className="flex items-center gap-2">
