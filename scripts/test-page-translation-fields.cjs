@@ -66,8 +66,9 @@ assert.ok(richWork.manifest.fields.some(f=>f.text==="参照"));
 const route=require("node:fs").readFileSync("src/app/api/works/page-translations/route.ts","utf8");
 assert.match(route,/auth\.getUser\(token\)/);
 assert.match(route,/\.eq\("id",pageId\)\.eq\("owner",userId\)/);
-assert.match(route,/\.eq\("status","draft"\)\.eq\("row_version",expected\)/);
-assert.match(route,/current\.built\.manifest\.sourceRevision!==manifest\.sourceRevision/);
+assert.match(route,/\.eq\("revision",access\.page\.revision\)/);
+assert.match(route,/putPageEdition\(state,edition,expected\)/);
+assert.doesNotMatch(route,/parari_page_translations/);
 assert.match(route,/deferred\.length \|\| !manifest\.fields\.length/);
 assert.match(route,/private, no-store/);
 console.log("PASS: saved source manifests, opt-in, source revision, and draft API wiring.");
@@ -166,3 +167,49 @@ for(const bad of ["https://evil.example","/evil","example.xyz","[[bad]]","**bad*
 }
 assert.equal(applyPageTranslation(inlineReader,inlineReady.manifest,{...inlineEdition,grammarVersion:"page-i18n-v1"}),null);
 console.log("PASS: shared TEXT inline grammar, protected links, emphasis, color, note and ruby fields.");
+
+
+// Canonical SSOT is the sole source of both original and language editions.
+const {splitPageTranslationSsot,joinPageTranslationSsot,putPageEdition,currentPageEdition,storedPageEdition}=require("../src/lib/parari/i18n/pageTranslationSsot.ts");
+const {resolvePageTranslationSource,reconcilePageTranslationSource}=require("../src/lib/parari/i18n/pageTranslationSource.ts");
+const canonicalSource=work.content;
+const initial=resolvePageTranslationSource(canonicalSource);
+const initialManifest=buildSavedPageTranslationManifest(work).manifest;
+const draftEdition={version:1,pageId:work.id,grammarVersion:initialManifest.grammarVersion,sourceRevision:initialManifest.sourceRevision,
+ locale:"en",status:"draft",values:Object.fromEntries(initialManifest.fields.map(f=>[f.id,"Translated "+f.id.replace(/\./g," ")]))};
+const withDraft=putPageEdition(initial.state,draftEdition,null);
+assert.ok(withDraft);
+assert.equal(putPageEdition(withDraft,draftEdition,null),null);
+const withPublished=putPageEdition(withDraft,{...draftEdition,status:"published"},null);
+const canonical=joinPageTranslationSsot(canonicalSource,withPublished);
+const unpacked=splitPageTranslationSsot(canonical);
+assert.equal(unpacked.source,canonicalSource);
+assert.deepEqual(unpacked.state,withPublished);
+assert.equal(resolvePageTranslationSource(canonical).sourceRevision,initialManifest.sourceRevision);
+assert.deepEqual(buildSavedPageTranslationManifest({...work,content:canonical}).manifest,initialManifest);
+assert.deepEqual(compileReaderView(canonical,work.id),compileReaderView(canonicalSource,work.id));
+assert.doesNotMatch(JSON.stringify(compileReaderView(canonical,work.id)),/pageTranslationState|Translated block/);
+assert.ok(currentPageEdition(withPublished,storedPageEdition(withPublished,"en","published"),work.id,initialManifest.grammarVersion,initialManifest.sourceRevision));
+const changed=reconcilePageTranslationSource(canonical,canonicalSource.replace("本文です。","変更後です。"),work.created_at);
+const changedState=resolvePageTranslationSource(changed);
+assert.equal(changedState.state.sourceVersion,2);
+assert.equal(changedState.state.editions.length,2,"retain stale translations for review");
+assert.equal(currentPageEdition(changedState.state,storedPageEdition(changedState.state,"en","published"),work.id,initialManifest.grammarVersion,changedState.sourceRevision),null);
+const restored=reconcilePageTranslationSource(changed,canonicalSource,work.created_at);
+const restoredState=resolvePageTranslationSource(restored);
+assert.equal(restoredState.state.sourceVersion,3);
+assert.notEqual(restoredState.sourceRevision,initialManifest.sourceRevision,"A to B to A must not resurrect stale published translations");
+assert.equal(currentPageEdition(restoredState.state,storedPageEdition(restoredState.state,"en","published"),work.id,initialManifest.grammarVersion,restoredState.sourceRevision),null);
+assert.equal(reconcilePageTranslationSource(canonical,canonicalSource,work.created_at),canonical,"no-op edit keeps state");
+const injected=joinPageTranslationSsot(canonicalSource,{...withPublished,editions:[]});
+assert.equal(reconcilePageTranslationSource(canonical,injected,work.created_at),canonical,"editor cannot override stored translations");
+const disabled=reconcilePageTranslationSource(canonical,canonicalSource.replace("multilingual: true","multilingual: false"),work.created_at);
+assert.equal(buildSavedPageTranslationManifest({...work,content:disabled}).ok,false);
+assert.equal(splitPageTranslationSsot(disabled).state.editions.length,2);
+assert.equal(reconcilePageTranslationSource(canonicalSource,canonicalSource,"2026-12-07T00:00:00+09:00"),canonicalSource);
+const broken=canonical.replace(/pageTranslationState: [^\n]+/,"pageTranslationState: broken");
+assert.equal(splitPageTranslationSsot(broken).invalid,true);
+assert.equal(splitPageTranslationSsot(broken).source,canonicalSource);
+assert.throws(()=>reconcilePageTranslationSource(broken,canonicalSource,work.created_at));
+assert.throws(()=>reconcilePageTranslationSource(canonical,"[BOOK]\ntitle: changed type",work.created_at));
+console.log("PASS: canonical PAGE SSOT round trip, source version, stale publication, restored source, metadata isolation, editor tamper protection and OFF preservation.");
