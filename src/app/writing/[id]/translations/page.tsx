@@ -36,6 +36,7 @@ export default function PageTranslationsPage(){
  const [busy,setBusy]=useState(false);
  const [message,setMessage]=useState("");
  const [input,setInput]=useState("");
+ const [savedInput,setSavedInput]=useState("");
  const [preview,setPreview]=useState<CompiledReaderView|null>(null);
  const [reload,setReload]=useState(0);
  const endpoint="/api/works/page-translations?pageId="+encodeURIComponent(id);
@@ -50,7 +51,7 @@ export default function PageTranslationsPage(){
  useEffect(()=>{
   const controller=new AbortController();
   let active=true;
-  setBusy(true);setState(null);setInput("");setPreview(null);setMessage("");
+  setBusy(true);setState(null);setInput("");setSavedInput("");setPreview(null);setMessage("");
   void (async()=>{
     try{
       const result=await request(target?"&locale="+encodeURIComponent(target):"",undefined,controller.signal);
@@ -63,7 +64,8 @@ export default function PageTranslationsPage(){
       }
       const validDraft=isCompletePageEdition(result.manifest,result.draft)&&result.draft.status==="draft"&&result.draft.locale===target;
       setState({manifest:result.manifest,canSaveDraft:result.canSaveDraft===true,rowVersion:result.rowVersion??null,stale:result.stale===true,hasDraft:validDraft});
-      setInput(validDraft?JSON.stringify(result.draft,null,2):"");
+      const initialInput=validDraft?JSON.stringify(result.draft,null,2):"";
+      setInput(initialInput);setSavedInput(initialInput);
     }catch(e){if(active)setMessage(e instanceof Error?e.message:"request_failed");}
     finally{if(active)setBusy(false);}
   })();
@@ -93,7 +95,7 @@ export default function PageTranslationsPage(){
    const result=await request("",{edition,expectedRowVersion:state.rowVersion});
    if(!isCompletePageEdition(state.manifest,result.draft)||result.draft.status!=="draft")throw new Error("invalid_response");
    setState({...state,hasDraft:true,stale:false,rowVersion:result.rowVersion});
-   setInput(JSON.stringify(result.draft,null,2));setMessage("saved");
+   const saved=JSON.stringify(result.draft,null,2);setInput(saved);setSavedInput(saved);setMessage("saved");
   }catch(e){setMessage(e instanceof Error?e.message:"request_failed");}
   finally{setBusy(false);}
  }
@@ -107,23 +109,26 @@ export default function PageTranslationsPage(){
   }catch(e){setMessage(e instanceof Error?e.message:"request_failed");}
   finally{setBusy(false);}
  }
+ const dirty=input!==savedInput;
+ useEffect(()=>{if(!dirty)return;const guard=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue="";};window.addEventListener("beforeunload",guard);return()=>window.removeEventListener("beforeunload",guard);},[dirty]);
  const status=message==="copied"?t[13]:message==="saved"?t[8]:message?t[11]+" ("+message+")":"";
  return <main className="mx-auto max-w-[780px] space-y-4 px-4 py-6">
    <a className="text-sm text-sky-700 underline" href={"/writing/"+encodeURIComponent(id)+"?mode=editing"}>{t[1]}</a>
    <h1 className="text-2xl font-bold">{t[0]}</h1>
    <p className="text-sm text-neutral-600">{t[15]}</p>
    <div className="flex flex-wrap items-end gap-3">
-    {state&&target&&<label className="flex flex-col gap-1 text-sm">{t[2]}<select className="rounded-lg border p-2" value={target} disabled={busy} onChange={e=>setTarget(e.target.value as UiLocale)}>{UI_LOCALES.filter(l=>l.code!==state.manifest.sourceLocale).map(l=><option key={l.code} value={l.code}>{l.label}</option>)}</select></label>}
-    <button type="button" className={btn} disabled={busy} onClick={()=>{setTarget(null);setReload(n=>n+1);}}>{t[3]}</button>
+    {state&&target&&<label className="flex flex-col gap-1 text-sm">{t[2]}<select className="rounded-lg border p-2" value={target} disabled={busy||dirty} onChange={e=>setTarget(e.target.value as UiLocale)}>{UI_LOCALES.filter(l=>l.code!==state.manifest.sourceLocale).map(l=><option key={l.code} value={l.code}>{l.label}</option>)}</select></label>}
+    <button type="button" className={btn} disabled={busy||dirty} onClick={()=>{setTarget(null);setReload(n=>n+1);}}>{t[3]}</button>
    </div>
    {status&&<p role="status" className="break-words text-sm">{status}</p>}
    {state&&<>
     <p className="text-sm">{state.stale?t[10]:state.hasDraft?t[8]:t[9]} · {state.manifest.fields.length}</p>
     {!state.canSaveDraft&&<p className="text-sm text-amber-800">{t[12]}</p>}
     <p className="text-xs text-neutral-600">{t[14]}</p>
-    <button type="button" className={btn} disabled={busy||!state.canSaveDraft} onClick={()=>void copyRequest()}>{t[4]}</button>
+    <details className="rounded-lg border p-3"><summary className="cursor-pointer text-sm">{t[4]}</summary><pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words text-xs">{translationRequest()}</pre><button type="button" className={btn} disabled={busy||!state.canSaveDraft} onClick={()=>void copyRequest()}>{t[4]}</button></details>
     <label className="block space-y-1 text-sm"><span>{t[5]}</span><textarea className="block min-h-48 w-full rounded-lg border p-3 font-mono text-xs" value={input} disabled={busy||!state.canSaveDraft} onChange={e=>{setInput(e.target.value);setPreview(null);}} spellCheck={false}/></label>
-    <div className="flex flex-wrap gap-2"><button type="button" className={btn} disabled={busy||!state.canSaveDraft||!input.trim()} onClick={()=>void save()}>{t[6]}</button><button type="button" className={btn} disabled={busy||!state.hasDraft||!state.canSaveDraft} onClick={()=>void showPreview()}>{t[7]}</button></div>
+    {dirty&&<button type="button" className={btn} disabled={busy} onClick={()=>{setInput(savedInput);setPreview(null);}}>{t[3]}</button>}
+    <div className="flex flex-wrap gap-2"><button type="button" className={btn} disabled={busy||!state.canSaveDraft||!input.trim()} onClick={()=>void save()}>{t[6]}</button><button type="button" className={btn} disabled={busy||dirty||!state.hasDraft||!state.canSaveDraft} onClick={()=>void showPreview()}>{t[7]}</button></div>
    </>}
    {preview&&<section className="rounded-lg border" lang={target??undefined}><ParariViewer key={target+":"+state?.rowVersion} content="" workId={id} compiledReader={preview}/></section>}
  </main>;
