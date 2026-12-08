@@ -2,6 +2,8 @@
 
 import { WorkLimitsNotice, DraftRecovery } from "@/components/parari/WorkLimitsNotice";
 import React from "react";
+import { CalendarPageHeader, useCalendarPageLabels } from "@/components/parari/book/CalendarPageHeader";
+import { readCalendarStamp, writeCalendarStamp, localCalendarStamp, calendarTitle, sortCalendarOutline, type CalendarStamp } from "@/lib/parari/page/calendarPage";
 import dynamic from "next/dynamic";
 import { BookSsotInspector } from "@/components/parari/BookSsotInspector";
 import { EpubExportButton } from "@/components/parari/EpubExportButton";
@@ -43,6 +45,7 @@ const PAGE_DISPLAY_MODE_KEY = "parari:book-page-display-mode";
 type SaveState = "loading" | "idle" | "saving" | "saved" | "error";
 
 export default function ReferenceBookEditorPage() {
+  const calendarLabels = useCalendarPageLabels();
   const params = useParams<{ id: string }>();
   const workId = decodeURIComponent(params.id);
 
@@ -96,6 +99,14 @@ export default function ReferenceBookEditorPage() {
     Record<string, SaveState>
   >({});
   const [creatingPage, setCreatingPage] = React.useState(false);
+  const calendarCreatingRef = React.useRef(false);
+  const calendarEntries = React.useMemo(() => outline.flatMap(entry => {
+    if(entry.kind !== "page") return [];
+    const work = pages.find(page => page.id === entry.id);
+    const stamp = readCalendarStamp(work?.content ?? "");
+    return stamp ? [{id: entry.id, stamp}] : [];
+  }), [outline, pages]);
+  const calendarStamps = React.useMemo(() => new Map(calendarEntries.map(entry => [entry.id, entry.stamp])), [calendarEntries]);
   const [derivingPageId, setDerivingPageId] = React.useState<string | null>(null);
 
   const bookRef = React.useRef<WorkRow | null>(null);
@@ -495,9 +506,11 @@ export default function ReferenceBookEditorPage() {
   const createPageWork = async ({
     title: pageTitle,
     ssot,
+    privateImport = false,
   }: {
     title: string;
     ssot: string;
+    privateImport?: boolean;
   }): Promise<WorkRow> => {
     const {
       data: { session },
@@ -531,6 +544,7 @@ export default function ReferenceBookEditorPage() {
             createPageStableSlug(),
           template: {
             kind: "page",
+            ...(privateImport ? {privateImport: true} : {}),
             initialTitle:
               pageTitle.trim() ||
               "新しいPAGE",
@@ -604,6 +618,47 @@ export default function ReferenceBookEditorPage() {
         setCreatingPage(false);
       }
     };
+
+  const navigateCalendarPage = (id: string, focus = false) => {
+    setOpenPageId(id);
+    changePageDisplayMode("list");
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const node = document.getElementById(`calendar-page-${id}`);
+      node?.scrollIntoView({block:"start"});
+      if(focus) node?.querySelector<HTMLElement>('[contenteditable="true"]')?.focus();
+    }));
+  };
+
+  const createCalendarPage = async (beforeId?: string) => {
+    if(creatingPage || derivingPageId || calendarCreatingRef.current) return;
+    calendarCreatingRef.current = true;
+    setCreatingPage(true); setMessage("");
+    try {
+      const stamp=localCalendarStamp();
+      const title=calendarTitle(stamp);
+      const ssot=writeCalendarStamp(createBlankPageSsot(title,workId).replace("visibility: unlisted","visibility: private"),stamp);
+      const page=await createPageWork({title,ssot,privateImport:true});
+      registerCreatedPage(page);
+      const next=parseBookOutline(draftBookRef.current ?? bookRef.current?.content ?? "");
+      const index=beforeId ? next.findIndex(entry=>entry.kind==="page" && entry.id===beforeId) : 0;
+      next.splice(index<0?0:index,0,{kind:"page",id:page.id});
+      scheduleSave(next);
+      navigateCalendarPage(page.id,true);
+    } catch(error) {
+      setState("error"); setMessage(error instanceof Error ? error.message : "PAGE creation failed");
+    } finally {calendarCreatingRef.current=false;setCreatingPage(false);}
+  };
+
+  const calendarHeaderFor = (work: WorkRow) => {
+    const stamp=readCalendarStamp(work.content ?? "");
+    if(!stamp) return undefined;
+    const changeStamp=(next:CalendarStamp)=>{
+      const current=pagesRef.current.get(work.id) ?? work;
+      try { schedulePageSave(work.id,writeCalendarStamp(withPageInfo(current),next)); }
+      catch(error) {setMessage(error instanceof Error?error.message:"Invalid date");}
+    };
+    return () => <CalendarPageHeader stamp={stamp} entries={calendarEntries} disabled={creatingPage||!!derivingPageId} onNavigate={navigateCalendarPage} onCreate={()=>void createCalendarPage(work.id)} onChange={changeStamp}/>;
+  };
 
   const deriveExistingPageAndAppend =
     async (sourcePage: WorkRow) => {
@@ -943,6 +998,7 @@ export default function ReferenceBookEditorPage() {
                       ? "作成中…"
                       : "＋ 新しいPAGE"}
                   </button>
+                  <button type="button" disabled={creatingPage || !!derivingPageId} onClick={()=>void createCalendarPage()} className="rounded-full border border-neutral-300 px-3 py-2 text-xs font-bold disabled:opacity-50">＋ {calendarLabels.create}</button>
                 </div>
               </div>
 
@@ -977,6 +1033,10 @@ export default function ReferenceBookEditorPage() {
                 />
               ) : null}
 
+              {calendarEntries.length > 1 && <div className="my-3 flex flex-wrap justify-end gap-2">
+                <button type="button" disabled={creatingPage} onClick={()=>scheduleSave(sortCalendarOutline(outline,calendarStamps))} className="rounded-lg border px-3 py-2 text-xs">{calendarLabels.ascending}</button>
+                <button type="button" disabled={creatingPage} onClick={()=>scheduleSave(sortCalendarOutline(outline,calendarStamps,true))} className="rounded-lg border px-3 py-2 text-xs">{calendarLabels.descending}</button>
+              </div>}
               {outline.length === 0 ? (
                 <div className="mt-4 rounded-2xl border border-dashed border-neutral-300 px-4 py-8 text-center text-sm text-neutral-400">
                   まだPAGEがありません。「＋ 新しいPAGE」で書き始めるか、下の「既存のPAGEを取り込む」から書いたPAGEを選べます。
@@ -1064,6 +1124,7 @@ export default function ReferenceBookEditorPage() {
                     const pageComposer = work && (showAllPages || isOpen) ? (
                       <PagePanelComposer
                         bookPage
+                        renderCalendarPageHeader={calendarHeaderFor(work)}
                         hideLeadingInsertSlot={showAllPages}
                         authoringSet={authoringSet}
                         value={withPageInfo(work)}
@@ -1088,7 +1149,7 @@ export default function ReferenceBookEditorPage() {
 
                     if (showAllPages) {
                       return (
-                        <section key={`page-${entry.id}`} aria-label={work ? getWorkTitle(work) : undefined}>
+                        <section id={`calendar-page-${entry.id}`} key={`page-${entry.id}`} aria-label={work ? getWorkTitle(work) : undefined}>
                           {work ? (
                             <>
                               {pageState === "error" ? (
@@ -1109,6 +1170,7 @@ export default function ReferenceBookEditorPage() {
 
                     return (
                       <div
+                        id={`calendar-page-${entry.id}`}
                         key={`page-${entry.id}`}
                         className="overflow-hidden rounded-2xl border border-neutral-200 bg-white"
                       >
@@ -1312,6 +1374,7 @@ export default function ReferenceBookEditorPage() {
                 <PagePanelComposer
                   key={id}
                   bookPage
+                  renderCalendarPageHeader={calendarHeaderFor(work)}
                   authoringSet={authoringSet}
                   value={withPageInfo(work)}
                   onChange={(content) => schedulePageSave(id, content)}
