@@ -17,6 +17,9 @@ import PublicLocaleSelect from "@/components/parari/settings/PublicLocaleSelect"
 import { useRouter,usePathname } from "next/navigation";
 import {rememberVideoHome} from "@/lib/parari/workspace/videoHome";
 import { supabase } from "@/lib/supabaseClient";
+import {useCalendarPageExtension,useExchangeDiaryExtension} from "@/components/parari/settings/LectureExtensionOption";
+import {availableDiaryModes,makeDiaryTemplate,type DiaryMode} from "@/lib/parari/templates/diaryTemplates";
+import {BookWritingHint} from "@/components/parari/panels/bookinfo/BookWritingHint";
 import { ParticipationReturn } from "@/components/parari/navigation/ParticipationNav";
 import { useParticipationLeaveGuard } from "@/components/parari/navigation/ParticipationProvider";
 import {
@@ -44,6 +47,12 @@ export default function EditorNewPage() {
   const {t}=useUiLanguage();
   const {t:msg,locale}=usePreferredUiLocale("ja");
   const videoOnly=usePathname()==="/my/video-mixer/new";
+  const diary=useCalendarPageExtension(),exchange=useExchangeDiaryExtension();
+  const [diaryDialog,setDiaryDialog]=React.useState<DiaryMode|null>(null);
+  const [diaryTitle,setDiaryTitle]=React.useState("");
+  const diaryRequest=React.useRef<{id:string;slug:string}|null>(null);
+  const diaryCreating=React.useRef(false);
+  const diaryModes=availableDiaryModes(!diary.loading&&diary.enabled,!exchange.loading&&exchange.enabled);
   const [videoAccess,setVideoAccess]=React.useState<VideoAccess|null>(null);
   React.useEffect(()=>{let live=true;void loadVideoAccess().then(a=>{if(live)setVideoAccess(a)}).catch(()=>{});return()=>{live=false};},[]);
   const [state, setState] = React.useState<CreateState>({
@@ -152,6 +161,33 @@ export default function EditorNewPage() {
         : `/writing/${result.id}${template.id==="video-composition"?("?mode=editing"+(videoOnly?"&from=video":"")):""}`,
     );
   };
+
+  function openDiary(mode:DiaryMode){
+    if(videoOnly||!diaryModes.includes(mode)||state.type==="creating")return;
+    diaryRequest.current=null;
+    setDiaryDialog(mode);setDiaryTitle(msg(mode==="personal"?"diary.name":"diary.exchangeName"));
+    setState({type:"idle",message:""});
+  }
+  async function createDiary(){
+    if(!diaryDialog||!diaryModes.includes(diaryDialog)||diaryCreating.current||!diaryTitle.trim())return;
+    diaryCreating.current=true;setState({type:"creating",message:msg("diary.creating")});
+    const mode=diaryDialog,template=makeDiaryTemplate(mode,diaryTitle);
+    const pending=diaryRequest.current??{id:crypto.randomUUID(),slug:createStableSlug("book")};diaryRequest.current=pending;
+    try{
+      const {data:{session}}=await supabase.auth.getSession();if(!session?.access_token)throw Error(msg("library.loginNeeded"));
+      const headers={Authorization:"Bearer "+session.access_token,"Content-Type":"application/json"};
+      const response=await fetch("/api/works/create",{method:"POST",headers,body:JSON.stringify({createRequestId:pending.id,stableSlug:pending.slug,template:{kind:template.kind,initialTitle:template.initialTitle,ssot:template.ssot,diaryMode:mode}})});
+      const result=await response.json().catch(()=>null);
+      if(!response.ok||!result?.ok||!result.id)throw Error(result?.code==="COLLABORATION_REQUIRES_PLUS"?msg("diary.plusRequired"):result?.message??msg("diary.createFailed"));
+      // The existing activation RPC is the sole authority for contribution permissions.
+      // If it is temporarily unavailable, the same empty private BOOK opens for retry.
+      if(mode==="exchange"){
+        try{await fetch("/api/collaboration/contributions",{method:"POST",headers,body:JSON.stringify({action:"activate",bookId:result.id})});}catch{}
+        router.push("/collaboration/book/"+encodeURIComponent(result.id));
+      }else router.push("/editor/book/"+encodeURIComponent(result.id));
+    }catch(error){setState({type:"error",message:error instanceof Error?error.message:msg("diary.createFailed")});}
+    finally{diaryCreating.current=false;}
+  }
 
   const createFromTemplate = async (template: ParariTemplate) => {
     if (state.type === "creating") {
@@ -301,25 +337,14 @@ export default function EditorNewPage() {
               </div>
             </button>}
 
-            {!videoOnly&&<button
-              type="button"
-              onClick={() => {
-                setState({
-                  type: "idle",
-                  message: t("テンプレート一覧は次の段階で追加します。","More templates will be available later."),
-                });
-              }}
-              disabled={state.type === "creating"}
-              className="rounded-3xl border border-dashed border-neutral-300 bg-neutral-50 p-5 text-left transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              <div className="text-sm font-bold text-neutral-700">
-                {t("テンプレートを利用する","Use a template")}
-              </div>
-              <div className="mt-2 text-xs leading-6 text-neutral-500">
-                {t("旅行記・募集・教室案内など、目的別テンプレートを選ぶ入口です。","Templates for travel journals, applications and class information.")}
-              </div>
-            </button>}
           </div>
+          {!videoOnly&&diaryModes.length>0&&<section className="mt-7 border-t border-neutral-200 pt-5">
+            <h2 className="mb-3 text-sm font-bold text-neutral-700">PARARI EXTENSIONS</h2>
+            <div className="grid gap-3 sm:grid-cols-2">{diaryModes.map(mode=><button key={mode} type="button" disabled={state.type==="creating"} onClick={()=>openDiary(mode)} className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-5 text-left hover:bg-emerald-50 disabled:opacity-50">
+              <span className="block text-base font-bold text-neutral-900">{msg(mode==="personal"?"diary.name":"diary.exchangeName")}</span>
+              <span className="mt-2 block text-sm leading-6 text-neutral-600">{msg(mode==="personal"?"diary.description":"diary.exchangeDescription")}</span>
+            </button>)}</div>
+          </section>}
 
           {!videoOnly&&defaultParariTemplates.filter(template=>template.id==="video-composition").map(template=><div key={template.id} className="mt-8 border-t border-neutral-100 pt-4"><button type="button" onClick={()=>createFromTemplate(template)} disabled={state.type==="creating"||!videoAccess?.canCreate} className="text-left text-xs font-medium text-neutral-500 underline underline-offset-4 hover:text-neutral-800 disabled:opacity-50">VIDEO COMPOSITION</button></div>)}
 
@@ -340,6 +365,19 @@ export default function EditorNewPage() {
         </section>
       </div>
 
+      {diaryDialog&&<div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4">
+        <div role="dialog" aria-modal="true" aria-labelledby="diary-format-title" className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl bg-white p-5 shadow-xl">
+          <h2 id="diary-format-title" className="text-xl font-bold">{msg(diaryDialog==="personal"?"diary.name":"diary.exchangeName")}</h2>
+          <BookWritingHint mode={diaryDialog}/>
+          <label className="mt-4 block text-sm font-bold">{msg("diary.title")}<input value={diaryTitle} onChange={e=>setDiaryTitle(e.target.value)} disabled={state.type==="creating"||!!diaryRequest.current} maxLength={120} autoFocus className="mt-2 block w-full rounded-xl border px-3 py-2 text-base font-normal"/></label>
+          {diaryDialog==="exchange"&&<p className="mt-3 text-xs text-neutral-600">{msg("diary.plusRequired")}</p>}
+          {state.message&&<p role="status" className={"mt-3 text-sm "+(state.type==="error"?"text-red-700":"text-neutral-500")}>{state.message}</p>}
+          <div className="mt-5 flex justify-end gap-2">
+            <button type="button" disabled={state.type==="creating"} onClick={()=>{setDiaryDialog(null);diaryRequest.current=null;setState({type:"idle",message:""});}} className="rounded-xl border px-4 py-2 text-sm">{t("キャンセル","Cancel")}</button>
+            <button type="button" disabled={!diaryTitle.trim()||state.type==="creating"} onClick={()=>void createDiary()} className="rounded-xl bg-[#18332b] px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{msg("create.title")}</button>
+          </div>
+        </div>
+      </div>}
       {pendingWebTemplate ? (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4"

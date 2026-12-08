@@ -22,6 +22,7 @@ import {useUiLanguage} from "@/components/parari/settings/UiLanguage";
 import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
 import {useCollaborationExtension} from "@/components/parari/settings/LectureExtensionOption";
 import {isContributionBook} from "@/lib/parari/book/contributions";
+import {readDiaryMode} from "@/lib/parari/templates/diaryTemplates";
 import { EpubExportButton } from "@/components/parari/EpubExportButton";
 import { KindlePublishingGuide } from "@/components/parari/KindlePublishingGuide";
 
@@ -533,7 +534,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
       workId: string,
       title: string,
     ) => {
-      if (!collaborationExtension.enabled || !canUseCollaboration) return;
+      if (!canUseCollaboration || (!collaborationExtension.enabled && !works.some(w=>w.id===workId&&isContributionBook(w.content)))) return;
       const username = window.prompt(
         msg("collaboration.usernamePrompt").replace("{title}",title),
       );
@@ -1571,7 +1572,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
                   );
 
                   const showCollaborationButton =
-                    (canUseCollaboration && collaborationExtension.enabled) || workCollaborators.length > 0;
+                    (canUseCollaboration && collaborationExtension.enabled) || isContributionBook(work.content) || workCollaborators.length > 0;
 
                   const activeDetails = openWorkDetails?.workId === work.id
                     ? openWorkDetails.section
@@ -1664,8 +1665,10 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
                 const readOnlyMixer=!!(localMixer&&videoAccess?.kind==="free"&&videoAccess.editableWorkId!==work.id);
                 const pendingDraft=!!localDraft&&(localDraft.content!==work.content||localDraft.title!==work.title);
                 const contributionBook=isContributionBook(work.content);
+                const exchangeDiary=readDiaryMode(work.content)==="exchange";
+                const personalDiary=readDiaryMode(work.content)==="personal";
                 const contributionHref=`/collaboration/book/${encodeURIComponent(work.id)}`;
-                const editHref = contributionBook?contributionHref:pendingDraft?`/my/video-mixer?offline=1&work=${encodeURIComponent(work.id)}`:videoOnly?`/my/video-mixer/edit/${encodeURIComponent(work.id)}`:isReferenceBookSsot(work.content ?? "")
+                const editHref = (contributionBook||exchangeDiary)?contributionHref:pendingDraft?`/my/video-mixer?offline=1&work=${encodeURIComponent(work.id)}`:videoOnly?`/my/video-mixer/edit/${encodeURIComponent(work.id)}`:isReferenceBookSsot(work.content ?? "")
                   ? `/editor/book/${work.id}`
                   : isLegacyBookSsot(work.content ?? "")
                     ? `/editor-v2/${encodeURIComponent(work.id)}`
@@ -1848,7 +1851,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
                         <div className="mt-1 text-xs text-neutral-400">{msg("works.updatedLabel")}{formatDate(work.updated_at)}</div>
                       </div>
                       <div className="flex shrink-0 gap-2">
-                        <Link href={editHref} className={`rounded-full px-3 py-1.5 text-xs font-bold transition ${WORKSPACE_PALETTE.studio.button}`}>{contributionBook?msg("collaboration.openBook"):msg("works.edit")}</Link>
+                        <Link href={editHref} className={`rounded-full px-3 py-1.5 text-xs font-bold transition ${WORKSPACE_PALETTE.studio.button}`}>{contributionBook||exchangeDiary?msg("diary.exchangeName"):personalDiary?msg("diary.name"):msg("works.edit")}</Link>
                         {localMixer?<Link href={"/my/video-mixer?view="+encodeURIComponent(work.id)} className={`rounded-full border px-3 py-1.5 text-xs font-bold transition ${WORKSPACE_PALETTE.library.quietButton}`}>{msg("works.view")}</Link>:<Link href={publicHref} target="_blank" rel="noreferrer" className={`rounded-full border px-3 py-1.5 text-xs font-bold transition ${WORKSPACE_PALETTE.library.quietButton}`}>{msg("works.view")}</Link>}
                       </div>
                     </div>
@@ -2206,8 +2209,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
                               </div>
                             )}
 
-                            {canUseCollaboration && collaborationExtension.enabled && !contributionBook && isReferenceBookSsot(work.content ?? "") && work.visibility==="private" && bookOutline.length===0 && <Link href={contributionHref} className="mt-3 mr-2 inline-flex rounded-full border border-neutral-300 px-4 py-2 text-xs font-bold">{msg("collaboration.activateBook")}</Link>}
-                            {canUseCollaboration && collaborationExtension.enabled ? (
+                            {canUseCollaboration && (collaborationExtension.enabled||contributionBook) ? (
                               <button
                                 type="button"
                                 onClick={() =>
