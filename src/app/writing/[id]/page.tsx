@@ -14,6 +14,7 @@ import {loadVideoAccess} from "@/lib/billing/loadVideoAccess";
 import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
 import PublicLocaleSelect from "@/components/parari/settings/PublicLocaleSelect";
 
+import { isPageLocalizationEligible } from "@/lib/parari/i18n/pageContentLocale";
 import { PagePanelComposer } from "@/components/parari/mvp/PagePanelComposer";
 import WritingSsotSurface from "@/components/parari/writing/WritingSsotSurface";
 import { parseBlocks } from "@/lib/parari/ssot-v2/parseBlocks";
@@ -26,6 +27,7 @@ type WorkRow = {
   content: string | null;
   revision: number;
   visibility: string|null;
+  created_at: string | null;
 };
 
 export default function WritingWorkPage() {
@@ -80,7 +82,7 @@ export default function WritingWorkPage() {
 
       const { data, error } = await supabase
         .from("parari_books")
-        .select("id,owner,title,content,revision,visibility")
+        .select("id,owner,title,content,revision,visibility,created_at")
         .eq("id", workId)
         .or("is_deleted.is.null,is_deleted.eq.false")
         .maybeSingle<WorkRow>();
@@ -689,6 +691,7 @@ export default function WritingWorkPage() {
             {work.visibility!=="private"&&!hasMixer&&mixerAllowed&&!hasPageBodyContent(ssot)&&<div className="my-2 flex flex-wrap items-center gap-2 text-xs text-neutral-500">{t("studio.privateRequired")}<button type="button" className="rounded-full border px-3 py-2 font-semibold" disabled={privatizing||mixerBusy} onClick={()=>void makePrivateForMixer()}>{t("studio.makePrivate")}</button></div>}
             <VideoMixerOwnerContext.Provider value={work.visibility==="private"&&(mixerAllowed||hasMixer)?{ownerId:work.owner,workId:work.id,title,accessUntil:mixerAccessUntil,onRestoreTitle:changeTitle,onBusy:setMixerBusy}:null}>
             <PagePanelComposer
+              pageLocalizationEligible={!fromVideo && !hasMixer && isPageLocalizationEligible(work.created_at)}
               allowVideoMixer={mixerAllowed&&work.visibility==="private"}
               videoTitleDisabled={mixerBusy||(hasMixer&&!mixerAllowed)}
               value={ssot}
