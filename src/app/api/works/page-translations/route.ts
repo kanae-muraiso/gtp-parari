@@ -78,8 +78,8 @@ export async function GET(request:NextRequest) {
   if(access.ok===false) return access.response;
   const {manifest,deferred}=access.built;
   const locale=request.nextUrl.searchParams.get("locale");
-  if(locale!==null && (!isUiLocale(locale)||locale===manifest.sourceLocale)) return fail("invalid_locale",400);
   if(locale===null) return reply({ok:true,manifest,deferred,canSaveDraft:deferred.length===0&&manifest.fields.length>0});
+  if(!isUiLocale(locale)||locale===manifest.sourceLocale) return fail("invalid_locale",400);
   const state=access.resolved.state;
   const data=storedPageEdition(state,locale,"draft");
   const draft=currentPageEdition(state,data,manifest.pageId,manifest.grammarVersion,manifest.sourceRevision);
