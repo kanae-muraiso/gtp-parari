@@ -6,7 +6,7 @@ import { isUiLocale, normalizeUiLocale, UI_LOCALES, type UiLocale } from "./loca
 export const PAGE_LOCALIZATION_START = "2026-12-07T15:00:00.000Z";
 // Translation grammar profile, independent of the manifest transport version.
 // Creation/validation wiring must assign this only to conforming SSOT.
-export const PAGE_TRANSLATION_GRAMMAR = "page-i18n-v1" as const;
+export const PAGE_TRANSLATION_GRAMMAR = "page-i18n-v2" as const;
 export function isPageLocalizationEligible(createdAt: unknown): boolean {
   if (typeof createdAt !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/i.test(createdAt)) return false;
   const time = Date.parse(createdAt);
