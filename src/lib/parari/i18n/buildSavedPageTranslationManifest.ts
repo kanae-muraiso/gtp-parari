@@ -1,7 +1,7 @@
 // Server-side PAGE manifest generation. The caller must first authorize
 // the saved work. No caller-supplied SSOT, timestamp or language is trusted.
 import "server-only";
-import { createHash } from "node:crypto";
+import { resolvePageTranslationSource } from "./pageTranslationSource";
 import { parseBlocks } from "../ssot-v2/parseBlocks";
 import { compileReaderView } from "../reader/compileReaderView";
 import { getMetaValue, parseMetaFields } from "@/components/parari/panels/shared/metaFields";
@@ -18,7 +18,9 @@ export type PageManifestResult =
 
 export function buildSavedPageTranslationManifest(page:SavedLocalizationPage):PageManifestResult {
   if(page.is_deleted || !page.content || !page.created_at) return {ok:false,code:"disabled"};
-  const blocks=parseBlocks(page.content);
+  let resolved:ReturnType<typeof resolvePageTranslationSource>;
+  try { resolved=resolvePageTranslationSource(page.content); } catch { return {ok:false,code:"unsupported"}; }
+  const blocks=parseBlocks(resolved.source);
   const pageHeaders=blocks.filter(b=>b.kind==="panel" && (b.tag==="PAGE"||b.tag==="PAGEINFO"));
   if(pageHeaders.length!==1 || blocks.find(b=>b.raw.trim())!==pageHeaders[0]) return {ok:false,code:"unsupported"};
   if(blocks.some(b=>b.kind==="panel" && ["BOOK","BOOKINFO","CHAPTER","CHAPTERINFO","WEB","WEBINFO","WEBPAGE","PAGE_REF","VIDEO_MIXER","LECTURE"].includes(b.tag))) return {ok:false,code:"unsupported"};
@@ -26,14 +28,14 @@ export function buildSavedPageTranslationManifest(page:SavedLocalizationPage):Pa
   if(!isPageLocalizationEnabled(page.created_at,getMetaValue(meta,["multilingual"],"")==="true")) return {ok:false,code:"disabled"};
   const sourceLocale=getMetaValue(meta,["sourceLocale"],"");
   if(!isUiLocale(sourceLocale)) return {ok:false,code:"source_language_required"};
-  const reader=compileReaderView(page.content,page.id);
+  const reader=compileReaderView(resolved.source,page.id);
   const extracted=reader ? collectPageTranslationFields(reader) : null;
   if(!extracted) return {ok:false,code:"unsupported"};
   if(!extracted.fields.length && !extracted.deferred.length) return {ok:false,code:"empty"};
   const manifest:PageTranslationManifest={
     version:1,pageId:page.id,createdAt:page.created_at,multilingual:true,
     grammarVersion:PAGE_TRANSLATION_GRAMMAR,
-    sourceRevision:createHash("sha256").update(PAGE_TRANSLATION_GRAMMAR+"\0"+page.content,"utf8").digest("hex"),
+    sourceRevision:resolved.sourceRevision,
     sourceLocale,fields:extracted.fields,
   };
   if(!isPageTranslationManifest(manifest)) return {ok:false,code:"unsupported"};
