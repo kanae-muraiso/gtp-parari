@@ -5,6 +5,7 @@ export const UI_LOCALES = [
  {code:"ko",label:"한국어"},{code:"zh-CN",label:"简体中文"},
  {code:"zh-TW",label:"繁體中文"},{code:"es",label:"Español"},
  {code:"pt-BR",label:"Português (Brasil)"},
+ {code:"de",label:"Deutsch"},{code:"fr",label:"Français"},{code:"it",label:"Italiano"},
 ] as const;
 export type UiLocale=typeof UI_LOCALES[number]["code"];
 export type LegacyUiLanguage="ja"|"en";
@@ -19,7 +20,7 @@ export function normalizeUiLocale(value:unknown):UiLocale|undefined{
  const primary=tag.split("-")[0];
  if(primary==="zh")return /(?:^|-)(hant|tw|hk|mo)(?:-|$)/.test(tag)?"zh-TW":"zh-CN";
  if(primary==="pt")return "pt-BR";
- if(primary==="ja"||primary==="en"||primary==="ko"||primary==="es")return primary;
+ if(primary==="ja"||primary==="en"||primary==="ko"||primary==="es"||primary==="de"||primary==="fr"||primary==="it")return primary;
  return undefined;
 }
 export function preferredBrowserLocale(acceptLanguage:string|readonly string[]):UiLocale|undefined{
