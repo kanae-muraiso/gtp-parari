@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/billing/supabaseAdmin";
 import { compileAuthorizedWork } from "@/lib/parari/reader/compileAuthorizedWork";
 import { buildSavedPageTranslationManifest } from "@/lib/parari/i18n/buildSavedPageTranslationManifest";
-import { decodePageTranslationRow } from "@/lib/parari/i18n/pageTranslationStorage";
+import { resolvePageTranslationSource } from "@/lib/parari/i18n/pageTranslationSource";
+import { currentPageEdition } from "@/lib/parari/i18n/pageTranslationSsot";
 import { selectPageContentLocale } from "@/lib/parari/i18n/pageContentLocale";
 import { applyPageTranslation } from "@/lib/parari/i18n/pageTranslationFields";
 import { UI_LOCALES } from "@/lib/parari/i18n/locale";
@@ -97,7 +98,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ ok: false, message: "この作品の表示形式を準備できませんでした。" }, { status: 422, headers });
   }
   // This runs only after all existing work access and purchase checks.
-  // Never expose draft rows, translation payloads, or a second public route.
+  // Never expose the SSOT envelope, draft translations, or a second public route.
   let reader=compiled.reader;
   let localization:null|{availableLocales:string[];displayedLocale:string|null;sourceLocale:string|null;mode:string}=null;
   if(reader.document.format==="page") {
@@ -105,13 +106,11 @@ export async function GET(request: NextRequest) {
       const built=buildSavedPageTranslationManifest(work);
       if(built.ok===true&&!built.deferred.length) {
         const {manifest}=built;
-        const result=await supabaseAdmin.from("parari_page_translations")
-          .select("page_id,locale,source_locale,grammar_version,source_revision,status,translated_values")
-          .eq("page_id",work.id).eq("status","published");
-        if(!result.error) {
+        const {state}=resolvePageTranslationSource(work.content??"");
+        {
           const valid:PageTranslationEdition[]=[];
-          for(const row of result.data??[]) {
-            const edition=decodePageTranslationRow(manifest,row);
+          for(const stored of state.editions) {
+            const edition=currentPageEdition(state,stored,manifest.pageId,manifest.grammarVersion,manifest.sourceRevision);
             if(edition&&edition.status==="published"&&applyPageTranslation(reader,manifest,edition))valid.push(edition);
           }
           const requested=request.nextUrl.searchParams.get("contentLang")??manifest.sourceLocale;
