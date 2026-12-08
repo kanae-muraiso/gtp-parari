@@ -7,12 +7,20 @@ require.extensions[".ts"] = (m, f) => m._compile(ts.transpileModule(fs.readFileS
 }).outputText, f);
 try {
   const {UI_LOCALES} = require("../src/lib/parari/i18n/locale.ts");
-  const {isPageTranslationManifest,isCompletePageEdition,selectPageContentLocale} =
+  const {isPageTranslationManifest,isCompletePageEdition,selectPageContentLocale,isPageLocalizationEligible,PAGE_TRANSLATION_GRAMMAR} =
     require("../src/lib/parari/i18n/pageContentLocale.ts");
-  const manifest = {version:1,pageId:"page-1",sourceRevision:"a".repeat(64),sourceLocale:"ja",
+  const manifest = {version:1,pageId:"page-1",createdAt:"2026-12-08T00:00:00+09:00",grammarVersion:PAGE_TRANSLATION_GRAMMAR,sourceRevision:"a".repeat(64),sourceLocale:"ja",
     fields:[{id:"title",text:"題名"},{id:"block.1.text",text:"本文"}]};
-  const en = {version:1,pageId:manifest.pageId,sourceRevision:manifest.sourceRevision,locale:"en",
+  const en = {version:1,pageId:manifest.pageId,grammarVersion:manifest.grammarVersion,sourceRevision:manifest.sourceRevision,locale:"en",
     status:"published",values:{title:"Title","block.1.text":"Body"}};
+  assert.ok(isPageLocalizationEligible("2026-12-08T00:00:00+09:00"));
+  assert.ok(isPageLocalizationEligible("2026-12-07T15:00:00Z"));
+  assert.equal(isPageLocalizationEligible("2026-12-07T14:59:59.999Z"),false);
+  for(const bad of [null,undefined,"2026-12-08","invalid","2026-12-08T00:00:00"])assert.equal(isPageLocalizationEligible(bad),false);
+  assert.equal(isPageTranslationManifest({...manifest,createdAt:"2026-12-07T14:59:59Z"}),false);
+  assert.equal(isPageTranslationManifest({...manifest,grammarVersion:"future"}),false);
+  assert.equal(isPageTranslationManifest({...manifest,grammarVersion:undefined}),false);
+  assert.equal(isCompletePageEdition(manifest,{...en,grammarVersion:"future"}),false);
   assert.ok(isPageTranslationManifest(manifest));
   assert.ok(isCompletePageEdition(manifest,en));
   assert.equal(selectPageContentLocale(manifest,[en],"en-US").edition,en);
