@@ -40,6 +40,7 @@ type PanelBlockCardProps = {
   onInsertAfter?: (raw: string) => void;
   publicBasePath?: string;
   pageLocalizationEligible?: boolean;
+  onOpenPageTranslations?: () => void;
   ownerUsername?: string;
   siteSlug?: string;
   onSiteSlugChange?: (nextSlug: string) => void;
@@ -61,6 +62,7 @@ export function PanelBlockCard({
   onInsertAfter,
   publicBasePath,
   pageLocalizationEligible,
+  onOpenPageTranslations,
   ownerUsername,
   siteSlug,
   onSiteSlugChange,
@@ -381,6 +383,7 @@ export function PanelBlockCard({
                     onInsertAfter={onInsertAfter}
                     publicBasePath={publicBasePath}
                     pageLocalizationEligible={pageLocalizationEligible}
+                    onOpenPageTranslations={onOpenPageTranslations}
                     ownerUsername={ownerUsername}
                     siteSlug={siteSlug}
                     onSiteSlugChange={onSiteSlugChange}
