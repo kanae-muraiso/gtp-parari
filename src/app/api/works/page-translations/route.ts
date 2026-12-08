@@ -4,6 +4,8 @@ import { supabaseAdmin } from "@/lib/billing/supabaseAdmin";
 import { buildSavedPageTranslationManifest } from "@/lib/parari/i18n/buildSavedPageTranslationManifest";
 import { decodePageTranslationRow, preparePageTranslationDraft, PAGE_TRANSLATION_MAX_BYTES } from "@/lib/parari/i18n/pageTranslationStorage";
 import { isUiLocale } from "@/lib/parari/i18n/locale";
+import { compileReaderView } from "@/lib/parari/reader/compileReaderView";
+import { applyPageTranslation } from "@/lib/parari/i18n/pageTranslationFields";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -68,6 +70,15 @@ export async function GET(request:NextRequest) {
   const {data,error}=await readDraft(access.page.id,locale);
   if(error) return fail("storage_unavailable",503);
   const draft=data?decodePageTranslationRow(manifest,data):null;
+  // Explicit owner-only preview: return the existing safe reader projection,
+  // never raw SSOT. Public reading remains completely unchanged.
+  if(request.nextUrl.searchParams.get("preview")==="1") {
+    if(!draft || deferred.length) return fail("preview_unavailable",422);
+    const reader=compileReaderView(access.page.content??"",access.page.id);
+    const translated=reader?applyPageTranslation(reader,manifest,draft):null;
+    if(!translated) return fail("preview_unavailable",422);
+    return reply({ok:true,reader:translated,locale:draft.locale,sourceRevision:manifest.sourceRevision,rowVersion:data?.row_version??null});
+  }
   return reply({ok:true,manifest,deferred,canSaveDraft:deferred.length===0&&manifest.fields.length>0,
     draft,rowVersion:data?.row_version??null,stale:Boolean(data&&!draft)});
 }
@@ -86,13 +97,9 @@ export async function POST(request:NextRequest) {
   if(expected!==null && (typeof expected!=="number"||!Number.isSafeInteger(expected)||expected<1||expected>=2147483647)) return fail("invalid_row_version",400);
   const row=preparePageTranslationDraft(manifest,input.edition);
   if(!row) return fail("invalid_or_stale_edition",409);
-  // Only plain text is supported in the first draft import path. Reject
-  // newly introduced inline syntax, links and paragraph changes. No HTML/SSOT.
-  for(const field of manifest.fields) {
-    const value=row.translated_values[field.id];
-    if(/[\[\]{}<>*#|\\\x60]|!!|！！|https?:\/\/|mailto:|tel:|www\.|[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/i.test(value) ||
-      (!/[\r\n]/.test(field.text)&&/[\r\n]/.test(value))) return fail("unsupported_translation_syntax",422);
-  }
+  // Validate through the exact same field traversal used for previews.
+  const reader=compileReaderView(access.page.content??"",access.page.id);
+  if(!reader||!applyPageTranslation(reader,manifest,input.edition)) return fail("unsupported_translation_syntax",422);
   // Recheck owner and saved source immediately before writing. A concurrent
   // source change after this read may leave a stale draft, never a public
   // edition: all future reads are revision-bound. Publication will require
