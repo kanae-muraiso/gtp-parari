@@ -6,12 +6,12 @@ import PublicLocaleSelect from "@/components/parari/settings/PublicLocaleSelect"
 
 const url="https://www.parari.app/calendar-panel";
 const image=url+"/opengraph-image";
-const title="CALENDAR PANEL by PARARI";
+const title="DIARY by PARARI";
 
 export async function generateMetadata({searchParams}:{searchParams:Promise<{lang?:string}>}):Promise<Metadata>{
  const locale=await requestUiLocale((await searchParams).lang);
- const description=translate(locale,"extensions.calendar.description");
- return {title,description,alternates:{canonical:url},openGraph:{title,description,url,siteName:"PARARI",type:"website",images:[{url:image,width:1200,height:630,alt:"CALENDAR PANEL by PARARI — Every day, a new page"}]},twitter:{card:"summary_large_image",title,description,images:[image]}};
+ const description=translate(locale,"diary.description");
+ return {title,description,alternates:{canonical:url},openGraph:{title,description,url,siteName:"PARARI",type:"website",images:[{url:image,width:1200,height:630,alt:"DIARY by PARARI — Every day, a new page"}]},twitter:{card:"summary_large_image",title,description,images:[image]}};
 }
 
 export default async function CalendarPanelPage({searchParams}:{searchParams:Promise<{lang?:string}>}){
@@ -24,18 +24,18 @@ export default async function CalendarPanelPage({searchParams}:{searchParams:Pro
     <PublicLocaleSelect locale={locale}/>
    </header>
    <section className="mt-12 grid items-center gap-8 md:grid-cols-2">
-    <div><p className="text-sm font-bold tracking-[.12em]">CALENDAR PANEL</p>
+    <div><p className="text-sm font-bold tracking-[.12em]">{t("diary.name")}</p>
      <h1 className="mt-4 text-4xl font-bold tracking-tight sm:text-5xl">{t("calendarLanding.headline")}</h1>
-     <p className="mt-5 text-lg leading-8 text-neutral-600">{t("extensions.calendar.description")}</p>
+     <p className="mt-5 text-lg leading-8 text-neutral-600">{t("diary.description")}</p>
      <a href={localizedHref("/my/settings",locale)} className="mt-6 inline-flex rounded-xl bg-[#18332b] px-5 py-3 font-semibold text-white">{t("common.settings")} →</a>
     </div>
-    <img src="/calendar-panel/opengraph-image" alt="CALENDAR PANEL by PARARI" width={1200} height={630} className="h-auto w-full rounded-2xl shadow-sm"/>
+    <img src="/calendar-panel/opengraph-image" alt="DIARY by PARARI" width={1200} height={630} className="h-auto w-full rounded-2xl shadow-sm"/>
    </section>
    <section className="mt-12 grid gap-4 md:grid-cols-3">
     {(["calendarLanding.write","calendarLanding.find","calendarLanding.share"] as const).map((key,i)=><article key={key} className="rounded-xl border border-neutral-200 bg-white p-5"><div aria-hidden="true" className="mb-3 text-3xl font-medium">{["+","▦","↗"][i]}</div><p className="leading-7 text-neutral-700">{t(key)}</p></article>)}
    </section>
    <section className="mt-8 rounded-xl border border-neutral-200 bg-white p-6">
-    <p className="leading-7">{t("calendarLanding.start")}</p>
+    <p className="leading-7">{t("diary.personalHint")}</p>
     <p className="mt-3 text-sm leading-6 text-neutral-500">{t("calendarLanding.privacy")}</p>
    </section>
    <footer className="mt-12 border-t border-neutral-200 py-6 text-sm"><a href={localizedHref("/extension",locale)} className="underline underline-offset-4">PARARI EXTENSIONS</a></footer>

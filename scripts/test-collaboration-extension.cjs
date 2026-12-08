@@ -42,9 +42,15 @@ assert.match(exchangeEditor,/BookWritingHint mode="exchange"/);
 assert.match(exchangeEditor,/\/api\/collaboration\/add/);
 for(const locale of tool.languages) for(const key of ["diary.name","diary.exchangeName","diary.bookHint","diary.personalHint","diary.exchangeHint"]) assert.ok(dictionaries[locale][key]);
 const image=require("../src/app/collaboration/opengraph-image.tsx").default;
+const exchangeImage=require("../src/app/exchange-diary/opengraph-image.tsx").default;
+assert.equal(extensionCatalog.find(t=>t.id==="calendar-panel").name,"DIARY");
+assert.equal(extensionCatalog.find(t=>t.id==="exchange-diary").path,"/exchange-diary");
 (async()=>{
  const response=image();const bytes=Buffer.from(await response.arrayBuffer());
  assert.equal(bytes.subarray(0,8).toString("hex"),"89504e470d0a1a0a");
  assert.equal(bytes.readUInt32BE(16),1200);assert.equal(bytes.readUInt32BE(20),630);
+ const exchangeBytes=Buffer.from(await exchangeImage().arrayBuffer());
+ assert.equal(exchangeBytes.subarray(0,8).toString("hex"),"89504e470d0a1a0a");
+ assert.equal(exchangeBytes.readUInt32BE(16),1200);assert.equal(exchangeBytes.readUInt32BE(20),630);
  console.log("PASS: COLLABORATION optional UI, preserved shared access, ten-language catalog and PNG OGP.");
 })().catch(e=>{console.error(e);process.exitCode=1;});
