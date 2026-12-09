@@ -142,6 +142,32 @@ try {
   assert.match(publicPage,/requestedSuffix=requested\?/);
   assert.match(publicPage,/<PublicPageReader key=\{id\} id=\{id\}/);
   assert.match(publicPage,/contentLanguageOptions\(localization\.sourceLocale,localization\.availableLocales,uiLocale\)/);
+  const {emptyManualDraft,readManualDraft,updateManualDraft,manualDraftProgress}=require("../src/lib/parari/i18n/manualPageTranslation.ts");
+  for(const {code} of UI_LOCALES.filter(l=>l.code!==manifest.sourceLocale)){
+    const blank=emptyManualDraft(manifest,code);
+    assert.deepEqual(manualDraftProgress(manifest,blank),{filled:0,total:2,complete:false});
+    assert.deepEqual(readManualDraft(JSON.stringify(blank),manifest,code),blank);
+    const partial=updateManualDraft(blank,"title","Translated title");
+    assert.deepEqual(manualDraftProgress(manifest,partial),{filled:1,total:2,complete:false});
+    assert.equal(blank.values.title,"");
+    assert.equal(updateManualDraft(partial,"__proto__","bad"),partial);
+    const full=updateManualDraft(partial,"block.1.text","Translated body");
+    assert.deepEqual(manualDraftProgress(manifest,full),{filled:2,total:2,complete:true});
+    assert.ok(preparePageTranslationDraft(manifest,full));
+    assert.equal(readManualDraft(JSON.stringify({...full,sourceRevision:"b".repeat(64)}),manifest,code),null);
+    assert.equal(readManualDraft(JSON.stringify({...full,status:"published"}),manifest,code),null);
+    assert.equal(readManualDraft(JSON.stringify({...full,values:{...full.values,extra:"bad"}}),manifest,code),null);
+    assert.equal(readManualDraft(JSON.stringify({...full,values:{title:"incomplete"}}),manifest,code),null);
+    assert.equal(readManualDraft("invalid JSON",manifest,code),null);
+    const imported=readManualDraft(JSON.stringify(full,null,2),manifest,code);
+    assert.deepEqual(imported,full);
+    assert.equal(updateManualDraft(imported,"title","Revised title").values["block.1.text"],"Translated body");
+  }
+  assert.match(manager,/useState<"manual"\|"ai">\("manual"\)/);
+  assert.match(manager,/value=\{manualDraft.values\[field.id\]\?\?""\}/);
+  assert.match(manager,/setInput\(JSON.stringify\(updateManualDraft/);
+  assert.match(manager,/disabled=\{busy\|\|!state.canSaveDraft\|\|!complete\}/);
+  console.log("PASS: manual and AI translation drafts share revision, field validation and publication contract.");
   console.log("PASS: original-first opening, explicit language URL, fallback, work isolation, ten localized original labels.");
   console.log("PASS: PAGE localization contract, ten source locales, complete editions, stale/draft/malformed rejection and legacy fallback.");
 } finally {
