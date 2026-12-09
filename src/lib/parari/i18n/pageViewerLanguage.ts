@@ -1,6 +1,6 @@
 import { UI_LOCALES, isUiLocale, type UiLocale } from "./locale";
 
-// The interface language is deliberately unrelated to the PAGE opening language.
+// UI language is a preference, never an explicit content-language override.
 export function explicitContentLanguage(search:string):UiLocale|null{
   const value=new URLSearchParams(search).get("contentLang");
   return isUiLocale(value)?value:null;
@@ -16,4 +16,14 @@ export function contentLanguageOptions(sourceLocale:UiLocale,availableLocales:re
   if(!original)return [];
   return [{code:original.code,label:original.label+" ("+originalLabels[uiLocale]+")"},
     ...UI_LOCALES.filter(l=>l.code!==sourceLocale&&availableLocales.includes(l.code))];
+}
+
+export type PageOpeningLanguage="original"|"visitor"|UiLocale;
+export function isPageOpeningLanguage(value:unknown):value is PageOpeningLanguage{
+  return value==="original"||value==="visitor"||isUiLocale(value);
+}
+export function resolveOpeningLanguage(source:UiLocale,policy:unknown,explicit:unknown,visitor:unknown):UiLocale{
+  if(isUiLocale(explicit))return explicit;
+  if(policy==="visitor")return isUiLocale(visitor)?visitor:source;
+  return isUiLocale(policy)?policy:source;
 }
