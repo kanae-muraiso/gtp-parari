@@ -40,6 +40,7 @@ const LONG_TEXT_THRESHOLD = 30000;
 // 旧textarea fallbackは緊急退避用としてコードだけ残す。
 // const LONG_TEXT_THRESHOLD = Number.POSITIVE_INFINITY;
 
+import { insertFocusPanelAtMarker } from "@/lib/parari/ssot-v2/editorTextPanels";
 import { panelInSet, type PanelSet } from "@/lib/parari/authoring/panelSets";
 
 type RichTextPanelEditorProps = {
@@ -185,6 +186,12 @@ export function RichTextPanelEditor({
       const insertedPanelSsot = createInitialInlinePanelSsot(payload.tag);
 
       if (insertedPanelSsot.trim().length === 0) {
+        return;
+      }
+
+      if (focusWriting) {
+        const replacementSsot = insertFocusPanelAtMarker(payload.markedRaw, payload.marker, insertedPanelSsot);
+        if (replacementSsot !== null) onReplacePanel?.({ replacementSsot });
         return;
       }
 
@@ -389,7 +396,7 @@ function createInitialInlinePanelSsot(tag: PanelizeTag): string {
         "url:",
         "caption:",
         "imageWidth: normal",
-      ].join("\\n");
+      ].join("\n");
 
     case "NOTICE":
       return "[NOTICE]\nお知らせ\n\nここに内容を書きます";
