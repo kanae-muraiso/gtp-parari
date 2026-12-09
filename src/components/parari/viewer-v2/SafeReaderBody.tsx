@@ -56,7 +56,7 @@ export function SafeReaderBody({
             headingStartIndex={starts[index]} headingIdPrefix={headingIdPrefix} />
         </PanelFrame>;
       case "pageInfo":
-        return <PanelFrame key={index} style={block.style} gap={block.gap} defaultWidth="panel">
+        return <PanelFrame key={index} style={block.style} gap={block.gap} defaultWidth="text">
           <PageInfoDisplayView data={block.data} />
         </PanelFrame>;
       case "legacyUi":
