@@ -317,7 +317,9 @@ const waitForNextPaint = () =>
     const isSerializedSame = serialized === value;
 
     const renderBlocks: SsotBlock[] =
-      meaningfulBlocks.length > 0
+      focusWriting&&meaningfulBlocks.length>0&&meaningfulBlocks[meaningfulBlocks.length-1].kind==="panel"
+        ? [...meaningfulBlocks,createEmptyTextBlock()]
+        : meaningfulBlocks.length > 0
         ? meaningfulBlocks
         : [createEmptyTextBlock()];
     
@@ -325,7 +327,8 @@ const waitForNextPaint = () =>
         // Ignore delayed Lexical updates from an editor invalidated by deletion.
         if (deletionVersion !== deletionVersionRef.current) return;
         if (blockId === EMPTY_TEXT_BLOCK_ID) {
-          onChange(nextRaw);
+          if(focusWriting&&meaningfulBlocks.length){if(!isMeaningfulRaw(nextRaw))return;onChange(normalizePageHeadersFromTitle(serializeBlocks([...meaningfulBlocks,{...createEmptyTextBlock(),raw:nextRaw}])));}
+          else onChange(nextRaw);
           return;
         }
       
@@ -507,7 +510,7 @@ const waitForNextPaint = () =>
       const replacementBlocks = sanitizeBlocks(parseBlocks(replacementSsot));
 
     if (blockId === EMPTY_TEXT_BLOCK_ID) {
-      onChange(serializeBlocks(replacementBlocks));
+      onChange(serializeBlocks(focusWriting?[...meaningfulBlocks,...replacementBlocks]:replacementBlocks));
       setStructureVersion((value) => value + 1);
       return;
     }
@@ -1117,7 +1120,7 @@ const waitForNextPaint = () =>
                                     )}
 
                          </>}
-                               <PanelInsertSlot
+                               {!(focusWriting&&block.id===EMPTY_TEXT_BLOCK_ID&&meaningfulBlocks.length>0)&&<PanelInsertSlot
                                  quiet={focusWriting}
                                  items={
                 mode === "card"
@@ -1139,7 +1142,7 @@ const waitForNextPaint = () =>
                                  onSelect={(tag) => {
                                    void runLockedMutation(() => insertPanelAt(index + 1, tag));
                                  }}
-                               />
+                               />}
                          </div>
                        );
                      })}
