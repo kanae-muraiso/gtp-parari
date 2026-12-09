@@ -109,7 +109,7 @@ try {
   assert.ok(manager.includes('input!==savedInput'));
   assert.ok(manager.includes('navigator.clipboard.writeText(translationRequest())'));
   assert.ok(!manager.includes('api.openai.com'));
-  const {explicitContentLanguage,contentLanguageOptions}=require("../src/lib/parari/i18n/pageViewerLanguage.ts");
+  const {explicitContentLanguage,contentLanguageOptions,resolveOpeningLanguage,isPageOpeningLanguage}=require("../src/lib/parari/i18n/pageViewerLanguage.ts");
   for(const query of ["","?lang=ja","?lang=en","?contentLang=bad","?contentLang="])assert.equal(explicitContentLanguage(query),null);
   for(const {code} of UI_LOCALES)assert.equal(explicitContentLanguage("?lang=ja&contentLang="+encodeURIComponent(code)),code);
   const englishOrigin={...manifest,sourceLocale:"en"};
@@ -129,7 +129,15 @@ try {
   }
   assert.equal(contentLanguageOptions("en",["ja","en"],"ja")[0].label,"English (原文)");
   const publicPage=fs.readFileSync("src/app/p/[id]/page.tsx","utf8");
-  assert.doesNotMatch(publicPage,/getPreferredUiLocale\(/);
+  assert.match(publicPage,/visitorSuffix="&visitorLang="\+encodeURIComponent\(getPreferredUiLocale\(\)\)/);
+  assert.equal(resolveOpeningLanguage("en","original",null,"ja"),"en");
+  assert.equal(resolveOpeningLanguage("en","visitor",null,"ja"),"ja");
+  assert.equal(resolveOpeningLanguage("en","it",null,"ja"),"it");
+  assert.equal(resolveOpeningLanguage("en","it","ko","ja"),"ko");
+  assert.equal(resolveOpeningLanguage("en","visitor",null,"bad"),"en");
+  assert.equal(resolveOpeningLanguage("en",undefined,null,"ja"),"en");
+  assert.equal(isPageOpeningLanguage("fixed"),false);
+  assert.equal(selectPageContentLocale(englishOrigin,[japanese],resolveOpeningLanguage("en","it",null,"ja")).displayedLocale,"en");
   assert.match(publicPage,/requested=contentLang\?\?explicitContentLanguage\(window\.location\.search\)/);
   assert.match(publicPage,/requestedSuffix=requested\?/);
   assert.match(publicPage,/<PublicPageReader key=\{id\} id=\{id\}/);
