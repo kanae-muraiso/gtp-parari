@@ -93,6 +93,7 @@ export function PageInfoPanelEditor({
   onChangeRaw,
   publicBasePath,
   focusDesign = false,
+  focusDesignActions,
   pageLocalizationEligible = false,
   onOpenPageTranslations,
 }: PanelEditorProps<PageInfoPanelData>) {
@@ -346,9 +347,12 @@ export function PageInfoPanelEditor({
 
   return (
     <div className="w-full">
-      <h3 data-page-info-title="" className="break-words text-2xl font-bold leading-tight text-neutral-900 md:text-3xl">
-        {title.trim() || "無題のPAGE"}
-      </h3>
+      <div className={focusDesign?"flex items-start justify-between gap-3":"contents"}>
+        <h3 data-page-info-title="" className="min-w-0 break-words text-2xl font-bold leading-tight text-neutral-900 md:text-3xl">
+          {title.trim() || "無題のPAGE"}
+        </h3>
+        {focusDesign&&focusDesignActions}
+      </div>
 
           {mainImage ? (
             <div className="mt-4 overflow-hidden rounded-xl bg-white p-2 ring-1 ring-sky-100">
