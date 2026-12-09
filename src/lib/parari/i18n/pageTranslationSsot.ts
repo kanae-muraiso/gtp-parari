@@ -3,6 +3,7 @@
 // The original PAGE text is restored byte-for-byte when the field is removed.
 import { isUiLocale, type UiLocale } from "./locale";
 import type { PageTranslationEdition } from "./pageContentLocale";
+import {isPageOpeningLanguage,type PageOpeningLanguage} from "./pageViewerLanguage";
 
 export const PAGE_TRANSLATION_META = "pageTranslationState";
 export const PAGE_TRANSLATION_STATE_MAX_BYTES = 20 * 1024 * 1024;
@@ -14,6 +15,7 @@ export type StoredPageEdition = Readonly<{
 export type PageTranslationState = Readonly<{
   version:1; sourceVersion:number; sourceDigest:string;
   editions:readonly StoredPageEdition[];
+  openingLanguage?:PageOpeningLanguage;
 }>;
 type SplitResult={source:string; state:PageTranslationState|null; invalid:boolean};
 const digest=/^[a-f0-9]{64}$/;
@@ -32,7 +34,7 @@ function validEdition(e:unknown):e is StoredPageEdition {
     bytes(JSON.stringify(e.values))<=1048576;
 }
 export function isPageTranslationState(v:unknown):v is PageTranslationState {
-  if(!record(v)||v.version!==1||!positive(v.sourceVersion)||typeof v.sourceDigest!=="string"||
+  if(!record(v)||(v.openingLanguage!==undefined&&!isPageOpeningLanguage(v.openingLanguage))||v.version!==1||!positive(v.sourceVersion)||typeof v.sourceDigest!=="string"||
     !digest.test(v.sourceDigest)||!Array.isArray(v.editions)||v.editions.length>18)return false;
   const keys=new Set<string>();
   for(const edition of v.editions){
@@ -47,11 +49,11 @@ export function isPageTranslationState(v:unknown):v is PageTranslationState {
 const footerMarker="\npageTranslationData:\n";
 const reservedLine=/(?:^|\n)[ \t]*pageTranslation(?:Data|State)[ \t]*:/i;
 type EditionIndex=Omit<StoredPageEdition,"values">;
-type FooterIndex={version:2;sourceVersion:number;sourceDigest:string;editions:EditionIndex[]};
+type FooterIndex={version:2;sourceVersion:number;sourceDigest:string;editions:EditionIndex[];openingLanguage?:PageOpeningLanguage};
 type FooterView={source:string;invalid:boolean;index:FooterIndex|null;readEdition:(index:number)=>StoredPageEdition|null};
 const invalidFooter=(source:string):FooterView=>({source,invalid:true,index:null,readEdition:()=>null});
 function validIndex(v:unknown):v is FooterIndex {
-  if(!record(v)||v.version!==2||!positive(v.sourceVersion)||typeof v.sourceDigest!=="string"||
+  if(!record(v)||(v.openingLanguage!==undefined&&!isPageOpeningLanguage(v.openingLanguage))||v.version!==2||!positive(v.sourceVersion)||typeof v.sourceDigest!=="string"||
     !digest.test(v.sourceDigest)||!Array.isArray(v.editions)||v.editions.length>18)return false;
   const keys=new Set<string>();
   for(const e of v.editions){
@@ -122,7 +124,7 @@ export function splitPageTranslationSsot(content:string):SplitResult {
       const e=footer.readEdition(i);if(!e)return {source:footer.source,state:null,invalid:true};
       editions.push(e);
     }
-    return {source:footer.source,state:{version:1,sourceVersion:footer.index.sourceVersion,sourceDigest:footer.index.sourceDigest,editions},invalid:false};
+    return {source:footer.source,state:{version:1,sourceVersion:footer.index.sourceVersion,sourceDigest:footer.index.sourceDigest,editions,...(footer.index.openingLanguage!==undefined?{openingLanguage:footer.index.openingLanguage}:{})},invalid:false};
   }
   const {source,line}=legacyParts(content);
   if(!line)return {source,state:null,invalid:false};
@@ -138,7 +140,7 @@ export function joinPageTranslationSsot(source:string,state:PageTranslationState
   if(reservedLine.test(source)||!isPageTranslationState(state))throw Error("invalid_translation_state");
   const firstEnd=source.indexOf("\n");
   if(firstEnd<0||!header.test(source.slice(0,firstEnd).replace(/\r$/,"")))throw Error("invalid_page_header");
-  const index:FooterIndex={version:2,sourceVersion:state.sourceVersion,sourceDigest:state.sourceDigest,editions:state.editions.map(({values,...e})=>e)};
+  const index:FooterIndex={version:2,sourceVersion:state.sourceVersion,sourceDigest:state.sourceDigest,editions:state.editions.map(({values,...e})=>e),...(state.openingLanguage!==undefined?{openingLanguage:state.openingLanguage}:{})};
   const data=footerMarker+PAGE_TRANSLATION_META+": "+safeJson(index)+state.editions.map(e=>"\n"+safeJson(e.values)).join("");
   if(bytes(data)>PAGE_TRANSLATION_STATE_MAX_BYTES)throw Error("translation_state_too_large");
   return source+data;
