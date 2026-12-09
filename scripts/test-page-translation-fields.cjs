@@ -233,3 +233,15 @@ assert.deepEqual(storedPageEdition(editedDraft,"en","published").values,draftEdi
 assert.deepEqual(storedPageEdition(editedDraft,"en","draft").values,revisedDraft.values);
 assert.equal(putPageEdition(editedDraft,revisedDraft,1),null);
 console.log("PASS: explicit preview-confirmed publication, revision guard and independent published/draft editions.");
+
+
+// Keep the content language control on the existing reader toolbar line.
+const languageControl=React.createElement("select",{"aria-label":"Content language",defaultValue:"en"},React.createElement("option",{value:"en"},"English"),React.createElement("option",{value:"ja"},"日本語"));
+const toolbarDoc=new JSDOM(renderToStaticMarkup(React.createElement(ParariViewer,{content:"",workId:work.id,compiledReader:base,contentLanguageControl:languageControl}))).window.document;
+const languageSelect=toolbarDoc.querySelector('select[aria-label="Content language"]');
+assert.ok(languageSelect&&languageSelect.closest("header"),"language control belongs to the existing reader header");
+assert.ok(languageSelect.parentElement.className.includes("items-center"));
+assert.ok(languageSelect.parentElement.querySelector("button"),"settings button shares language control row");
+const normalDoc=new JSDOM(renderToStaticMarkup(React.createElement(ParariViewer,{content:"",workId:work.id,compiledReader:base}))).window.document;
+assert.equal(normalDoc.querySelector('select[aria-label="Content language"]'),null);
+console.log("PASS: optional content language control shares existing reader toolbar row.");
