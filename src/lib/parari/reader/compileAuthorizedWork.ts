@@ -3,7 +3,7 @@
 // PART: Authorization-aware BOOK/PAGE_REF reader compilation
 // Saved SSOT remains untouched, and source content never leaves the server.
 import "server-only";
-import { splitPageTranslationSsot } from "../i18n/pageTranslationSsot";
+import { pageTranslationSourceOnly } from "../i18n/pageTranslationSsot";
 import { supabaseAdmin } from "@/lib/billing/supabaseAdmin";
 import { protectedSaleWorkIds } from "@/lib/parari/sales/server";
 import { hasEmbeddedBookPages, parseBookPageRefs, resolveBookPageRefs } from "@/lib/parari/book/pageRefs";
@@ -25,7 +25,7 @@ export type AuthorizedReaderResult = {
 };
 
 function ensurePageSsot(content: string, title: string): string {
-  const normalized = splitPageTranslationSsot(String(content ?? "")).source.trim();
+  const normalized = pageTranslationSourceOnly(String(content ?? "")).trim();
   // Attribute-bearing PAGE headers are valid, including pstyle.
   // Reuse the established header detector instead of injecting a duplicate.
   if (hasEmbeddedBookPages(normalized)) return normalized;
@@ -37,7 +37,7 @@ export async function compileAuthorizedWork(
   userId: string | null,
   options: ReaderOptions = {},
 ): Promise<AuthorizedReaderResult> {
-  const source = splitPageTranslationSsot(String(work.content ?? "")).source;
+  const source = pageTranslationSourceOnly(String(work.content ?? ""));
   if(isContributionBook(source)){
     if(!userId)return {reader:null,missingPageIds:[],error:true};
     // The RPC independently rechecks the private BOOK and actual collaborator grant.
@@ -47,7 +47,7 @@ export async function compileAuthorizedWork(
     const entries=new Map(snapshot.entries.map(e=>[e.id,e]));
     const refs=parseBookPageRefs(snapshot.source);
     const ordered=refs.flatMap(ref=>{const entry=entries.get(ref.id);return entry?[entry]:[];});
-    const contents=new Map(ordered.map(entry=>[entry.id,splitPageTranslationSsot(entry.content).source]));
+    const contents=new Map(ordered.map(entry=>[entry.id,pageTranslationSourceOnly(entry.content)]));
     const merged=resolveBookPageRefs(snapshot.source,contents);
     const reader=compileReaderView(merged,work.id,{...options,privateLectureOwnerId:undefined});
     if(!reader)return {reader:null,missingPageIds:[],error:true};
