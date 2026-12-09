@@ -52,6 +52,8 @@ type PanelBlockCardProps = {
   renderNestedPanelEditor?: NestedPanelEditorRenderer;
   renderNestedPanelViewer?: NestedPanelViewerRenderer;
   compactSpacing?: boolean;
+  focusMode?: "view" | "edit";
+  onFocusModeChange?: (next:"view"|"edit")=>void;
 };
 
 export function PanelBlockCard({
@@ -70,9 +72,14 @@ export function PanelBlockCard({
   renderNestedPanelEditor,
   renderNestedPanelViewer,
   compactSpacing = false,
+  focusMode,
+  onFocusModeChange,
 }: PanelBlockCardProps) {
   const [hasMounted, setHasMounted] = useState(false);
-    const [mode, setMode] = useState<PanelCardMode>(() => isDirectEditPanel(block.tag) ? "edit" : "view");
+    const [localMode, setLocalMode] = useState<PanelCardMode>(() => isDirectEditPanel(block.tag) ? "edit" : "view");
+
+  const mode=focusMode??localMode;
+  const setMode=(next:PanelCardMode|((current:PanelCardMode)=>PanelCardMode))=>{const resolved=typeof next==="function"?next(mode):next;if(focusMode){onFocusModeChange?.(resolved==="edit"?"edit":"view");}else setLocalMode(resolved);};
 
   useEffect(() => {
     setHasMounted(true);
@@ -202,7 +209,11 @@ export function PanelBlockCard({
             </button>
           ) : null}
 
-          {mode === "view" ? (
+          {mode === "view" && focusMode ? (
+            <PanelFrame style={panelStyle} defaultWidth={defaultWidthForPanelTag(block.tag)}>
+              {isPageInfoPanel(block.tag) ? <h2 className={`text-3xl font-bold leading-tight text-neutral-900 ${getMetaValue(bookInfoFields,["titleAlign"],"left")==="center"?"text-center":getMetaValue(bookInfoFields,["titleAlign"],"left")==="right"?"text-right":"text-left"}`}>{getMetaValue(bookInfoFields,["title"],"")}</h2> : Renderer ? <Renderer block={contentBlock} data={data as never} renderNestedPanelViewer={renderNestedPanelViewer}/> : <PanelRawPreview/>}
+            </PanelFrame>
+          ) : mode === "view" ? (
             <div
               role="button"
               tabIndex={0}
