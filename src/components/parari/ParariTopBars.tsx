@@ -8,6 +8,7 @@ import { useParticipations } from "./navigation/ParticipationProvider";
 
 type OwnerBarProps = {
   title?: string;
+  quiet?: boolean;
   leftHref?: string;
   leftLabel?: string;
   hideLeftButton?: boolean;
@@ -20,6 +21,7 @@ type OwnerBarProps = {
 
 export function ParariOwnerTopBar({
   title = "管理モード",
+  quiet = false,
   leftHref = "/my/works",
   leftLabel = "作品リストへ",
   hideLeftButton = false,
@@ -38,7 +40,7 @@ export function ParariOwnerTopBar({
         fixed
           ? "fixed inset-x-0 top-0 z-[9999]"
           : "sticky top-0 z-[9999]",
-        "border-b border-black bg-black px-4 py-2 text-white shadow-sm",
+        quiet ? "border-y border-neutral-200 bg-white px-4 py-2 text-neutral-500" : "border-b border-black bg-black px-4 py-2 text-white shadow-sm",
       ].join(" ")}
     >
       <div className={[
@@ -58,10 +60,10 @@ export function ParariOwnerTopBar({
               </a>
             ) : null}
           </div>
-        ) : origin&&!suppressParticipationReturn ? <ParticipationReturn dark /> : shouldShowLeftButton ? (
+        ) : origin&&!suppressParticipationReturn ? <ParticipationReturn dark={!quiet} /> : shouldShowLeftButton ? (
           <a
             href={leftHref}
-            className="rounded-lg border border-white/25 px-3 py-1 text-sm font-semibold hover:bg-white/10"
+            className={quiet?"px-2 py-1 text-sm text-neutral-500 hover:text-neutral-800":"rounded-lg border border-white/25 px-3 py-1 text-sm font-semibold hover:bg-white/10"}
           >
             {leftLabel}
           </a>
@@ -69,7 +71,7 @@ export function ParariOwnerTopBar({
           <div />
         )}
 
-        <div className="hidden min-w-0 flex-1 text-center text-sm font-semibold text-white/80 sm:block">
+        <div className={quiet?"hidden min-w-0 flex-1 text-center text-sm text-neutral-500 sm:block":"hidden min-w-0 flex-1 text-center text-sm font-semibold text-white/80 sm:block"}>
           {title}
         </div>
 
@@ -77,7 +79,7 @@ export function ParariOwnerTopBar({
           "flex items-center gap-2",
           readerNavigation ? "shrink-0 whitespace-nowrap" : "flex-wrap",
         ].join(" ")}>
-          <NotificationBell dark/>
+          <NotificationBell dark={!quiet}/>
           {actions}
         </div>
       </div>
@@ -91,6 +93,7 @@ type TopBarButtonProps = {
   onClick?: () => void;
   disabled?: boolean;
   active?: boolean;
+  quiet?: boolean;
 };
 
 export function ParariTopBarButton({
@@ -99,10 +102,11 @@ export function ParariTopBarButton({
   onClick,
   disabled = false,
   active = false,
+  quiet = false,
 }: TopBarButtonProps) {
   const className = [
-    "rounded-lg border px-3 py-1 text-sm font-semibold transition",
-    active
+    quiet?"px-2 py-1 text-sm transition":"rounded-lg border px-3 py-1 text-sm font-semibold transition",
+    quiet?"text-neutral-500 hover:text-neutral-800":active
       ? "border-white bg-white text-black"
       : "border-white/25 text-white hover:bg-white/10",
     disabled ? "cursor-not-allowed opacity-50" : "",
