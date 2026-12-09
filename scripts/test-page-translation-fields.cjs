@@ -245,3 +245,24 @@ assert.ok(languageSelect.parentElement.querySelector("button"),"settings button 
 const normalDoc=new JSDOM(renderToStaticMarkup(React.createElement(ParariViewer,{content:"",workId:work.id,compiledReader:base}))).window.document;
 assert.equal(normalDoc.querySelector('select[aria-label="Content language"]'),null);
 console.log("PASS: optional content language control shares existing reader toolbar row.");
+
+
+// PAGEINFO default width matches TEXT; explicit author-selected widths survive.
+const {SafeReaderBody}=require("../src/components/parari/viewer-v2/SafeReaderBody.tsx");
+const titleFixture=compileReaderView("[PAGE]\ntitle: Alignment test\n\n[T]\nBody alignment",work.id);
+const titleBlocks=titleFixture.blocksBySheetId[titleFixture.document.book.sheets[0].id];
+function titleFrameClass(blocks) {
+  const rendered=new JSDOM(renderToStaticMarkup(React.createElement(SafeReaderBody,{blocks}))).window.document;
+  const header=rendered.querySelector("header");
+  assert.ok(header);
+  return header.parentElement.className;
+}
+assert.match(titleFrameClass(titleBlocks),/\bw-full\b/);
+assert.doesNotMatch(titleFrameClass(titleBlocks),/sm:w-\[90%\]/);
+const explicit=titleBlocks.map(b=>b.kind==="pageInfo"?{...b,style:{...b.style,width:"75"}}:b);
+assert.match(titleFrameClass(explicit),/sm:w-\[75%\]/);
+const writingSource=require("node:fs").readFileSync("src/app/writing/[id]/page.tsx","utf8");
+assert.match(writingSource,/aria-label=\{t\("studio.removeImage"\)\}/);
+assert.match(writingSource,/<span aria-hidden="true">×<\/span>/);
+assert.doesNotMatch(writingSource,/\n\s*\{t\("studio.removeImage"\)\}\s*\n/);
+console.log("PASS: PAGE title default alignment, explicit width and icon-only Writing image removal.");
