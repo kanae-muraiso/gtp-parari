@@ -25,6 +25,7 @@ export function reconcilePageTranslationSource(previous:string,next:string,creat
   const incoming=splitPageTranslationSsot(next);
   if(openingLanguage!==undefined&&!isPageOpeningLanguage(openingLanguage))throw Error("invalid_opening_language");
   if(saved.invalid||incoming.invalid)throw Error("invalid_translation_state");
+  if(!isPageLocalizationEligible(createdAt)&&openingLanguage!==undefined)throw Error("invalid_opening_language_scope");
   if(!saved.state&&!isPageLocalizationEligible(createdAt)){if(openingLanguage!==undefined)throw Error("invalid_opening_language_scope");return next;}
   const blocks=parseBlocks(incoming.source);
   const first=blocks.find(b=>b.raw.trim());
@@ -36,8 +37,7 @@ export function reconcilePageTranslationSource(previous:string,next:string,creat
     return next;
   }
   const enabled=getMetaValue(parseMetaFields(first.raw),["multilingual"],"")==="true";
-  if(openingLanguage!==undefined&&!enabled)throw Error("invalid_opening_language_scope");
-  if(!saved.state&&!enabled)return incoming.source;
+  if(!saved.state&&!enabled&&openingLanguage===undefined)return incoming.source;
   // If an earlier writer has changed source outside this save pipeline, first
   // record that observed change, then advance again for the incoming source.
   const previousState=resolvePageTranslationSource(previous).state;
