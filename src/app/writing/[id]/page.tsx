@@ -1,6 +1,8 @@
 "use client";
 
-import { pageTranslationSourceOnly } from "@/lib/parari/i18n/pageTranslationSsot";
+import { PageOpeningLanguageContext } from "@/components/parari/panels/pageinfo/PageOpeningLanguageContext";
+import type {PageOpeningLanguage} from "@/lib/parari/i18n/pageViewerLanguage";
+import { pageTranslationSourceOnly,readPageTranslationFooter } from "@/lib/parari/i18n/pageTranslationSsot";
 import { WorkLimitsNotice, DraftRecovery } from "@/components/parari/WorkLimitsNotice";
 import { isLegacyBookSsot } from "@/lib/parari/book/pageRefs";
 import { isContributionBook } from "@/lib/parari/book/contributions";
@@ -44,6 +46,8 @@ export default function WritingWorkPage() {
   const [mixerBusy,setMixerBusy]=useState(false);
   const [privatizing,setPrivatizing]=useState(false);
   const [work, setWork] = useState<WorkRow | null>(null);
+  const [openingLanguage,setOpeningLanguage]=useState<PageOpeningLanguage>("original");
+  const openingLanguageRef=useRef<PageOpeningLanguage>("original");
   const [contribution,setContribution]=useState<{bookId:string;deliveredAt:string|null}|null>(null);
   const [delivering,setDelivering]=useState(false);
   const deliveryLock=useRef(false);
@@ -66,7 +70,7 @@ export default function WritingWorkPage() {
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const saveLockRef = useRef(false);
   const savePromiseRef = useRef<Promise<boolean> | null>(null);
-  const savedSnapshotRef = useRef<{ title: string; ssot: string } | null>(null);
+  const savedSnapshotRef = useRef<{ title: string; ssot: string; openingLanguage:PageOpeningLanguage } | null>(null);
   const navigationLockRef = useRef(false);
   const [showInternalSsotUi, setShowInternalSsotUi] = useState(false);
   const controlCandidateRef = useRef(false);
@@ -131,7 +135,9 @@ export default function WritingWorkPage() {
       ssotRef.current = loadedSsot;
       titleRef.current = resolvedTitle;
       mainImageUrlRef.current = parsed.mainImageUrl;
-      savedSnapshotRef.current = { title: String(data.title ?? "").trim(), ssot: loadedSsot };
+      const opening=readPageTranslationFooter(data.content??"")?.index?.openingLanguage??"original";
+      openingLanguageRef.current=opening;setOpeningLanguage(opening);
+      savedSnapshotRef.current = { title: String(data.title ?? "").trim(), ssot: loadedSsot,openingLanguage:opening };
 
       setWork(data);
       setSsot(loadedSsot);
@@ -202,6 +208,13 @@ export default function WritingWorkPage() {
     saveTimerRef.current = setTimeout(() => { void flushSave(); }, 900);
   }
 
+  function changeOpeningLanguage(value:PageOpeningLanguage){
+    openingLanguageRef.current=value;setOpeningLanguage(value);
+    setState("idle");
+    if(saveTimerRef.current)clearTimeout(saveTimerRef.current);
+    saveTimerRef.current=setTimeout(()=>{void flushSave();},900);
+  }
+
   async function flushSave(): Promise<boolean> {
     if (saveTimerRef.current) {
       clearTimeout(saveTimerRef.current);
@@ -215,9 +228,10 @@ export default function WritingWorkPage() {
         const currentWork = workRef.current;
         if (!currentWork) return false;
         const content = ssotRef.current;
+        const opening=openingLanguageRef.current;
         const currentTitle = titleRef.current.trim();
         if (savedSnapshotRef.current?.ssot === content &&
-            savedSnapshotRef.current.title === currentTitle) return true;
+            savedSnapshotRef.current.title === currentTitle && savedSnapshotRef.current.openingLanguage===opening) return true;
 
         setState("saving");
         setMessage("");
@@ -235,6 +249,7 @@ export default function WritingWorkPage() {
               workId: currentWork.id,
               title: currentTitle,
               content,
+              ...(savedSnapshotRef.current?.openingLanguage!==opening?{openingLanguage:opening}:{}),
               expectedRevision: currentWork.revision,
             }),
           });
@@ -247,12 +262,12 @@ export default function WritingWorkPage() {
             ...currentWork, title: currentTitle, content, revision: result.revision,
           };
           workRef.current = nextWork;
-          savedSnapshotRef.current = { title: currentTitle, ssot: content };
+          savedSnapshotRef.current = { title: currentTitle, ssot: content,openingLanguage:opening };
           setWork(nextWork);
 
           // If another change arrived during this request, send it with the
           // new revision before allowing navigation.
-          if (ssotRef.current === content && titleRef.current.trim() === currentTitle) {
+          if (ssotRef.current === content && titleRef.current.trim() === currentTitle && openingLanguageRef.current===opening) {
             setState("saved");
             return true;
           }
@@ -290,7 +305,7 @@ export default function WritingWorkPage() {
     const beforeUnload = (event: BeforeUnloadEvent) => {
       const snapshot = savedSnapshotRef.current;
       if (!snapshot || (snapshot.ssot === ssotRef.current &&
-          snapshot.title === titleRef.current.trim())) return;
+          snapshot.title === titleRef.current.trim() && snapshot.openingLanguage===openingLanguageRef.current)) return;
       event.preventDefault();
       event.returnValue = "";
     };
@@ -687,6 +702,7 @@ export default function WritingWorkPage() {
             {hasMixer&&<a className="ml-3 text-sm underline" href="/my/video-mixer">My LOCAL</a>}
             {work.visibility!=="private"&&!hasMixer&&mixerAllowed&&!hasPageBodyContent(ssot)&&<div className="my-2 flex flex-wrap items-center gap-2 text-xs text-neutral-500">{t("studio.privateRequired")}<button type="button" className="rounded-full border px-3 py-2 font-semibold" disabled={privatizing||mixerBusy} onClick={()=>void makePrivateForMixer()}>{t("studio.makePrivate")}</button></div>}
             <VideoMixerOwnerContext.Provider value={work.visibility==="private"&&(mixerAllowed||hasMixer)?{ownerId:work.owner,workId:work.id,title,accessUntil:mixerAccessUntil,onRestoreTitle:changeTitle,onBusy:setMixerBusy}:null}>
+            <PageOpeningLanguageContext.Provider value={{value:openingLanguage,onChange:changeOpeningLanguage}}>
             <PagePanelComposer
               pageLocalizationEligible={!fromVideo && !hasMixer && isPageLocalizationEligible(work.created_at)}
               onOpenPageTranslations={()=>{void (async()=>{if(!mixerBusy && await flushSave()) router.push(`/writing/${encodeURIComponent(work.id)}/translations`);})();}}
@@ -697,6 +713,7 @@ export default function WritingWorkPage() {
               onExtractSelectionToPage={fromVideo?undefined:extractSelectionToPage}
               onSplitPageToBook={hasMixer||fromVideo?undefined:splitPageToBook}
             />
+            </PageOpeningLanguageContext.Provider>
             </VideoMixerOwnerContext.Provider>
           </section>
         ) : (
