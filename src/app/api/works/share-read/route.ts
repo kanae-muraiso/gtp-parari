@@ -3,11 +3,15 @@ import { supabaseAdmin } from "@/lib/billing/supabaseAdmin";
 import { compileAuthorizedWork } from "@/lib/parari/reader/compileAuthorizedWork";
 import { buildSavedPageTranslationManifest } from "@/lib/parari/i18n/buildSavedPageTranslationManifest";
 import { resolvePageTranslationSource } from "@/lib/parari/i18n/pageTranslationSource";
-import { currentPageEdition } from "@/lib/parari/i18n/pageTranslationSsot";
-import { selectPageContentLocale } from "@/lib/parari/i18n/pageContentLocale";
+import { currentPageEdition, readPageTranslationFooter } from "@/lib/parari/i18n/pageTranslationSsot";
+import { selectPageContentLocale, PAGE_TRANSLATION_GRAMMAR, isPageLocalizationEligible } from "@/lib/parari/i18n/pageContentLocale";
 import { applyPageTranslation } from "@/lib/parari/i18n/pageTranslationFields";
-import { UI_LOCALES } from "@/lib/parari/i18n/locale";
+import { UI_LOCALES, isUiLocale, normalizeUiLocale } from "@/lib/parari/i18n/locale";
 import type { PageTranslationEdition } from "@/lib/parari/i18n/pageContentLocale";
+
+import { createHash } from "node:crypto";
+import { parseBlocks } from "@/lib/parari/ssot-v2/parseBlocks";
+import { getMetaValue, parseMetaFields } from "@/components/parari/panels/shared/metaFields";
 
 export const runtime = "nodejs";
 
@@ -103,6 +107,43 @@ export async function GET(request: NextRequest) {
   let localization:null|{availableLocales:string[];displayedLocale:string|null;sourceLocale:string|null;mode:string}=null;
   if(reader.document.format==="page") {
     try {
+      const footer=readPageTranslationFooter(work.content??"");
+      if(footer){
+        const index=footer.index;
+        if(!footer.invalid&&index&&isPageLocalizationEligible(work.created_at)){
+          const source=footer.source;
+          const sha=(s:string)=>createHash("sha256").update(s,"utf8").digest("hex");
+          if(index.sourceDigest===sha(source)){
+            const blocks=parseBlocks(source);
+            const first=blocks.find(b=>b.raw.trim());
+            if(first?.kind==="panel"&&["PAGE","PAGEINFO"].includes(first.tag)&&
+              blocks.filter(b=>b.kind==="panel"&&["PAGE","PAGEINFO"].includes(b.tag)).length===1&&
+              !blocks.some(b=>b.kind==="panel"&&["BOOK","BOOKINFO","CHAPTER","CHAPTERINFO","WEB","WEBINFO","WEBPAGE","PAGE_REF","VIDEO_MIXER","LECTURE"].includes(b.tag))){
+              const meta=parseMetaFields(first.raw);
+              const sourceLocale=getMetaValue(meta,["sourceLocale"],"");
+              if(isUiLocale(sourceLocale)&&getMetaValue(meta,["multilingual"],"")==="true"){
+                const sourceRevision=sha(PAGE_TRANSLATION_GRAMMAR+"\0"+(index.sourceVersion===1?"":index.sourceVersion+"\0")+source);
+                const candidates=index.editions.map((e,i)=>({e,i})).filter(({e})=>
+                  e.status==="published"&&e.locale!==sourceLocale&&e.sourceVersion===index.sourceVersion&&
+                  e.sourceRevision===sourceRevision&&e.grammarVersion===PAGE_TRANSLATION_GRAMMAR);
+                const requested=normalizeUiLocale(request.nextUrl.searchParams.get("contentLang"))??sourceLocale;
+                let displayed=sourceLocale;
+                const selected=candidates.find(({e})=>e.locale===requested);
+                let available=UI_LOCALES.map(l=>l.code).filter(l=>l===sourceLocale||candidates.some(({e})=>e.locale===l));
+                if(selected){
+                  const stored=footer.readEdition(selected.i);
+                  const edition=stored?{version:1 as const,pageId:work.id,grammarVersion:PAGE_TRANSLATION_GRAMMAR,sourceRevision,locale:stored.locale,status:stored.status,values:stored.values}:null;
+                  const built=buildSavedPageTranslationManifest(work,{resolved:{source,sourceRevision},reader});
+                  const translated=edition&&built.ok===true&&!built.deferred.length?applyPageTranslation(reader,built.manifest,edition):null;
+                  if(translated){reader=translated;displayed=requested;}
+                  else available=available.filter(l=>l!==requested);
+                }
+                if(available.length>1)localization={availableLocales:available,displayedLocale:displayed,sourceLocale,mode:displayed!==sourceLocale?"translation":requested!==sourceLocale?"fallback":"original"};
+              }
+            }
+          }
+        }
+      }else{
       const built=buildSavedPageTranslationManifest(work);
       if(built.ok===true&&!built.deferred.length) {
         const {manifest}=built;
@@ -121,6 +162,7 @@ export async function GET(request: NextRequest) {
             displayedLocale:selection.displayedLocale,sourceLocale:manifest.sourceLocale,mode:selection.mode,
           };
         }
+      }
       }
     }catch{ /* Translation failure must never prevent reading the original. */ }
   }
