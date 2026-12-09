@@ -12,7 +12,8 @@
 
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {focusPageTitle,replaceFocusPageTitle} from "@/lib/parari/ssot-v2/focusPageTitle";
 import type { PanelBlock } from "@/lib/parari/ssot-v2/panelTypes";
 import type {
   NestedPanelEditorRenderer,
@@ -54,6 +55,7 @@ type PanelBlockCardProps = {
   compactSpacing?: boolean;
   focusMode?: "view" | "edit";
   onFocusModeChange?: (next:"view"|"edit")=>void;
+  onFocusTitleRawChange?: (nextRaw:string)=>void;
 };
 
 export function PanelBlockCard({
@@ -74,6 +76,7 @@ export function PanelBlockCard({
   compactSpacing = false,
   focusMode,
   onFocusModeChange,
+  onFocusTitleRawChange,
 }: PanelBlockCardProps) {
   const [hasMounted, setHasMounted] = useState(false);
     const [localMode, setLocalMode] = useState<PanelCardMode>(() => isDirectEditPanel(block.tag) ? "edit" : "view");
@@ -210,9 +213,15 @@ export function PanelBlockCard({
           ) : null}
 
           {mode === "view" && focusMode ? (
-            <PanelFrame style={panelStyle} defaultWidth={defaultWidthForPanelTag(block.tag)}>
-              {isPageInfoPanel(block.tag) ? <h2 className={`text-3xl font-bold leading-tight text-neutral-900 ${getMetaValue(bookInfoFields,["titleAlign"],"left")==="center"?"text-center":getMetaValue(bookInfoFields,["titleAlign"],"left")==="right"?"text-right":"text-left"}`}>{getMetaValue(bookInfoFields,["title"],"")}</h2> : Renderer ? <Renderer block={contentBlock} data={data as never} renderNestedPanelViewer={renderNestedPanelViewer}/> : <PanelRawPreview/>}
-            </PanelFrame>
+            <div className="group/focus relative min-w-0" tabIndex={0} aria-label={displayPanelTag(block.tag)}
+              onDoubleClick={event=>{const target=event.target;if(target instanceof Element&&target.closest("a,button,input,textarea,select,video,audio,iframe,[contenteditable],[role=button]"))return;setMode("edit");}}
+              onKeyDown={event=>{if(event.target===event.currentTarget&&event.key==="Enter"){event.preventDefault();setMode("edit");}}}>
+              <PanelFrame style={panelStyle} defaultWidth={defaultWidthForPanelTag(block.tag)}>
+                {isPageInfoPanel(block.tag) ? <FocusPageTitle raw={block.raw} align={getMetaValue(bookInfoFields,["titleAlign","title_align"],"left")} onChangeRaw={onFocusTitleRawChange??onChangeRaw} onOpen={()=>setMode("edit")}/> : Renderer ? <Renderer block={contentBlock} data={data as never} renderNestedPanelViewer={renderNestedPanelViewer}/> : <PanelRawPreview/>}
+              </PanelFrame>
+              <button type="button" aria-label="パネル設計 / Panel design" title="パネル設計 / Panel design" onClick={()=>setMode("edit")}
+                className="absolute -right-1 top-0 z-20 rounded bg-white/90 px-2 py-1 text-xs text-neutral-500 opacity-0 transition-opacity group-hover/focus:opacity-100 group-focus-within/focus:opacity-100 focus:opacity-100 [@media(pointer:coarse)]:opacity-100">⚙</button>
+            </div>
           ) : mode === "view" ? (
             <div
               role="button"
@@ -392,6 +401,7 @@ export function PanelBlockCard({
                     onReplaceWithSsot={onReplaceWithSsot}
                     onInsertAfter={onInsertAfter}
                     publicBasePath={publicBasePath}
+                    focusDesign={focusMode==="edit"}
                     pageLocalizationEligible={pageLocalizationEligible}
                     onOpenPageTranslations={onOpenPageTranslations}
                     ownerUsername={ownerUsername}
@@ -758,4 +768,21 @@ function isCollapsibleMediaPanel(tag: string): boolean {
     normalizedTag === "YOUTUBE" ||
     normalizedTag === "INSTAGRAM"
   );
+}
+
+function FocusPageTitle({raw,align,onChangeRaw,onOpen}:{raw:string;align:string;onChangeRaw:(raw:string)=>void;onOpen:()=>void}){
+ const saved=focusPageTitle(raw);
+ const [draft,setDraft]=useState(saved);
+ const focused=useRef(false),composing=useRef(false);
+ useEffect(()=>{if(!focused.current)setDraft(saved);},[saved]);
+ function commit(value:string){const next=replaceFocusPageTitle(raw,value);if(next!==raw)onChangeRaw(next);}
+ return <textarea rows={1} aria-label="PAGE title" placeholder="PAGE title" value={draft}
+  className={`block min-h-[1.2em] w-full resize-none overflow-hidden border-0 bg-transparent p-0 text-2xl font-bold leading-tight text-neutral-900 outline-none placeholder:text-neutral-300 [field-sizing:content] md:text-3xl ${align==="center"?"text-center":align==="right"?"text-right":"text-left"}`}
+  onFocus={()=>{focused.current=true;}}
+  onChange={event=>{const value=event.currentTarget.value.replace(/[\r\n]+/g," ");setDraft(value);if(!composing.current)commit(value);}}
+  onCompositionStart={()=>{composing.current=true;}}
+  onCompositionEnd={event=>{composing.current=false;const value=event.currentTarget.value.replace(/[\r\n]+/g," ");setDraft(value);commit(value);}}
+  onBlur={event=>{focused.current=false;if(!composing.current)commit(event.currentTarget.value);}}
+  onDoubleClick={event=>{event.stopPropagation();if(!composing.current){event.currentTarget.blur();onOpen();}}}
+  onKeyDown={event=>{if(event.key==="Enter"&&!event.nativeEvent.isComposing&&!composing.current){event.preventDefault();event.stopPropagation();event.currentTarget.blur();if(event.altKey)onOpen();}}}/>;
 }
