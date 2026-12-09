@@ -126,12 +126,12 @@ export default function PublicPage() {
         </div>
       ) : null}
 
-      {localization && localization.availableLocales.length>1 ? <div className="mx-auto flex max-w-[720px] items-center justify-end gap-2 px-3 py-2"><label className="flex items-center gap-2 text-sm"><span aria-hidden="true">🌐</span><select aria-label="Content language / 本文の言語" className="rounded-lg border border-neutral-300 bg-white px-2 py-1" value={localization.displayedLocale} onChange={e=>{const value=e.target.value;if(!isUiLocale(value))return;const url=new URL(window.location.href);url.searchParams.set("contentLang",value);window.history.replaceState(window.history.state,"",url);setContentLang(value);}}>{UI_LOCALES.filter(l=>localization.availableLocales.includes(l.code)).map(l=><option key={l.code} value={l.code}>{l.label}</option>)}</select></label></div>:null}
       <div lang={localization?.displayedLocale}>
       <PublicViewerShell
         key={book.id+":"+(localization?.displayedLocale??"original")}
         content={book.content ?? ""}
         compiledReader={compiledReader}
+        contentLanguageControl={localization && localization.availableLocales.length>1 ? <select aria-label="Content language / 本文の言語" className="h-9 max-w-[104px] rounded-full border border-neutral-200 bg-white px-2 text-xs font-semibold text-neutral-700 sm:max-w-[140px]" value={localization.displayedLocale} onChange={e=>{const value=e.target.value;if(!isUiLocale(value))return;const url=new URL(window.location.href);url.searchParams.set("contentLang",value);window.history.replaceState(window.history.state,"",url);setContentLang(value);}}>{UI_LOCALES.filter(l=>localization.availableLocales.includes(l.code)).map(l=><option key={l.code} value={l.code}>{l.label}</option>)}</select> : undefined}
         renderMode={book.render_mode ?? null}
         physicalPagination={book.physical_pagination ?? false}
         bookId={book.id}
