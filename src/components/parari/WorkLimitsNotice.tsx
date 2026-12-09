@@ -7,7 +7,8 @@ import { supabase } from "@/lib/supabaseClient";
 import { contentIssues, pageLengths } from "@/lib/parari/limits/workLimits";
 import type { PlanEntitlements } from "@/lib/billing/plan";
 
-export function WorkLimitsNotice({source}:{source:string}) {
+export function WorkLimitsNotice({source,compact=false}:{source:string;compact?:boolean}) {
+  const [open,setOpen]=useState(false);
   const [limits,setLimits] = useState<PlanEntitlements|null>(null);
   useEffect(()=>{
     let cancelled=false;
@@ -20,13 +21,17 @@ export function WorkLimitsNotice({source}:{source:string}) {
     })().catch(()=>{});
     return ()=>{cancelled=true;};
   },[]);
-  if (!limits) return null;
+  if (!limits) return compact?<span className="inline-flex min-h-9 items-center px-1 text-xs text-neutral-400">▸ memo</span>:null;
   const issues=contentIssues(source,limits);
   const max=Math.max(...pageLengths(source));
-  return <div className="my-3 rounded-xl border border-neutral-200 bg-white p-3 text-xs leading-6 text-neutral-600">
+  const expanded=open||issues.length>0;
+  return <div className={compact?(expanded?"w-full":"inline-flex min-h-9 items-center"):"my-3 rounded-xl border border-neutral-200 bg-white p-3 text-xs leading-6 text-neutral-600"}>
+    {compact&&<button type="button" aria-expanded={expanded} onClick={()=>setOpen(v=>!v)} className="min-h-9 px-1 text-xs text-neutral-400 hover:text-neutral-700">{expanded?"▾":"▸"} memo</button>}
+    {(!compact||expanded)&&<div className={compact?"mb-2 border-y border-neutral-200 py-2 text-xs leading-6 text-neutral-500":""}>
     <p>1 BOOK：{limits.pageLimitPerWork ?? "無制限"} PAGE ／ 1 PAGE：{limits.charactersPerPage?.toLocaleString() ?? "無制限"}字{limits.charactersPerPage === null ? "" : `（現在最大 ${max.toLocaleString()}字）`}</p>
     <p>PAGEは内容のひとまとまりです。画面の表示枚数とは異なります。空白・改行・構造設定を除いて数えます。</p>
     {issues.length ? <p className="whitespace-pre-wrap font-bold text-amber-800">{issues.join("\n")}<br/>本文を切り詰めずに分割・整理してください。</p>:null}
+    </div>}
   </div>;
 }
 
