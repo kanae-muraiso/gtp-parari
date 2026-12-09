@@ -13,6 +13,8 @@ import type {
   TextBlock,
 } from "@/lib/parari/ssot-v2/panelTypes";
 import {useLectureExtension,useFortuneExtension} from "@/components/parari/settings/LectureExtensionOption";
+import {allFocusPanelModes,focusPanelMode,overrideFocusPanelMode,type FocusPanelMode} from "@/lib/parari/ssot-v2/focusPanelModes";
+import {FocusPanelControls} from "./FocusPanelControls";
 import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
 
 import { VideoMixerPanelEditor } from "@/components/parari/panels/videoMixer/VideoMixerPanel";
@@ -48,6 +50,7 @@ type PagePanelComposerProps = {
   bookPage?: boolean;
   focusWriting?: boolean;
   focusPrefix?: ReactNode;
+  focusToolbar?: ReactNode;
   pageLocalizationEligible?: boolean;
   onOpenPageTranslations?: () => void;
   renderCalendarPageHeader?: () => ReactNode;
@@ -206,6 +209,7 @@ export function PagePanelComposer({
   bookPage = false,
   focusWriting = false,
   focusPrefix,
+  focusToolbar,
   pageLocalizationEligible = false,
   onOpenPageTranslations,
   renderCalendarPageHeader,
@@ -226,7 +230,7 @@ export function PagePanelComposer({
   onInsertBookChapter,
   onSplitPageToBook,
 }: PagePanelComposerProps) {
-  const {t}=usePreferredUiLocale("ja");
+  const {t,locale}=usePreferredUiLocale("ja");
   const textPlaceholder=suppliedPlaceholder??t("editor.bodyPlaceholder");
   const {enabled:lectureEnabled}=useLectureExtension();
    const {enabled:fortuneEnabled,loading:fortuneLoading}=useFortuneExtension();
@@ -236,8 +240,9 @@ export function PagePanelComposer({
     mode === "page" &&
     (Boolean(authoringSet) || /^\s*\[(BOOK|PAGE)\b/.test(value));
   const [structureVersion, setStructureVersion] = useState(0);
-  const [focusStates,setFocusStates]=useState<Record<string,"view"|"edit">>({});
-  const setFocusState=(key:string,next:"view"|"edit"|null)=>setFocusStates(prev=>{const copy={...prev};if(next)copy[key]=next;else delete copy[key];return copy;});
+  const [focusStates,setFocusStates]=useState(()=>allFocusPanelModes(null));
+  const setFocusState=(key:string,next:FocusPanelMode)=>setFocusStates(prev=>overrideFocusPanelMode(prev,key,next));
+  const setAllFocusStates=(next:FocusPanelMode)=>setFocusStates(allFocusPanelModes(next));
   const deletionVersionRef = useRef(0);
   const deletionVersion = deletionVersionRef.current;
   const [codeInsertEnabled,setCodeInsertEnabled]=useState(false);
@@ -323,6 +328,7 @@ const waitForNextPaint = () =>
     const isSerializedSame = serialized === value;
 
     const renderBlocks = editorRenderBlocks(meaningfulBlocks, createEmptyTextBlock);
+    const focusModesInUse=renderBlocks.flatMap((block,index)=>block.kind==="panel"?[focusPanelMode(focusStates,`${structureVersion}-${block.kind}-${index}`)]:[]);
 
     const replaceBlockRaw = (blockId: string, nextRaw: string) => {
         // Ignore delayed Lexical updates from an editor invalidated by deletion.
@@ -927,6 +933,7 @@ const waitForNextPaint = () =>
   }
   return (
     <div className={`relative space-y-0 ${bookPage ? "[&_[data-page-info-title]]:text-lg" : ""}`}>
+      {focusWriting&&<div className="mb-2 flex flex-wrap items-start gap-x-3" data-focus-toolbar>{focusToolbar}<FocusPanelControls locale={locale} modesInUse={focusModesInUse} onChange={setAllFocusStates}/></div>}
       {!focusWriting&&mode==="page" ? <details className="mb-1 text-right text-xs text-neutral-500"><summary className="inline-flex cursor-pointer select-none px-2 py-1">{t("editor.options")}</summary><label className="mt-1 flex items-center justify-end gap-2 rounded-lg bg-neutral-50 px-3 py-2"><input type="checkbox" checked={codeInsertEnabled} onChange={e=>toggleCodeInsertion(e.target.checked)}/> {t("editor.codeInsert")}</label></details> : null}
       {!focusWriting&&showPanelSetControls ? <PanelSetControls value={panelSet} source={value} onChange={authoringSet ? undefined : next => onChange(writePanelSet(value, next))} /> : null}
                    {isMutating ? (
@@ -972,7 +979,7 @@ const waitForNextPaint = () =>
           ) : null}
                      {renderBlocks.map((block, index) => {
                          const stableKey = `${structureVersion}-${block.kind}-${index}`;
-                         const focusState=focusStates[stableKey];
+                         const focusState=focusPanelMode(focusStates,stableKey);
                          const folded=focusWriting&&block.kind==="panel"&&!focusState;
                          const textPanelStyle =
                            block.kind === "text"

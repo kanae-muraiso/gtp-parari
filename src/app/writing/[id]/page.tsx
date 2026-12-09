@@ -687,7 +687,7 @@ export default function WritingWorkPage() {
         }
       />
       <div data-parari-work-palette={workPalette} style={workPaletteStyle(workPalette)} className="mx-auto flex min-h-screen w-full max-w-[760px] flex-col px-5 pb-24 sm:px-8">
-        {work&&!hasMixer&&canSetWorkPalette(ssot)&&<div className="mt-3 flex justify-end"><WorkPalettePicker value={workPalette} locale={locale} onChange={palette=>scheduleSave(writeWorkPalette(ssotRef.current,palette))}/></div>}
+        {work&&!hasMixer&&!focusActive&&canSetWorkPalette(ssot)&&<div className="mt-3 flex justify-end"><WorkPalettePicker value={workPalette} locale={locale} onChange={palette=>scheduleSave(writeWorkPalette(ssotRef.current,palette))}/></div>}
         {!hasMixer&&!focusActive&&<WorkLimitsNotice source={ssot} />}
         {!focusActive && showInternalSsotUi && work ? (
           <CanonicalSsotInspector workId={work.id} ownerId={work.owner} revision={work.revision}
@@ -719,6 +719,7 @@ export default function WritingWorkPage() {
             <PagePanelComposer
               key={focusActive?"focus":"standard"}
               focusWriting={focusActive}
+              focusToolbar={focusActive&&canSetWorkPalette(ssot)?<WorkPalettePicker value={workPalette} locale={locale} align="left" onChange={palette=>scheduleSave(writeWorkPalette(ssotRef.current,palette))}/>:undefined}
               focusPrefix={focusActive?<><WorkLimitsNotice source={ssot} compact/>{showInternalSsotUi&&<CanonicalSsotInspector compact workId={work.id} ownerId={work.owner} revision={work.revision} source={ssot} onChangeSource={scheduleSave} locale={locale}/>}</>:undefined}
               pageLocalizationEligible={!multilingualExtension.loading && multilingualExtension.enabled && !fromVideo && !hasMixer && isPageLocalizationEligible(work.created_at)}
               onOpenPageTranslations={()=>{void (async()=>{if(!mixerBusy && await flushSave()) router.push(`/writing/${encodeURIComponent(work.id)}/translations`);})();}}

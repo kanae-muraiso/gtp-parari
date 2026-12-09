@@ -1,0 +1,33 @@
+"use client";
+import type {FocusPanelMode} from "@/lib/parari/ssot-v2/focusPanelModes";
+
+const LABELS:Record<string,readonly [string,string,string]> = {
+  ja:["WYSWYG表示","設計表示","すべて閉じる"],
+  en:["WYSWYG","Design","Close all"],
+  ko:["WYSWYG 표시","설계 표시","모두 닫기"],
+  "zh-CN":["WYSWYG 显示","设计显示","全部折叠"],
+  "zh-TW":["WYSWYG 顯示","設計顯示","全部收合"],
+  es:["WYSWYG","Diseño","Cerrar todo"],
+  "pt-BR":["WYSWYG","Design","Fechar tudo"],
+  de:["WYSWYG","Design","Alle schließen"],
+  fr:["WYSWYG","Conception","Tout fermer"],
+  it:["WYSWYG","Progettazione","Chiudi tutto"],
+};
+const modes:readonly FocusPanelMode[]=["view","edit",null];
+
+export function FocusPanelControls({locale,modesInUse,onChange}:{locale:string;modesInUse:readonly FocusPanelMode[];onChange:(mode:FocusPanelMode)=>void}) {
+  if (!modesInUse.length) return null;
+  const labels=LABELS[locale]??LABELS.en;
+  return <details className="group/panel inline-flex min-w-0 text-xs text-neutral-500" data-focus-panel-controls>
+    <summary className="inline-flex min-h-9 cursor-pointer list-none items-center gap-1 px-1 hover:text-neutral-800 [&::-webkit-details-marker]:hidden">
+      <span aria-hidden="true" className="group-open/panel:hidden">▶</span><span aria-hidden="true" className="hidden group-open/panel:inline">▼</span><span>PANEL</span>
+    </summary>
+    <div className="flex flex-wrap items-center gap-1 pb-1 sm:inline-flex sm:pb-0" role="group" aria-label="PANEL">
+      {modes.map((mode,index)=>{
+        const active=modesInUse.every(current=>current===mode);
+        return <button key={mode??"closed"} type="button" aria-pressed={active} data-focus-panel-mode={mode??"closed"} onClick={()=>onChange(mode)}
+          className={"rounded border px-2 py-1 transition "+(active?"border-neutral-400 bg-neutral-100 text-neutral-800":"border-neutral-200 bg-white hover:bg-neutral-50 hover:text-neutral-800")}>{labels[index]}</button>;
+      })}
+    </div>
+  </details>;
+}
