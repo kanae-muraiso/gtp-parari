@@ -7,6 +7,7 @@ import { currentPageEdition, readPageTranslationFooter } from "@/lib/parari/i18n
 import { selectPageContentLocale, PAGE_TRANSLATION_GRAMMAR, isPageLocalizationEligible } from "@/lib/parari/i18n/pageContentLocale";
 import { applyPageTranslation } from "@/lib/parari/i18n/pageTranslationFields";
 import { UI_LOCALES, isUiLocale, normalizeUiLocale } from "@/lib/parari/i18n/locale";
+import { resolveOpeningLanguage } from "@/lib/parari/i18n/pageViewerLanguage";
 import type { PageTranslationEdition } from "@/lib/parari/i18n/pageContentLocale";
 
 import { createHash } from "node:crypto";
@@ -126,7 +127,7 @@ export async function GET(request: NextRequest) {
                 const candidates=index.editions.map((e,i)=>({e,i})).filter(({e})=>
                   e.status==="published"&&e.locale!==sourceLocale&&e.sourceVersion===index.sourceVersion&&
                   e.sourceRevision===sourceRevision&&e.grammarVersion===PAGE_TRANSLATION_GRAMMAR);
-                const requested=normalizeUiLocale(request.nextUrl.searchParams.get("contentLang"))??sourceLocale;
+                const requested=resolveOpeningLanguage(sourceLocale,index.openingLanguage,normalizeUiLocale(request.nextUrl.searchParams.get("contentLang")),normalizeUiLocale(request.nextUrl.searchParams.get("visitorLang")));
                 let displayed=sourceLocale;
                 const selected=candidates.find(({e})=>e.locale===requested);
                 let available=UI_LOCALES.map(l=>l.code).filter(l=>l===sourceLocale||candidates.some(({e})=>e.locale===l));
