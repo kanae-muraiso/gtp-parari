@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { parseBlocks } from "@/lib/parari/ssot-v2/parseBlocks";
 import { serializeBlocks } from "@/lib/parari/ssot-v2/serializeBlocks";
-import { deleteEditorPanelSource, isImplicitEmptyTextPanel } from "@/lib/parari/ssot-v2/editorTextPanels";
+import { deleteEditorPanelSource, isImplicitEmptyTextPanel, editorRenderBlocks } from "@/lib/parari/ssot-v2/editorTextPanels";
 import type {
   SsotBlock,
   TextBlock,
@@ -318,19 +318,13 @@ const waitForNextPaint = () =>
     const serialized = serializeBlocks(meaningfulBlocks);
     const isSerializedSame = serialized === value;
 
-    const renderBlocks: SsotBlock[] =
-      focusWriting&&meaningfulBlocks.length>0&&meaningfulBlocks[meaningfulBlocks.length-1].kind==="panel"
-        ? [...meaningfulBlocks,createEmptyTextBlock()]
-        : meaningfulBlocks.length > 0
-        ? meaningfulBlocks
-        : [createEmptyTextBlock()];
-    
+    const renderBlocks = editorRenderBlocks(meaningfulBlocks, createEmptyTextBlock);
+
     const replaceBlockRaw = (blockId: string, nextRaw: string) => {
         // Ignore delayed Lexical updates from an editor invalidated by deletion.
         if (deletionVersion !== deletionVersionRef.current) return;
         if (blockId === EMPTY_TEXT_BLOCK_ID) {
-          if(focusWriting&&meaningfulBlocks.length){if(!isMeaningfulRaw(nextRaw))return;onChange(normalizePageHeadersFromTitle(serializeBlocks([...meaningfulBlocks,{...createEmptyTextBlock(),raw:nextRaw}])));}
-          else onChange(nextRaw);
+          onChange(nextRaw);
           return;
         }
       
@@ -512,7 +506,7 @@ const waitForNextPaint = () =>
       const replacementBlocks = sanitizeBlocks(parseBlocks(replacementSsot));
 
     if (blockId === EMPTY_TEXT_BLOCK_ID) {
-      onChange(serializeBlocks(focusWriting?[...meaningfulBlocks,...replacementBlocks]:replacementBlocks));
+      onChange(serializeBlocks(replacementBlocks));
       setStructureVersion((value) => value + 1);
       return;
     }
@@ -1125,7 +1119,7 @@ const waitForNextPaint = () =>
                                     )}
 
                          </>}
-                               {!(focusWriting&&block.id===EMPTY_TEXT_BLOCK_ID&&meaningfulBlocks.length>0)&&<PanelInsertSlot
+                               <PanelInsertSlot
                                  quiet={focusWriting}
                                  items={
                 mode === "card"
@@ -1147,7 +1141,7 @@ const waitForNextPaint = () =>
                                  onSelect={(tag) => {
                                    void runLockedMutation(() => insertPanelAt(index + 1, tag));
                                  }}
-                               />}
+                               />
                          </div>
                        );
                      })}
