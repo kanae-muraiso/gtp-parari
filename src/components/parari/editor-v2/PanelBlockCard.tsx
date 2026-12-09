@@ -214,9 +214,8 @@ export function PanelBlockCard({
                 }
               }}
                               className={[
-                                "relative cursor-text rounded-xl border p-3 transition",
-                                isPageInfoPanel(block.tag) ? "min-h-[72px]" : "",
-                                panelFrameClass(block.tag, "view"),
+                                "relative cursor-text rounded-xl transition",
+                                isPageInfoPanel(block.tag) ? "min-h-[72px] py-3" : `border p-3 ${panelFrameClass(block.tag, "view")}`,
                               ].join(" ")}
               title="クリックして編集"
             >
