@@ -32,10 +32,12 @@ type BookRow = {
 export default function PublicPage() {
   const params = useParams<{ id: string }>();
   const id = params?.id ?? "";
+  return <PublicPageReader key={id} id={id}/>;
+}
 
+function PublicPageReader({id}:{id:string}) {
   const {locale:uiLocale}=usePreferredUiLocale("ja");
-  const [languageSelection,setLanguageSelection]=React.useState<{workId:string;locale:UiLocale}|null>(null);
-  const contentLang=languageSelection?.workId===id?languageSelection.locale:null;
+  const [contentLang,setContentLang]=React.useState<UiLocale|null>(null);
   const [localization,setLocalization]=React.useState<{availableLocales:UiLocale[];displayedLocale:UiLocale;sourceLocale:UiLocale;mode:string}|null>(null);
   const [loading, setLoading] = React.useState(true);
   const [book, setBook] = React.useState<BookRow | null>(null);
@@ -135,7 +137,7 @@ export default function PublicPage() {
         key={book.id+":"+(localization?.displayedLocale??"original")}
         content={book.content ?? ""}
         compiledReader={compiledReader}
-        contentLanguageControl={localization && localization.availableLocales.length>1 ? <select aria-label="Content language / 本文の言語" className="h-9 max-w-[140px] rounded-full border border-neutral-200 bg-white px-2 text-xs font-semibold text-neutral-700 sm:max-w-[180px]" value={localization.displayedLocale} onChange={e=>{const value=e.target.value;if(!isUiLocale(value))return;const url=new URL(window.location.href);url.searchParams.set("contentLang",value);window.history.replaceState(window.history.state,"",url);setLanguageSelection({workId:id,locale:value});}}>{contentLanguageOptions(localization.sourceLocale,localization.availableLocales,uiLocale).map(l=><option key={l.code} value={l.code}>{l.label}</option>)}</select> : undefined}
+        contentLanguageControl={localization && localization.availableLocales.length>1 ? <select aria-label="Content language / 本文の言語" className="h-9 max-w-[140px] rounded-full border border-neutral-200 bg-white px-2 text-xs font-semibold text-neutral-700 sm:max-w-[180px]" value={localization.displayedLocale} onChange={e=>{const value=e.target.value;if(!isUiLocale(value))return;const url=new URL(window.location.href);url.searchParams.set("contentLang",value);window.history.replaceState(window.history.state,"",url);setContentLang(value);}}>{contentLanguageOptions(localization.sourceLocale,localization.availableLocales,uiLocale).map(l=><option key={l.code} value={l.code}>{l.label}</option>)}</select> : undefined}
         renderMode={book.render_mode ?? null}
         physicalPagination={book.physical_pagination ?? false}
         bookId={book.id}
