@@ -998,7 +998,8 @@ const waitForNextPaint = () =>
 
 
                                {block.kind === "text" ? (
-                                 <div className="w-full">
+                                 <div className={focusWriting?"relative w-full":"w-full"}>
+                                   {focusWriting&&block.kind==="text"&&block.id!==EMPTY_TEXT_BLOCK_ID&&renderBlocks.length>1&&<button type="button" aria-label={t("works.delete")+" TEXT"} title={t("works.delete")+" TEXT"} data-focus-text-delete className="absolute right-0 top-0 z-30 min-h-9 px-2 bg-white/90 rounded-sm text-xs text-neutral-400 opacity-0 transition-opacity group-hover/focus-text:opacity-100 group-focus-within/focus-text:opacity-100 focus-visible:opacity-100 hover:text-[#a36d77] [@media(pointer:coarse)]:opacity-100" onClick={()=>deleteBlock(block.id)}>{t("works.delete")}</button>}
                                    <PanelFrame
                                      style={textPanelStyle ?? undefined}
                                      defaultWidth="text"
@@ -1124,7 +1125,6 @@ const waitForNextPaint = () =>
                                     )}
 
                          </>}
-                               <div className={focusWriting&&block.kind==="text"?"flex items-center gap-1":"contents"}>
                                {!(focusWriting&&block.id===EMPTY_TEXT_BLOCK_ID&&meaningfulBlocks.length>0)&&<PanelInsertSlot
                                  quiet={focusWriting}
                                  items={
@@ -1148,8 +1148,6 @@ const waitForNextPaint = () =>
                                    void runLockedMutation(() => insertPanelAt(index + 1, tag));
                                  }}
                                />}
-                               {focusWriting&&block.kind==="text"&&block.id!==EMPTY_TEXT_BLOCK_ID&&renderBlocks.length>1&&<button type="button" aria-label={t("works.delete")+" TEXT"} title={t("works.delete")+" TEXT"} className="min-h-9 px-2 text-xs text-neutral-400 opacity-0 transition-opacity group-hover/focus-text:opacity-100 group-focus-within/focus-text:opacity-100 focus-visible:opacity-100 hover:text-[#a36d77] [@media(pointer:coarse)]:opacity-100" onClick={()=>deleteBlock(block.id)}>{t("works.delete")}</button>}
-                               </div>
                          </div>
                        );
                      })}
