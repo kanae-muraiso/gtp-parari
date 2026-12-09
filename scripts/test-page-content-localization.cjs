@@ -109,6 +109,32 @@ try {
   assert.ok(manager.includes('input!==savedInput'));
   assert.ok(manager.includes('navigator.clipboard.writeText(translationRequest())'));
   assert.ok(!manager.includes('api.openai.com'));
+  const {explicitContentLanguage,contentLanguageOptions}=require("../src/lib/parari/i18n/pageViewerLanguage.ts");
+  for(const query of ["","?lang=ja","?lang=en","?contentLang=bad","?contentLang="])assert.equal(explicitContentLanguage(query),null);
+  for(const {code} of UI_LOCALES)assert.equal(explicitContentLanguage("?lang=ja&contentLang="+encodeURIComponent(code)),code);
+  const englishOrigin={...manifest,sourceLocale:"en"};
+  const japanese={...en,locale:"ja"};
+  assert.equal(selectPageContentLocale(englishOrigin,[japanese],explicitContentLanguage("?lang=ja")).displayedLocale,"en");
+  assert.equal(selectPageContentLocale(englishOrigin,[japanese],explicitContentLanguage("?contentLang=ja")).displayedLocale,"ja");
+  assert.equal(selectPageContentLocale(englishOrigin,[japanese],explicitContentLanguage("?contentLang=ko")).displayedLocale,"en");
+  for(const {code} of UI_LOCALES){
+    for(const ui of UI_LOCALES){
+      const options=contentLanguageOptions(code,UI_LOCALES.map(l=>l.code),ui.code);
+      assert.equal(options[0].code,code);
+      assert.match(options[0].label,/\(.+\)$/);
+      assert.equal(options.length,10);
+      assert.equal(new Set(options.map(l=>l.code)).size,10);
+      assert.equal(contentLanguageOptions(code,[code],ui.code).length,1);
+    }
+  }
+  assert.equal(contentLanguageOptions("en",["ja","en"],"ja")[0].label,"English (原文)");
+  const publicPage=fs.readFileSync("src/app/p/[id]/page.tsx","utf8");
+  assert.doesNotMatch(publicPage,/getPreferredUiLocale\(/);
+  assert.match(publicPage,/requested=contentLang\?\?explicitContentLanguage\(window\.location\.search\)/);
+  assert.match(publicPage,/requestedSuffix=requested\?/);
+  assert.match(publicPage,/<PublicPageReader key=\{id\} id=\{id\}/);
+  assert.match(publicPage,/contentLanguageOptions\(localization\.sourceLocale,localization\.availableLocales,uiLocale\)/);
+  console.log("PASS: original-first opening, explicit language URL, fallback, work isolation, ten localized original labels.");
   console.log("PASS: PAGE localization contract, ten source locales, complete editions, stale/draft/malformed rejection and legacy fallback.");
 } finally {
   if(original) require.extensions[".ts"]=original; else delete require.extensions[".ts"];
