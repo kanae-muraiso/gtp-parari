@@ -136,7 +136,7 @@ function PanelBlockView({ block }: { block: PanelBlock }) {
 function defaultWidthForPanelTag(tag: string): "text" | "panel" | "full" {
   const normalizedTag = String(tag ?? "").trim().toUpperCase();
 
-  if (normalizedTag === "NOTICE") {
+  if (normalizedTag === "NOTICE" || normalizedTag === "PAGE" || normalizedTag === "PAGEINFO") {
     return "text";
   }
 
