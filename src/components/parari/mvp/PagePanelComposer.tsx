@@ -47,6 +47,7 @@ import { PanelSetControls } from "@/components/parari/editor-v2/PanelSetControls
 type PagePanelComposerProps = {
   bookPage?: boolean;
   focusWriting?: boolean;
+  focusPrefix?: ReactNode;
   pageLocalizationEligible?: boolean;
   onOpenPageTranslations?: () => void;
   renderCalendarPageHeader?: () => ReactNode;
@@ -203,6 +204,7 @@ function normalizePageHeadersFromTitle(ssot: string): string {
 export function PagePanelComposer({
   bookPage = false,
   focusWriting = false,
+  focusPrefix,
   pageLocalizationEligible = false,
   onOpenPageTranslations,
   renderCalendarPageHeader,
@@ -945,6 +947,7 @@ const waitForNextPaint = () =>
                      </div>
                    ) : null}
 <div className={focusWriting ? "flex flex-wrap items-start gap-x-1" : showPanelSetControls ? "mt-5 space-y-0" : "space-y-0"}>
+          {focusWriting&&focusPrefix}
           {!focusWriting && !hideLeadingInsertSlot &&
           mode === "page" &&
           isPageInfoBlock(renderBlocks[0]) &&
@@ -989,7 +992,7 @@ const waitForNextPaint = () =>
                        return (
                          <div key={stableKey} className={focusWriting?(folded?"inline-flex min-h-9 items-center":"w-full min-w-0"):"contents"}>
                          {focusWriting&&block.kind==="panel"&&<div className="inline-flex min-h-9 items-center gap-1 text-xs text-neutral-400">
-                           <button type="button" aria-expanded={!!focusState} className="min-h-9 px-1 hover:text-neutral-700" onClick={()=>setFocusState(stableKey,focusState?null:"view")}>{focusState?"▾":"▸"} {isPageInfoBlock(block)?"PAGE":block.tag==="IMAGE"?"PIC":block.tag}</button>
+                           <button type="button" aria-expanded={!!focusState} className="min-h-9 px-1 hover:text-neutral-700" onClick={()=>setFocusState(stableKey,focusState?null:"view")}>{focusState?"▾":"▸"} {isPageInfoBlock(block)?"PAGE":block.tag==="IMAGE"?"PICT":block.tag}</button>
                            {focusState&&<button type="button" className="min-h-9 px-2 hover:text-neutral-700" aria-label={focusState==="edit"?"VIEW":"EDIT"} title={focusState==="edit"?"VIEW":"EDIT"} onClick={()=>setFocusState(stableKey,focusState==="edit"?"view":"edit")}>{focusState==="edit"?"✓":"⚙"}</button>}
                          </div>}
                          {!folded&&<>
