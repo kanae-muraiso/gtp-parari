@@ -21,6 +21,7 @@ type PanelFrameProps = {
   style?: PanelVisualStyle;
   defaultWidth?: PanelFrameDefaultWidth;
   suppressGap?: boolean;
+  editorBoundary?: boolean;
 };
 
 type PanelFrameCssVariables = CSSProperties & {
@@ -33,6 +34,7 @@ export function PanelFrame({
   gap = "default",
   style,
   suppressGap = false,
+  editorBoundary = false,
 }: PanelFrameProps) {
 
   const lineHeight = resolveLineHeightNumber(
@@ -50,6 +52,7 @@ export function PanelFrame({
 
   const classes = [
     resolveWidthClass(style?.width ?? "default"),
+    editorBoundary ? "outline outline-1 outline-dashed outline-[#c4c4c4] -outline-offset-1" : "",
     suppressGap ? "" : resolveGapClass(style?.gap ?? "default", gap),
     resolveBackgroundColorClass(style?.backgroundColor ?? "none"),
     style?.border === "thin" ? "border" : "",
@@ -69,6 +72,7 @@ export function PanelFrame({
     <div
       className={classes.join(" ")}
       style={textSpacingStyle}
+      data-focus-panel-boundary={editorBoundary ? "" : undefined}
     >
       {children}
     </div>
@@ -87,7 +91,7 @@ function resolveWidthClass(
   return "w-full";
 }
 
-function resolveGapClass(
+export function resolveGapClass(
   gap: PanelVisualStyle["gap"],
   legacyGap: PanelGap,
 ): string {

@@ -21,10 +21,12 @@ import { VideoMixerPanelEditor } from "@/components/parari/panels/videoMixer/Vid
 import { getPanelDefinition } from "@/components/parari/panels/registry";
 import { PanelBlockCard } from "@/components/parari/editor-v2/PanelBlockCard";
 import { RichTextPanelEditor } from "@/components/parari/panels/richText/RichTextPanelEditor";
-import { PanelFrame } from "@/components/parari/panels/shared/PanelFrame";
+import { PanelFrame, resolveGapClass } from "@/components/parari/panels/shared/PanelFrame";
+import {resolvePanelGap} from "@/components/parari/panels/shared/panelGap";
 import { PanelStyleControls } from "@/components/parari/panels/shared/PanelStyleControls";
 import {
   parsePanelVisualStyle,
+  resolvePanelVisualStyle,
   withPanelVisualStyleAttrs,
   type PanelVisualStyle,
 } from "@/lib/parari/ssot-v2/panelStyle";
@@ -933,7 +935,7 @@ const waitForNextPaint = () =>
   }
   return (
     <div className={`relative space-y-0 ${bookPage ? "[&_[data-page-info-title]]:text-lg" : ""}`}>
-      {focusWriting&&<div className="mb-2 flex flex-wrap items-start gap-x-3" data-focus-toolbar>{focusToolbar}<FocusPanelControls locale={locale} modesInUse={focusModesInUse} onChange={setAllFocusStates}/></div>}
+      {focusWriting&&<div className="mb-2 flex flex-wrap items-start gap-x-2 text-xs text-neutral-500" data-focus-toolbar>{focusToolbar}<FocusPanelControls locale={locale} modesInUse={focusModesInUse} onChange={setAllFocusStates}/>{focusWriting&&focusPrefix}</div>}
       {!focusWriting&&mode==="page" ? <details className="mb-1 text-right text-xs text-neutral-500"><summary className="inline-flex cursor-pointer select-none px-2 py-1">{t("editor.options")}</summary><label className="mt-1 flex items-center justify-end gap-2 rounded-lg bg-neutral-50 px-3 py-2"><input type="checkbox" checked={codeInsertEnabled} onChange={e=>toggleCodeInsertion(e.target.checked)}/> {t("editor.codeInsert")}</label></details> : null}
       {!focusWriting&&showPanelSetControls ? <PanelSetControls value={panelSet} source={value} onChange={authoringSet ? undefined : next => onChange(writePanelSet(value, next))} /> : null}
                    {isMutating ? (
@@ -944,7 +946,6 @@ const waitForNextPaint = () =>
                      </div>
                    ) : null}
 <div className={focusWriting ? "flex flex-wrap items-start gap-x-1" : showPanelSetControls ? "mt-5 space-y-0" : "space-y-0"}>
-          {focusWriting&&focusPrefix}
           {!focusWriting && !hideLeadingInsertSlot &&
           mode === "page" &&
           isPageInfoBlock(renderBlocks[0]) &&
@@ -981,13 +982,16 @@ const waitForNextPaint = () =>
                          const stableKey = `${structureVersion}-${block.kind}-${index}`;
                          const focusState=focusPanelMode(focusStates,stableKey);
                          const folded=focusWriting&&block.kind==="panel"&&!focusState;
+                         const wysiwygText=focusWriting&&block.kind==="text"&&(focusStates.defaultMode==="view"||focusModesInUse.includes("view"));
+                         const boundarySlot=focusWriting&&!folded;
                          const textPanelStyle =
                            block.kind === "text"
                              ? parsePanelVisualStyle(block.attrs)
                              : null;
+                         const focusGap=boundarySlot?resolveGapClass(block.kind==="text"?(textPanelStyle?.gap??"default"):resolvePanelVisualStyle(block.tag,block.attrs,block.variant).gap,block.kind==="panel"?resolvePanelGap(block):"default"):"";
 
                        return (
-                         <div key={stableKey} className={focusWriting?(folded?"inline-flex min-h-9 items-center":block.kind==="text"?"group/focus-text w-full min-w-0":"w-full min-w-0"):"contents"}>
+                         <div key={stableKey} className={focusWriting?(folded?"inline-flex min-h-9 items-center":(block.kind==="text"?"group/focus-text ":"")+"relative flow-root w-full min-w-0 "+focusGap):"contents"}>
                          {folded&&block.kind==="panel"&&<div className="inline-flex min-h-9 items-center gap-1 text-xs text-neutral-400">
                            <button type="button" aria-expanded={false} className="min-h-9 px-1 hover:text-neutral-700" onClick={()=>setFocusState(stableKey,"view")}>▸ {isPageInfoBlock(block)?"PAGE":block.tag==="IMAGE"?"PICT":block.tag}</button>
                          </div>}
@@ -1000,10 +1004,12 @@ const waitForNextPaint = () =>
                                    <PanelFrame
                                      style={textPanelStyle ?? undefined}
                                      defaultWidth="text"
+                                     editorBoundary={wysiwygText}
                                      suppressGap
                                    >
                                      <RichTextPanelEditor
                                        focusWriting={focusWriting}
+                                       compactFocus={wysiwygText}
                                        lastText={index===renderBlocks.length-1}
                                        framed={bookPage}
                                        toolbarControls={textPanelStyle ? (
@@ -1124,6 +1130,7 @@ const waitForNextPaint = () =>
                          </>}
                                <PanelInsertSlot
                                  quiet={focusWriting}
+                                 boundary={boundarySlot}
                                  items={
                 mode === "card"
                   ? CARD_CONTENT_INSERT_ITEMS

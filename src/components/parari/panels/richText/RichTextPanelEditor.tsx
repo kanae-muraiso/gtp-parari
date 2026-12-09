@@ -47,6 +47,7 @@ type RichTextPanelEditorProps = {
   framed?: boolean;
   focusWriting?: boolean;
   lastText?: boolean;
+  compactFocus?: boolean;
   editControls?: import("react").ReactNode;
   toolbarControls?: import("react").ReactNode;
   panelSet?: PanelSet;
@@ -97,6 +98,7 @@ export function RichTextPanelEditor({
   framed = false,
   focusWriting = false,
   lastText = false,
+  compactFocus = false,
   editControls,
   toolbarControls,
   ssotText,
@@ -229,7 +231,7 @@ export function RichTextPanelEditor({
 
   if(focusWriting){
     return <RichTextField quiet quietToolbar value={ssotText.replace(/[\u200B\uFEFF]/g,"")} onChange={onChangeSsotText} placeholder={placeholder}
-      minHeightClassName={lastText?"min-h-[55vh]":"min-h-[2rem]"} readingSupport={readingSupport} onChangeReadingSupport={onChangeReadingSupport}
+      minHeightClassName={compactFocus?"min-h-[2rem]":lastText?"min-h-[55vh]":"min-h-[2rem]"} readingSupport={readingSupport} onChangeReadingSupport={onChangeReadingSupport}
       panelizeActions={resolvedPanelizeActions} onPanelizeSelection={handlePanelizeSelection} onSplitText={onSplitText} toolbarControls={toolbarControls}/>;
   }
 

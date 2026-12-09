@@ -48,9 +48,7 @@ export default function CanonicalSsotInspector({workId,ownerId,revision,source,o
   try{await navigator.clipboard.writeText(snapshot.content);setStatus("copied");}
   catch{setStatus("copy_error");}
  }
- return <details className={compact?(open?"w-full border-b border-neutral-200 pb-2":"inline-flex min-h-9 items-center"):"mt-4 rounded-xl border border-neutral-300 bg-neutral-50 p-3"} open={open} onToggle={e=>setOpen(e.currentTarget.open)}>
-   <summary className={compact?"flex min-h-9 cursor-pointer list-none items-center px-1 text-xs text-neutral-400 hover:text-neutral-700 [&::-webkit-details-marker]:hidden":"cursor-pointer text-sm font-semibold text-neutral-700"}>{compact?(open?"▾ SSOT":"▸ SSOT"):t[0]}</summary>
-   {open&&<>
+ const body=open&&<div className={compact?"order-last w-full basis-full border-b border-neutral-200 pb-2":""}>
     <p className="mt-2 text-xs text-neutral-500">{t[1]}</p>
     <div className="mt-2 flex items-center gap-2">
      <button type="button" disabled={!snapshot} onClick={()=>void copy()} className="rounded-md border bg-white px-3 py-1 text-xs disabled:opacity-40">{t[2]}</button>
@@ -66,6 +64,7 @@ export default function CanonicalSsotInspector({workId,ownerId,revision,source,o
      <textarea value={source} onChange={e=>onChangeSource(e.target.value)} spellCheck={false} aria-label={t[7]}
       className="mt-3 h-64 w-full resize-y rounded-lg border border-neutral-200 bg-white p-3 font-mono text-xs text-neutral-800"/>
     </details>
-   </>}
- </details>;
+   </div>;
+ if(compact)return <><button type="button" aria-expanded={open} onClick={()=>setOpen(v=>!v)} className="min-h-9 px-1 text-xs text-neutral-500 hover:text-neutral-800">{open?"▾ SSOT":"▸ SSOT"}</button>{body}</>;
+ return <details className="mt-4 rounded-xl border border-neutral-300 bg-neutral-50 p-3" open={open} onToggle={e=>setOpen(e.currentTarget.open)}><summary className="cursor-pointer text-sm font-semibold text-neutral-700">{t[0]}</summary>{body}</details>;
 }

@@ -248,3 +248,17 @@ const colorControl=fs.readFileSync("src/components/parari/panels/shared/WorkPale
 assert.match(colorControl,/<span>color<\/span>/);
 assert.match(colorControl,/group-open\/color/);
 console.log("PASS: all panel modes, individual overrides, new panel defaults, compact color and editor-only wiring.");
+
+// WYSWYG guides and insertion targets are editor-only, not real padding or SSOT changes.
+assert.match(composer,/editorBoundary=\{wysiwygText\}/);
+assert.match(focusCard,/defaultWidth=\{defaultWidthForPanelTag\(block.tag\)\} suppressGap editorBoundary/);
+assert.match(composer,/resolveGapClass\(block.kind==="text"/);
+assert.match(composer,/boundary=\{boundarySlot\}/);
+assert.match(focusSlot,/data-focus-insert-boundary className=\{"absolute inset-x-0 bottom-0 h-0/);
+assert.match(focusSlot,/group-hover:opacity-100 group-focus-visible:opacity-100 \[@media\(pointer:coarse\)\]:opacity-100/);
+assert.match(composer,/compactFocus=\{wysiwygText\}/);
+assert.match(editing,/compactFocus\?"min-h-\[2rem\]"/);
+assert.match(composer,/data-focus-toolbar>\{focusToolbar\}<FocusPanelControls[^>]*\/>\{focusWriting&&focusPrefix\}/);
+assert.match(quietMemo,/compact\?"contents"/);
+assert.match(quietInspector,/if\(compact\)return <>/);
+console.log("PASS: editor-only panel guides, overlay insertion, shared gaps, compact TEXT and unified control row.");

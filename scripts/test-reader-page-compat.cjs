@@ -303,3 +303,19 @@ for(const defaultWidth of ["text","panel","full",undefined]){
   }
 }
 console.log("PASS: all standard panel frames align to the text column; explicit responsive widths preserved.");
+
+// A guide overlays the actual panel frame, and is never present by default in the reader.
+for(const gap of ["default","zero","s","m","l"]){
+ const style={...DEFAULT_PANEL_VISUAL_STYLE,gap};
+ const plain=new JSDOM(renderToStaticMarkup(React.createElement(PanelFrame,{style},"test"))).window.document.body.firstElementChild;
+ const guided=new JSDOM(renderToStaticMarkup(React.createElement(PanelFrame,{style,editorBoundary:true,suppressGap:true},"test"))).window.document.body.firstElementChild;
+ assert.equal(plain.hasAttribute("data-focus-panel-boundary"),false);
+ assert.equal(guided.hasAttribute("data-focus-panel-boundary"),true);
+ assert.ok(guided.classList.contains("outline-dashed"));
+ assert.equal(guided.classList.contains("mb-6"),false);
+ assert.ok(plain.classList.contains(({default:"mb-6",zero:"mb-0",s:"mb-2",m:"mb-4",l:"mb-8"})[gap]));
+}
+const {resolveGapClass}=require("../src/components/parari/panels/shared/PanelFrame.tsx");
+assert.equal(resolveGapClass("zero","default"),"mb-0");
+assert.equal(resolveGapClass("default","zero"),"mb-0");
+console.log("PASS: guides do not change reading layout; explicit and legacy zero gaps remain zero.");

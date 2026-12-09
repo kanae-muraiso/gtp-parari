@@ -53,6 +53,7 @@ type PanelInsertSlotProps = {
   onSelect: (tag: PanelInsertTag) => void;
   placement?: "leading" | "between";
   quiet?: boolean;
+  boundary?: boolean;
 };
 
 type InsertMenuName =
@@ -99,6 +100,7 @@ export function PanelInsertSlot({
   onSelect,
   placement = "between",
   quiet = false,
+  boundary = false,
 }: PanelInsertSlotProps) {
   const {t,locale}=usePreferredUiLocale("ja");
   const [open, setOpen] = useState(false);
@@ -133,6 +135,14 @@ export function PanelInsertSlot({
   const toggleMenu = (menu: Exclude<InsertMenuName, null>) => {
     setOpenMenu((current) => (current === menu ? null : menu));
   };
+
+  // The expanded focus surface has no insertion spacer. The target floats over the bottom edge.
+  if(quiet&&boundary)return <div data-focus-insert-boundary className={"absolute inset-x-0 bottom-0 h-0 "+(open?"z-40":"z-20")} onKeyDown={event=>{if(event.key==="Escape")closeAll();}}>
+    <button type="button" onClick={()=>setOpen(v=>!v)} className={"group absolute inset-x-0 top-0 flex h-4 -translate-y-1/2 items-center justify-center text-neutral-600 focus-visible:outline-none "+(open?"z-40":"z-20")} aria-expanded={open} aria-label={t("editor.addPanel")} title={t("editor.insertHere")}>
+      <span className={"grid h-6 w-7 place-items-center rounded border border-neutral-200 bg-white text-sm leading-none shadow-sm transition-opacity "+(open?"opacity-100":"opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 [@media(pointer:coarse)]:opacity-100")}>+</span>
+    </button>
+    {open&&<QuietInsertMenu items={[...items,...structureItems]} onSelect={selectItem} onClose={closeAll}/>}
+  </div>;
 
   if(quiet)return <div className="relative inline-flex shrink-0 items-center" onKeyDown={event=>{if(event.key==="Escape")closeAll();}}>
     <button type="button" onClick={()=>setOpen(v=>!v)} className="group grid min-h-9 min-w-7 place-items-center rounded text-neutral-400 hover:text-neutral-700 focus-visible:outline focus-visible:outline-neutral-400" aria-expanded={open} aria-label={t("editor.addPanel")} title={t("editor.insertHere")}>

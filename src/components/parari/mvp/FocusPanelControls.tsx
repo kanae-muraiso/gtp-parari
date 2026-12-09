@@ -18,11 +18,11 @@ const modes:readonly FocusPanelMode[]=["view","edit",null];
 export function FocusPanelControls({locale,modesInUse,onChange}:{locale:string;modesInUse:readonly FocusPanelMode[];onChange:(mode:FocusPanelMode)=>void}) {
   if (!modesInUse.length) return null;
   const labels=LABELS[locale]??LABELS.en;
-  return <details className="group/panel inline-flex min-w-0 text-xs text-neutral-500" data-focus-panel-controls>
+  return <details className="group/panel relative inline-flex min-w-0 text-xs text-neutral-500" data-focus-panel-controls>
     <summary className="inline-flex min-h-9 cursor-pointer list-none items-center gap-1 px-1 hover:text-neutral-800 [&::-webkit-details-marker]:hidden">
-      <span aria-hidden="true" className="group-open/panel:hidden">▶</span><span aria-hidden="true" className="hidden group-open/panel:inline">▼</span><span>PANEL</span>
+      <span aria-hidden="true" className="group-open/panel:hidden">▸</span><span aria-hidden="true" className="hidden group-open/panel:inline">▾</span><span>PANEL</span>
     </summary>
-    <div className="flex flex-wrap items-center gap-1 pb-1 sm:inline-flex sm:pb-0" role="group" aria-label="PANEL">
+    <div className="absolute left-0 top-full z-40 flex w-max max-w-[calc(100vw-5rem)] flex-wrap items-center gap-1 rounded-lg border border-neutral-200 bg-white p-2 shadow-sm" role="group" aria-label="PANEL">
       {modes.map((mode,index)=>{
         const active=modesInUse.every(current=>current===mode);
         return <button key={mode??"closed"} type="button" aria-pressed={active} data-focus-panel-mode={mode??"closed"} onClick={()=>onChange(mode)}
