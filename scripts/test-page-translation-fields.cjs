@@ -328,3 +328,25 @@ for(const policy of ["original","visitor","it"]){
 assert.throws(()=>reconcilePageTranslationSource(canonical,canonicalSource,work.created_at,"invalid"));
 assert.throws(()=>reconcilePageTranslationSource(canonicalSource,canonicalSource,"2026-12-07T00:00:00+09:00","it"));
 console.log("PASS: publication-only language policy preserves original bytes, revision and published editions.");
+
+
+// Batch draft construction must preserve the existing published edition and
+// the original revision. This uses the same real projection and save helpers.
+const {batchTargetLocales,batchTranslationRequest,decodeBatchTranslation}=require("../src/lib/parari/i18n/batchPageTranslation.ts");
+const batchRequest=JSON.parse(batchTranslationRequest(initialManifest));
+const batchResponse={...batchRequest.response,translations:Object.fromEntries(batchTargetLocales(initialManifest).map(l=>[l,Object.fromEntries(initialManifest.fields.map(f=>[f.id,"Translated text"]))]))};
+const batchEditions=decodeBatchTranslation(initialManifest,batchResponse);
+assert.equal(batchEditions.length,9);
+let batchState=withPublished;
+const batchReader=compileReaderView(canonicalSource,work.id);
+for(const edition of batchEditions){
+ assert.ok(applyPageTranslation(batchReader,initialManifest,edition));
+ batchState=putPageEdition(batchState,edition,storedPageEdition(batchState,edition.locale,"draft")?.rowVersion??null);
+ assert.ok(batchState);
+}
+assert.equal(batchState.editions.filter(e=>e.status==="draft").length,9);
+assert.deepEqual(batchState.editions.filter(e=>e.status==="published"),withPublished.editions.filter(e=>e.status==="published"));
+const batchCanonical=joinPageTranslationSsot(canonicalSource,batchState);
+assert.equal(resolvePageTranslationSource(batchCanonical).sourceRevision,initialManifest.sourceRevision);
+assert.equal(splitPageTranslationSsot(batchCanonical).source,canonicalSource);
+console.log("PASS: nine draft batch preserves all existing publications, original source and revision.");
