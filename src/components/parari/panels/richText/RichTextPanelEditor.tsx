@@ -44,6 +44,8 @@ import { panelInSet, type PanelSet } from "@/lib/parari/authoring/panelSets";
 
 type RichTextPanelEditorProps = {
   framed?: boolean;
+  focusWriting?: boolean;
+  lastText?: boolean;
   editControls?: import("react").ReactNode;
   toolbarControls?: import("react").ReactNode;
   panelSet?: PanelSet;
@@ -92,6 +94,8 @@ const DEFAULT_PANELIZE_ACTIONS: Array<{
 
 export function RichTextPanelEditor({
   framed = false,
+  focusWriting = false,
+  lastText = false,
   editControls,
   toolbarControls,
   ssotText,
@@ -215,6 +219,12 @@ export function RichTextPanelEditor({
       replacementSsot: result.ssot,
     });
   };
+
+  if(focusWriting){
+    return <RichTextField quiet quietToolbar value={ssotText.replace(/[\u200B\uFEFF]/g,"")} onChange={onChangeSsotText} placeholder={placeholder}
+      minHeightClassName={lastText?"min-h-[55vh]":"min-h-[2rem]"} readingSupport={readingSupport} onChangeReadingSupport={onChangeReadingSupport}
+      panelizeActions={resolvedPanelizeActions} onPanelizeSelection={handlePanelizeSelection} onSplitText={onSplitText} toolbarControls={toolbarControls}/>;
+  }
 
   if (mode === "view") {
     return (
