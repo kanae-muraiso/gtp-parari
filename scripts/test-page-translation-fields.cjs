@@ -293,3 +293,18 @@ for(const edgeSource of [canonicalSource+"\n",canonicalSource.replace(/\n/g,"\r\
   assert.equal(pageTranslationSourceOnly(encoded),edgeSource);
 }
 console.log("PASS: indexed footer, selective lazy decoding, legacy migration and exact source boundaries.");
+
+
+// Admin inspector must show the actual saved canonical value, not editor state.
+const inspectorSource=require("node:fs").readFileSync("src/components/parari/writing/CanonicalSsotInspector.tsx","utf8");
+assert.match(inspectorSource,/if\(!open\)\{setSnapshot\(null\)/);
+assert.match(inspectorSource,/\.select\("content,revision"\)/);
+assert.match(inspectorSource,/\.eq\("owner",ownerId\)/);
+assert.match(inspectorSource,/value=\{snapshot\.content\} readOnly/);
+assert.match(inspectorSource,/navigator\.clipboard\.writeText\(snapshot\.content\)/);
+assert.match(inspectorSource,/value=\{source\} onChange=\{e=>onChangeSource\(e\.target\.value\)\}/);
+assert.match(writingSource,/showInternalSsotUi && work \?/);
+assert.match(writingSource,/<CanonicalSsotInspector workId=\{work\.id\}/);
+assert.match(writingSource,/source=\{ssot\} onChangeSource=\{scheduleSave\}/);
+assert.match(writingSource,/loadedSsot = pageTranslationSourceOnly/);
+console.log("PASS: administrator-only lazy canonical snapshot, read-only copy and independent original editor.");
