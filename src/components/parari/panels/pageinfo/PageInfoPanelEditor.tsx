@@ -13,11 +13,12 @@
 
 import { heicTo, isHeic } from "heic-to";
 import { supabase } from "@/lib/supabaseClient";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { compressImageToJpeg } from "../image/imageUploadUtils";
 import type { PanelEditorProps } from "../panelDefinitionTypes";
 import { getMetaValue, parseMetaFields } from "../shared/metaFields";
-import { UI_LOCALES, isUiLocale } from "@/lib/parari/i18n/locale";
+import { PageOpeningLanguageContext } from "./PageOpeningLanguageContext";
+import { UI_LOCALES, isUiLocale, type UiLocale } from "@/lib/parari/i18n/locale";
 import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
 import { viewerImageWidthClass } from "../../viewer/viewerWidthRules";
 
@@ -37,6 +38,19 @@ const PAGE_LOCALIZATION_COPY = {
  fr:["Multilingue","Langue originale","Choisir une langue","Gérer les traductions"],
  it:["Multilingue","Lingua originale","Seleziona una lingua","Gestisci traduzioni"]
 } as const;
+
+const OPENING_LANGUAGE_COPY:Record<UiLocale,readonly string[]>={
+ ja:["初期表示言語","原文言語","閲覧者の利用言語","作者が指定する言語","指定言語の公開済み翻訳がない場合は原文を表示します。"],
+ en:["Opening language","Original language","Reader’s preferred language","Author-selected language","If no current published translation is available, the original is displayed."],
+ ko:["초기 표시 언어","원문 언어","독자의 이용 언어","작가 지정 언어","공개된 최신 번역이 없으면 원문을 표시합니다."],
+ "zh-CN":["初始显示语言","原文语言","读者使用的语言","作者指定语言","没有有效的已发布译文时显示原文。"],
+ "zh-TW":["初始顯示語言","原文語言","讀者使用的語言","作者指定語言","沒有有效的已發布譯文時顯示原文。"],
+ es:["Idioma inicial","Idioma original","Idioma del lector","Idioma elegido por el autor","Si no hay una traducción publicada vigente, se muestra el original."],
+ "pt-BR":["Idioma inicial","Idioma original","Idioma do leitor","Idioma escolhido pelo autor","Sem tradução publicada atual, o original será exibido."],
+ de:["Anzeigesprache beim Öffnen","Originalsprache","Sprache des Lesers","Vom Autor gewählte Sprache","Ohne aktuelle veröffentlichte Übersetzung wird das Original angezeigt."],
+ fr:["Langue à l’ouverture","Langue originale","Langue du lecteur","Langue choisie par l’auteur","Sans traduction publiée à jour, l’original est affiché."],
+ it:["Lingua di apertura","Lingua originale","Lingua del lettore","Lingua scelta dall’autore","Se manca una traduzione pubblicata aggiornata, viene mostrato l’originale."]
+};
 
 type RenderModeValue = "page-scroll" | "page" | "book" | "plain";
 
@@ -83,6 +97,8 @@ export function PageInfoPanelEditor({
 }: PanelEditorProps<PageInfoPanelData>) {
   const {locale} = usePreferredUiLocale("ja");
   const localizationLabels = PAGE_LOCALIZATION_COPY[locale];
+  const opening=useContext(PageOpeningLanguageContext);
+  const openingLabels=OPENING_LANGUAGE_COPY[locale];
   const mainImageInputId = "pageinfo-main-image-input";
 
   const [draftRaw, setDraftRaw] = useState(data.raw);
@@ -387,6 +403,24 @@ export function PageInfoPanelEditor({
                     {UI_LOCALES.map(language=><option key={language.code} value={language.code}>{language.label}</option>)}
                   </select>
                 </label>
+                {opening && sourceLocale && <div className="space-y-2">
+                  <label className="block space-y-1 text-xs text-neutral-700">
+                    <span>{openingLabels[0]}</span>
+                    <select value={isUiLocale(opening.value)?"fixed":opening.value}
+                      onChange={event=>{const v=event.currentTarget.value;if(v==="original"||v==="visitor")opening.onChange(v);else if(v==="fixed")opening.onChange(sourceLocale);}}
+                      className="w-full rounded-lg border border-neutral-200 bg-white p-2 text-sm">
+                      <option value="original">{openingLabels[1]}</option>
+                      <option value="visitor">{openingLabels[2]}</option>
+                      <option value="fixed">{openingLabels[3]}</option>
+                    </select>
+                  </label>
+                  {isUiLocale(opening.value)&&<select aria-label={openingLabels[3]} value={opening.value}
+                    onChange={event=>{if(isUiLocale(event.currentTarget.value))opening.onChange(event.currentTarget.value);}}
+                    className="w-full rounded-lg border border-neutral-200 bg-white p-2 text-sm">
+                    {UI_LOCALES.map(language=><option key={language.code} value={language.code}>{language.label}</option>)}
+                  </select>}
+                  <p className="text-xs text-neutral-500">{openingLabels[4]}</p>
+                </div>}
                 {onOpenPageTranslations && <button type="button" disabled={!sourceLocale} onClick={onOpenPageTranslations} className="rounded-lg border border-sky-300 bg-white px-3 py-2 text-sm font-semibold text-sky-700 disabled:opacity-40">{localizationLabels[3]}</button>}
               </>}
             </div>
