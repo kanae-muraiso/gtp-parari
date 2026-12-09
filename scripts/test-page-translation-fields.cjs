@@ -220,7 +220,9 @@ const publicationUi=require("node:fs").readFileSync("src/app/writing/[id]/transl
 assert.match(publicationUi,/window\.confirm\(p\[6\]\)/);
 assert.match(publicationUi,/action:"publish",locale:target,sourceRevision:state\.manifest\.sourceRevision,expectedRowVersion:state\.rowVersion/);
 assert.match(publicationUi,/disabled=\{!canPublish\}/);
-assert.match(publicationUi,/const canPublish=.*!state\.stale.*preview.*!dirty/);
+assert.match(publicationUi,/const canPublish=.*!state\.stale.*!dirty/);
+assert.doesNotMatch(publicationUi,/const canPublish=.*\bpreview\b/);
+assert.match(publicationUi,/const canPublish=.*state\.hasDraft.*state\.rowVersion!==null/);
 assert.match(publicationUi,/state\.publicationStale/);
 assert.match(route,/input\.sourceRevision!==manifest\.sourceRevision/);
 assert.match(route,/data\?\.rowVersion!==version/);
@@ -232,7 +234,7 @@ assert.ok(editedDraft);
 assert.deepEqual(storedPageEdition(editedDraft,"en","published").values,draftEdition.values);
 assert.deepEqual(storedPageEdition(editedDraft,"en","draft").values,revisedDraft.values);
 assert.equal(putPageEdition(editedDraft,revisedDraft,1),null);
-console.log("PASS: explicit preview-confirmed publication, revision guard and independent published/draft editions.");
+console.log("PASS: explicit publication with optional preview, revision guard and independent published/draft editions.");
 
 
 // Keep the content language control on the existing reader toolbar line.
@@ -350,3 +352,25 @@ const batchCanonical=joinPageTranslationSsot(canonicalSource,batchState);
 assert.equal(resolvePageTranslationSource(batchCanonical).sourceRevision,initialManifest.sourceRevision);
 assert.equal(splitPageTranslationSsot(batchCanonical).source,canonicalSource);
 console.log("PASS: nine draft batch preserves all existing publications, original source and revision.");
+
+
+// Bulk publication is explicit and atomic, and never needs a prior preview.
+const {pendingPagePublicationLocales,prepareBatchPublication}=require("../src/lib/parari/i18n/batchPageTranslation.ts");
+const pending=pendingPagePublicationLocales(initialManifest,batchState);
+assert.equal(pending.length,9);
+const validate=edition=>Boolean(applyPageTranslation(batchReader,initialManifest,edition));
+assert.equal(prepareBatchPublication(initialManifest,batchState,pending.slice(1),validate),null);
+assert.equal(prepareBatchPublication(initialManifest,batchState,[...pending].reverse(),validate),null);
+assert.equal(prepareBatchPublication(initialManifest,batchState,pending,e=>e.locale!==pending[4]),null);
+assert.deepEqual(batchState.editions.filter(e=>e.status==="published"),withPublished.editions.filter(e=>e.status==="published"));
+const bulkPublished=prepareBatchPublication(initialManifest,batchState,pending,validate);
+assert.ok(bulkPublished);
+assert.equal(bulkPublished.state.editions.filter(e=>e.status==="published").length,9);
+assert.deepEqual(bulkPublished.state.editions.filter(e=>e.status==="draft"),batchState.editions.filter(e=>e.status==="draft"));
+assert.deepEqual(pendingPagePublicationLocales(initialManifest,bulkPublished.state),[]);
+assert.equal(prepareBatchPublication(initialManifest,bulkPublished.state,pending,validate),null);
+const editedBatchSource=reconcilePageTranslationSource(joinPageTranslationSsot(canonicalSource,bulkPublished.state),canonicalSource+"\nNew text",work.created_at);
+const newBatchManifest=buildSavedPageTranslationManifest({...work,content:editedBatchSource}).manifest;
+assert.deepEqual(pendingPagePublicationLocales(newBatchManifest,resolvePageTranslationSource(editedBatchSource).state),[]);
+assert.equal(resolvePageTranslationSource(joinPageTranslationSsot(canonicalSource,bulkPublished.state)).sourceRevision,initialManifest.sourceRevision);
+console.log("PASS: optional preview, atomic publication of all pending drafts, no-op and stale rejection, existing source and drafts preserved.");
