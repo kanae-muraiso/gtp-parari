@@ -26,7 +26,7 @@ Module._extensions[".ts"] = (module, filename) => module._compile(
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText, filename);
 const { parseBlocks } = require("../src/lib/parari/ssot-v2/parseBlocks.ts");
-const { isImplicitEmptyTextPanel, deleteEditorPanelSource } = require("../src/lib/parari/ssot-v2/editorTextPanels.ts");
+const { isImplicitEmptyTextPanel, deleteEditorPanelSource, editorRenderBlocks } = require("../src/lib/parari/ssot-v2/editorTextPanels.ts");
 const visible = source => parseBlocks(source).filter(block => !isImplicitEmptyTextPanel(source, block));
 const prefix = "[PAGE]\ntitle: Fixture\n\n[T]\n残す文章";
 for (const prior of [
@@ -83,7 +83,8 @@ assert.match(writingPage,/requestedMode==="focus"/);
 assert.match(writingPage,/focusWriting=\{focusActive\}/);
 assert.match(composer,/focusWriting&&block.kind==="panel"&&!focusState/);
 assert.match(composer,/flex flex-wrap items-start gap-x-1/);
-assert.match(composer,/focusWriting&&meaningfulBlocks.length>0/);
+assert.match(composer,/editorRenderBlocks\(meaningfulBlocks, createEmptyTextBlock\)/);
+assert.doesNotMatch(composer,/\.\.\.meaningfulBlocks,createEmptyTextBlock\(\)/);
 assert.match(composer,/quiet=\{focusWriting\}/);
 assert.match(focusCard,/mode === "view" && focusMode/);
 assert.match(focusCard,/PanelFrame style=\{panelStyle\}/);
@@ -156,3 +157,23 @@ assert.match(composer,/data-focus-text-delete className="absolute right-0 top-0/
 assert.ok(composer.indexOf("<RichTextPanelEditor",focusDeleteAt)>focusDeleteAt);
 assert.ok(composer.indexOf("<PanelInsertSlot",focusDeleteAt)>composer.indexOf("<RichTextPanelEditor",focusDeleteAt));
 console.log("PASS: TEXT top-right delete is within its panel and separate from insert slot.");
+
+// Regression: deleting the last TEXT must remove the visible editor, too.
+const fallback={kind:"text",id:"virtual",start:0,end:0,raw:"\u200b"};
+const focusRender=source=>editorRenderBlocks(visible(source),()=>fallback);
+for(const before of ["[PAGE]\ntitle: Keep","[PAGE]\ntitle: Keep\n\n[IMAGE] https://example.com/a.jpg","[PAGE]\ntitle: Keep\n\n[T]\nEarlier text\n\n[BUTTON] Open | https://example.com"]){
+ for(const suffix of ["\n\n[T]\nLast text","\n\n[T]\n\u200b","\n\n[T]","\n\n[T pstyle.width=90]\n"]){
+  const source=before+suffix;
+  const last=focusRender(source).at(-1);
+  assert.equal(last.kind,"text");
+  const next=deleteEditorPanelSource(source,last);
+  assert.equal(next,before);
+  const rendered=focusRender(next);
+  assert.equal(rendered.length,visible(before).length);
+  assert.equal(rendered.at(-1).kind,"panel");
+  assert.ok(!rendered.some(b=>b.id==="virtual"));
+  assert.equal(focusRender(next+"\n\n[T]\nNew text").at(-1).kind,"text");
+ }
+}
+assert.equal(focusRender("")[0],fallback);
+console.log("PASS: deleting the last TEXT removes the saved block and rendered editor; explicit insertion restores TEXT.");
