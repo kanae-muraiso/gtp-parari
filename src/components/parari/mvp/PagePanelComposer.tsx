@@ -4,7 +4,7 @@
 
 "use client";
 
-import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { parseBlocks } from "@/lib/parari/ssot-v2/parseBlocks";
 import { serializeBlocks } from "@/lib/parari/ssot-v2/serializeBlocks";
 import { deleteEditorPanelSource, isImplicitEmptyTextPanel } from "@/lib/parari/ssot-v2/editorTextPanels";
@@ -46,6 +46,7 @@ import { PanelSetControls } from "@/components/parari/editor-v2/PanelSetControls
 
 type PagePanelComposerProps = {
   bookPage?: boolean;
+  focusWriting?: boolean;
   pageLocalizationEligible?: boolean;
   onOpenPageTranslations?: () => void;
   renderCalendarPageHeader?: () => ReactNode;
@@ -201,6 +202,7 @@ function normalizePageHeadersFromTitle(ssot: string): string {
 
 export function PagePanelComposer({
   bookPage = false,
+  focusWriting = false,
   pageLocalizationEligible = false,
   onOpenPageTranslations,
   renderCalendarPageHeader,
@@ -230,6 +232,8 @@ export function PagePanelComposer({
     mode === "page" &&
     (Boolean(authoringSet) || /^\s*\[(BOOK|PAGE)\b/.test(value));
   const [structureVersion, setStructureVersion] = useState(0);
+  const [focusStates,setFocusStates]=useState<Record<string,"view"|"edit">>({});
+  const setFocusState=(key:string,next:"view"|"edit"|null)=>setFocusStates(prev=>{const copy={...prev};if(next)copy[key]=next;else delete copy[key];return copy;});
   const deletionVersionRef = useRef(0);
   const deletionVersion = deletionVersionRef.current;
   const [codeInsertEnabled,setCodeInsertEnabled]=useState(false);
@@ -928,8 +932,8 @@ const waitForNextPaint = () =>
   }
   return (
     <div className={`relative space-y-0 ${bookPage ? "[&_[data-page-info-title]]:text-lg" : ""}`}>
-      {mode==="page" ? <details className="mb-1 text-right text-xs text-neutral-500"><summary className="inline-flex cursor-pointer select-none px-2 py-1">{t("editor.options")}</summary><label className="mt-1 flex items-center justify-end gap-2 rounded-lg bg-neutral-50 px-3 py-2"><input type="checkbox" checked={codeInsertEnabled} onChange={e=>toggleCodeInsertion(e.target.checked)}/> {t("editor.codeInsert")}</label></details> : null}
-      {showPanelSetControls ? <PanelSetControls value={panelSet} source={value} onChange={authoringSet ? undefined : next => onChange(writePanelSet(value, next))} /> : null}
+      {!focusWriting&&mode==="page" ? <details className="mb-1 text-right text-xs text-neutral-500"><summary className="inline-flex cursor-pointer select-none px-2 py-1">{t("editor.options")}</summary><label className="mt-1 flex items-center justify-end gap-2 rounded-lg bg-neutral-50 px-3 py-2"><input type="checkbox" checked={codeInsertEnabled} onChange={e=>toggleCodeInsertion(e.target.checked)}/> {t("editor.codeInsert")}</label></details> : null}
+      {!focusWriting&&showPanelSetControls ? <PanelSetControls value={panelSet} source={value} onChange={authoringSet ? undefined : next => onChange(writePanelSet(value, next))} /> : null}
                    {isMutating ? (
                      <div className="absolute inset-0 z-50 flex items-start justify-center rounded-3xl bg-white/70 pt-10 backdrop-blur-sm">
                        <div className="rounded-2xl border border-neutral-200 bg-white px-5 py-4 text-sm font-bold text-neutral-700 shadow-lg">
@@ -937,8 +941,8 @@ const waitForNextPaint = () =>
                        </div>
                      </div>
                    ) : null}
-<div className={showPanelSetControls ? "mt-5 space-y-0" : "space-y-0"}>
-          {!hideLeadingInsertSlot &&
+<div className={focusWriting ? "flex flex-wrap items-start gap-x-1" : showPanelSetControls ? "mt-5 space-y-0" : "space-y-0"}>
+          {!focusWriting && !hideLeadingInsertSlot &&
           mode === "page" &&
           isPageInfoBlock(renderBlocks[0]) &&
           !hasBookInfo && !hasMixer ? (
@@ -972,13 +976,20 @@ const waitForNextPaint = () =>
           ) : null}
                      {renderBlocks.map((block, index) => {
                          const stableKey = `${structureVersion}-${block.kind}-${index}`;
+                         const focusState=focusStates[stableKey];
+                         const folded=focusWriting&&block.kind==="panel"&&!focusState;
                          const textPanelStyle =
                            block.kind === "text"
                              ? parsePanelVisualStyle(block.attrs)
                              : null;
 
                        return (
-                         <Fragment key={stableKey}>
+                         <div key={stableKey} className={focusWriting?(folded?"inline-flex min-h-9 items-center":"w-full min-w-0"):"contents"}>
+                         {focusWriting&&block.kind==="panel"&&<div className="inline-flex min-h-9 items-center gap-1 text-xs text-neutral-400">
+                           <button type="button" aria-expanded={!!focusState} className="min-h-9 px-1 hover:text-neutral-700" onClick={()=>setFocusState(stableKey,focusState?null:"view")}>{focusState?"▾":"▸"} {isPageInfoBlock(block)?"PAGE":block.tag==="IMAGE"?"PIC":block.tag}</button>
+                           {focusState&&<button type="button" className="min-h-9 px-2 hover:text-neutral-700" aria-label={focusState==="edit"?"VIEW":"EDIT"} title={focusState==="edit"?"VIEW":"EDIT"} onClick={()=>setFocusState(stableKey,focusState==="edit"?"view":"edit")}>{focusState==="edit"?"✓":"⚙"}</button>}
+                         </div>}
+                         {!folded&&<>
 
 
                                {block.kind === "text" ? (
@@ -989,6 +1000,8 @@ const waitForNextPaint = () =>
                                      suppressGap
                                    >
                                      <RichTextPanelEditor
+                                       focusWriting={focusWriting}
+                                       lastText={index===renderBlocks.length-1}
                                        framed={bookPage}
                                        toolbarControls={textPanelStyle ? (
                                          <PanelStyleControls
@@ -1058,6 +1071,8 @@ const waitForNextPaint = () =>
                                     <PanelBlockCard
                                       block={block}
                                       compactSpacing
+                                      focusMode={focusWriting?(focusState??"view"):undefined}
+                                      onFocusModeChange={focusWriting?next=>setFocusState(stableKey,next):undefined}
                                       onOpenPageTranslations={onOpenPageTranslations}
                                       pageLocalizationEligible={pageLocalizationEligible && !bookPage && !hasBookInfo && mode === "page" && isPageInfoBlock(block) && renderBlocks.filter(isPageInfoBlock).length === 1}
                                       publicBasePath={publicBasePath}
@@ -1091,7 +1106,7 @@ const waitForNextPaint = () =>
                                         else void runLockedMutation(() => replaceBlockRaw(block.id, nextRaw));
                                       }}
                                       onDelete={
-                                        hasMixer || (bookPage && /^(PAGE|PAGEINFO)$/.test(block.tag))
+                                        hasMixer || ((bookPage||focusWriting) && /^(PAGE|PAGEINFO)$/.test(block.tag))
                                           ? undefined
                                           : () => void runLockedMutation(() => deleteBlock(block.id))
                                       }
@@ -1101,7 +1116,9 @@ const waitForNextPaint = () =>
                                     />
                                     )}
 
+                         </>}
                                <PanelInsertSlot
+                                 quiet={focusWriting}
                                  items={
                 mode === "card"
                   ? CARD_CONTENT_INSERT_ITEMS
@@ -1123,7 +1140,7 @@ const waitForNextPaint = () =>
                                    void runLockedMutation(() => insertPanelAt(index + 1, tag));
                                  }}
                                />
-                         </Fragment>
+                         </div>
                        );
                      })}
                    </div>
