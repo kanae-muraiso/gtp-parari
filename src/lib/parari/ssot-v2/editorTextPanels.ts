@@ -25,3 +25,9 @@ export function deleteEditorPanelSource(source: string, block: SsotBlock): strin
   const after = source.slice(end).replace(/^\s+/g, "");
   return [before, after].filter(Boolean).join("\n\n");
 }
+
+/** Render existing parsed panels, never synthesize a trailing TEXT after a real panel.
+ * The empty editor fallback is only for a document with no panels at all. */
+export function editorRenderBlocks(blocks: SsotBlock[], emptyFallback: () => SsotBlock): SsotBlock[] {
+  return blocks.length > 0 ? blocks : [emptyFallback()];
+}
