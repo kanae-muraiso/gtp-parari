@@ -137,3 +137,13 @@ assert.match(focusCard,/focusDesignActions=\{isPageInfoPanel\(block.tag\)\?focus
 assert.match(pageDesign,/flex items-start justify-between gap-3/);
 assert.match(pageDesign,/\{focusDesign&&focusDesignActions\}/);
 console.log("PASS: folded-only labels, in-panel right-aligned design actions and standard editor isolation.");
+
+// The focus writer has a quiet delete action for actual TEXT blocks, not its virtual continuation.
+assert.match(composer,/focusWriting&&block.kind==="text"&&block.id!==EMPTY_TEXT_BLOCK_ID&&renderBlocks.length>1&&<button/);
+assert.match(composer,/group-hover\/focus-text:opacity-100 group-focus-within\/focus-text:opacity-100/);
+assert.match(composer,/onClick=\{\(\)=>deleteBlock\(block.id\)\}>\{t\("works.delete"\)\}/);
+assert.match(composer,/!window.confirm\("このパネルを削除します。よろしいですか？"\)/);
+const deletionFixture="[PAGE]\ntitle: Keep\nmultilingual: true\nsourceLocale: ja\n\n[T]\nDelete this\n\n[IMAGE] https://example.com/a.jpg\n\n[T]\nKeep this";
+const deletionExpected="[PAGE]\ntitle: Keep\nmultilingual: true\nsourceLocale: ja\n\n[IMAGE] https://example.com/a.jpg\n\n[T]\nKeep this";
+assert.equal(deleteEditorPanelSource(deletionFixture,visible(deletionFixture)[1]),deletionExpected);
+console.log("PASS: quiet TEXT deletion, confirmation, preservation of other panels, no deletion of virtual continuation.");
