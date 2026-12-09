@@ -5,6 +5,7 @@ import {useParams} from "next/navigation";
 import {supabase} from "@/lib/supabaseClient";
 import {UI_LOCALES,type UiLocale} from "@/lib/parari/i18n/locale";
 import {isPageTranslationManifest,isCompletePageEdition,type PageTranslationManifest} from "@/lib/parari/i18n/pageContentLocale";
+import {batchTranslationRequest,decodeBatchTranslation,batchTargetLocales,BATCH_TRANSLATION_MAX_BYTES} from "@/lib/parari/i18n/batchPageTranslation";
 import {emptyManualDraft,readManualDraft,updateManualDraft,manualDraftProgress} from "@/lib/parari/i18n/manualPageTranslation";
 import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
 import {ParariViewer} from "@/components/parari/viewer-v2/ParariViewer";
@@ -140,8 +141,20 @@ const manualCopy:Record<UiLocale,readonly string[]>={
  fr:["Traduire manuellement","Traduire avec l’IA","Original","Traduction","Complétés","Modifier la traduction IA","Saisie invalide. Vérifiez le JSON.","Annuler les modifications","Remplissez tous les champs avant d’enregistrer.","Saisir la traduction","Abandonner les modifications non enregistrées et revenir ?"],
  it:["Traduci manualmente","Traduci con IA","Originale","Traduzione","Completati","Modifica traduzione IA","Input non valido. Controlla il JSON.","Annulla modifiche","Compila tutti i campi prima di salvare.","Inserisci traduzione","Annullare le modifiche non salvate e tornare indietro?"]
 };
+const batchCopy:Record<UiLocale,readonly string[]>={
+ ja:["9言語一括翻訳","9言語の翻訳依頼をコピー","9言語の翻訳結果を貼り付け","9言語を下書き保存","既存の下書きを含めて9言語の訳文を保存しますか？公開済みの翻訳は変わりません。","9言語の下書きを保存しました。各言語を確認して公開してください。","9言語すべての完全なJSONが必要です。長い作品では1言語ずつ翻訳してください。","9言語分の訳文を破棄"],
+ en:["Translate all 9 languages","Copy 9-language request","Paste all 9 translations","Save 9 drafts","Save all nine drafts, replacing any existing drafts? Published editions will remain unchanged.","Nine drafts saved. Review and publish each language.","A complete JSON response for all nine languages is required. For long works, translate one language at a time.","Discard batch"],
+ ko:["9개 언어 일괄 번역","9개 언어 번역 요청 복사","9개 언어 번역 결과 붙여넣기","9개 초안 저장","기존 초안을 포함해 9개 언어 초안을 저장할까요? 공개된 번역은 변경되지 않습니다.","9개 초안이 저장되었습니다. 각 언어를 확인한 뒤 공개하세요.","9개 언어의 완전한 JSON이 필요합니다. 긴 작품은 언어별로 번역하세요.","일괄 번역 취소"],
+ "zh-CN":["9 种语言批量翻译","复制 9 种语言翻译请求","粘贴 9 种语言翻译结果","保存 9 份草稿","保存全部九份草稿并替换已有草稿？已发布译文不变。","已保存九份草稿。请逐一检查并发布。","需要全部九种语言的完整 JSON。长篇作品请逐种语言翻译。","放弃批量译文"],
+ "zh-TW":["9 種語言批次翻譯","複製 9 種語言翻譯請求","貼上 9 種語言翻譯結果","儲存 9 份草稿","儲存全部九份草稿並取代既有草稿？已發布譯文不變。","已儲存九份草稿。請逐一確認並發布。","需要全部九種語言的完整 JSON。長篇作品請逐種語言翻譯。","捨棄批次譯文"],
+ es:["Traducir a 9 idiomas","Copiar solicitud para 9 idiomas","Pegar las 9 traducciones","Guardar 9 borradores","¿Guardar los nueve borradores y sustituir los existentes? Las traducciones publicadas no cambiarán.","Nueve borradores guardados. Revisa y publica cada idioma.","Se requiere un JSON completo con los nueve idiomas. Para obras largas, traduce un idioma a la vez.","Descartar lote"],
+ "pt-BR":["Traduzir para 9 idiomas","Copiar solicitação de 9 idiomas","Colar as 9 traduções","Salvar 9 rascunhos","Salvar os nove rascunhos e substituir os existentes? As traduções publicadas não mudarão.","Nove rascunhos salvos. Revise e publique cada idioma.","É necessário um JSON completo com os nove idiomas. Para obras longas, traduza um idioma por vez.","Descartar lote"],
+ de:["In 9 Sprachen übersetzen","Anfrage für 9 Sprachen kopieren","Alle 9 Übersetzungen einfügen","9 Entwürfe speichern","Alle neun Entwürfe speichern und vorhandene ersetzen? Veröffentlichte Übersetzungen bleiben unverändert.","Neun Entwürfe gespeichert. Prüfen und veröffentlichen Sie jede Sprache.","Ein vollständiges JSON für alle neun Sprachen ist erforderlich. Lange Werke einzeln übersetzen.","Stapel verwerfen"],
+ fr:["Traduire en 9 langues","Copier la demande pour 9 langues","Coller les 9 traductions","Enregistrer 9 brouillons","Enregistrer les neuf brouillons en remplaçant les brouillons existants ? Les traductions publiées restent inchangées.","Neuf brouillons enregistrés. Vérifiez et publiez chaque langue.","Un JSON complet pour les neuf langues est requis. Pour les œuvres longues, traduisez une langue à la fois.","Abandonner le lot"],
+ it:["Traduci in 9 lingue","Copia richiesta per 9 lingue","Incolla le 9 traduzioni","Salva 9 bozze","Salvare le nove bozze sostituendo quelle esistenti? Le traduzioni pubblicate rimarranno invariate.","Nove bozze salvate. Controlla e pubblica ogni lingua.","È necessario un JSON completo per tutte le nove lingue. Per opere lunghe, traduci una lingua alla volta.","Annulla gruppo"]
+};
 const btn="rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm font-semibold disabled:opacity-40";
-type DraftState={manifest:PageTranslationManifest;canSaveDraft:boolean;rowVersion:number|null;stale:boolean;hasDraft:boolean;sourceVersion:number;published:boolean;publicationStale:boolean;draftMatchesPublished:boolean};
+type DraftState={workRevision:number;manifest:PageTranslationManifest;canSaveDraft:boolean;rowVersion:number|null;stale:boolean;hasDraft:boolean;sourceVersion:number;published:boolean;publicationStale:boolean;draftMatchesPublished:boolean};
 
 export default function PageTranslationsPage(){
  const {id}=useParams<{id:string}>();
@@ -149,11 +162,15 @@ export default function PageTranslationsPage(){
  const t=copy[locale];
  const p=publicationCopy[locale];
  const m=manualCopy[locale];
+ const b=batchCopy[locale];
  const [state,setState]=useState<DraftState|null>(null);
  const [target,setTarget]=useState<UiLocale|null>(null);
  const [busy,setBusy]=useState(false);
  const [message,setMessage]=useState("");
  const [method,setMethod]=useState<"manual"|"ai">("manual");
+ const [batchOpen,setBatchOpen]=useState(false);
+ const [batchInput,setBatchInput]=useState("");
+ const [batchNotice,setBatchNotice]=useState(false);
  const [input,setInput]=useState("");
  const [savedInput,setSavedInput]=useState("");
  const [preview,setPreview]=useState<CompiledReaderView|null>(null);
@@ -182,7 +199,7 @@ export default function PageTranslationsPage(){
         return;
       }
       const validDraft=isCompletePageEdition(result.manifest,result.draft)&&result.draft.status==="draft"&&result.draft.locale===target;
-      setState({manifest:result.manifest,canSaveDraft:result.canSaveDraft===true,rowVersion:result.rowVersion??null,stale:result.stale===true,hasDraft:validDraft,sourceVersion:result.sourceVersion,published:result.published===true,publicationStale:result.publicationStale===true,draftMatchesPublished:result.draftMatchesPublished===true});
+      setState({workRevision:result.workRevision,manifest:result.manifest,canSaveDraft:result.canSaveDraft===true,rowVersion:result.rowVersion??null,stale:result.stale===true,hasDraft:validDraft,sourceVersion:result.sourceVersion,published:result.published===true,publicationStale:result.publicationStale===true,draftMatchesPublished:result.draftMatchesPublished===true});
       const initialInput=validDraft?JSON.stringify(result.draft,null,2):JSON.stringify(emptyManualDraft(result.manifest,target),null,2);
       setInput(initialInput);setSavedInput(initialInput);
     }catch(e){if(active)setMessage(e instanceof Error?e.message:"request_failed");}
@@ -228,7 +245,27 @@ export default function PageTranslationsPage(){
   }catch(e){setMessage(e instanceof Error?e.message:"request_failed");}
   finally{setBusy(false);}
  }
- const dirty=input!==savedInput;
+ const singleDirty=input!==savedInput;
+ const dirty=singleDirty||batchInput.trim().length>0;
+ const batchValid=React.useMemo(()=>{if(!state||!batchInput.trim())return false;try{return !!decodeBatchTranslation(state.manifest,JSON.parse(batchInput));}catch{return false;}},[state,batchInput]);
+ async function copyBatch(){
+  if(!state?.canSaveDraft||busy)return;
+  try{await navigator.clipboard.writeText(batchTranslationRequest(state.manifest));setMessage("copied");}catch{setMessage("clipboard_failed");}
+ }
+ async function saveBatch(){
+  if(!state?.canSaveDraft||!batchValid||busy||singleDirty)return;
+  if(!window.confirm(b[4]))return;
+  setBusy(true);setMessage("");setPreview(null);
+  try{
+    const batch=JSON.parse(batchInput);
+    const payload={action:"save_batch",batch,expectedWorkRevision:state.workRevision};
+    if(new TextEncoder().encode(JSON.stringify(payload)).byteLength>BATCH_TRANSLATION_MAX_BYTES)throw Error("too_large");
+    const result=await request("",payload);
+    if(!Array.isArray(result.savedLocales)||result.savedLocales.length!==9)throw Error("invalid_response");
+    setBatchInput("");setBatchOpen(false);setBatchNotice(true);setMethod("manual");setReload(n=>n+1);
+  }catch(e){setMessage(e instanceof Error?e.message:"request_failed");}
+  finally{setBusy(false);}
+ }
  const manualDraft=state&&target?readManualDraft(input,state.manifest,target):null;
  const progress=state&&manualDraft?manualDraftProgress(state.manifest,manualDraft):null;
  const complete=Boolean(progress?.complete);
@@ -263,6 +300,7 @@ export default function PageTranslationsPage(){
     {state&&target&&<label className="flex flex-col gap-1 text-sm">{t[2]}<select className="rounded-lg border p-2" value={target} disabled={busy||dirty} onChange={e=>setTarget(e.target.value as UiLocale)}>{UI_LOCALES.filter(l=>l.code!==state.manifest.sourceLocale).map(l=><option key={l.code} value={l.code}>{l.label}</option>)}</select></label>}
     <button type="button" className={btn} disabled={busy||dirty} onClick={()=>{setTarget(null);setReload(n=>n+1);}}>{t[3]}</button>
    </div>
+   {batchNotice&&<p role="status" className="text-sm text-emerald-700">{b[5]}</p>}
    {status&&<p role="status" className="break-words text-sm">{status}</p>}
    {state&&<>
     <p className="text-sm">{m[2]}: {UI_LOCALES.find(l=>l.code===state.manifest.sourceLocale)?.label}</p>
@@ -270,6 +308,16 @@ export default function PageTranslationsPage(){
     {state.publicationStale&&<p role="status" className="rounded-lg border border-amber-300 p-2 text-sm text-amber-800">{p[2]}</p>}
     {state.published&&<p className="text-sm text-emerald-700">{p[1]}</p>}
     {!state.canSaveDraft&&<p className="text-sm text-amber-800">{t[12]}</p>}
+    <button type="button" className={btn+" w-full"} disabled={busy||!state.canSaveDraft||singleDirty} aria-expanded={batchOpen} onClick={()=>{if(batchOpen&&batchInput.trim()&&!window.confirm(m[10]))return;setBatchInput("");setBatchOpen(x=>!x);setBatchNotice(false);setMessage("");if(!batchOpen)setReload(n=>n+1);}}>{b[0]}</button>
+    {batchOpen?<div className="space-y-3 rounded-lg border p-3">
+      <p className="text-sm">{batchTargetLocales(state.manifest).map(code=>UI_LOCALES.find(l=>l.code===code)?.label).join(" · ")}</p>
+      <p className="text-xs text-neutral-600">{t[14]} {b[6]}</p>
+      <button type="button" className={btn} disabled={busy} onClick={()=>void copyBatch()}>{b[1]}</button>
+      <label className="block space-y-1 text-sm"><span>{b[2]}</span><textarea className="block min-h-48 w-full rounded-lg border p-3 font-mono text-xs" value={batchInput} disabled={busy} onChange={e=>{setBatchInput(e.target.value);setMessage("");}} spellCheck={false}/></label>
+      <p className="text-xs text-neutral-500">{batchValid?"9 / 9":b[6]}</p>
+      <button type="button" className="rounded-lg bg-sky-700 px-3 py-2 text-sm font-semibold text-white disabled:opacity-40" disabled={busy||!batchValid} onClick={()=>void saveBatch()}>{b[3]}</button>
+      {batchInput&&<button type="button" className={btn+" ml-2"} disabled={busy} onClick={()=>{setBatchInput("");setMessage("");}}>{b[7]}</button>}
+    </div>:<>
     <div className="grid grid-cols-2 gap-2" role="group" aria-label={t[0]}>
      <button type="button" disabled={busy} aria-pressed={method==="manual"} onClick={()=>changeMethod("manual")} className={btn+(method==="manual"?" border-sky-700 bg-sky-50 text-sky-800":"")}>{m[0]}</button>
      <button type="button" disabled={busy} aria-pressed={method==="ai"} onClick={()=>changeMethod("ai")} className={btn+(method==="ai"?" border-sky-700 bg-sky-50 text-sky-800":"")}>{m[1]}</button>
@@ -289,9 +337,10 @@ export default function PageTranslationsPage(){
     <label className="block space-y-1 text-sm"><span>{t[5]}</span><textarea className="block min-h-48 w-full rounded-lg border p-3 font-mono text-xs" value={input} disabled={busy||!state.canSaveDraft} onChange={e=>{setInput(e.target.value);setPreview(null);}} spellCheck={false}/></label>
     <button type="button" className={btn} disabled={busy} onClick={()=>changeMethod("manual")}>{m[5]}</button>
     </>}
-    {dirty&&<button type="button" className={btn} disabled={busy} onClick={()=>{setInput(savedInput);setPreview(null);setMessage("");}}>{m[7]}</button>}
+    {singleDirty&&<button type="button" className={btn} disabled={busy} onClick={()=>{setInput(savedInput);setPreview(null);setMessage("");}}>{m[7]}</button>}
     <div className="flex flex-wrap gap-2"><button type="button" className={btn} disabled={busy||!state.canSaveDraft||!complete} onClick={()=>void save()}>{t[6]}</button><button type="button" className={btn} disabled={busy||dirty||!state.hasDraft||!state.canSaveDraft} onClick={()=>void showPreview()}>{t[7]}</button><button type="button" className="rounded-lg bg-sky-700 px-3 py-2 text-sm font-semibold text-white disabled:opacity-40" disabled={!canPublish} onClick={()=>void publish()}>{state.published?p[3]:p[0]}</button></div>
+    </>}
    </>}
-   {preview&&<section className="rounded-lg border" lang={target??undefined}><ParariViewer key={target+":"+state?.rowVersion} content="" workId={id} compiledReader={preview}/></section>}
+   {!batchOpen&&preview&&<section className="rounded-lg border" lang={target??undefined}><ParariViewer key={target+":"+state?.rowVersion} content="" workId={id} compiledReader={preview}/></section>}
  </main>;
 }
