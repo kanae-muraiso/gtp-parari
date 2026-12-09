@@ -61,6 +61,7 @@ export default function WritingWorkPage() {
   const [state, setState] = useState<"loading" | "idle" | "saving" | "saved" | "error">("loading");
   const [message, setMessage] = useState("");
   const [editingPinned, setEditingPinned] = useState(false);
+  const [focusWriting,setFocusWriting]=useState(false);
   const [extractingPage, setExtractingPage] = useState(false);
   const [lastExtractedPageId, setLastExtractedPageId] = useState<string | null>(null);
   const [promotingToBook, setPromotingToBook] = useState(false);
@@ -131,6 +132,7 @@ export default function WritingWorkPage() {
       // written text, media or other content opens straight in Editing.
       // Explicit ?mode=writing remains available for a requested focus view.
       const query=new URLSearchParams(window.location.search);const requestedMode=fromVideo?"editing":query.get("mode");
+      setFocusWriting(requestedMode==="focus");
       setEditingPinned(requestedMode==="editing"||(hasPageBodyContent(loadedSsot) && requestedMode !== "writing"));
 
       workRef.current = data;
@@ -597,7 +599,8 @@ export default function WritingWorkPage() {
   }
 
   const hasMixer=parseBlocks(ssot).some(b=>b.kind==="panel"&&b.tag==="VIDEO_MIXER");
-  const editingActive = fromVideo||editingPinned||hasMixer;
+  const focusActive=focusWriting&&!fromVideo&&!hasMixer;
+  const editingActive = fromVideo||editingPinned||hasMixer||focusActive;
 
   const statusText = useMemo(
     () =>
@@ -628,7 +631,7 @@ export default function WritingWorkPage() {
               {statusText}
             </span>
             {contribution&&<><ParariTopBarButton href={"/collaboration/book/"+encodeURIComponent(contribution.bookId)}>{t("collaboration.openBook")}</ParariTopBarButton>{contribution.deliveredAt?<span className="text-xs text-white/80">{t("notification.sent")}</span>:<ParariTopBarButton onClick={()=>void deliverContribution()} disabled={delivering}>{t("notification.deliver")}</ParariTopBarButton>}</>}
-            {!fromVideo&&<div className="flex items-center gap-1.5">
+            {!fromVideo&&!focusActive&&<div className="flex items-center gap-1.5">
               <span className="hidden text-xs font-medium text-white/65 lg:inline">
                 {t("studio.workspace")}
               </span>
@@ -665,6 +668,7 @@ export default function WritingWorkPage() {
                 </button>
               </div>
             </div>}
+            {!fromVideo&&!hasMixer&&<button type="button" className="px-2 py-1 text-xs text-white/70 hover:text-white" onClick={()=>{setFocusWriting(v=>!v);const u=new URL(location.href);if(focusActive)u.searchParams.delete("mode");else u.searchParams.set("mode","focus");history.replaceState(null,"",u);}}>{focusActive?(locale==="ja"?"通常編集":"Standard"):(locale==="ja"?"新エディタ（試作）":"Focus (lab)")}</button>}
             <span className="mx-0.5 hidden h-6 w-px bg-white/25 sm:block" aria-hidden="true" />
             <ParariTopBarButton href={hasMixer?`/my/video-mixer?view=${encodeURIComponent(workId)}`:`/p/${workId}`}>
               <span className="inline-flex items-center gap-1.5">
@@ -685,8 +689,8 @@ export default function WritingWorkPage() {
         {state === "error" && !work ? (
           <p className="mt-12 text-sm text-red-600">{message}</p>
         ) : editingActive && work ? (
-          <section className="mt-8 flex-1 rounded-2xl bg-neutral-100 p-3 sm:p-5">
-            {!hasMixer&&<div className="mb-3"><div className="text-xs font-bold tracking-[0.16em] text-neutral-400">{t("studio.composition")}</div></div>}
+          <section className={focusActive?"mt-6 flex-1 bg-white":"mt-8 flex-1 rounded-2xl bg-neutral-100 p-3 sm:p-5"}>
+            {!hasMixer&&!focusActive&&<div className="mb-3"><div className="text-xs font-bold tracking-[0.16em] text-neutral-400">{t("studio.composition")}</div></div>}
 
             {lastExtractedPageId ? (
               <div className="mb-3 flex items-center justify-between gap-3 rounded-xl bg-white px-3 py-2 text-[11px] text-neutral-500 ring-1 ring-neutral-200">
@@ -700,12 +704,14 @@ export default function WritingWorkPage() {
               </div>
             ) : null}
 
-            <PublicLocaleSelect locale={locale} inPlace/>
+            {!focusActive&&<PublicLocaleSelect locale={locale} inPlace/>}
             {hasMixer&&<a className="ml-3 text-sm underline" href="/my/video-mixer">My LOCAL</a>}
             {work.visibility!=="private"&&!hasMixer&&mixerAllowed&&!hasPageBodyContent(ssot)&&<div className="my-2 flex flex-wrap items-center gap-2 text-xs text-neutral-500">{t("studio.privateRequired")}<button type="button" className="rounded-full border px-3 py-2 font-semibold" disabled={privatizing||mixerBusy} onClick={()=>void makePrivateForMixer()}>{t("studio.makePrivate")}</button></div>}
             <VideoMixerOwnerContext.Provider value={work.visibility==="private"&&(mixerAllowed||hasMixer)?{ownerId:work.owner,workId:work.id,title,accessUntil:mixerAccessUntil,onRestoreTitle:changeTitle,onBusy:setMixerBusy}:null}>
             <PageOpeningLanguageContext.Provider value={{value:openingLanguage,onChange:changeOpeningLanguage}}>
             <PagePanelComposer
+              key={focusActive?"focus":"standard"}
+              focusWriting={focusActive}
               pageLocalizationEligible={!multilingualExtension.loading && multilingualExtension.enabled && !fromVideo && !hasMixer && isPageLocalizationEligible(work.created_at)}
               onOpenPageTranslations={()=>{void (async()=>{if(!mixerBusy && await flushSave()) router.push(`/writing/${encodeURIComponent(work.id)}/translations`);})();}}
               allowVideoMixer={mixerAllowed&&work.visibility==="private"}
