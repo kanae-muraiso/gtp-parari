@@ -1,0 +1,60 @@
+# PARARI PAGE SSOT 多言語出版仕様 v1.0（確定）
+2026-12-09 JST
+
+この仕様は PAGE の多言語出版に関する正本である。過去の設計経緯 docs/page-content-localization-phase1.md と矛盾する場合は本仕様を優先する。一般の PAGE/BOOK/WEB の SSOT 記法は変更しない。
+
+## 1. 原則・対象
+- 正本は作品の parari_books.content に保存された単一の SSOT。言語別作品、別翻訳テーブル、別の公開 URL を正本にしない。作品 ID、所有者、公開範囲、販売・期限・権限は共通。
+- 2026-12-08 00:00 JST 以降の新規単独 PAGE のみ。PAGEINFO の multilingual は初期 OFF、ON 時に sourceLocale を作者が明示する。UI 言語とは独立。対象は ja/en/ko/zh-CN/zh-TW/es/pt-BR/de/fr/it。
+- Writing/Editing は常に原文のみ。翻訳は作者専用翻訳管理で下書き保存、プレビュー、明示公開する。Viewer は選択言語の表示のみを切り替える。
+- 画像・リンク・動画・パネル構造・機能設定は原文を共有。翻訳は許可された文字列のみ。
+
+## 2. 保存形式（必須）
+原文 SSOT の直後に予約区切り LF + pageTranslationData: + LF を置く。次の行は pageTranslationState: に続く一行 JSON 索引。以後、索引の editions 順に各 values オブジェクトを一行 JSON で配置する。末尾に余分な改行を付けない。原文に含まれる末尾改行はそのまま保持する。
+
+    [PAGE]
+    title: Example
+    multilingual: true
+    sourceLocale: en
+
+    [T]
+    Example text.
+    pageTranslationData:
+    pageTranslationState: <index JSON>
+    <edition 0 values JSON>
+    <edition 1 values JSON>
+
+上は構造説明であり、山括弧部分は実データではない。索引の型は version:2、sourceVersion（正の安全整数）、sourceDigest（原文 UTF-8 SHA-256、64桁小文字16進）、editions（最大18件）。各索引項目は locale, status（draft/published）, sourceVersion, sourceRevision, grammarVersion, rowVersion の6項目。各 values はフィールド ID から文字列への JSON オブジェクト。1言語につき下書き1件、公開版1件。旧版も保持するが有効とはみなさない。索引だけで言語別レコードを特定し、行境界を走査して選択した行だけを JSON デコードできる。
+- 保存領域の上限は20 MiB、翻訳 values は1件1 MiB、索引は16 KiB以内。U+2028/U+2029 はエスケープ。予約行 pageTranslationData / pageTranslationState は原文の通常記法として使用しない。
+- 旧形式（先頭 PAGEINFO 直後の pageTranslationState version:1 JSON）は移行時の読込互換用のみ。保存時は末尾形式に統一。形式変更だけでは原文版や翻訳の公開状態を変更しない。別テーブルの旧データは移行履歴であり正本ではない。
+
+## 3. 原文版・公開の整合性
+- sourceVersion は原文 SSOT の保存内容が変わるごとに単調増加する。変更前後のバイトが一致する保存と翻訳だけの保存は増やさない。A→B→A でも旧版が復活しない。現在の保守的規則では空白・装飾・設定の変更も版更新の対象。
+- sourceRevision = SHA-256(grammarVersion + NUL + (sourceVersion が1なら空文字、その他なら10進版番号 + NUL) + 原文 UTF-8)。grammarVersion は現行 page-i18n-v2。文法が変われば翻訳版を再検証する。
+- 翻訳交換用 JSON transport version は1。pageId, grammarVersion, sourceRevision, locale, status, values を保持する。フィールド ID は同一原文スナップショットに限り有効。
+- 作者の公開操作は原文版、翻訳下書き rowVersion、フィールド集合、構文・改行・URL の検証を通す。作品行 revision による compare-and-swap で同時更新を検出。公開済み翻訳を新しい下書きで上書きしない。
+- 原文編集は保存済みの翻訳状態を継承し、編集クライアントが送信する翻訳状態を正本として採用しない。DB の保存ガードでも翻訳領域消失、原文変更時の版据置、旧形式への巻き戻しを拒否する。原文版の不一致、OFF、未対応記法、下書きは閲覧に使用しない。
+- 未対応記法（QA、MARKDOWN、ETTEXT、参照型・ローカル機能等）を含む PAGE は完全翻訳として公開しない。抽出規則の変更時は仕様と回帰テストを同時に更新する。
+
+## 4. 表示とパフォーマンス
+- 公開 API は元作品の認可完了後に表示データを生成する。原文は常に表示可能。未翻訳または無効な希望言語は原文にフォールバックする。
+- 原文パネル列から翻訳領域を切り離す。末尾索引で現行 published の言語を列挙し、原文表示時は翻訳 values をデコードしない。翻訳表示は選択した一言語のみを検証・適用。既存の認可済み reader projection を再利用する。全言語の表示データを生成しない。
+- 共有 API は正本、索引、下書き、旧版を返さない。本文言語選択は公開された現行翻訳がある場合のみ、既存 Viewer ツールバーの同じ行に表示する。
+- 多言語非対応作品の通常処理を重くしない。DB からの SSOT 取得容量は言語数に応じて増える。全体の応答時間の実測は別途行う。
+
+## 5. 管理者用 SSOT
+既存の内部管理者判定を通った所有者の画面のみ、SSOT（正本）を表示する。開いた時だけ保存済みの content と作品 revision を取得。読み取り専用、再読み込み、コピー。原文の直接編集は別欄で従来の保存経路を使う。正本表示の内容をエディタの入力や自動保存対象にしない。閲覧 API に管理者用の正本を送信しない。
+
+## 6. 実装・検証の参照
+- src/lib/parari/i18n/pageTranslationSsot.ts: 形式、分離、索引、言語レコード。
+- src/lib/parari/i18n/pageTranslationSource.ts: 原文版・保存時整合性。
+- src/lib/parari/i18n/pageTranslationFields.ts: 抽出・適用。
+- src/app/api/works/page-translations/route.ts: 作者専用翻訳管理。
+- src/app/api/works/share-read/route.ts: 認可済み選択言語の表示。
+- src/components/parari/writing/CanonicalSsotInspector.tsx: 正本確認。
+- supabase/migrations/20261208150648_page_translation_ssot_guard.sql、20261209020253_indexed_page_translation_footer.sql、20261209020538_indexed_translation_service_decoder_access.sql: DB 保護。
+- scripts/test-page-translation-fields.cjs、scripts/test-work-share-access.cjs: 形式、版、アクセス、表示、管理者 UI 回帰テスト。
+
+## 7. 変更管理
+本仕様は単独 PAGE 多言語化の確定仕様とする。保存形式や原文版の意味を変更するときは移行・互換性・権限・性能・回帰テストを明示し、別の設計変更として扱う。今後の AI 連携、翻訳管理 UI の改善、BOOK/WEB への拡張はこの正本原則を変更しない。
+開発用 DB と固定プレビューで検証する。本番反映は別途明示指示が必要。実機の管理者表示、複製・エクスポート・共同編集等の全経路、実環境の性能測定はリリース前の確認項目として区別する。
