@@ -1,6 +1,6 @@
 "use client";
 
-import { splitPageTranslationSsot } from "@/lib/parari/i18n/pageTranslationSsot";
+import { pageTranslationSourceOnly } from "@/lib/parari/i18n/pageTranslationSsot";
 import { WorkLimitsNotice, DraftRecovery } from "@/components/parari/WorkLimitsNotice";
 import { isLegacyBookSsot } from "@/lib/parari/book/pageRefs";
 import { isContributionBook } from "@/lib/parari/book/contributions";
@@ -14,6 +14,7 @@ import {canEditVideoWork,videoOfflineExpiry} from "@/lib/billing/videoAccess";
 import {loadVideoAccess} from "@/lib/billing/loadVideoAccess";
 import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
 import PublicLocaleSelect from "@/components/parari/settings/PublicLocaleSelect";
+import CanonicalSsotInspector from "@/components/parari/writing/CanonicalSsotInspector";
 
 import { isPageLocalizationEligible } from "@/lib/parari/i18n/pageContentLocale";
 import { PagePanelComposer } from "@/components/parari/mvp/PagePanelComposer";
@@ -108,17 +109,17 @@ export default function WritingWorkPage() {
 
       const access=await loadVideoAccess().catch(()=>null);
       if(cancelled)return;
-      const existingMixer=parseBlocks(data.content??"").some(b=>b.kind==="panel"&&b.tag==="VIDEO_MIXER");
+      const loadedSsot = pageTranslationSourceOnly(data.content ?? createBlankPageSsot());
+      const existingMixer=parseBlocks(loadedSsot).some(b=>b.kind==="panel"&&b.tag==="VIDEO_MIXER");
       const allowed=!!access&&(existingMixer?canEditVideoWork(access,workId):access.canCreate);
       setMixerAllowed(allowed);setMixerAccessUntil(allowed?videoOfflineExpiry():0);
-      const parsed = parsePageMeta(data.content ?? "");
+      const parsed = parsePageMeta(loadedSsot);
       const resolvedTitle =
         parsed.title ||
         (String(data.title ?? "").toLowerCase() === "untitled"
           ? ""
           : String(data.title ?? ""));
 
-      const loadedSsot = splitPageTranslationSsot(data.content ?? createBlankPageSsot()).source;
 
       // A new, genuinely blank PAGE opens in Writing. Existing work with
       // written text, media or other content opens straight in Editing.
@@ -660,13 +661,8 @@ export default function WritingWorkPage() {
       <div className="mx-auto flex min-h-screen w-full max-w-[760px] flex-col px-5 pb-24 sm:px-8">
         {!hasMixer&&<WorkLimitsNotice source={ssot} />}
         {showInternalSsotUi && work ? (
-          <details className="mt-4 rounded-xl border border-neutral-300 bg-neutral-50 p-3">
-            <summary className="cursor-pointer text-sm font-semibold text-neutral-700">{t("studio.adminSsot")}</summary>
-            <p className="mt-2 text-xs text-neutral-500">{t("studio.autoSave")}</p>
-            <textarea value={ssot} onChange={(event) => scheduleSave(event.target.value)} spellCheck={false}
-              aria-label="SSOT（管理者編集）"
-              className="mt-3 h-64 w-full resize-y rounded-lg border border-neutral-200 bg-white p-3 font-mono text-xs text-neutral-800" />
-          </details>
+          <CanonicalSsotInspector workId={work.id} ownerId={work.owner} revision={work.revision}
+            source={ssot} onChangeSource={scheduleSave} locale={locale} />
         ) : null}
         <DraftRecovery workId={workId} source={state === "error" && work ? ssot : ""} />
         {state === "error" && !work ? (
