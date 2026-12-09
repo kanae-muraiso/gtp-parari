@@ -116,6 +116,7 @@ type RichTextFieldProps = {
   readingSupport?: TextReadingSupportOptions;
   onChangeReadingSupport?: (next: TextReadingSupportOptions) => void;
   quiet?: boolean;
+  quietToolbar?: boolean;
   borderless?: boolean;
   inlineOnly?: boolean;
   onEnter?: () => void;
@@ -152,6 +153,7 @@ export function RichTextField({
   readingSupport,
   onChangeReadingSupport,
   quiet = false,
+  quietToolbar = false,
   borderless = false,
   inlineOnly = false,
   onEnter,
@@ -258,7 +260,7 @@ export function RichTextField({
             isRichTextEditingRef={isRichTextEditingRef}
           />
 
-            {!quiet ? <RichTextToolbar
+            {!quiet || quietToolbar ? <RichTextToolbar
               englishMenuContainer={englishMenuContainer}
               visible={richTextActive}
               readingSupport={readingSupport}
