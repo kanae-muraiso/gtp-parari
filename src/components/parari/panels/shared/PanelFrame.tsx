@@ -112,21 +112,21 @@ function resolveBackgroundColorClass(
 ): string {
   switch (color) {
     case "black":
-      return "bg-neutral-900 text-white";
+      return "bg-neutral-900 parari-tone-bg-neutral-900 text-white";
     case "gray":
-      return "bg-neutral-50";
+      return "bg-neutral-50 parari-tone-bg-neutral-50";
     case "red":
-      return "bg-red-50";
+      return "bg-red-50 parari-tone-bg-red-50";
     case "orange":
-      return "bg-orange-50";
+      return "bg-orange-50 parari-tone-bg-orange-50";
     case "yellow":
-      return "bg-yellow-50";
+      return "bg-yellow-50 parari-tone-bg-yellow-50";
     case "green":
-      return "bg-green-50";
+      return "bg-green-50 parari-tone-bg-green-50";
     case "blue":
-      return "bg-blue-50";
+      return "bg-blue-50 parari-tone-bg-blue-50";
     case "purple":
-      return "bg-purple-50";
+      return "bg-purple-50 parari-tone-bg-purple-50";
     case "none":
     default:
       return "";
@@ -136,22 +136,22 @@ function resolveBackgroundColorClass(
 function resolveBorderColorClass(color: PanelStyleColor): string {
   switch (color) {
     case "black":
-      return "border-neutral-900";
+      return "border-neutral-900 parari-tone-border-neutral-900";
     case "red":
-      return "border-red-400";
+      return "border-red-400 parari-tone-border-red-400";
     case "orange":
-      return "border-orange-400";
+      return "border-orange-400 parari-tone-border-orange-400";
     case "yellow":
-      return "border-yellow-400";
+      return "border-yellow-400 parari-tone-border-yellow-400";
     case "green":
-      return "border-green-400";
+      return "border-green-400 parari-tone-border-green-400";
     case "blue":
-      return "border-blue-400";
+      return "border-blue-400 parari-tone-border-blue-400";
     case "purple":
-      return "border-purple-400";
+      return "border-purple-400 parari-tone-border-purple-400";
     case "gray":
     default:
-      return "border-neutral-300";
+      return "border-neutral-300 parari-tone-border-neutral-300";
   }
 }
 

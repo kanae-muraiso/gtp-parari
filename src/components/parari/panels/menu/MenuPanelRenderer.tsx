@@ -6,15 +6,15 @@ import type {
 } from "./parseMenuPanel";
 
 const MENU_VARIANT_CLASSES: Record<MenuPanelVariant, string> = {
-  black: "bg-neutral-950 text-white shadow-sm",
+  black: "bg-neutral-950 parari-tone-bg-neutral-950 text-white shadow-sm",
   white: "bg-white text-neutral-900 ring-1 ring-neutral-200 shadow-sm",
-  gray: "bg-neutral-100 text-neutral-900 ring-1 ring-neutral-200",
-  primary: "bg-blue-700 text-white shadow-sm",
+  gray: "bg-neutral-100 parari-tone-bg-neutral-100 text-neutral-900 ring-1 ring-neutral-200",
+  primary: "bg-blue-700 parari-tone-bg-blue-700 text-white shadow-sm",
 };
 
 const MENU_LINK_CLASSES: Record<MenuPanelVariant, string> = {
   black: "text-white hover:bg-white/10",
-  white: "text-neutral-800 hover:bg-neutral-100",
+  white: "text-neutral-800 hover:bg-neutral-100 parari-tone-hover-bg-neutral-100",
   gray: "text-neutral-800 hover:bg-white/70",
   primary: "text-white hover:bg-white/10",
 };

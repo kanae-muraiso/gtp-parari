@@ -5,19 +5,19 @@ import type { PanelRendererProps } from "../panelDefinitionTypes";
 import type { ButtonPanelData, ButtonAlign } from "./parseButtonPanel";
 
 const BUTTON_VARIANT_CLASSES: Record<string, string> = {
-  primary: "bg-blue-600 text-white hover:bg-blue-700",
-  blue: "bg-blue-600 text-white hover:bg-blue-700",
-  dark: "bg-neutral-900 text-white hover:bg-neutral-700",
-  black: "bg-neutral-900 text-white hover:bg-neutral-700",
-  green: "bg-emerald-600 text-white hover:bg-emerald-700",
-  red: "bg-rose-600 text-white hover:bg-rose-700",
-  rose: "bg-rose-600 text-white hover:bg-rose-700",
-  amber: "bg-amber-500 text-white hover:bg-amber-600",
-  yellow: "bg-amber-500 text-white hover:bg-amber-600",
+  primary: "bg-blue-600 parari-tone-bg-blue-600 text-white hover:bg-blue-700 parari-tone-hover-bg-blue-700",
+  blue: "bg-blue-600 parari-tone-bg-blue-600 text-white hover:bg-blue-700 parari-tone-hover-bg-blue-700",
+  dark: "bg-neutral-900 parari-tone-bg-neutral-900 text-white hover:bg-neutral-700 parari-tone-hover-bg-neutral-700",
+  black: "bg-neutral-900 parari-tone-bg-neutral-900 text-white hover:bg-neutral-700 parari-tone-hover-bg-neutral-700",
+  green: "bg-emerald-600 parari-tone-bg-emerald-600 text-white hover:bg-emerald-700 parari-tone-hover-bg-emerald-700",
+  red: "bg-rose-600 parari-tone-bg-rose-600 text-white hover:bg-rose-700 parari-tone-hover-bg-rose-700",
+  rose: "bg-rose-600 parari-tone-bg-rose-600 text-white hover:bg-rose-700 parari-tone-hover-bg-rose-700",
+  amber: "bg-amber-500 parari-tone-bg-amber-500 text-white hover:bg-amber-600 parari-tone-hover-bg-amber-600",
+  yellow: "bg-amber-500 parari-tone-bg-amber-500 text-white hover:bg-amber-600 parari-tone-hover-bg-amber-600",
   outline:
-    "border border-neutral-300 bg-white text-neutral-800 hover:bg-neutral-50",
+    "border border-neutral-300 parari-tone-border-neutral-300 bg-white text-neutral-800 hover:bg-neutral-50 parari-tone-hover-bg-neutral-50",
   light:
-    "border border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50",
+    "border border-neutral-200 parari-tone-border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50 parari-tone-hover-bg-neutral-50",
 };
 
 export function ButtonPanelRenderer({

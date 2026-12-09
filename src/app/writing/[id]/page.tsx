@@ -21,6 +21,8 @@ import CanonicalSsotInspector from "@/components/parari/writing/CanonicalSsotIns
 
 import { isPageLocalizationEligible } from "@/lib/parari/i18n/pageContentLocale";
 import { PagePanelComposer } from "@/components/parari/mvp/PagePanelComposer";
+import {canSetWorkPalette,readWorkPalette,workPaletteStyle,writeWorkPalette} from "@/lib/parari/ssot-v2/workPalette";
+import {WorkPalettePicker} from "@/components/parari/panels/shared/WorkPalettePicker";
 import WritingSsotSurface from "@/components/parari/writing/WritingSsotSurface";
 import { parseBlocks } from "@/lib/parari/ssot-v2/parseBlocks";
 import { ParariOwnerTopBar, ParariTopBarButton } from "@/components/parari/ParariTopBars";
@@ -603,6 +605,7 @@ export default function WritingWorkPage() {
 
   const hasMixer=parseBlocks(ssot).some(b=>b.kind==="panel"&&b.tag==="VIDEO_MIXER");
   const focusActive=focusWriting&&!fromVideo&&!hasMixer;
+  const workPalette=readWorkPalette(ssot);
   const editingActive = fromVideo||editingPinned||hasMixer||focusActive;
 
   const statusText = useMemo(
@@ -683,7 +686,8 @@ export default function WritingWorkPage() {
           </>
         }
       />
-      <div className="mx-auto flex min-h-screen w-full max-w-[760px] flex-col px-5 pb-24 sm:px-8">
+      <div data-parari-work-palette={workPalette} style={workPaletteStyle(workPalette)} className="mx-auto flex min-h-screen w-full max-w-[760px] flex-col px-5 pb-24 sm:px-8">
+        {work&&!hasMixer&&canSetWorkPalette(ssot)&&<div className="mt-3 flex justify-end"><WorkPalettePicker value={workPalette} locale={locale} onChange={palette=>scheduleSave(writeWorkPalette(ssotRef.current,palette))}/></div>}
         {!hasMixer&&!focusActive&&<WorkLimitsNotice source={ssot} />}
         {!focusActive && showInternalSsotUi && work ? (
           <CanonicalSsotInspector workId={work.id} ownerId={work.owner} revision={work.revision}

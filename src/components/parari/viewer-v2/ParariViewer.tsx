@@ -41,6 +41,7 @@ import {
   type ReaderRubyMode,
 } from "./viewerTextStyles";
 
+import {workPaletteStyle} from "@/lib/parari/ssot-v2/workPalette";
 import { buildViewerDocument, type ReaderBook, type ViewerDocumentInput } from "./buildViewerDocument";
 import { ReaderToolbar } from "./ReaderToolbar";
 import { WebPageFrame } from "./web/WebPageFrame";
@@ -688,6 +689,8 @@ export function ParariViewer(props: ViewerDocumentInput & { endActions?: React.R
       <div
         ref={viewerRef}
         data-parari-viewer={documentModel.format}
+        data-parari-work-palette={documentModel.palette??"classic"}
+        style={workPaletteStyle(documentModel.palette??"classic")}
         className={[
           "min-h-screen text-neutral-950",
           documentModel.format === "web" ? "bg-white" : "bg-neutral-50",

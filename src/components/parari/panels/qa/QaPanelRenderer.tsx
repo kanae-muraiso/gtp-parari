@@ -22,13 +22,13 @@ export function QaPanelRenderer({ data }: PanelRendererProps<QaPanelData>) {
     data.type === "yesno" || data.type === "select" || data.type === "order";
 
   return (
-    <section className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm">
+    <section className="rounded-2xl border border-neutral-200 parari-tone-border-neutral-200 bg-white p-4 shadow-sm">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <span className="rounded-full bg-neutral-100 px-2 py-1 text-[11px] font-bold text-neutral-500">
+        <span className="rounded-full bg-neutral-100 parari-tone-bg-neutral-100 px-2 py-1 text-[11px] font-bold text-neutral-500">
           QA
         </span>
 
-        <span className="rounded-full bg-blue-50 px-2 py-1 text-[11px] font-bold text-blue-700">
+        <span className="rounded-full bg-blue-50 parari-tone-bg-blue-50 px-2 py-1 text-[11px] font-bold text-blue-700 parari-tone-text-blue-700">
           {getQaTypeLabel(data.type)}
         </span>
       </div>
@@ -48,30 +48,30 @@ export function QaPanelRenderer({ data }: PanelRendererProps<QaPanelData>) {
       </div>
 
       {!canAutoJudge ? (
-        <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-sm leading-6 text-amber-800">
+        <p className="mt-3 rounded-xl bg-amber-50 parari-tone-bg-amber-50 px-3 py-2 text-sm leading-6 text-amber-800 parari-tone-text-amber-800">
           この問題は自動判定できません。模範解答と解説をご覧ください。
         </p>
       ) : null}
 
       {data.answer.trim().length > 0 ? (
-        <details className="mt-4 rounded-xl border border-emerald-100 bg-emerald-50 px-3 py-2">
-          <summary className="cursor-pointer text-sm font-bold text-emerald-800">
+        <details className="mt-4 rounded-xl border border-emerald-100 parari-tone-border-emerald-100 bg-emerald-50 parari-tone-bg-emerald-50 px-3 py-2">
+          <summary className="cursor-pointer text-sm font-bold text-emerald-800 parari-tone-text-emerald-800">
             正解 / 模範解答
           </summary>
 
-          <div className="mt-2 whitespace-pre-wrap text-sm leading-6 text-emerald-900">
+          <div className="mt-2 whitespace-pre-wrap text-sm leading-6 text-emerald-900 parari-tone-text-emerald-900">
             {data.answer}
           </div>
         </details>
       ) : null}
 
       {data.guide.trim().length > 0 ? (
-        <details className="mt-3 rounded-xl border border-blue-100 bg-blue-50 px-3 py-2">
-          <summary className="cursor-pointer text-sm font-bold text-blue-800">
+        <details className="mt-3 rounded-xl border border-blue-100 parari-tone-border-blue-100 bg-blue-50 parari-tone-bg-blue-50 px-3 py-2">
+          <summary className="cursor-pointer text-sm font-bold text-blue-800 parari-tone-text-blue-800">
             解説
           </summary>
 
-          <div className="mt-2 whitespace-pre-wrap text-sm leading-6 text-blue-900">
+          <div className="mt-2 whitespace-pre-wrap text-sm leading-6 text-blue-900 parari-tone-text-blue-900">
             {data.guide}
           </div>
         </details>
@@ -108,7 +108,7 @@ function SelectableAnswerView({ data }: { data: QaPanelData }) {
 
   if (data.options.length === 0) {
     return (
-      <p className="rounded-xl border border-dashed border-neutral-200 bg-neutral-50 p-3 text-sm text-neutral-500">
+      <p className="rounded-xl border border-dashed border-neutral-200 parari-tone-border-neutral-200 bg-neutral-50 parari-tone-bg-neutral-50 p-3 text-sm text-neutral-500">
         選択肢がありません。
       </p>
     );
@@ -131,8 +131,8 @@ function SelectableAnswerView({ data }: { data: QaPanelData }) {
               className={[
                 "w-full rounded-xl border px-3 py-2 text-left text-sm leading-6 transition",
                 selected
-                  ? "border-blue-300 bg-blue-50 text-blue-900 ring-2 ring-blue-100"
-                  : "border-neutral-200 bg-neutral-50 text-neutral-800 hover:bg-neutral-100",
+                  ? "border-blue-300 parari-tone-border-blue-300 bg-blue-50 parari-tone-bg-blue-50 text-blue-900 parari-tone-text-blue-900 ring-2 ring-blue-100"
+                  : "border-neutral-200 parari-tone-border-neutral-200 bg-neutral-50 parari-tone-bg-neutral-50 text-neutral-800 hover:bg-neutral-100 parari-tone-hover-bg-neutral-100",
               ].join(" ")}
             >
               <span className="mr-2 text-xs font-bold text-neutral-400">
@@ -145,7 +145,7 @@ function SelectableAnswerView({ data }: { data: QaPanelData }) {
       </div>
 
       {selectedOption ? (
-        <p className="rounded-xl bg-neutral-50 px-3 py-2 text-sm leading-6 text-neutral-700">
+        <p className="rounded-xl bg-neutral-50 parari-tone-bg-neutral-50 px-3 py-2 text-sm leading-6 text-neutral-700">
           あなたの答え：<strong>{selectedOption.text}</strong>
         </p>
       ) : null}
@@ -155,7 +155,7 @@ function SelectableAnswerView({ data }: { data: QaPanelData }) {
           type="button"
           onClick={handleCheck}
           disabled={selectedIndex == null}
-          className="rounded-full bg-neutral-900 px-4 py-2 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-40"
+          className="rounded-full bg-neutral-900 parari-tone-bg-neutral-900 px-4 py-2 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-40"
         >
           答え合わせ
         </button>
@@ -178,14 +178,14 @@ function TextAnswerView({ data }: { data: QaPanelData }) {
           setAnswerText(event.target.value);
           setShowGuideMessage(false);
         }}
-        className="min-h-[96px] w-full resize-y rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm leading-6 text-neutral-800 outline-none focus:border-blue-300 focus:bg-white focus:ring-2 focus:ring-blue-100"
+        className="min-h-[96px] w-full resize-y rounded-xl border border-neutral-200 parari-tone-border-neutral-200 bg-neutral-50 parari-tone-bg-neutral-50 px-3 py-2 text-sm leading-6 text-neutral-800 outline-none focus:border-blue-300 focus:bg-white focus:ring-2 focus:ring-blue-100"
         placeholder={
           data.textAnswerPlaceholder || "ここに回答を入力してください。"
         }
       />
 
       {answerText.trim().length > 0 ? (
-        <p className="rounded-xl bg-neutral-50 px-3 py-2 text-sm leading-6 text-neutral-700">
+        <p className="rounded-xl bg-neutral-50 parari-tone-bg-neutral-50 px-3 py-2 text-sm leading-6 text-neutral-700">
           あなたの答え：<strong>{answerText}</strong>
         </p>
       ) : null}
@@ -194,13 +194,13 @@ function TextAnswerView({ data }: { data: QaPanelData }) {
         <button
           type="button"
           onClick={() => setShowGuideMessage(true)}
-          className="rounded-full bg-neutral-900 px-4 py-2 text-xs font-bold text-white"
+          className="rounded-full bg-neutral-900 parari-tone-bg-neutral-900 px-4 py-2 text-xs font-bold text-white"
         >
           答え合わせ
         </button>
 
         {showGuideMessage ? (
-          <span className="rounded-full bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-800">
+          <span className="rounded-full bg-amber-50 parari-tone-bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-800 parari-tone-text-amber-800">
             自動判定できません。模範解答と解説をご覧ください。
           </span>
         ) : null}
@@ -246,7 +246,7 @@ function OrderAnswerView({ data }: { data: QaPanelData }) {
 
   return (
     <div className="space-y-3">
-      <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-3">
+      <div className="rounded-xl border border-neutral-200 parari-tone-border-neutral-200 bg-neutral-50 parari-tone-bg-neutral-50 p-3">
         <div className="mb-2 text-[11px] font-bold text-neutral-500">
           あなたの並び
         </div>
@@ -263,7 +263,7 @@ function OrderAnswerView({ data }: { data: QaPanelData }) {
                   );
                   setCheckState("idle");
                 }}
-                className="rounded-full border border-blue-200 bg-blue-50 px-3 py-1.5 text-sm font-semibold text-blue-800"
+                className="rounded-full border border-blue-200 parari-tone-border-blue-200 bg-blue-50 parari-tone-bg-blue-50 px-3 py-1.5 text-sm font-semibold text-blue-800 parari-tone-text-blue-800"
                 title="クリックで戻す"
               >
                 {data.options[index]?.text || "空欄"}
@@ -277,7 +277,7 @@ function OrderAnswerView({ data }: { data: QaPanelData }) {
         )}
       </div>
 
-      <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-3">
+      <div className="rounded-xl border border-neutral-200 parari-tone-border-neutral-200 bg-neutral-50 parari-tone-bg-neutral-50 p-3">
         <div className="mb-2 text-[11px] font-bold text-neutral-500">
           並べ替え候補
         </div>
@@ -292,7 +292,7 @@ function OrderAnswerView({ data }: { data: QaPanelData }) {
                   setSelectedIndexes((current) => [...current, index]);
                   setCheckState("idle");
                 }}
-                className="rounded-full border border-neutral-200 bg-white px-3 py-1.5 text-sm font-semibold text-neutral-700 shadow-sm hover:bg-neutral-100"
+                className="rounded-full border border-neutral-200 parari-tone-border-neutral-200 bg-white px-3 py-1.5 text-sm font-semibold text-neutral-700 shadow-sm hover:bg-neutral-100 parari-tone-hover-bg-neutral-100"
               >
                 {option.text || "空欄"}
               </button>
@@ -306,7 +306,7 @@ function OrderAnswerView({ data }: { data: QaPanelData }) {
       </div>
 
       {selectedText ? (
-        <p className="rounded-xl bg-neutral-50 px-3 py-2 text-sm leading-6 text-neutral-700">
+        <p className="rounded-xl bg-neutral-50 parari-tone-bg-neutral-50 px-3 py-2 text-sm leading-6 text-neutral-700">
           あなたの答え：<strong>{selectedText}</strong>
         </p>
       ) : null}
@@ -316,7 +316,7 @@ function OrderAnswerView({ data }: { data: QaPanelData }) {
           type="button"
           onClick={handleCheck}
           disabled={selectedIndexes.length === 0}
-          className="rounded-full bg-neutral-900 px-4 py-2 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-40"
+          className="rounded-full bg-neutral-900 parari-tone-bg-neutral-900 px-4 py-2 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-40"
         >
           答え合わせ
         </button>
@@ -327,7 +327,7 @@ function OrderAnswerView({ data }: { data: QaPanelData }) {
             setSelectedIndexes([]);
             setCheckState("idle");
           }}
-          className="rounded-full border border-neutral-200 bg-white px-4 py-2 text-xs font-bold text-neutral-500 hover:bg-neutral-50"
+          className="rounded-full border border-neutral-200 parari-tone-border-neutral-200 bg-white px-4 py-2 text-xs font-bold text-neutral-500 hover:bg-neutral-50 parari-tone-hover-bg-neutral-50"
         >
           やり直す
         </button>
@@ -345,7 +345,7 @@ function CheckResultBadge({ state }: { state: CheckState }) {
 
   if (state === "correct") {
     return (
-      <span className="rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-800">
+      <span className="rounded-full bg-emerald-50 parari-tone-bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-800 parari-tone-text-emerald-800">
         正解です
       </span>
     );
@@ -360,7 +360,7 @@ function CheckResultBadge({ state }: { state: CheckState }) {
   }
 
   return (
-    <span className="rounded-full bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-800">
+    <span className="rounded-full bg-amber-50 parari-tone-bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-800 parari-tone-text-amber-800">
       自動判定できません。模範解答と解説をご覧ください。
     </span>
   );

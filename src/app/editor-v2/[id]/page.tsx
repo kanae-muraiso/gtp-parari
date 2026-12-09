@@ -24,6 +24,8 @@ import {
 import { useParams } from "next/navigation";
 import { useParticipationLeaveGuard } from "@/components/parari/navigation/ParticipationProvider";
 import { supabase as sharedSupabase } from "@/lib/supabaseClient";
+import {canSetWorkPalette,readWorkPalette,workPaletteStyle,writeWorkPalette} from "@/lib/parari/ssot-v2/workPalette";
+import {WorkPalettePicker} from "@/components/parari/panels/shared/WorkPalettePicker";
 import { PagePanelComposer } from "@/components/parari/mvp/PagePanelComposer";
 import { parseBlocks } from "@/lib/parari/ssot-v2/parseBlocks";
 import { serializeBlocks } from "@/lib/parari/ssot-v2/serializeBlocks";
@@ -1314,7 +1316,10 @@ export default function BookPanelSequenceEditorPage() {
            aria-disabled={
              !canEdit || status.type === "saving"
            }
+           data-parari-work-palette={readWorkPalette(ssot)}
+           style={workPaletteStyle(readWorkPalette(ssot))}
            >
+             {canEdit&&canSetWorkPalette(ssot)&&<div className="mb-3 flex justify-end"><WorkPalettePicker value={readWorkPalette(ssot)} onChange={palette=>handleSsotChange(writeWorkPalette(latestSsotRef.current,palette))}/></div>}
              {isWebLikeSsot(ssot) ? (
                                      <WebPageComposer
                                        value={ssot}

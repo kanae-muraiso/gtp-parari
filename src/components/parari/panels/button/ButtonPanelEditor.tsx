@@ -77,7 +77,7 @@ export function ButtonPanelEditor({
         </div>
       </div>
 
-      <details className="mt-3 rounded-xl border border-neutral-200 bg-white px-3 py-2 text-xs text-neutral-500">
+      <details className="mt-3 rounded-xl border border-neutral-200 parari-tone-border-neutral-200 bg-white px-3 py-2 text-xs text-neutral-500">
         <summary className="cursor-pointer select-none font-bold">設定</summary>
         <div className="mt-3 space-y-3">
           <label className="block">
@@ -86,7 +86,7 @@ export function ButtonPanelEditor({
               value={draftData.url}
               onChange={(event) => updateDraftData({ url: event.target.value })}
               onBlur={() => commitData()}
-              className="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm outline-none"
+              className="w-full rounded-lg border border-neutral-200 parari-tone-border-neutral-200 bg-neutral-50 parari-tone-bg-neutral-50 px-3 py-2 text-sm outline-none"
               placeholder="https://..."
             />
           </label>
@@ -101,7 +101,7 @@ export function ButtonPanelEditor({
                     variant: event.target.value || undefined,
                   })
                 }
-                className="rounded-lg border border-neutral-200 bg-white px-2 py-1 text-xs outline-none"
+                className="rounded-lg border border-neutral-200 parari-tone-border-neutral-200 bg-white px-2 py-1 text-xs outline-none"
               >
                 {BUTTON_VARIANTS.map((variant) => (
                   <option key={variant.value} value={variant.value}>{variant.label}</option>
@@ -118,7 +118,7 @@ export function ButtonPanelEditor({
                     align: event.target.value as ButtonAlign,
                   })
                 }
-                className="rounded-lg border border-neutral-200 bg-white px-2 py-1 text-xs outline-none"
+                className="rounded-lg border border-neutral-200 parari-tone-border-neutral-200 bg-white px-2 py-1 text-xs outline-none"
               >
                 {BUTTON_ALIGN_OPTIONS.map((option) => (
                   <option key={option.value} value={option.value}>{option.label}</option>
@@ -135,20 +135,20 @@ export function ButtonPanelEditor({
 function directButtonClass(variant?: string) {
   switch (variant) {
     case "dark":
-      return "bg-neutral-900 text-white";
+      return "bg-neutral-900 parari-tone-bg-neutral-900 text-white";
     case "primary":
-      return "bg-blue-600 text-white";
+      return "bg-blue-600 parari-tone-bg-blue-600 text-white";
     case "green":
-      return "bg-green-600 text-white";
+      return "bg-green-600 parari-tone-bg-green-600 text-white";
     case "red":
-      return "bg-red-600 text-white";
+      return "bg-red-600 parari-tone-bg-red-600 text-white";
     case "amber":
-      return "bg-amber-400 text-amber-950";
+      return "bg-amber-400 parari-tone-bg-amber-400 text-amber-950 parari-tone-text-amber-950";
     case "outline":
-      return "border border-neutral-300 bg-white text-neutral-800";
+      return "border border-neutral-300 parari-tone-border-neutral-300 bg-white text-neutral-800";
     case "light":
-      return "bg-neutral-100 text-neutral-800";
+      return "bg-neutral-100 parari-tone-bg-neutral-100 text-neutral-800";
     default:
-      return "bg-neutral-900 text-white";
+      return "bg-neutral-900 parari-tone-bg-neutral-900 text-white";
   }
 }

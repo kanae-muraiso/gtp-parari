@@ -37,76 +37,76 @@ const variantClasses: Record<
   }
 > = {
   primary: {
-    border: "border-blue-200",
-    bg: "bg-blue-50",
-    text: "text-blue-800",
-    softBg: "bg-blue-50",
-    button: "bg-blue-600 text-white hover:bg-blue-700",
+    border: "border-blue-200 parari-tone-border-blue-200",
+    bg: "bg-blue-50 parari-tone-bg-blue-50",
+    text: "text-blue-800 parari-tone-text-blue-800",
+    softBg: "bg-blue-50 parari-tone-bg-blue-50",
+    button: "bg-blue-600 parari-tone-bg-blue-600 text-white hover:bg-blue-700 parari-tone-hover-bg-blue-700",
     buttonOutline:
-      "border border-blue-300 bg-white text-blue-700 hover:bg-blue-50",
+      "border border-blue-300 parari-tone-border-blue-300 bg-white text-blue-700 parari-tone-text-blue-700 hover:bg-blue-50 parari-tone-hover-bg-blue-50",
   },
   secondary: {
-    border: "border-neutral-200",
-    bg: "bg-neutral-50",
+    border: "border-neutral-200 parari-tone-border-neutral-200",
+    bg: "bg-neutral-50 parari-tone-bg-neutral-50",
     text: "text-neutral-700",
-    softBg: "bg-neutral-50",
-    button: "bg-neutral-600 text-white hover:bg-neutral-700",
+    softBg: "bg-neutral-50 parari-tone-bg-neutral-50",
+    button: "bg-neutral-600 parari-tone-bg-neutral-600 text-white hover:bg-neutral-700 parari-tone-hover-bg-neutral-700",
     buttonOutline:
-      "border border-neutral-300 bg-white text-neutral-700 hover:bg-neutral-50",
+      "border border-neutral-300 parari-tone-border-neutral-300 bg-white text-neutral-700 hover:bg-neutral-50 parari-tone-hover-bg-neutral-50",
   },
   success: {
-    border: "border-green-200",
-    bg: "bg-green-50",
-    text: "text-green-800",
-    softBg: "bg-green-50",
-    button: "bg-green-600 text-white hover:bg-green-700",
+    border: "border-green-200 parari-tone-border-green-200",
+    bg: "bg-green-50 parari-tone-bg-green-50",
+    text: "text-green-800 parari-tone-text-green-800",
+    softBg: "bg-green-50 parari-tone-bg-green-50",
+    button: "bg-green-600 parari-tone-bg-green-600 text-white hover:bg-green-700 parari-tone-hover-bg-green-700",
     buttonOutline:
-      "border border-green-300 bg-white text-green-700 hover:bg-green-50",
+      "border border-green-300 parari-tone-border-green-300 bg-white text-green-700 parari-tone-text-green-700 hover:bg-green-50 parari-tone-hover-bg-green-50",
   },
   danger: {
-    border: "border-red-200",
-    bg: "bg-red-50",
-    text: "text-red-800",
-    softBg: "bg-red-50",
-    button: "bg-red-600 text-white hover:bg-red-700",
+    border: "border-red-200 parari-tone-border-red-200",
+    bg: "bg-red-50 parari-tone-bg-red-50",
+    text: "text-red-800 parari-tone-text-red-800",
+    softBg: "bg-red-50 parari-tone-bg-red-50",
+    button: "bg-red-600 parari-tone-bg-red-600 text-white hover:bg-red-700 parari-tone-hover-bg-red-700",
     buttonOutline:
-      "border border-red-300 bg-white text-red-700 hover:bg-red-50",
+      "border border-red-300 parari-tone-border-red-300 bg-white text-red-700 parari-tone-text-red-700 hover:bg-red-50 parari-tone-hover-bg-red-50",
   },
   warning: {
-    border: "border-yellow-200",
-    bg: "bg-yellow-50",
-    text: "text-yellow-900",
-    softBg: "bg-yellow-50",
-    button: "bg-yellow-400 text-yellow-950 hover:bg-yellow-500",
+    border: "border-yellow-200 parari-tone-border-yellow-200",
+    bg: "bg-yellow-50 parari-tone-bg-yellow-50",
+    text: "text-yellow-900 parari-tone-text-yellow-900",
+    softBg: "bg-yellow-50 parari-tone-bg-yellow-50",
+    button: "bg-yellow-400 parari-tone-bg-yellow-400 text-yellow-950 parari-tone-text-yellow-950 hover:bg-yellow-500 parari-tone-hover-bg-yellow-500",
     buttonOutline:
-      "border border-yellow-300 bg-white text-yellow-800 hover:bg-yellow-50",
+      "border border-yellow-300 parari-tone-border-yellow-300 bg-white text-yellow-800 parari-tone-text-yellow-800 hover:bg-yellow-50 parari-tone-hover-bg-yellow-50",
   },
   info: {
-    border: "border-cyan-200",
-    bg: "bg-cyan-50",
-    text: "text-cyan-800",
-    softBg: "bg-cyan-50",
-    button: "bg-cyan-500 text-white hover:bg-cyan-600",
+    border: "border-cyan-200 parari-tone-border-cyan-200",
+    bg: "bg-cyan-50 parari-tone-bg-cyan-50",
+    text: "text-cyan-800 parari-tone-text-cyan-800",
+    softBg: "bg-cyan-50 parari-tone-bg-cyan-50",
+    button: "bg-cyan-500 parari-tone-bg-cyan-500 text-white hover:bg-cyan-600 parari-tone-hover-bg-cyan-600",
     buttonOutline:
-      "border border-cyan-300 bg-white text-cyan-700 hover:bg-cyan-50",
+      "border border-cyan-300 parari-tone-border-cyan-300 bg-white text-cyan-700 parari-tone-text-cyan-700 hover:bg-cyan-50 parari-tone-hover-bg-cyan-50",
   },
   light: {
-    border: "border-neutral-200",
+    border: "border-neutral-200 parari-tone-border-neutral-200",
     bg: "bg-white",
     text: "text-neutral-700",
     softBg: "bg-white",
-    button: "bg-neutral-100 text-neutral-800 hover:bg-neutral-200",
+    button: "bg-neutral-100 parari-tone-bg-neutral-100 text-neutral-800 hover:bg-neutral-200 parari-tone-hover-bg-neutral-200",
     buttonOutline:
-      "border border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50",
+      "border border-neutral-200 parari-tone-border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50 parari-tone-hover-bg-neutral-50",
   },
   dark: {
-    border: "border-neutral-300",
-    bg: "bg-neutral-100",
+    border: "border-neutral-300 parari-tone-border-neutral-300",
+    bg: "bg-neutral-100 parari-tone-bg-neutral-100",
     text: "text-neutral-900",
-    softBg: "bg-neutral-100",
-    button: "bg-neutral-900 text-white hover:bg-black",
+    softBg: "bg-neutral-100 parari-tone-bg-neutral-100",
+    button: "bg-neutral-900 parari-tone-bg-neutral-900 text-white hover:bg-black",
     buttonOutline:
-      "border border-neutral-500 bg-white text-neutral-900 hover:bg-neutral-100",
+      "border border-neutral-500 parari-tone-border-neutral-500 bg-white text-neutral-900 hover:bg-neutral-100 parari-tone-hover-bg-neutral-100",
   },
 };
 
@@ -265,7 +265,7 @@ function PlainButton({
         href={url}
         target="_blank"
         rel="noreferrer"
-        className="break-all text-blue-700 underline"
+        className="break-all text-blue-700 parari-tone-text-blue-700 underline"
       >
         {url}
       </a>
@@ -316,7 +316,7 @@ function PlainLinks({
             href={item.url}
             target="_blank"
             rel="noreferrer"
-            className="break-all text-blue-700 underline"
+            className="break-all text-blue-700 parari-tone-text-blue-700 underline"
           >
             {item.url}
           </a>
@@ -329,7 +329,7 @@ function PlainLinks({
 function MenuPlaceholder({ rich }: { rich: boolean }) {
   if (rich) {
     return (
-      <div className="my-4 rounded-2xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-700">
+      <div className="my-4 rounded-2xl border border-blue-200 parari-tone-border-blue-200 bg-blue-50 parari-tone-bg-blue-50 p-4 text-sm text-blue-700 parari-tone-text-blue-700">
         MENUはBOOK表示接続時に、ページ一覧から自動生成します。
       </div>
     );

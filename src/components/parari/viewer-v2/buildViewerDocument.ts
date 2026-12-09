@@ -2,6 +2,7 @@
 // 2026-10-07 20:15 JST
 // PART: Derive one reading document from existing BOOK, PAGE and WEB SSOT
 // No serialization or persistence: the supplied SSOT remains the work's source.
+import {readWorkPalette,type WorkPalette} from "@/lib/parari/ssot-v2/workPalette";
 import { parseBlocks } from "@/lib/parari/ssot-v2/parseBlocks";
 import { getMetaValue, parseMetaFields } from "@/components/parari/panels/shared/metaFields";
 import { buildBookSheets, isBookLikeSsot, type BookSheet, type ViewerBook } from "./book/buildBookSheets";
@@ -21,6 +22,7 @@ export type WebPageFrameData = {
 };
 
 export type ViewerDocument = {
+  palette?: WorkPalette;
   format: "book" | "page" | "web";
   book: ReaderBook;
   web: WebPageFrameData | null;
@@ -36,6 +38,8 @@ export type ViewerDocumentInput = {
 
 export function buildViewerDocument({ content, workId, pageSlug = null, publicBasePath = "", headerLogoUrl = null }: ViewerDocumentInput): ViewerDocument {
   const identity = workId || hashContent(content);
+  const workPalette=readWorkPalette(content);
+  const palette=workPalette==="classic"?{}:{palette:workPalette};
   if (isWebLikeSsot(content)) {
     const parsed = parseWebSsot(content);
     const selectedPage = selectWebPage(parsed, pageSlug);
@@ -43,6 +47,7 @@ export function buildViewerDocument({ content, workId, pageSlug = null, publicBa
       ? resolveWebInternalLinks(selectedPage.raw, publicBasePath, parsed.webInfo.homePageSlug)
       : "";
     return {
+      ...palette,
       format: "web",
       book: createPanelDocument(body, selectedPage?.title || parsed.webInfo.title || "WEB", `${identity}:web:${selectedPage?.slug ?? pageSlug ?? "home"}`),
       web: { parsed, selectedPage, pageSlug, publicBasePath, headerLogoUrl },
@@ -51,13 +56,14 @@ export function buildViewerDocument({ content, workId, pageSlug = null, publicBa
 
   if (isBookLikeSsot(content)) {
     return {
+      ...palette,
       format: "book",
       book: { ...buildBookSheets(content), storageId: identity, restoreLegacyProgress: true },
       web: null,
     };
   }
 
-  return { format: "page", book: createPanelDocument(content, "PAGE", identity), web: null };
+  return { ...palette, format: "page", book: createPanelDocument(content, "PAGE", identity), web: null };
 }
 
 function createPanelDocument(content: string, fallbackTitle: string, storageId: string): ReaderBook {

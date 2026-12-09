@@ -10,3 +10,84 @@ html,
 body {
   height: 100%;
 }
+
+/* Work palettes are opt-in, scoped to content and share the existing semantic variants. */
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-bg-neutral-900 { background-color: var(--parari-tone-neutral-hover); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-bg-neutral-50 { background-color: var(--parari-tone-neutral-soft); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-bg-red-50 { background-color: var(--parari-tone-red-soft); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-bg-orange-50 { background-color: var(--parari-tone-orange-soft); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-bg-yellow-50 { background-color: var(--parari-tone-yellow-soft); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-bg-green-50 { background-color: var(--parari-tone-green-soft); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-bg-blue-50 { background-color: var(--parari-tone-blue-soft); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-bg-purple-50 { background-color: var(--parari-tone-purple-soft); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-border-neutral-900 { border-color: var(--parari-tone-neutral-line); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-border-red-400 { border-color: var(--parari-tone-red-line); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-border-orange-400 { border-color: var(--parari-tone-orange-line); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-border-yellow-400 { border-color: var(--parari-tone-yellow-line); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-border-green-400 { border-color: var(--parari-tone-green-line); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-border-blue-400 { border-color: var(--parari-tone-blue-line); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-border-purple-400 { border-color: var(--parari-tone-purple-line); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-border-neutral-300 { border-color: var(--parari-tone-neutral-line); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-border-blue-200 { border-color: var(--parari-tone-blue-line); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-text-blue-800 { color: var(--parari-tone-blue-ink); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-bg-blue-600 { background-color: var(--parari-tone-blue-fill); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-hover-bg-blue-700:hover { background-color: var(--parari-tone-blue-hover); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-border-blue-300 { border-color: var(--parari-tone-blue-line); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-text-blue-700 { color: var(--parari-tone-blue-ink); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-hover-bg-blue-50:hover { background-color: var(--parari-tone-blue-soft); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-border-neutral-200 { border-color: var(--parari-tone-neutral-line); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-bg-neutral-600 { background-color: var(--parari-tone-neutral-fill); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-hover-bg-neutral-700:hover { background-color: var(--parari-tone-neutral-hover); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-hover-bg-neutral-50:hover { background-color: var(--parari-tone-neutral-soft); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-border-green-200 { border-color: var(--parari-tone-green-line); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-text-green-800 { color: var(--parari-tone-green-ink); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-bg-green-600 { background-color: var(--parari-tone-green-fill); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-hover-bg-green-700:hover { background-color: var(--parari-tone-green-hover); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-border-green-300 { border-color: var(--parari-tone-green-line); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-text-green-700 { color: var(--parari-tone-green-ink); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-hover-bg-green-50:hover { background-color: var(--parari-tone-green-soft); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-border-red-200 { border-color: var(--parari-tone-red-line); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-text-red-800 { color: var(--parari-tone-red-ink); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-bg-red-600 { background-color: var(--parari-tone-red-fill); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-hover-bg-red-700:hover { background-color: var(--parari-tone-red-hover); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-border-red-300 { border-color: var(--parari-tone-red-line); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-text-red-700 { color: var(--parari-tone-red-ink); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-hover-bg-red-50:hover { background-color: var(--parari-tone-red-soft); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-border-yellow-200 { border-color: var(--parari-tone-yellow-line); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-text-yellow-900 { color: var(--parari-tone-yellow-ink); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-bg-yellow-400 { background-color: var(--parari-tone-yellow-fill); color: var(--parari-tone-yellow-ink); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-text-yellow-950 { color: var(--parari-tone-yellow-ink); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-hover-bg-yellow-500:hover { background-color: var(--parari-tone-yellow-hover); color: var(--parari-tone-yellow-ink); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-border-yellow-300 { border-color: var(--parari-tone-yellow-line); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-text-yellow-800 { color: var(--parari-tone-yellow-ink); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-hover-bg-yellow-50:hover { background-color: var(--parari-tone-yellow-soft); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-border-cyan-200 { border-color: var(--parari-tone-cyan-line); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-bg-cyan-50 { background-color: var(--parari-tone-cyan-soft); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-text-cyan-800 { color: var(--parari-tone-cyan-ink); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-bg-cyan-500 { background-color: var(--parari-tone-cyan-fill); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-hover-bg-cyan-600:hover { background-color: var(--parari-tone-cyan-hover); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-border-cyan-300 { border-color: var(--parari-tone-cyan-line); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-text-cyan-700 { color: var(--parari-tone-cyan-ink); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-hover-bg-cyan-50:hover { background-color: var(--parari-tone-cyan-soft); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-bg-neutral-100 { background-color: var(--parari-tone-neutral-soft); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-hover-bg-neutral-200:hover { background-color: var(--parari-tone-neutral-line); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-border-neutral-500 { border-color: var(--parari-tone-neutral-line); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-hover-bg-neutral-100:hover { background-color: var(--parari-tone-neutral-soft); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-bg-emerald-600 { background-color: var(--parari-tone-green-fill); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-hover-bg-emerald-700:hover { background-color: var(--parari-tone-green-hover); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-bg-rose-600 { background-color: var(--parari-tone-red-fill); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-hover-bg-rose-700:hover { background-color: var(--parari-tone-red-hover); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-bg-amber-500 { background-color: var(--parari-tone-yellow-fill); color: var(--parari-tone-yellow-ink); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-hover-bg-amber-600:hover { background-color: var(--parari-tone-yellow-hover); color: var(--parari-tone-yellow-ink); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-bg-amber-400 { background-color: var(--parari-tone-yellow-fill); color: var(--parari-tone-yellow-ink); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-text-amber-950 { color: var(--parari-tone-yellow-ink); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-bg-neutral-950 { background-color: var(--parari-tone-neutral-hover); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-bg-blue-700 { background-color: var(--parari-tone-blue-hover); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-bg-amber-50 { background-color: var(--parari-tone-yellow-soft); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-text-amber-800 { color: var(--parari-tone-yellow-ink); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-border-emerald-100 { border-color: var(--parari-tone-green-line); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-bg-emerald-50 { background-color: var(--parari-tone-green-soft); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-text-emerald-800 { color: var(--parari-tone-green-ink); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-text-emerald-900 { color: var(--parari-tone-green-ink); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-border-blue-100 { border-color: var(--parari-tone-blue-line); }
+:is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-text-blue-900 { color: var(--parari-tone-blue-ink); }

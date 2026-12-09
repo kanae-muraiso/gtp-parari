@@ -30,6 +30,7 @@ export const defaultParariTemplates: ParariTemplate[] = [
     initialTitle: "新しいPAGE",
     ssot: `[PAGE]
 title: 新しいPAGE
+workPalette: modern
 mainImage:
 
 [T]
@@ -44,6 +45,7 @@ mainImage:
     initialTitle: "新しいBOOK",
     ssot: `[BOOK]
 title: 新しいBOOK
+workPalette: modern
 subtitle:
 author:
 coverImage:
@@ -66,6 +68,7 @@ physicalPagination: true
     initialTitle: "新しいWEB",
     ssot: `[WEB]
   title: 新しいWEB
+  workPalette: modern
   workType: web
   visibility: unlisted
   homePageSlug: home
