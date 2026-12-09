@@ -279,7 +279,7 @@ export default function PageTranslationsPage(){
       <progress className="h-2 w-full" value={progress?.filled??0} max={Math.max(1,progress?.total??0)}/>
       {state.manifest.fields.map((field,i)=><div key={field.id} className="grid gap-2 rounded-lg border p-3 sm:grid-cols-2">
         <div className="min-w-0"><p className="mb-1 text-xs font-semibold text-neutral-500">{i+1}. {m[2]}</p><div lang={state.manifest.sourceLocale??undefined} className="whitespace-pre-wrap break-words rounded-md bg-neutral-50 p-2 text-sm">{field.text}</div></div>
-        <label className="block min-w-0 space-y-1 text-sm"><span className="text-xs font-semibold text-neutral-500">{m[3]}</span><textarea lang={target??undefined} dir="auto" className="block w-full resize-y rounded-md border p-2 text-sm" rows={Math.min(8,Math.max(2,field.text.split("\\n").length,Math.ceil(field.text.length/65)))} value={manualDraft.values[field.id]??""} disabled={busy||!state.canSaveDraft} placeholder={m[9]} onChange={e=>editField(field.id,e.target.value)}/></label>
+        <label className="block min-w-0 space-y-1 text-sm"><span className="text-xs font-semibold text-neutral-500">{m[3]}</span><textarea lang={target??undefined} dir="auto" className="block w-full resize-y rounded-md border p-2 text-sm" rows={Math.min(8,Math.max(2,field.text.split("\n").length,Math.ceil(field.text.length/65)))} value={manualDraft.values[field.id]??""} disabled={busy||!state.canSaveDraft} placeholder={m[9]} onChange={e=>editField(field.id,e.target.value)}/></label>
       </div>)}
       {!complete&&<p className="text-xs text-neutral-500">{m[8]}</p>}
     </div>}
@@ -287,7 +287,7 @@ export default function PageTranslationsPage(){
     <p className="text-xs text-neutral-600">{t[14]}</p>
     <details className="rounded-lg border p-3"><summary className="cursor-pointer text-sm">{t[4]}</summary><pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words text-xs">{translationRequest()}</pre><button type="button" className={btn} disabled={busy||!state.canSaveDraft} onClick={()=>void copyRequest()}>{t[4]}</button></details>
     <label className="block space-y-1 text-sm"><span>{t[5]}</span><textarea className="block min-h-48 w-full rounded-lg border p-3 font-mono text-xs" value={input} disabled={busy||!state.canSaveDraft} onChange={e=>{setInput(e.target.value);setPreview(null);}} spellCheck={false}/></label>
-    <button type="button" className={btn} disabled={busy||!manualDraft} onClick={()=>changeMethod("manual")}>{m[5]}</button>
+    <button type="button" className={btn} disabled={busy} onClick={()=>changeMethod("manual")}>{m[5]}</button>
     </>}
     {dirty&&<button type="button" className={btn} disabled={busy} onClick={()=>{setInput(savedInput);setPreview(null);setMessage("");}}>{m[7]}</button>}
     <div className="flex flex-wrap gap-2"><button type="button" className={btn} disabled={busy||!state.canSaveDraft||!complete} onClick={()=>void save()}>{t[6]}</button><button type="button" className={btn} disabled={busy||dirty||!state.hasDraft||!state.canSaveDraft} onClick={()=>void showPreview()}>{t[7]}</button><button type="button" className="rounded-lg bg-sky-700 px-3 py-2 text-sm font-semibold text-white disabled:opacity-40" disabled={!canPublish} onClick={()=>void publish()}>{state.published?p[3]:p[0]}</button></div>
