@@ -74,6 +74,8 @@ mod.require=name=>{
     buildSavedPageTranslationManifest:()=>translationEnabled?{ok:true,deferred:[],manifest:{sourceLocale:"ja"}}:{ok:false}
   };
   if(name==="@/lib/parari/i18n/pageTranslationSource") return {resolvePageTranslationSource:()=>{translationReads++;return {state:{editions:translationRows}};}};
+  if(name==="@/lib/parari/ssot-v2/parseBlocks") return {parseBlocks:()=>[]};
+  if(name==="@/components/parari/panels/shared/metaFields") return {getMetaValue:()=>"",parseMetaFields:()=>({})};
   if(name==="@/lib/parari/i18n/pageTranslationSsot") return {currentPageEdition:(_state,row)=>row,readPageTranslationFooter:()=>null};
   if(name==="@/lib/parari/i18n/pageTranslationFields") return {applyPageTranslation:(reader,_m,edition)=>({...reader,blocksBySheetId:{"reader-page-1":[{kind:"text",text:edition.text}]}})};
   if(name==="@/lib/parari/i18n/pageContentLocale") return {
