@@ -8,6 +8,7 @@ import { joinPageTranslationSsot,storedPageEdition,currentPageEdition,putPageEdi
 import { isUiLocale } from "@/lib/parari/i18n/locale";
 import { compileReaderView } from "@/lib/parari/reader/compileReaderView";
 import { isCompletePageEdition } from "@/lib/parari/i18n/pageContentLocale";
+import {decodeBatchTranslation,BATCH_TRANSLATION_MAX_BYTES} from "@/lib/parari/i18n/batchPageTranslation";
 import { applyPageTranslation } from "@/lib/parari/i18n/pageTranslationFields";
 
 export const runtime = "nodejs";
@@ -55,7 +56,7 @@ async function persist(access:Extract<Awaited<ReturnType<typeof ownerPage>>,{ok:
 // Bound the request before parsing; Content-Length alone is not reliable.
 async function boundedJson(request:NextRequest):Promise<unknown> {
   if(!request.headers.get("content-type")?.toLowerCase().startsWith("application/json")||!request.body) throw new Error("invalid_body");
-  const limit=PAGE_TRANSLATION_MAX_BYTES+65536;
+  const limit=BATCH_TRANSLATION_MAX_BYTES;
   const reader=request.body.getReader();
   let size=0;
   const chunks:Uint8Array[]=[];
@@ -79,7 +80,7 @@ export async function GET(request:NextRequest) {
   if(access.ok===false) return access.response;
   const {manifest,deferred}=access.built;
   const locale=request.nextUrl.searchParams.get("locale");
-  if(locale===null) return reply({ok:true,manifest,deferred,sourceVersion:access.resolved.state.sourceVersion,canSaveDraft:deferred.length===0&&manifest.fields.length>0});
+  if(locale===null) return reply({ok:true,manifest,deferred,sourceVersion:access.resolved.state.sourceVersion,workRevision:access.page.revision,canSaveDraft:deferred.length===0&&manifest.fields.length>0});
   if(!isUiLocale(locale)||locale===manifest.sourceLocale) return fail("invalid_locale",400);
   const state=access.resolved.state;
   const data=storedPageEdition(state,locale,"draft");
@@ -99,7 +100,7 @@ export async function GET(request:NextRequest) {
     return reply({ok:true,reader:translated,locale:draft.locale,sourceRevision:manifest.sourceRevision,rowVersion:data?.rowVersion??null});
   }
   return reply({ok:true,manifest,deferred,canSaveDraft:deferred.length===0&&manifest.fields.length>0,
-    draft,rowVersion:data?.rowVersion??null,stale:Boolean(data&&!draft),sourceVersion:state.sourceVersion,
+    draft,workRevision:access.page.revision,rowVersion:data?.rowVersion??null,stale:Boolean(data&&!draft),sourceVersion:state.sourceVersion,
     published:currentPublished,publicationStale:Boolean(storedPublished&&!currentPublished),draftMatchesPublished});
 }
 
@@ -113,6 +114,26 @@ export async function POST(request:NextRequest) {
   catch(error){return fail(error instanceof Error&&error.message==="too_large"?"too_large":"invalid_body",error instanceof Error&&error.message==="too_large"?413:400);}
   if(!body||typeof body!=="object"||Array.isArray(body)) return fail("invalid_body",400);
   const input=body as Record<string,unknown>;
+  if(input.action==="save_batch"){
+    if(input.expectedWorkRevision!==access.page.revision)return fail("source_or_draft_changed",409);
+    const editions=decodeBatchTranslation(manifest,input.batch);
+    if(!editions)return fail("invalid_or_stale_edition",409);
+    const reader=compileReaderView(access.resolved.source,access.page.id);
+    if(!reader)return fail("unsupported_fields",422);
+    let next=access.resolved.state;
+    // Validate every language before writing anything. Existing published
+    // editions remain unchanged; one work-revision CAS saves all nine drafts.
+    for(const edition of editions){
+      if(!preparePageTranslationDraft(manifest,edition)||!applyPageTranslation(reader,manifest,edition))
+        return fail("unsupported_translation_syntax",422);
+      const updated=putPageEdition(next,edition,storedPageEdition(next,edition.locale,"draft")?.rowVersion??null);
+      if(!updated)return fail("draft_conflict",409);
+      next=updated;
+    }
+    const failure=await persist(access,next);
+    if(failure)return failure;
+    return reply({ok:true,savedLocales:editions.map(e=>e.locale)});
+  }
   if(input.action==="publish"){
     const locale=input.locale;
     const version=input.expectedRowVersion;
@@ -131,6 +152,7 @@ export async function POST(request:NextRequest) {
     return reply({ok:true,published:true});
   }
   if(input.action!==undefined && input.action!=="save") return fail("invalid_action",400);
+  if(new TextEncoder().encode(JSON.stringify(input)).byteLength>PAGE_TRANSLATION_MAX_BYTES+65536)return fail("too_large",413);
   const rawVersion=input.expectedRowVersion;
   const expected=typeof rawVersion==="number" ? rawVersion : null;
   if(rawVersion!==null && (expected===null||!Number.isSafeInteger(expected)||expected<1||expected>=2147483647)) return fail("invalid_row_version",400);
