@@ -723,7 +723,7 @@ export default function WritingWorkPage() {
             )}
 
             {mainImageUrl ? (
-              <div className="mb-7">
+              <div className="relative mb-7">
                 <img
                   src={mainImageUrl}
                   alt=""
@@ -743,9 +743,11 @@ export default function WritingWorkPage() {
                       ),
                     );
                   }}
-                  className="mt-2 text-xs text-neutral-300 hover:text-neutral-600"
+                  aria-label={t("studio.removeImage")}
+                  title={t("studio.removeImage")}
+                  className="absolute right-2 top-2 flex h-9 w-9 items-center justify-center rounded-full bg-white/95 text-xl leading-none text-neutral-500 shadow-sm ring-1 ring-neutral-200 hover:text-rose-600"
                 >
-                  {t("studio.removeImage")}
+                  <span aria-hidden="true">×</span>
                 </button>
               </div>
             ) : null}
