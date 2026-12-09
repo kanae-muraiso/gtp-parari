@@ -31,3 +31,24 @@ export function deleteEditorPanelSource(source: string, block: SsotBlock): strin
 export function editorRenderBlocks(blocks: SsotBlock[], emptyFallback: () => SsotBlock): SsotBlock[] {
   return blocks.length > 0 ? blocks : [emptyFallback()];
 }
+
+/** Insert exactly the requested blocks unless the caller explicitly requests the legacy continuation. */
+export function insertEditorBlocks(base: SsotBlock[], index: number, inserted: SsotBlock[], continuation?: () => SsotBlock): SsotBlock[] {
+  const safeIndex = Math.min(Math.max(index, 0), base.length);
+  const next = [...base];
+  next.splice(safeIndex, 0, ...inserted);
+  if (continuation && safeIndex + inserted.length === next.length) next.push(continuation());
+  return next;
+}
+
+/** In focus writing, retain actual text on either side of an inline insertion, not empty placeholders. */
+export function insertFocusPanelAtMarker(markedRaw: string, marker: string, panelRaw: string): string | null {
+  const candidates = ["***", "**", "*", "___", "__", "_", ""].map(wrap => wrap + marker + wrap);
+  const match = candidates.find(candidate => markedRaw.includes(candidate));
+  if (!match) return null;
+  const index = markedRaw.indexOf(match);
+  const before = markedRaw.slice(0, index).trimEnd();
+  const after = markedRaw.slice(index + match.length).trimStart();
+  const hasText = (value: string) => value.replace(/[\s\u200B\uFEFF]/g, "").length > 0;
+  return [hasText(before) ? "[T]\n" + before : "", panelRaw.trim(), hasText(after) ? "[T]\n" + after : ""].filter(Boolean).join("\n\n");
+}
