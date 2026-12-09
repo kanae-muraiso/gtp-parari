@@ -226,7 +226,7 @@ function panelFrameDefaultWidthForBlock(
 ): "text" | "panel" | "full" {
   const tag = String(block.tag ?? "").trim().toUpperCase();
 
-  if (tag === "NOTICE") {
+  if (tag === "NOTICE" || tag === "PAGE" || tag === "PAGEINFO") {
     return "text";
   }
 

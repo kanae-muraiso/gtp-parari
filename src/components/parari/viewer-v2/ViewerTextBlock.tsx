@@ -4,6 +4,7 @@
 "use client";
 
 import React from "react";
+import { readerInlinePattern, looksLikeReaderInlineUrl } from "@/lib/parari/richText/readerInlineGrammar";
 import { dictionaryStatus, DICTIONARY_MARK_CLASSES } from "@/lib/parari/english/dictionary";
 import { createPortal } from "react-dom";
 import {
@@ -453,8 +454,7 @@ function renderInlineContent(
 function tokenizeInlineContent(source: string): InlineToken[] {
   const text = String(source ?? "");
 
-  const pattern =
-    /\[\[([^\]]+)\]\]\(([^)]+)\)|\[\[([^\]]+)\]\]\{([^}]+)\}|\[\[([^\]|]+)\|([^\]]+)\]\]|!!([^!]+)!!|\*\*([^*]+)\*\*|\*([^*]+)\*|\b[A-Za-z][A-Za-z'’-]*\b/g;
+  const pattern = readerInlinePattern(true);
 
   const tokens: InlineToken[] = [];
   let lastIndex = 0;
@@ -484,9 +484,9 @@ function tokenizeInlineContent(source: string): InlineToken[] {
       const left = String(match[5] ?? "");
       const right = String(match[6] ?? "");
 
-      if (looksLikeUrl(left)) {
+      if (looksLikeReaderInlineUrl(left)) {
         tokens.push({ kind: "link", label: right, url: left });
-      } else if (looksLikeUrl(right)) {
+      } else if (looksLikeReaderInlineUrl(right)) {
         tokens.push({ kind: "link", label: left, url: right });
       } else {
         tokens.push({ kind: "ruby", base: left, reading: right });
@@ -811,15 +811,6 @@ function sanitizeNoteText(value: string): string {
     .trim();
 }
 
-function looksLikeUrl(value: string): boolean {
-  const text = String(value ?? "").trim();
-
-  return (
-    /^https?:\/\//i.test(text) ||
-    text.startsWith("/") ||
-    /^[a-z0-9.-]+\.[a-z]{2,}([/:?#].*)?$/i.test(text)
-  );
-}
 
 function sanitizeLinkUrl(value: string): string {
   const text = String(value ?? "").trim();

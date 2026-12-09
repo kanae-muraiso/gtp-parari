@@ -39,6 +39,8 @@ type PanelBlockCardProps = {
   onDelete?: () => void;
   onInsertAfter?: (raw: string) => void;
   publicBasePath?: string;
+  pageLocalizationEligible?: boolean;
+  onOpenPageTranslations?: () => void;
   ownerUsername?: string;
   siteSlug?: string;
   onSiteSlugChange?: (nextSlug: string) => void;
@@ -59,6 +61,8 @@ export function PanelBlockCard({
   onDelete,
   onInsertAfter,
   publicBasePath,
+  pageLocalizationEligible,
+  onOpenPageTranslations,
   ownerUsername,
   siteSlug,
   onSiteSlugChange,
@@ -210,9 +214,8 @@ export function PanelBlockCard({
                 }
               }}
                               className={[
-                                "relative cursor-text rounded-xl border p-3 transition",
-                                isPageInfoPanel(block.tag) ? "min-h-[72px]" : "",
-                                panelFrameClass(block.tag, "view"),
+                                "relative cursor-text rounded-xl transition",
+                                isPageInfoPanel(block.tag) ? "min-h-[72px] py-3" : `border p-3 ${panelFrameClass(block.tag, "view")}`,
                               ].join(" ")}
               title="クリックして編集"
             >
@@ -378,6 +381,8 @@ export function PanelBlockCard({
                     onReplaceWithSsot={onReplaceWithSsot}
                     onInsertAfter={onInsertAfter}
                     publicBasePath={publicBasePath}
+                    pageLocalizationEligible={pageLocalizationEligible}
+                    onOpenPageTranslations={onOpenPageTranslations}
                     ownerUsername={ownerUsername}
                     siteSlug={siteSlug}
                     onSiteSlugChange={onSiteSlugChange}

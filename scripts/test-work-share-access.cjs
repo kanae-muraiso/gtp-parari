@@ -13,11 +13,12 @@ const book = { id: UUID, title: "sample", content: "SECRET BODY", owner: "owner"
   is_public: false, visibility: "unlisted", slug: "short", stable_slug: "legacy-short",
   custom_slug: "my-custom", render_mode: "scroll", physical_pagination: false,
   is_deleted: false, expires_at: null };
-let rows, failSale, activeSale, entitlement, collaborator, userId, compiledReader;
+let rows, failSale, activeSale, entitlement, collaborator, userId, compiledReader, translationEnabled, translationRows, translationReads;
 
 function reset() {
   rows = [{...book}]; failSale = false; activeSale = false;
   entitlement = null; collaborator = false; userId = null;
+  translationEnabled=false; translationRows=[]; translationReads=0;
   compiledReader = {document:{format:"page",book:{title:"sample"}},blocksBySheetId:{"reader-page-1":[{kind:"text",text:"visible prose"}]}};
 }
 const admin = {
@@ -67,6 +68,24 @@ mod.require=name=>{
   if(name==="@/lib/parari/reader/compileAuthorizedWork") return {
     compileAuthorizedWork:async()=>({reader:compiledReader,missingPageIds:[],error:false})
   };
+  // This suite isolates the authorization route from the reader compiler;
+  // the real translation field/edition logic has separate regression tests.
+  if(name==="@/lib/parari/i18n/buildSavedPageTranslationManifest") return {
+    buildSavedPageTranslationManifest:()=>translationEnabled?{ok:true,deferred:[],manifest:{sourceLocale:"ja"}}:{ok:false}
+  };
+  if(name==="@/lib/parari/i18n/pageTranslationSource") return {resolvePageTranslationSource:()=>{translationReads++;return {state:{editions:translationRows}};}};
+  if(name==="@/lib/parari/ssot-v2/parseBlocks") return {parseBlocks:()=>[]};
+  if(name==="@/components/parari/panels/shared/metaFields") return {getMetaValue:()=>"",parseMetaFields:()=>({})};
+  if(name==="@/lib/parari/i18n/pageViewerLanguage") return {resolveOpeningLanguage:(source,policy,explicit,visitor)=>explicit??(policy==="visitor"?visitor:policy==="original"||!policy?source:policy)??source};
+  if(name==="@/lib/parari/i18n/pageTranslationSsot") return {currentPageEdition:(_state,row)=>row,readPageTranslationFooter:()=>null};
+  if(name==="@/lib/parari/i18n/pageTranslationFields") return {applyPageTranslation:(reader,_m,edition)=>({...reader,blocksBySheetId:{"reader-page-1":[{kind:"text",text:edition.text}]}})};
+  if(name==="@/lib/parari/i18n/pageContentLocale") return {
+    selectPageContentLocale:(_m,editions,requested)=>{
+      const edition=editions.find(e=>e.locale===requested);
+      return {edition,availableLocales:["ja",...editions.map(e=>e.locale)],displayedLocale:edition?requested:"ja",mode:edition?"translation":"original"};
+    }
+  };
+  if(name==="@/lib/parari/i18n/locale") return {UI_LOCALES:[{code:"ja"},{code:"en"}]};
   return original(name);
 };
 mod._compile(ts.transpileModule(fs.readFileSync(filename,"utf8"),{
@@ -126,5 +145,24 @@ async function check(id, expected, token=null, expectsBody=false) {
   assert.equal(safeJson.book.content,null,"Compiled share reader must not send original SSOT");
   assert.ok(safeJson.reader?.blocksBySheetId?.["reader-page-1"]?.length);
   assert.ok(!JSON.stringify(safeJson).includes("SECRET BODY"),"Original source must not escape via safe DTO");
+  reset();
+  translationEnabled=true;
+  translationRows=[
+    {page_id:UUID,status:"draft",locale:"en",text:"DRAFT_SECRET"},
+    {page_id:UUID,status:"published",locale:"en",text:"Published translation"},
+  ];
+  rows[0].visibility="private";
+  await check(UUID,404);
+  assert.equal(translationReads,0,"translation must not be queried before parent authorization");
+  rows[0].visibility="unlisted";activeSale=true;
+  await check(UUID,404);
+  assert.equal(translationReads,0,"unpaid work must not expose translation");
+  activeSale=false;
+  const translated=await GET({nextUrl:new URL("https://test.invalid/api/works/share-read?id="+UUID+"&contentLang=en"),headers:new Headers()});
+  assert.equal(translated.status,200);
+  const translatedJson=await translated.json();
+  assert.equal(translatedJson.localization.displayedLocale,"en");
+  assert.match(JSON.stringify(translatedJson),/Published translation/);
+  assert.doesNotMatch(JSON.stringify(translatedJson),/DRAFT_SECRET|SECRET BODY/);
   console.log("PASS: share-read authorization and compiled-reader SSOT isolation");
 })().catch(error=>{console.error(error);process.exitCode=1;});

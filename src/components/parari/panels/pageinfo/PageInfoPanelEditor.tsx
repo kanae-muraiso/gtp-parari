@@ -13,14 +13,43 @@
 
 import { heicTo, isHeic } from "heic-to";
 import { supabase } from "@/lib/supabaseClient";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { compressImageToJpeg } from "../image/imageUploadUtils";
 import type { PanelEditorProps } from "../panelDefinitionTypes";
 import { getMetaValue, parseMetaFields } from "../shared/metaFields";
+import { PageOpeningLanguageContext } from "./PageOpeningLanguageContext";
+import { UI_LOCALES, isUiLocale, type UiLocale } from "@/lib/parari/i18n/locale";
+import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
 import { viewerImageWidthClass } from "../../viewer/viewerWidthRules";
 
 export type PageInfoPanelData = {
   raw: string;
+};
+
+const PAGE_LOCALIZATION_COPY = {
+ ja:["多言語対応","原文の言語","言語を選択","翻訳管理を開く"],
+ en:["Multilingual","Original language","Select a language","Manage translations"],
+ ko:["다국어 지원","원문 언어","언어 선택","번역 관리 열기"],
+ "zh-CN":["多语言支持","原文语言","选择语言","打开翻译管理"],
+ "zh-TW":["多語言支援","原文語言","選擇語言","開啟翻譯管理"],
+ es:["Multilingüe","Idioma original","Selecciona un idioma","Gestionar traducciones"],
+ "pt-BR":["Multilíngue","Idioma original","Selecione um idioma","Gerenciar traduções"],
+ de:["Mehrsprachig","Originalsprache","Sprache auswählen","Übersetzungen verwalten"],
+ fr:["Multilingue","Langue originale","Choisir une langue","Gérer les traductions"],
+ it:["Multilingue","Lingua originale","Seleziona una lingua","Gestisci traduzioni"]
+} as const;
+
+const OPENING_LANGUAGE_COPY:Record<UiLocale,readonly string[]>={
+ ja:["初期表示言語","原文言語","閲覧者の利用言語","作者が指定する言語","指定言語の公開済み翻訳がない場合は原文を表示します。"],
+ en:["Opening language","Original language","Reader’s preferred language","Author-selected language","If no current published translation is available, the original is displayed."],
+ ko:["초기 표시 언어","원문 언어","독자의 이용 언어","작가 지정 언어","공개된 최신 번역이 없으면 원문을 표시합니다."],
+ "zh-CN":["初始显示语言","原文语言","读者使用的语言","作者指定语言","没有有效的已发布译文时显示原文。"],
+ "zh-TW":["初始顯示語言","原文語言","讀者使用的語言","作者指定語言","沒有有效的已發布譯文時顯示原文。"],
+ es:["Idioma inicial","Idioma original","Idioma del lector","Idioma elegido por el autor","Si no hay una traducción publicada vigente, se muestra el original."],
+ "pt-BR":["Idioma inicial","Idioma original","Idioma do leitor","Idioma escolhido pelo autor","Sem tradução publicada atual, o original será exibido."],
+ de:["Anzeigesprache beim Öffnen","Originalsprache","Sprache des Lesers","Vom Autor gewählte Sprache","Ohne aktuelle veröffentlichte Übersetzung wird das Original angezeigt."],
+ fr:["Langue à l’ouverture","Langue originale","Langue du lecteur","Langue choisie par l’auteur","Sans traduction publiée à jour, l’original est affiché."],
+ it:["Lingua di apertura","Lingua originale","Lingua del lettore","Lingua scelta dall’autore","Se manca una traduzione pubblicata aggiornata, viene mostrato l’originale."]
 };
 
 type RenderModeValue = "page-scroll" | "page" | "book" | "plain";
@@ -63,7 +92,13 @@ export function PageInfoPanelEditor({
   data,
   onChangeRaw,
   publicBasePath,
+  pageLocalizationEligible = false,
+  onOpenPageTranslations,
 }: PanelEditorProps<PageInfoPanelData>) {
+  const {locale} = usePreferredUiLocale("ja");
+  const localizationLabels = PAGE_LOCALIZATION_COPY[locale];
+  const opening=useContext(PageOpeningLanguageContext);
+  const openingLabels=OPENING_LANGUAGE_COPY[locale];
   const mainImageInputId = "pageinfo-main-image-input";
 
   const [draftRaw, setDraftRaw] = useState(data.raw);
@@ -85,6 +120,9 @@ export function PageInfoPanelEditor({
 
   // parseMetaFieldsは値をtrimするため、タイトル入力中は専用stateを使う。
   // これにより、語の途中のスペースと日本語IMEの変換状態を保持できる。
+  const multilingual = getMetaValue(fields, ["multilingual"], "") === "true";
+  const savedSourceLocale = getMetaValue(fields, ["sourceLocale"], "");
+  const sourceLocale = isUiLocale(savedSourceLocale) ? savedSourceLocale : "";
   const title = titleDraft;
   const subtitle = getMetaValue(fields, ["subtitle"], "");
   const author = getMetaValue(fields, ["author"], "");
@@ -306,7 +344,7 @@ export function PageInfoPanelEditor({
   };
 
   return (
-    <div className="rounded-2xl border border-sky-200 bg-sky-50 p-4">
+    <div className="w-full">
       <h3 data-page-info-title="" className="break-words text-2xl font-bold leading-tight text-neutral-900 md:text-3xl">
         {title.trim() || "無題のPAGE"}
       </h3>
@@ -348,6 +386,45 @@ export function PageInfoPanelEditor({
               「節として表示」を選ぶと、目次の項目に「第1節」などの番号が付きます。
             </span>
           </label>
+          {pageLocalizationEligible && (
+            <div className="space-y-2 rounded-xl border border-sky-200 bg-white p-3">
+              <label className="flex items-center justify-between gap-2 text-xs font-bold text-neutral-700">
+                <span>{localizationLabels[0]}</span>
+                <input type="checkbox" checked={multilingual}
+                  onChange={event=>updateMeta("multilingual",String(event.currentTarget.checked))}
+                  className="h-4 w-4 rounded border-sky-300"/>
+              </label>
+              {multilingual && <>
+                <label className="block space-y-1 text-xs text-neutral-700">
+                  <span>{localizationLabels[1]}</span>
+                  <select value={sourceLocale} onChange={event=>updateMeta("sourceLocale",event.currentTarget.value)}
+                    className="w-full rounded-lg border border-neutral-200 bg-white p-2 text-sm">
+                    <option value="">{localizationLabels[2]}</option>
+                    {UI_LOCALES.map(language=><option key={language.code} value={language.code}>{language.label}</option>)}
+                  </select>
+                </label>
+                {opening && sourceLocale && <div className="space-y-2">
+                  <label className="block space-y-1 text-xs text-neutral-700">
+                    <span>{openingLabels[0]}</span>
+                    <select value={isUiLocale(opening.value)?"fixed":opening.value}
+                      onChange={event=>{const v=event.currentTarget.value;if(v==="original"||v==="visitor")opening.onChange(v);else if(v==="fixed")opening.onChange(sourceLocale);}}
+                      className="w-full rounded-lg border border-neutral-200 bg-white p-2 text-sm">
+                      <option value="original">{openingLabels[1]}</option>
+                      <option value="visitor">{openingLabels[2]}</option>
+                      <option value="fixed">{openingLabels[3]}</option>
+                    </select>
+                  </label>
+                  {isUiLocale(opening.value)&&<select aria-label={openingLabels[3]} value={opening.value}
+                    onChange={event=>{if(isUiLocale(event.currentTarget.value))opening.onChange(event.currentTarget.value);}}
+                    className="w-full rounded-lg border border-neutral-200 bg-white p-2 text-sm">
+                    {UI_LOCALES.map(language=><option key={language.code} value={language.code}>{language.label}</option>)}
+                  </select>}
+                  <p className="text-xs text-neutral-500">{openingLabels[4]}</p>
+                </div>}
+                {onOpenPageTranslations && <button type="button" disabled={!sourceLocale} onClick={onOpenPageTranslations} className="rounded-lg border border-sky-300 bg-white px-3 py-2 text-sm font-semibold text-sky-700 disabled:opacity-40">{localizationLabels[3]}</button>}
+              </>}
+            </div>
+          )}
           {!isDetailEditing ? (
             <div className="space-y-4">
               <label className="flex items-center gap-2">

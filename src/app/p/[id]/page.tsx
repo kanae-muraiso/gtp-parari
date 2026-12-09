@@ -8,6 +8,9 @@ import { useParams } from "next/navigation";
 import PublicViewerShell from "../../../components/parari/PublicViewerShell";
 import { supabase } from "../../../lib/supabaseClient";
 import { ParariBrandTopBar } from "@/components/parari/ParariTopBars";
+import { isUiLocale, type UiLocale } from "@/lib/parari/i18n/locale";
+import { getPreferredUiLocale,usePreferredUiLocale } from "@/components/parari/settings/PreferredUiLocale";
+import { contentLanguageOptions, explicitContentLanguage } from "@/lib/parari/i18n/pageViewerLanguage";
 import type { CompiledReaderView } from "@/lib/parari/reader/compileReaderView";
 
 type RenderMode = "scroll" | "cover-scroll" | "page-scroll" | "page";
@@ -29,7 +32,13 @@ type BookRow = {
 export default function PublicPage() {
   const params = useParams<{ id: string }>();
   const id = params?.id ?? "";
+  return <PublicPageReader key={id} id={id}/>;
+}
 
+function PublicPageReader({id}:{id:string}) {
+  const {locale:uiLocale}=usePreferredUiLocale("ja");
+  const [contentLang,setContentLang]=React.useState<UiLocale|null>(null);
+  const [localization,setLocalization]=React.useState<{availableLocales:UiLocale[];displayedLocale:UiLocale;sourceLocale:UiLocale;mode:string}|null>(null);
   const [loading, setLoading] = React.useState(true);
   const [book, setBook] = React.useState<BookRow | null>(null);
   const [compiledReader, setCompiledReader] = React.useState<CompiledReaderView | null>(null);
@@ -38,9 +47,16 @@ export default function PublicPage() {
     React.useState(false);
 
   React.useEffect(() => {
+    let active=true;
+    const controller=new AbortController();
+    setLoading(true);setNotFound(false);setLocalization(null);
+    const requested=contentLang??explicitContentLanguage(window.location.search);
+    const requestedSuffix=requested?"&contentLang="+encodeURIComponent(requested):"";
+    const visitorSuffix="&visitorLang="+encodeURIComponent(getPreferredUiLocale());
     const showSaleOrNotFound = async () => {
       const response = await fetch(`/api/commerce/work-preview?workId=${encodeURIComponent(id)}`).catch(()=>null);
       const result = await response?.json().catch(()=>null);
+      if (!active) return;
       if (typeof result?.href === "string" && /^\/buy\/[0-9a-f-]+$/i.test(result.href)) {
         window.location.replace(result.href);
         return;
@@ -56,16 +72,18 @@ export default function PublicPage() {
       }
 
       const { data: { session } } = await supabase.auth.getSession();
+      if(!active)return;
       const response = await fetch(
-        `/api/works/share-read?id=${encodeURIComponent(id)}`,
+        `/api/works/share-read?id=${encodeURIComponent(id)}${requestedSuffix}${visitorSuffix}`,
         {
           headers: session?.access_token
             ? { Authorization: `Bearer ${session.access_token}` }
             : undefined,
-          cache: "no-store",
+          cache: "no-store", signal:controller.signal,
         },
       ).catch(() => null);
       const result = await response?.json().catch(() => null);
+      if(!active)return;
       if (!response?.ok || !result?.ok || !result.book) {
         await showSaleOrNotFound();
         return;
@@ -78,12 +96,15 @@ export default function PublicPage() {
       // supplied the compiled reader. There is no client-side SSOT fetch.
       setHasPurchasedAccess(purchasedAccess);
       setCompiledReader(readable);
+      const loc=result.localization;
+      if(loc&&Array.isArray(loc.availableLocales)&&loc.availableLocales.every(isUiLocale)&&isUiLocale(loc.displayedLocale)&&isUiLocale(loc.sourceLocale)) setLocalization(loc);
       setBook(data);
       setLoading(false);
     };
 
     void load();
-  }, [id]);
+    return()=>{active=false;controller.abort();};
+  }, [id,contentLang]);
 
   if (loading) {
     return <main className="min-h-screen bg-white" />;
@@ -112,14 +133,18 @@ export default function PublicPage() {
         </div>
       ) : null}
 
+      <div lang={localization?.displayedLocale}>
       <PublicViewerShell
+        key={book.id+":"+(localization?.displayedLocale??"original")}
         content={book.content ?? ""}
         compiledReader={compiledReader}
+        contentLanguageControl={localization && localization.availableLocales.length>1 ? <select aria-label="Content language / 本文の言語" className="h-9 max-w-[140px] rounded-full border border-neutral-200 bg-white px-2 text-xs font-semibold text-neutral-700 sm:max-w-[180px]" value={localization.displayedLocale} onChange={e=>{const value=e.target.value;if(!isUiLocale(value))return;const url=new URL(window.location.href);url.searchParams.set("contentLang",value);window.history.replaceState(window.history.state,"",url);setContentLang(value);}}>{contentLanguageOptions(localization.sourceLocale,localization.availableLocales,uiLocale).map(l=><option key={l.code} value={l.code}>{l.label}</option>)}</select> : undefined}
         renderMode={book.render_mode ?? null}
         physicalPagination={book.physical_pagination ?? false}
         bookId={book.id}
         ownerId={book.owner ?? null}
       />
+      </div>
     </>
   );
 }
