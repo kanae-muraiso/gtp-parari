@@ -328,7 +328,7 @@ export function PageInfoPanelEditor({
   };
 
   return (
-    <div className="rounded-2xl border border-sky-200 bg-sky-50 p-4">
+    <div className="w-full">
       <h3 data-page-info-title="" className="break-words text-2xl font-bold leading-tight text-neutral-900 md:text-3xl">
         {title.trim() || "無題のPAGE"}
       </h3>
