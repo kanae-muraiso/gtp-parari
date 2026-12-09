@@ -53,7 +53,7 @@ type ReadingItem = {
   physicalPageNumber?: number;
 };
 
-export function ParariViewer(props: ViewerDocumentInput & { endActions?: React.ReactNode; compiledReader?: CompiledReaderView | null }) {
+export function ParariViewer(props: ViewerDocumentInput & { endActions?: React.ReactNode; compiledReader?: CompiledReaderView | null; contentLanguageControl?: React.ReactNode }) {
   const {t,locale}=usePreferredUiLocale("ja");
   const { content, workId, pageSlug = null, publicBasePath = "", headerLogoUrl = null, endActions } = props;
   const documentModel = React.useMemo(() => props.compiledReader?.document ?? buildViewerDocument({ content, workId, pageSlug, publicBasePath, headerLogoUrl }), [props.compiledReader, content, workId, pageSlug, publicBasePath, headerLogoUrl]);
@@ -695,6 +695,7 @@ export function ParariViewer(props: ViewerDocumentInput & { endActions?: React.R
         ].join(" ")}
       >
         <ReaderToolbar
+          contentLanguageControl={props.contentLanguageControl}
           book={book}
           currentSheet={currentSheet}
           currentSheetId={currentSheet.id}
