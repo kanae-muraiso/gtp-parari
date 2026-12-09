@@ -192,7 +192,13 @@ try {
   const batchRoute=fs.readFileSync("src/app/api/works/page-translations/route.ts","utf8");
   assert.match(batchRoute,/input.expectedWorkRevision!==access.page.revision/);
   assert.match(batchRoute,/for\(const edition of editions\)/);
-  assert.match(batchRoute,/const failure=await persist\(access,next\)/);
+  assert.match(batchRoute,/const saved=await persist\(access,next\)/);
+  assert.match(batchRoute,/input.action==="publish_batch"/);
+  assert.match(batchRoute,/input.expectedWorkRevision!==access.page.revision\|\|input.sourceRevision!==manifest.sourceRevision/);
+  assert.match(batchRoute,/edition=>Boolean\(applyPageTranslation\(reader,manifest,edition\)\)/);
+  assert.match(batchRoute,/persist\(access,prepared.state\)/);
+  assert.match(manager,/action:"publish_batch",locales,sourceRevision:state.manifest.sourceRevision,expectedWorkRevision:state.workRevision/);
+  assert.match(manager,/window.confirm\(q\[1\]/);
   assert.match(manager,/navigator.clipboard.writeText\(batchTranslationRequest\(state.manifest\)\)/);
   assert.match(manager,/action:"save_batch",batch,expectedWorkRevision:state.workRevision/);
   assert.match(manager,/window.confirm\(b\[4\]\)/);
