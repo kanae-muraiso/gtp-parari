@@ -131,7 +131,7 @@ async function keyEscape(){await React.act(async()=>document.dispatchEvent(new K
   assert.ok(accordion);assert.ok(!document.body.textContent.includes("展開本文"));
   await React.act(async()=>accordion.click());assert.ok(document.body.textContent.includes("展開本文"));
   await React.act(async()=>accordion.click());assert.ok(!document.body.textContent.includes("展開本文"));
-  const qa=[...document.querySelectorAll("section")].filter(s=>s.className.includes("rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm"));
+  const qa=[...document.querySelectorAll("section")].filter(s=>["rounded-2xl","border","border-neutral-200","bg-white","p-4","shadow-sm"].every(name=>s.classList.contains(name)));
   assert.equal(qa.length,4);
   async function choose(scope,label){const button=[...scope.querySelectorAll("button")].find(b=>b.textContent.trim().endsWith(label));assert.ok(button,label);await React.act(async()=>button.click());}
   await choose(qa[0],"いいえ");await click("答え合わせ",qa[0]);assert.ok(qa[0].textContent.includes("不正解です"));
