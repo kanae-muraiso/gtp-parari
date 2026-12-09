@@ -90,6 +90,7 @@ type RichTextInlineMenuPosition = {
 
 type RichTextInlineInsertMenuProps = {
   visible: boolean;
+  quiet?: boolean;
   textActions: RichTextInlineMenuAction[];
   panelActions: RichTextInlineMenuAction[];
   position?: RichTextInlineMenuPosition | null;
@@ -127,6 +128,7 @@ const STRUCTURE_TAGS = new Set<PanelizeTag>([
 
 export function RichTextInlineInsertMenu({
   visible,
+  quiet=false,
   textActions,
   panelActions,
   position,
@@ -203,7 +205,7 @@ export function RichTextInlineInsertMenu({
   };
 
   return (
-    <div className="sticky top-[56px] z-40 -mx-3 mb-2 border-b border-neutral-200 bg-neutral-100/95 px-3 py-1 shadow-sm backdrop-blur">
+    <div className={quiet?"sticky top-[48px] z-40 mb-2 border-y border-neutral-200 bg-white py-1 [&_button]:shadow-none [&_button]:font-normal [&_button:not([aria-label])]:border-transparent [&_button:not([aria-label])]:bg-white [&_button:not([aria-label])]:text-neutral-500 [&_button:not([aria-label]):hover]:text-neutral-800 [&_button.text-red-600]:!text-[#a36d77] [&_button[aria-expanded=true]]:!bg-neutral-50":"sticky top-[56px] z-40 -mx-3 mb-2 border-b border-neutral-200 bg-neutral-100/95 px-3 py-1 shadow-sm backdrop-blur"}>
       <div className="flex w-full max-w-full flex-wrap items-center gap-1 overflow-visible">
           {visibleTextActions.map((action) =>
             action.kind === "format" && action.format === "red" ? (
