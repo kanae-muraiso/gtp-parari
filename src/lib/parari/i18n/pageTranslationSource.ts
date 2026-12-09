@@ -42,5 +42,5 @@ export function reconcilePageTranslationSource(previous:string,next:string,creat
   // record that observed change, then advance again for the incoming source.
   const previousState=resolvePageTranslationSource(previous).state;
   const state=advancePageTranslationState(previousState,sha(incoming.source));
-  return joinPageTranslationSsot(incoming.source,openingLanguage===undefined?state:{...state,openingLanguage});
+  return joinPageTranslationSsot(incoming.source,isPageOpeningLanguage(openingLanguage)?{...state,openingLanguage}:state);
 }
