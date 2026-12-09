@@ -147,3 +147,12 @@ const deletionFixture="[PAGE]\ntitle: Keep\nmultilingual: true\nsourceLocale: ja
 const deletionExpected="[PAGE]\ntitle: Keep\nmultilingual: true\nsourceLocale: ja\n\n[IMAGE] https://example.com/a.jpg\n\n[T]\nKeep this";
 assert.equal(deleteEditorPanelSource(deletionFixture,visible(deletionFixture)[1]),deletionExpected);
 console.log("PASS: quiet TEXT deletion, confirmation, preservation of other panels, no deletion of virtual continuation.");
+
+// Deletion belongs inside the text panel; insertion belongs after the panel.
+const focusDeleteAt=composer.indexOf("data-focus-text-delete");
+const focusTextAt=composer.lastIndexOf('className={focusWriting?"relative w-full":"w-full"}',focusDeleteAt);
+assert.ok(focusTextAt>=0&&focusDeleteAt>focusTextAt);
+assert.match(composer,/data-focus-text-delete className="absolute right-0 top-0/);
+assert.ok(composer.indexOf("<RichTextPanelEditor",focusDeleteAt)>focusDeleteAt);
+assert.ok(composer.indexOf("<PanelInsertSlot",focusDeleteAt)>composer.indexOf("<RichTextPanelEditor",focusDeleteAt));
+console.log("PASS: TEXT top-right delete is within its panel and separate from insert slot.");
