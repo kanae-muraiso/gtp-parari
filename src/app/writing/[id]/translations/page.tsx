@@ -3,7 +3,7 @@
 import React,{useEffect,useState} from "react";
 import {useParams} from "next/navigation";
 import {supabase} from "@/lib/supabaseClient";
-import {UI_LOCALES,type UiLocale} from "@/lib/parari/i18n/locale";
+import {UI_LOCALES,isUiLocale,type UiLocale} from "@/lib/parari/i18n/locale";
 import {isPageTranslationManifest,isCompletePageEdition,type PageTranslationManifest} from "@/lib/parari/i18n/pageContentLocale";
 import {batchTranslationRequest,decodeBatchTranslation,batchTargetLocales,BATCH_TRANSLATION_MAX_BYTES} from "@/lib/parari/i18n/batchPageTranslation";
 import {emptyManualDraft,readManualDraft,updateManualDraft,manualDraftProgress} from "@/lib/parari/i18n/manualPageTranslation";
@@ -34,7 +34,7 @@ const publicationCopy:Record<UiLocale,readonly string[]>={
     "原文変更により公開停止",
     "公開済みの翻訳を更新",
     "原文バージョン",
-    "下書きをプレビューで確認してから公開してください。公開範囲は元のPAGEに従います。",
+    "プレビューは任意です。公開範囲は元のPAGEに従います。",
     "この翻訳版を公開しますか？",
     "翻訳版を公開しました。"
   ],
@@ -44,7 +44,7 @@ const publicationCopy:Record<UiLocale,readonly string[]>={
     "Publication suspended: source changed",
     "Update published translation",
     "Source version",
-    "Review the draft preview before publishing. The original PAGE's access rules apply.",
+    "Preview is optional. The original PAGE's access rules apply.",
     "Publish this translation?",
     "Translation published."
   ],
@@ -54,7 +54,7 @@ const publicationCopy:Record<UiLocale,readonly string[]>={
     "원문 변경으로 공개 중단",
     "공개된 번역 업데이트",
     "원문 버전",
-    "공개 전에 초안을 미리 확인하세요. 원래 PAGE의 공개 범위가 적용됩니다.",
+    "미리보기는 선택 사항입니다. 원래 PAGE의 공개 범위가 적용됩니다.",
     "이 번역을 공개하시겠습니까?",
     "번역이 공개되었습니다."
   ],
@@ -64,7 +64,7 @@ const publicationCopy:Record<UiLocale,readonly string[]>={
     "原文更改，已暂停发布",
     "更新已发布的翻译",
     "原文版本",
-    "发布前请预览草稿。访问权限与原 PAGE 一致。",
+    "预览为可选操作。访问权限与原 PAGE 一致。",
     "发布此翻译？",
     "翻译已发布。"
   ],
@@ -74,7 +74,7 @@ const publicationCopy:Record<UiLocale,readonly string[]>={
     "原文變更，已停止發布",
     "更新已發布的翻譯",
     "原文版本",
-    "發布前請預覽草稿。存取權限與原 PAGE 一致。",
+    "預覽為選用操作。存取權限與原 PAGE 一致。",
     "發布此翻譯？",
     "翻譯已發布。"
   ],
@@ -84,7 +84,7 @@ const publicationCopy:Record<UiLocale,readonly string[]>={
     "Publicación suspendida: cambió el original",
     "Actualizar traducción publicada",
     "Versión del original",
-    "Revisa la vista previa antes de publicar. Se aplican los permisos de la PAGE original.",
+    "La vista previa es opcional. Se aplican los permisos de la PAGE original.",
     "¿Publicar esta traducción?",
     "Traducción publicada."
   ],
@@ -94,7 +94,7 @@ const publicationCopy:Record<UiLocale,readonly string[]>={
     "Publicação suspensa: original alterado",
     "Atualizar tradução publicada",
     "Versão do original",
-    "Revise a prévia antes de publicar. As permissões da PAGE original se aplicam.",
+    "A prévia é opcional. As permissões da PAGE original se aplicam.",
     "Publicar esta tradução?",
     "Tradução publicada."
   ],
@@ -104,7 +104,7 @@ const publicationCopy:Record<UiLocale,readonly string[]>={
     "Veröffentlichung ausgesetzt: Original geändert",
     "Veröffentlichte Übersetzung aktualisieren",
     "Originalversion",
-    "Prüfen Sie die Vorschau vor dem Veröffentlichen. Die Zugriffsregeln der Original-PAGE gelten.",
+    "Die Vorschau ist optional. Die Zugriffsregeln der Original-PAGE gelten.",
     "Diese Übersetzung veröffentlichen?",
     "Übersetzung veröffentlicht."
   ],
@@ -114,7 +114,7 @@ const publicationCopy:Record<UiLocale,readonly string[]>={
     "Publication suspendue : original modifié",
     "Mettre à jour la traduction publiée",
     "Version de l’original",
-    "Vérifiez l’aperçu avant de publier. Les droits d’accès de la PAGE originale s’appliquent.",
+    "L’aperçu est facultatif. Les droits d’accès de la PAGE originale s’appliquent.",
     "Publier cette traduction ?",
     "Traduction publiée."
   ],
@@ -124,7 +124,7 @@ const publicationCopy:Record<UiLocale,readonly string[]>={
     "Pubblicazione sospesa: originale modificato",
     "Aggiorna traduzione pubblicata",
     "Versione originale",
-    "Controlla l’anteprima prima di pubblicare. Si applicano i permessi della PAGE originale.",
+    "L’anteprima è facoltativa. Si applicano i permessi della PAGE originale.",
     "Pubblicare questa traduzione?",
     "Traduzione pubblicata."
   ]
@@ -142,19 +142,35 @@ const manualCopy:Record<UiLocale,readonly string[]>={
  it:["Traduci manualmente","Traduci con IA","Originale","Traduzione","Completati","Modifica traduzione IA","Input non valido. Controlla il JSON.","Annulla modifiche","Compila tutti i campi prima di salvare.","Inserisci traduzione","Annullare le modifiche non salvate e tornare indietro?"]
 };
 const batchCopy:Record<UiLocale,readonly string[]>={
- ja:["9言語一括翻訳","9言語の翻訳依頼をコピー","9言語の翻訳結果を貼り付け","9言語を下書き保存","既存の下書きを含めて9言語の訳文を保存しますか？公開済みの翻訳は変わりません。","9言語の下書きを保存しました。各言語を確認して公開してください。","9言語すべての完全なJSONが必要です。長い作品では1言語ずつ翻訳してください。","9言語分の訳文を破棄"],
- en:["Translate all 9 languages","Copy 9-language request","Paste all 9 translations","Save 9 drafts","Save all nine drafts, replacing any existing drafts? Published editions will remain unchanged.","Nine drafts saved. Review and publish each language.","A complete JSON response for all nine languages is required. For long works, translate one language at a time.","Discard batch"],
- ko:["9개 언어 일괄 번역","9개 언어 번역 요청 복사","9개 언어 번역 결과 붙여넣기","9개 초안 저장","기존 초안을 포함해 9개 언어 초안을 저장할까요? 공개된 번역은 변경되지 않습니다.","9개 초안이 저장되었습니다. 각 언어를 확인한 뒤 공개하세요.","9개 언어의 완전한 JSON이 필요합니다. 긴 작품은 언어별로 번역하세요.","일괄 번역 취소"],
- "zh-CN":["9 种语言批量翻译","复制 9 种语言翻译请求","粘贴 9 种语言翻译结果","保存 9 份草稿","保存全部九份草稿并替换已有草稿？已发布译文不变。","已保存九份草稿。请逐一检查并发布。","需要全部九种语言的完整 JSON。长篇作品请逐种语言翻译。","放弃批量译文"],
- "zh-TW":["9 種語言批次翻譯","複製 9 種語言翻譯請求","貼上 9 種語言翻譯結果","儲存 9 份草稿","儲存全部九份草稿並取代既有草稿？已發布譯文不變。","已儲存九份草稿。請逐一確認並發布。","需要全部九種語言的完整 JSON。長篇作品請逐種語言翻譯。","捨棄批次譯文"],
- es:["Traducir a 9 idiomas","Copiar solicitud para 9 idiomas","Pegar las 9 traducciones","Guardar 9 borradores","¿Guardar los nueve borradores y sustituir los existentes? Las traducciones publicadas no cambiarán.","Nueve borradores guardados. Revisa y publica cada idioma.","Se requiere un JSON completo con los nueve idiomas. Para obras largas, traduce un idioma a la vez.","Descartar lote"],
- "pt-BR":["Traduzir para 9 idiomas","Copiar solicitação de 9 idiomas","Colar as 9 traduções","Salvar 9 rascunhos","Salvar os nove rascunhos e substituir os existentes? As traduções publicadas não mudarão.","Nove rascunhos salvos. Revise e publique cada idioma.","É necessário um JSON completo com os nove idiomas. Para obras longas, traduza um idioma por vez.","Descartar lote"],
- de:["In 9 Sprachen übersetzen","Anfrage für 9 Sprachen kopieren","Alle 9 Übersetzungen einfügen","9 Entwürfe speichern","Alle neun Entwürfe speichern und vorhandene ersetzen? Veröffentlichte Übersetzungen bleiben unverändert.","Neun Entwürfe gespeichert. Prüfen und veröffentlichen Sie jede Sprache.","Ein vollständiges JSON für alle neun Sprachen ist erforderlich. Lange Werke einzeln übersetzen.","Stapel verwerfen"],
- fr:["Traduire en 9 langues","Copier la demande pour 9 langues","Coller les 9 traductions","Enregistrer 9 brouillons","Enregistrer les neuf brouillons en remplaçant les brouillons existants ? Les traductions publiées restent inchangées.","Neuf brouillons enregistrés. Vérifiez et publiez chaque langue.","Un JSON complet pour les neuf langues est requis. Pour les œuvres longues, traduisez une langue à la fois.","Abandonner le lot"],
- it:["Traduci in 9 lingue","Copia richiesta per 9 lingue","Incolla le 9 traduzioni","Salva 9 bozze","Salvare le nove bozze sostituendo quelle esistenti? Le traduzioni pubblicate rimarranno invariate.","Nove bozze salvate. Controlla e pubblica ogni lingua.","È necessario un JSON completo per tutte le nove lingue. Per opere lunghe, traduci una lingua alla volta.","Annulla gruppo"]
+ ja:["9言語一括翻訳","9言語の翻訳依頼をコピー","9言語の翻訳結果を貼り付け","9言語を下書き保存","既存の下書きを含めて9言語の訳文を保存しますか？公開済みの翻訳は変わりません。","9言語の下書きを保存しました。一括公開または言語ごとの公開ができます。","9言語すべての完全なJSONが必要です。長い作品では1言語ずつ翻訳してください。","9言語分の訳文を破棄"],
+ en:["Translate all 9 languages","Copy 9-language request","Paste all 9 translations","Save 9 drafts","Save all nine drafts, replacing any existing drafts? Published editions will remain unchanged.","Nine drafts saved. Publish together or individually.","A complete JSON response for all nine languages is required. For long works, translate one language at a time.","Discard batch"],
+ ko:["9개 언어 일괄 번역","9개 언어 번역 요청 복사","9개 언어 번역 결과 붙여넣기","9개 초안 저장","기존 초안을 포함해 9개 언어 초안을 저장할까요? 공개된 번역은 변경되지 않습니다.","9개 초안이 저장되었습니다. 일괄 또는 개별 공개할 수 있습니다.","9개 언어의 완전한 JSON이 필요합니다. 긴 작품은 언어별로 번역하세요.","일괄 번역 취소"],
+ "zh-CN":["9 种语言批量翻译","复制 9 种语言翻译请求","粘贴 9 种语言翻译结果","保存 9 份草稿","保存全部九份草稿并替换已有草稿？已发布译文不变。","已保存九份草稿。可批量或逐一发布。","需要全部九种语言的完整 JSON。长篇作品请逐种语言翻译。","放弃批量译文"],
+ "zh-TW":["9 種語言批次翻譯","複製 9 種語言翻譯請求","貼上 9 種語言翻譯結果","儲存 9 份草稿","儲存全部九份草稿並取代既有草稿？已發布譯文不變。","已儲存九份草稿。可批次或逐一發布。","需要全部九種語言的完整 JSON。長篇作品請逐種語言翻譯。","捨棄批次譯文"],
+ es:["Traducir a 9 idiomas","Copiar solicitud para 9 idiomas","Pegar las 9 traducciones","Guardar 9 borradores","¿Guardar los nueve borradores y sustituir los existentes? Las traducciones publicadas no cambiarán.","Nueve borradores guardados. Publícalos juntos o por separado.","Se requiere un JSON completo con los nueve idiomas. Para obras largas, traduce un idioma a la vez.","Descartar lote"],
+ "pt-BR":["Traduzir para 9 idiomas","Copiar solicitação de 9 idiomas","Colar as 9 traduções","Salvar 9 rascunhos","Salvar os nove rascunhos e substituir os existentes? As traduções publicadas não mudarão.","Nove rascunhos salvos. Publique juntos ou individualmente.","É necessário um JSON completo com os nove idiomas. Para obras longas, traduza um idioma por vez.","Descartar lote"],
+ de:["In 9 Sprachen übersetzen","Anfrage für 9 Sprachen kopieren","Alle 9 Übersetzungen einfügen","9 Entwürfe speichern","Alle neun Entwürfe speichern und vorhandene ersetzen? Veröffentlichte Übersetzungen bleiben unverändert.","Neun Entwürfe gespeichert. Gemeinsam oder einzeln veröffentlichen.","Ein vollständiges JSON für alle neun Sprachen ist erforderlich. Lange Werke einzeln übersetzen.","Stapel verwerfen"],
+ fr:["Traduire en 9 langues","Copier la demande pour 9 langues","Coller les 9 traductions","Enregistrer 9 brouillons","Enregistrer les neuf brouillons en remplaçant les brouillons existants ? Les traductions publiées restent inchangées.","Neuf brouillons enregistrés. Publiez-les ensemble ou séparément.","Un JSON complet pour les neuf langues est requis. Pour les œuvres longues, traduisez une langue à la fois.","Abandonner le lot"],
+ it:["Traduci in 9 lingue","Copia richiesta per 9 lingue","Incolla le 9 traduzioni","Salva 9 bozze","Salvare le nove bozze sostituendo quelle esistenti? Le traduzioni pubblicate rimarranno invariate.","Nove bozze salvate. Pubblicale insieme o singolarmente.","È necessario un JSON completo per tutte le nove lingue. Per opere lunghe, traduci una lingua alla volta.","Annulla gruppo"]
 };
+const bulkPublishCopy:Record<UiLocale,readonly string[]>={
+ ja:["一括公開","次の言語の保存済み下書きを公開しますか？プレビューは任意です。公開範囲は元のPAGEに従います。","翻訳版を一括公開しました。"],
+ en:["Publish together","Publish the saved drafts for these languages? Preview is optional. The original PAGE’s access rules apply.","Translations published."],
+ ko:["일괄 공개","다음 언어의 저장된 초안을 공개할까요? 미리보기는 선택 사항입니다. 원래 PAGE의 공개 범위가 적용됩니다.","번역을 일괄 공개했습니다."],
+ "zh-CN":["批量发布","发布以下语言的已保存草稿？预览为可选操作。访问权限与原 PAGE 一致。","译文已批量发布。"],
+ "zh-TW":["批次發布","發布以下語言的已儲存草稿？預覽為選用操作。存取權限與原 PAGE 一致。","譯文已批次發布。"],
+ es:["Publicar en conjunto","¿Publicar los borradores guardados de estos idiomas? La vista previa es opcional. Se aplican los permisos de la PAGE original.","Traducciones publicadas."],
+ "pt-BR":["Publicar em conjunto","Publicar os rascunhos salvos destes idiomas? A prévia é opcional. As permissões da PAGE original se aplicam.","Traduções publicadas."],
+ de:["Gemeinsam veröffentlichen","Gespeicherte Entwürfe dieser Sprachen veröffentlichen? Die Vorschau ist optional. Die Zugriffsregeln der Original-PAGE gelten.","Übersetzungen veröffentlicht."],
+ fr:["Publier ensemble","Publier les brouillons enregistrés de ces langues ? L’aperçu est facultatif. Les droits de la PAGE originale s’appliquent.","Traductions publiées."],
+ it:["Pubblica insieme","Pubblicare le bozze salvate di queste lingue? L’anteprima è facoltativa. Si applicano i permessi della PAGE originale.","Traduzioni pubblicate."]
+};
+function publicationInfo(result:{workRevision?:unknown;publishableLocales?:unknown}):{workRevision:number;publishableLocales:UiLocale[]}{
+ if(typeof result.workRevision!=="number"||!Number.isSafeInteger(result.workRevision)||!Array.isArray(result.publishableLocales)||!result.publishableLocales.every(isUiLocale))throw Error("invalid_response");
+ return {workRevision:result.workRevision,publishableLocales:result.publishableLocales};
+}
 const btn="rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm font-semibold disabled:opacity-40";
-type DraftState={workRevision:number;manifest:PageTranslationManifest;canSaveDraft:boolean;rowVersion:number|null;stale:boolean;hasDraft:boolean;sourceVersion:number;published:boolean;publicationStale:boolean;draftMatchesPublished:boolean};
+type DraftState={workRevision:number;publishableLocales:UiLocale[];manifest:PageTranslationManifest;canSaveDraft:boolean;rowVersion:number|null;stale:boolean;hasDraft:boolean;sourceVersion:number;published:boolean;publicationStale:boolean;draftMatchesPublished:boolean};
 
 export default function PageTranslationsPage(){
  const {id}=useParams<{id:string}>();
@@ -163,6 +179,7 @@ export default function PageTranslationsPage(){
  const p=publicationCopy[locale];
  const m=manualCopy[locale];
  const b=batchCopy[locale];
+ const q=bulkPublishCopy[locale];
  const [state,setState]=useState<DraftState|null>(null);
  const [target,setTarget]=useState<UiLocale|null>(null);
  const [busy,setBusy]=useState(false);
@@ -171,6 +188,7 @@ export default function PageTranslationsPage(){
  const [batchOpen,setBatchOpen]=useState(false);
  const [batchInput,setBatchInput]=useState("");
  const [batchNotice,setBatchNotice]=useState(false);
+ const [publishedNotice,setPublishedNotice]=useState(0);
  const [input,setInput]=useState("");
  const [savedInput,setSavedInput]=useState("");
  const [preview,setPreview]=useState<CompiledReaderView|null>(null);
@@ -199,7 +217,7 @@ export default function PageTranslationsPage(){
         return;
       }
       const validDraft=isCompletePageEdition(result.manifest,result.draft)&&result.draft.status==="draft"&&result.draft.locale===target;
-      setState({workRevision:result.workRevision,manifest:result.manifest,canSaveDraft:result.canSaveDraft===true,rowVersion:result.rowVersion??null,stale:result.stale===true,hasDraft:validDraft,sourceVersion:result.sourceVersion,published:result.published===true,publicationStale:result.publicationStale===true,draftMatchesPublished:result.draftMatchesPublished===true});
+      setState({...publicationInfo(result),manifest:result.manifest,canSaveDraft:result.canSaveDraft===true,rowVersion:result.rowVersion??null,stale:result.stale===true,hasDraft:validDraft,sourceVersion:result.sourceVersion,published:result.published===true,publicationStale:result.publicationStale===true,draftMatchesPublished:result.draftMatchesPublished===true});
       const initialInput=validDraft?JSON.stringify(result.draft,null,2):JSON.stringify(emptyManualDraft(result.manifest,target),null,2);
       setInput(initialInput);setSavedInput(initialInput);
     }catch(e){if(active)setMessage(e instanceof Error?e.message:"request_failed");}
@@ -230,7 +248,8 @@ export default function PageTranslationsPage(){
    if(!isCompletePageEdition(state.manifest,edition)||edition.locale!==target||edition.status!=="draft")throw new Error("invalid_or_stale_edition");
    const result=await request("",{edition,expectedRowVersion:state.rowVersion});
    if(!isCompletePageEdition(state.manifest,result.draft)||result.draft.status!=="draft")throw new Error("invalid_response");
-   setState({...state,hasDraft:true,stale:false,rowVersion:result.rowVersion,draftMatchesPublished:false});
+   const info=publicationInfo(result);
+   setState({...state,...info,hasDraft:true,stale:false,rowVersion:result.rowVersion,draftMatchesPublished:state.published&&!info.publishableLocales.includes(target)});
    const saved=JSON.stringify(result.draft,null,2);setInput(saved);setSavedInput(saved);setMessage("saved");
   }catch(e){setMessage(e instanceof Error?e.message:"request_failed");}
   finally{setBusy(false);}
@@ -277,7 +296,24 @@ export default function PageTranslationsPage(){
   if(!manualDraft)return;
   setInput(JSON.stringify(updateManualDraft(manualDraft,fieldId,value),null,2));setPreview(null);setMessage("");
  }
- const canPublish=Boolean(state?.canSaveDraft&&state.hasDraft&&!state.stale&&!state.draftMatchesPublished&&state.rowVersion!==null&&preview&&target&&!dirty&&!busy);
+ const canPublish=Boolean(state?.canSaveDraft&&state.hasDraft&&!state.stale&&!state.draftMatchesPublished&&state.rowVersion!==null&&target&&!dirty&&!busy&&!batchOpen);
+ const canBulkPublish=Boolean(state?.canSaveDraft&&state.publishableLocales.length>0&&!dirty&&!busy&&!batchOpen);
+ async function publishBatch(){
+  if(!state||!target||!canBulkPublish)return;
+  const locales=state.publishableLocales;
+  const names=locales.map(code=>UI_LOCALES.find(l=>l.code===code)?.label??code).join(" · ");
+  if(!window.confirm(q[1]+"\n\n"+names))return;
+  setBusy(true);setMessage("");setPreview(null);setPublishedNotice(0);
+  try{
+   const result=await request("",{action:"publish_batch",locales,sourceRevision:state.manifest.sourceRevision,expectedWorkRevision:state.workRevision});
+   if(!Array.isArray(result.publishedLocales)||result.publishedLocales.length!==locales.length||!locales.every((code,i)=>result.publishedLocales[i]===code))throw Error("invalid_response");
+   const info=publicationInfo(result);
+   const selectedPublished=locales.includes(target);
+   setState({...state,...info,published:selectedPublished||state.published,publicationStale:selectedPublished?false:state.publicationStale,draftMatchesPublished:selectedPublished||state.draftMatchesPublished});
+   setBatchNotice(false);setPublishedNotice(locales.length);
+  }catch(e){setMessage(e instanceof Error?e.message:"request_failed");}
+  finally{setBusy(false);}
+ }
  async function publish(){
   if(!state||!target||!canPublish)return;
   if(!window.confirm(p[6]))return;
@@ -285,7 +321,7 @@ export default function PageTranslationsPage(){
   try{
    const result=await request("",{action:"publish",locale:target,sourceRevision:state.manifest.sourceRevision,expectedRowVersion:state.rowVersion});
    if(result.published!==true)throw new Error("invalid_response");
-   setState({...state,published:true,publicationStale:false,draftMatchesPublished:true});
+   setState({...state,...publicationInfo(result),published:true,publicationStale:false,draftMatchesPublished:true});
    setMessage("published");
   }catch(e){setPreview(null);setMessage(e instanceof Error?e.message:"request_failed");}
   finally{setBusy(false);}
@@ -300,6 +336,7 @@ export default function PageTranslationsPage(){
     {state&&target&&<label className="flex flex-col gap-1 text-sm">{t[2]}<select className="rounded-lg border p-2" value={target} disabled={busy||dirty} onChange={e=>setTarget(e.target.value as UiLocale)}>{UI_LOCALES.filter(l=>l.code!==state.manifest.sourceLocale).map(l=><option key={l.code} value={l.code}>{l.label}</option>)}</select></label>}
     <button type="button" className={btn} disabled={busy||dirty} onClick={()=>{setTarget(null);setReload(n=>n+1);}}>{t[3]}</button>
    </div>
+   {publishedNotice>0&&<p role="status" className="text-sm text-emerald-700">{q[2]} ({publishedNotice})</p>}
    {batchNotice&&<p role="status" className="text-sm text-emerald-700">{b[5]}</p>}
    {status&&<p role="status" className="break-words text-sm">{status}</p>}
    {state&&<>
@@ -308,7 +345,11 @@ export default function PageTranslationsPage(){
     {state.publicationStale&&<p role="status" className="rounded-lg border border-amber-300 p-2 text-sm text-amber-800">{p[2]}</p>}
     {state.published&&<p className="text-sm text-emerald-700">{p[1]}</p>}
     {!state.canSaveDraft&&<p className="text-sm text-amber-800">{t[12]}</p>}
-    <button type="button" className={btn+" w-full"} disabled={busy||!state.canSaveDraft||singleDirty} aria-expanded={batchOpen} onClick={()=>{if(batchOpen&&batchInput.trim()&&!window.confirm(m[10]))return;setBatchInput("");setBatchOpen(x=>!x);setBatchNotice(false);setMessage("");if(!batchOpen)setReload(n=>n+1);}}>{b[0]}</button>
+    {!batchOpen&&state.publishableLocales.length>0&&<div className="rounded-lg border p-3 space-y-2">
+      <p className="text-sm text-neutral-600">{state.publishableLocales.map(code=>UI_LOCALES.find(l=>l.code===code)?.label??code).join(" · ")}</p>
+      <button type="button" className="w-full rounded-lg bg-sky-700 px-3 py-2 text-sm font-semibold text-white disabled:opacity-40" disabled={!canBulkPublish} onClick={()=>void publishBatch()}>{q[0]} ({state.publishableLocales.length})</button>
+    </div>}
+    <button type="button" className={btn+" w-full"} disabled={busy||!state.canSaveDraft||singleDirty} aria-expanded={batchOpen} onClick={()=>{if(batchOpen&&batchInput.trim()&&!window.confirm(m[10]))return;setBatchInput("");setBatchOpen(x=>!x);setBatchNotice(false);setPublishedNotice(0);setMessage("");if(!batchOpen)setReload(n=>n+1);}}>{b[0]}</button>
     {batchOpen?<div className="space-y-3 rounded-lg border p-3">
       <p className="text-sm">{batchTargetLocales(state.manifest).map(code=>UI_LOCALES.find(l=>l.code===code)?.label).join(" · ")}</p>
       <p className="text-xs text-neutral-600">{t[14]} {b[6]}</p>
