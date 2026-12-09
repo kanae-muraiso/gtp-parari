@@ -622,15 +622,16 @@ export default function WritingWorkPage() {
     <main className="min-h-screen bg-white" onClickCapture={handleNavigationClick}>
       <ParariOwnerTopBar
         title={title || t("studio.editWork")}
+        quiet={focusActive}
         suppressParticipationReturn={fromVideo}
         leftHref={fromVideo?"/my/video-mixer":"/my/works"}
         leftLabel={fromVideo?"My LOCAL":t("studio.myWorks")}
         actions={
           <>
-            <span className="hidden text-xs text-white/60 sm:inline" aria-live="polite">
+            <span className={focusActive?"hidden text-xs text-neutral-400 sm:inline":"hidden text-xs text-white/60 sm:inline"} aria-live="polite">
               {statusText}
             </span>
-            {contribution&&<><ParariTopBarButton href={"/collaboration/book/"+encodeURIComponent(contribution.bookId)}>{t("collaboration.openBook")}</ParariTopBarButton>{contribution.deliveredAt?<span className="text-xs text-white/80">{t("notification.sent")}</span>:<ParariTopBarButton onClick={()=>void deliverContribution()} disabled={delivering}>{t("notification.deliver")}</ParariTopBarButton>}</>}
+            {contribution&&<><ParariTopBarButton quiet={focusActive} href={"/collaboration/book/"+encodeURIComponent(contribution.bookId)}>{t("collaboration.openBook")}</ParariTopBarButton>{contribution.deliveredAt?<span className={focusActive?"text-xs text-neutral-500":"text-xs text-white/80"}>{t("notification.sent")}</span>:<ParariTopBarButton quiet={focusActive} onClick={()=>void deliverContribution()} disabled={delivering}>{t("notification.deliver")}</ParariTopBarButton>}</>}
             {!fromVideo&&!focusActive&&<div className="flex items-center gap-1.5">
               <span className="hidden text-xs font-medium text-white/65 lg:inline">
                 {t("studio.workspace")}
@@ -668,9 +669,9 @@ export default function WritingWorkPage() {
                 </button>
               </div>
             </div>}
-            {!fromVideo&&!hasMixer&&<button type="button" className="px-2 py-1 text-xs text-white/70 hover:text-white" onClick={()=>{setFocusWriting(v=>!v);const u=new URL(location.href);if(focusActive)u.searchParams.delete("mode");else u.searchParams.set("mode","focus");history.replaceState(null,"",u);}}>{focusActive?(locale==="ja"?"通常編集":"Standard"):(locale==="ja"?"新エディタ（試作）":"Focus (lab)")}</button>}
-            <span className="mx-0.5 hidden h-6 w-px bg-white/25 sm:block" aria-hidden="true" />
-            <ParariTopBarButton href={hasMixer?`/my/video-mixer?view=${encodeURIComponent(workId)}`:`/p/${workId}`}>
+            {!fromVideo&&!hasMixer&&<button type="button" className={focusActive?"px-2 py-1 text-xs text-neutral-500 hover:text-neutral-800":"px-2 py-1 text-xs text-white/70 hover:text-white"} onClick={()=>{setFocusWriting(v=>!v);const u=new URL(location.href);if(focusActive)u.searchParams.delete("mode");else u.searchParams.set("mode","focus");history.replaceState(null,"",u);}}>{focusActive?(locale==="ja"?"通常編集":"Standard"):(locale==="ja"?"新エディタ（試作）":"Focus (lab)")}</button>}
+            {!focusActive&&<span className="mx-0.5 hidden h-6 w-px bg-white/25 sm:block" aria-hidden="true" />}
+            <ParariTopBarButton quiet={focusActive} href={hasMixer?`/my/video-mixer?view=${encodeURIComponent(workId)}`:`/p/${workId}`}>
               <span className="inline-flex items-center gap-1.5">
                 <span aria-hidden="true">◉</span>
                 {t("studio.view")}
@@ -680,8 +681,8 @@ export default function WritingWorkPage() {
         }
       />
       <div className="mx-auto flex min-h-screen w-full max-w-[760px] flex-col px-5 pb-24 sm:px-8">
-        {!hasMixer&&<WorkLimitsNotice source={ssot} />}
-        {showInternalSsotUi && work ? (
+        {!hasMixer&&!focusActive&&<WorkLimitsNotice source={ssot} />}
+        {!focusActive && showInternalSsotUi && work ? (
           <CanonicalSsotInspector workId={work.id} ownerId={work.owner} revision={work.revision}
             source={ssot} onChangeSource={scheduleSave} locale={locale} />
         ) : null}
@@ -712,6 +713,7 @@ export default function WritingWorkPage() {
             <PagePanelComposer
               key={focusActive?"focus":"standard"}
               focusWriting={focusActive}
+              focusPrefix={focusActive?<><WorkLimitsNotice source={ssot} compact/>{showInternalSsotUi&&<CanonicalSsotInspector compact workId={work.id} ownerId={work.owner} revision={work.revision} source={ssot} onChangeSource={scheduleSave} locale={locale}/>}</>:undefined}
               pageLocalizationEligible={!multilingualExtension.loading && multilingualExtension.enabled && !fromVideo && !hasMixer && isPageLocalizationEligible(work.created_at)}
               onOpenPageTranslations={()=>{void (async()=>{if(!mixerBusy && await flushSave()) router.push(`/writing/${encodeURIComponent(work.id)}/translations`);})();}}
               allowVideoMixer={mixerAllowed&&work.visibility==="private"}
