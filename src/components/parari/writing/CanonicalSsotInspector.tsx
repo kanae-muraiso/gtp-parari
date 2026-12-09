@@ -20,8 +20,8 @@ const labels:Record<UiLocale,readonly string[]>={
  it:["SSOT (canonico)","SSOT completo salvato con traduzioni · sola lettura","Copia","Ricarica","Caricamento…","Caricamento non riuscito","Copiato","Modifica originale","Solo originale · salvataggio automatico","Copia non riuscita"]
 };
 type Snapshot={content:string;revision:number};
-type Props={workId:string;ownerId:string;revision:number;source:string;onChangeSource:(source:string)=>void;locale:UiLocale};
-export default function CanonicalSsotInspector({workId,ownerId,revision,source,onChangeSource,locale}:Props){
+type Props={workId:string;ownerId:string;revision:number;source:string;onChangeSource:(source:string)=>void;locale:UiLocale;compact?:boolean};
+export default function CanonicalSsotInspector({workId,ownerId,revision,source,onChangeSource,locale,compact=false}:Props){
  const t=labels[locale];
  const [open,setOpen]=useState(false);
  const [reload,setReload]=useState(0);
@@ -48,8 +48,8 @@ export default function CanonicalSsotInspector({workId,ownerId,revision,source,o
   try{await navigator.clipboard.writeText(snapshot.content);setStatus("copied");}
   catch{setStatus("copy_error");}
  }
- return <details className="mt-4 rounded-xl border border-neutral-300 bg-neutral-50 p-3" open={open} onToggle={e=>setOpen(e.currentTarget.open)}>
-   <summary className="cursor-pointer text-sm font-semibold text-neutral-700">{t[0]}</summary>
+ return <details className={compact?(open?"w-full border-b border-neutral-200 pb-2":"inline-flex min-h-9 items-center"):"mt-4 rounded-xl border border-neutral-300 bg-neutral-50 p-3"} open={open} onToggle={e=>setOpen(e.currentTarget.open)}>
+   <summary className={compact?"flex min-h-9 cursor-pointer list-none items-center px-1 text-xs text-neutral-400 hover:text-neutral-700 [&::-webkit-details-marker]:hidden":"cursor-pointer text-sm font-semibold text-neutral-700"}>{compact?(open?"▾ SSOT":"▸ SSOT"):t[0]}</summary>
    {open&&<>
     <p className="mt-2 text-xs text-neutral-500">{t[1]}</p>
     <div className="mt-2 flex items-center gap-2">
