@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { parseBlocks } from "@/lib/parari/ssot-v2/parseBlocks";
 import { serializeBlocks } from "@/lib/parari/ssot-v2/serializeBlocks";
-import { deleteEditorPanelSource, isImplicitEmptyTextPanel, editorRenderBlocks } from "@/lib/parari/ssot-v2/editorTextPanels";
+import { deleteEditorPanelSource, isImplicitEmptyTextPanel, editorRenderBlocks, insertEditorBlocks } from "@/lib/parari/ssot-v2/editorTextPanels";
 import type {
   SsotBlock,
   TextBlock,
@@ -677,17 +677,8 @@ const waitForNextPaint = () =>
         baseBlocks.length,
       );
 
-      const nextBlocks = [...baseBlocks];
-      nextBlocks.splice(safeIndex, 0, ...insertedBlocks);
-
-      if (shouldAppendWritingContinuation(tag)) {
-        const continuationIndex = safeIndex + insertedBlocks.length;
-        const hasFollowingBlock = continuationIndex < nextBlocks.length;
-
-        if (!hasFollowingBlock) {
-          nextBlocks.splice(continuationIndex, 0, createWritingContinuationBlock());
-        }
-      }
+      const nextBlocks = insertEditorBlocks(baseBlocks, safeIndex, insertedBlocks,
+        !focusWriting && shouldAppendWritingContinuation(tag) ? createWritingContinuationBlock : undefined);
 
       const nextSsot = serializeBlocks(sanitizeBlocks(nextBlocks));
 
