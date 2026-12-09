@@ -991,9 +991,9 @@ const waitForNextPaint = () =>
 
                        return (
                          <div key={stableKey} className={focusWriting?(folded?"inline-flex min-h-9 items-center":"w-full min-w-0"):"contents"}>
-                         {focusWriting&&block.kind==="panel"&&<div className="inline-flex min-h-9 items-center gap-1 text-xs text-neutral-400">
+                         {focusWriting&&block.kind==="panel"&&(folded||focusState==="edit")&&<div className="inline-flex min-h-9 items-center gap-1 text-xs text-neutral-400">
                            <button type="button" aria-expanded={!!focusState} className="min-h-9 px-1 hover:text-neutral-700" onClick={()=>setFocusState(stableKey,focusState?null:"view")}>{focusState?"▾":"▸"} {isPageInfoBlock(block)?"PAGE":block.tag==="IMAGE"?"PICT":block.tag}</button>
-                           {focusState&&<button type="button" className="min-h-9 px-2 hover:text-neutral-700" aria-label={focusState==="edit"?"VIEW":"EDIT"} title={focusState==="edit"?"VIEW":"EDIT"} onClick={()=>setFocusState(stableKey,focusState==="edit"?"view":"edit")}>{focusState==="edit"?"✓":"⚙"}</button>}
+                           {focusState==="edit"&&<><button type="button" className="min-h-9 px-2 hover:text-neutral-700" title="VIEW" onClick={()=>setFocusState(stableKey,"view")}>{t("panel.done")}</button><button type="button" className="min-h-9 px-2 hover:text-neutral-700" title="Collapse" onClick={()=>setFocusState(stableKey,null)}>{t("common.close")}</button></>}
                          </div>}
                          {!folded&&<>
 
@@ -1079,6 +1079,7 @@ const waitForNextPaint = () =>
                                       compactSpacing
                                       focusMode={focusWriting?(focusState??"view"):undefined}
                                       onFocusModeChange={focusWriting?next=>setFocusState(stableKey,next):undefined}
+                                      onFocusTitleRawChange={focusWriting&&isPageInfoBlock(block)?raw=>{if(raw!==block.raw)onChange(value.slice(0,block.start)+raw+value.slice(block.end));}:undefined}
                                       onOpenPageTranslations={onOpenPageTranslations}
                                       pageLocalizationEligible={pageLocalizationEligible && !bookPage && !hasBookInfo && mode === "page" && isPageInfoBlock(block) && renderBlocks.filter(isPageInfoBlock).length === 1}
                                       publicBasePath={publicBasePath}
