@@ -28,6 +28,7 @@ type UpdateWorkBody = {
   title?: unknown;
   content?: unknown;
   stableSlug?: unknown;
+  openingLanguage?: unknown;
     expectedRevision?: unknown;
 };
 
@@ -293,6 +294,7 @@ export async function POST(request: NextRequest) {
         );
       }
 
+      if(body?.openingLanguage!==undefined&&!isOwner)return NextResponse.json({ok:false,code:"OWNER_REQUIRED",message:"Only the author can change the opening language."},{status:403});
       const ownerUserId = currentWork.owner;
 
       if (currentWork.revision !== expectedRevision) {
@@ -501,7 +503,7 @@ export async function POST(request: NextRequest) {
     }
 
     let canonicalContent:string;
-    try { canonicalContent=reconcilePageTranslationSource(currentWork.content??"",content,currentWork.created_at); }
+    try { canonicalContent=reconcilePageTranslationSource(currentWork.content??"",content,currentWork.created_at,body?.openingLanguage); }
     catch { return NextResponse.json({ok:false,code:"TRANSLATION_STATE_CONFLICT",message:"多言語データを保護するため保存できませんでした。原稿は変更していません。"},{status:409}); }
     const updatedAt = new Date().toISOString();
 
