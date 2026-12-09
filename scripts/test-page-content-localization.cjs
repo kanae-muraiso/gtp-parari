@@ -142,6 +142,67 @@ try {
   assert.match(publicPage,/requestedSuffix=requested\?/);
   assert.match(publicPage,/<PublicPageReader key=\{id\} id=\{id\}/);
   assert.match(publicPage,/contentLanguageOptions\(localization\.sourceLocale,localization\.availableLocales,uiLocale\)/);
+  const {emptyManualDraft,readManualDraft,updateManualDraft,manualDraftProgress}=require("../src/lib/parari/i18n/manualPageTranslation.ts");
+  for(const {code} of UI_LOCALES.filter(l=>l.code!==manifest.sourceLocale)){
+    const blank=emptyManualDraft(manifest,code);
+    assert.deepEqual(manualDraftProgress(manifest,blank),{filled:0,total:2,complete:false});
+    assert.deepEqual(readManualDraft(JSON.stringify(blank),manifest,code),blank);
+    const partial=updateManualDraft(blank,"title","Translated title");
+    assert.deepEqual(manualDraftProgress(manifest,partial),{filled:1,total:2,complete:false});
+    assert.equal(blank.values.title,"");
+    assert.equal(updateManualDraft(partial,"__proto__","bad"),partial);
+    const full=updateManualDraft(partial,"block.1.text","Translated body");
+    assert.deepEqual(manualDraftProgress(manifest,full),{filled:2,total:2,complete:true});
+    assert.ok(preparePageTranslationDraft(manifest,full));
+    assert.equal(readManualDraft(JSON.stringify({...full,sourceRevision:"b".repeat(64)}),manifest,code),null);
+    assert.equal(readManualDraft(JSON.stringify({...full,status:"published"}),manifest,code),null);
+    assert.equal(readManualDraft(JSON.stringify({...full,values:{...full.values,extra:"bad"}}),manifest,code),null);
+    assert.equal(readManualDraft(JSON.stringify({...full,values:{title:"incomplete"}}),manifest,code),null);
+    assert.equal(readManualDraft("invalid JSON",manifest,code),null);
+    const imported=readManualDraft(JSON.stringify(full,null,2),manifest,code);
+    assert.deepEqual(imported,full);
+    assert.equal(updateManualDraft(imported,"title","Revised title").values["block.1.text"],"Translated body");
+  }
+  assert.match(manager,/useState<"manual"\|"ai">\("manual"\)/);
+  assert.match(manager,/value=\{manualDraft.values\[field.id\]\?\?""\}/);
+  assert.match(manager,/setInput\(JSON.stringify\(updateManualDraft/);
+  assert.match(manager,/disabled=\{busy\|\|!state.canSaveDraft\|\|!complete\}/);
+  console.log("PASS: manual and AI translation drafts share revision, field validation and publication contract.");
+  const {batchTargetLocales,batchTranslationRequest,decodeBatchTranslation}=require("../src/lib/parari/i18n/batchPageTranslation.ts");
+  for(const {code} of UI_LOCALES){
+    const source={...manifest,sourceLocale:code};
+    const targets=batchTargetLocales(source);
+    assert.equal(targets.length,9);
+    assert.ok(!targets.includes(code));
+    const request=JSON.parse(batchTranslationRequest(source));
+    assert.deepEqual(request.targetLanguages,targets);
+    assert.deepEqual(request.fields,source.fields);
+    assert.deepEqual(Object.keys(request.response.translations),targets);
+    const response={...request.response,translations:Object.fromEntries(targets.map(l=>[l,{title:"Translated title","block.1.text":"Translated text"}]))};
+    const editions=decodeBatchTranslation(source,response);
+    assert.equal(editions.length,9);
+    for(const edition of editions)assert.ok(preparePageTranslationDraft(source,edition));
+    const missing={...response.translations};delete missing[targets[0]];
+    assert.equal(decodeBatchTranslation(source,{...response,translations:missing}),null);
+    assert.equal(decodeBatchTranslation(source,{...response,sourceRevision:"b".repeat(64)}),null);
+    assert.equal(decodeBatchTranslation(source,{...response,translations:{...response.translations,[targets[0]]:{title:""}}}),null);
+    assert.equal(decodeBatchTranslation(source,{...response,translations:{...response.translations,[code]:{title:"Bad"}}}),null);
+    assert.equal(decodeBatchTranslation(source,{...response,translations:{...response.translations,[targets[0]]:{...response.translations[targets[0]],extra:"bad"}}}),null);
+  }
+  const batchRoute=fs.readFileSync("src/app/api/works/page-translations/route.ts","utf8");
+  assert.match(batchRoute,/input.expectedWorkRevision!==access.page.revision/);
+  assert.match(batchRoute,/for\(const edition of editions\)/);
+  assert.match(batchRoute,/const saved=await persist\(access,next\)/);
+  assert.match(batchRoute,/input.action==="publish_batch"/);
+  assert.match(batchRoute,/input.expectedWorkRevision!==access.page.revision\|\|input.sourceRevision!==manifest.sourceRevision/);
+  assert.match(batchRoute,/edition=>Boolean\(applyPageTranslation\(reader,manifest,edition\)\)/);
+  assert.match(batchRoute,/persist\(access,prepared.state\)/);
+  assert.match(manager,/action:"publish_batch",locales,sourceRevision:state.manifest.sourceRevision,expectedWorkRevision:state.workRevision/);
+  assert.match(manager,/window.confirm\(q\[1\]/);
+  assert.match(manager,/navigator.clipboard.writeText\(batchTranslationRequest\(state.manifest\)\)/);
+  assert.match(manager,/action:"save_batch",batch,expectedWorkRevision:state.workRevision/);
+  assert.match(manager,/window.confirm\(b\[4\]\)/);
+  console.log("PASS: nine-language batch request for all source locales, complete bundle validation, atomic save wiring and draft-only confirmation.");
   console.log("PASS: original-first opening, explicit language URL, fallback, work isolation, ten localized original labels.");
   console.log("PASS: PAGE localization contract, ten source locales, complete editions, stale/draft/malformed rejection and legacy fallback.");
 } finally {
