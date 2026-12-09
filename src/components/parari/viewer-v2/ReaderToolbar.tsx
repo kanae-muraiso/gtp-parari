@@ -11,6 +11,7 @@ import type { ReaderDisplayMode } from "./readerProgress";
 import type { ReaderDictionaryMode, ReaderFontFamily, ReaderFontSize, ReaderRubyMode } from "./viewerTextStyles";
 
 export function ReaderToolbar({
+  contentLanguageControl,
   book,
   currentSheet,
   currentSheetId,
@@ -33,6 +34,7 @@ export function ReaderToolbar({
   onChangeRubyMode,
   onResetReadingProgress,
 }: {
+  contentLanguageControl?: React.ReactNode;
   book: ViewerBook;
   currentSheet: BookSheet;
   currentSheetId: string;
@@ -120,7 +122,9 @@ export function ReaderToolbar({
           ) : null}
         </div>
 
-        <div className="relative">
+        <div className="flex shrink-0 items-center gap-1.5">
+          {contentLanguageControl}
+          <div className="relative">
           <button
             type="button"
             onClick={onToggleSettings}
@@ -148,6 +152,7 @@ export function ReaderToolbar({
               onResetReadingProgress={onResetReadingProgress}
             />
           ) : null}
+          </div>
         </div>
       </div>
     </header>
