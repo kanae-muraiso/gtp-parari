@@ -990,7 +990,7 @@ const waitForNextPaint = () =>
                              : null;
 
                        return (
-                         <div key={stableKey} className={focusWriting?(folded?"inline-flex min-h-9 items-center":"w-full min-w-0"):"contents"}>
+                         <div key={stableKey} className={focusWriting?(folded?"inline-flex min-h-9 items-center":block.kind==="text"?"group/focus-text w-full min-w-0":"w-full min-w-0"):"contents"}>
                          {folded&&block.kind==="panel"&&<div className="inline-flex min-h-9 items-center gap-1 text-xs text-neutral-400">
                            <button type="button" aria-expanded={false} className="min-h-9 px-1 hover:text-neutral-700" onClick={()=>setFocusState(stableKey,"view")}>▸ {isPageInfoBlock(block)?"PAGE":block.tag==="IMAGE"?"PICT":block.tag}</button>
                          </div>}
@@ -1124,6 +1124,7 @@ const waitForNextPaint = () =>
                                     )}
 
                          </>}
+                               <div className={focusWriting&&block.kind==="text"?"flex items-center gap-1":"contents"}>
                                {!(focusWriting&&block.id===EMPTY_TEXT_BLOCK_ID&&meaningfulBlocks.length>0)&&<PanelInsertSlot
                                  quiet={focusWriting}
                                  items={
@@ -1147,6 +1148,8 @@ const waitForNextPaint = () =>
                                    void runLockedMutation(() => insertPanelAt(index + 1, tag));
                                  }}
                                />}
+                               {focusWriting&&block.kind==="text"&&block.id!==EMPTY_TEXT_BLOCK_ID&&renderBlocks.length>1&&<button type="button" aria-label={t("works.delete")+" TEXT"} title={t("works.delete")+" TEXT"} className="min-h-9 px-2 text-xs text-neutral-400 opacity-0 transition-opacity group-hover/focus-text:opacity-100 group-focus-within/focus-text:opacity-100 focus-visible:opacity-100 hover:text-[#a36d77] [@media(pointer:coarse)]:opacity-100" onClick={()=>deleteBlock(block.id)}>{t("works.delete")}</button>}
+                               </div>
                          </div>
                        );
                      })}
