@@ -92,3 +92,19 @@ assert.match(editing,/RichTextField quiet quietToolbar/);
 assert.match(focusSlot,/aria-expanded=\{open\}/);
 assert.match(focusSlot,/group-hover:inline/);
 console.log("PASS: optional folded writing surface, quiet insertion, existing renderer and editor, no new SSOT grammar.");
+
+// Quiet authoring metadata and chrome remain optional; the SSOT inspector keeps its owner guard.
+const quietMemo=fs.readFileSync("src/components/parari/WorkLimitsNotice.tsx","utf8");
+const quietInspector=fs.readFileSync("src/components/parari/writing/CanonicalSsotInspector.tsx","utf8");
+const quietMenu=fs.readFileSync("src/components/parari/panels/richText/RichTextInlineInsertMenu.tsx","utf8");
+const quietTop=fs.readFileSync("src/components/parari/ParariTopBars.tsx","utf8");
+assert.match(writingPage,/focusPrefix=\{focusActive/);
+assert.match(writingPage,/showInternalSsotUi&&<CanonicalSsotInspector compact/);
+assert.match(quietMemo,/expanded=open\|\|issues.length>0/);
+assert.match(quietInspector,/user.id!==ownerId/);
+assert.match(quietInspector,/▸ SSOT/);
+assert.match(composer,/focusWriting&&focusPrefix/);
+assert.match(composer,/"PICT"/);
+assert.match(quietMenu,/quiet\?"sticky top-\[48px\].*border-y border-neutral-200 bg-white/);
+assert.match(quietTop,/quiet \? "border-y border-neutral-200 bg-white/);
+console.log("PASS: compact memo and authorized SSOT; quiet header and editor menu; warnings remain visible.");
