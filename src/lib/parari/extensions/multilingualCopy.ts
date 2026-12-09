@@ -1,6 +1,6 @@
 import type {UiLocale} from "../i18n/locale";
 // Shared landing-page copy and catalog description. Authoring preference is free.
-export const MULTILINGUAL_MANUAL="/p/3e41f84f-ac18-427c-809b-ec44c900f399";
+export const MULTILINGUAL_MANUAL="https://www.parari.app/p/3e41f84f-ac18-427c-809b-ec44c900f399";
 export const multilingualCopy:Record<UiLocale,readonly [string,string,string,string,string,string,string,string]>={
  ja:["一つの作品を、最大10言語で出版。","無料EXTENSION","AIで9言語を一括翻訳","原文と訳文を見比べて修正","翻訳版をまとめて公開","作者が初期表示言語を指定","多言語出版マニュアル","対応する単独PAGEが対象です。翻訳にはお好きな外部AIを利用できます。"],
  en:["Publish one work in up to 10 languages.","Free extension","Translate into nine languages with AI in one batch","Edit translations alongside the original","Publish translations together","Choose the opening language","Multilingual publishing manual","For supported standalone PAGEs. Use the external AI service of your choice."],
