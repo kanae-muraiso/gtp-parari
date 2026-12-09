@@ -31,13 +31,9 @@ type PanelFrameCssVariables = CSSProperties & {
 export function PanelFrame({
   children,
   gap = "default",
-  width = "default",
   style,
-  defaultWidth,
   suppressGap = false,
 }: PanelFrameProps) {
-  const resolvedDefaultWidth =
-    defaultWidth ?? (width === "full" ? "full" : "panel");
 
   const lineHeight = resolveLineHeightNumber(
     style?.lineHeight ?? "2",
@@ -53,7 +49,7 @@ export function PanelFrame({
   };
 
   const classes = [
-    resolveWidthClass(style?.width ?? "default", resolvedDefaultWidth),
+    resolveWidthClass(style?.width ?? "default"),
     suppressGap ? "" : resolveGapClass(style?.gap ?? "default", gap),
     resolveBackgroundColorClass(style?.backgroundColor ?? "none"),
     style?.border === "thin" ? "border" : "",
@@ -81,18 +77,14 @@ export function PanelFrame({
 
 function resolveWidthClass(
   width: PanelVisualStyle["width"],
-  defaultWidth: PanelFrameDefaultWidth,
 ): string {
   if (width === "100") return "w-full";
   if (width === "90") return "mx-auto w-full sm:w-[90%]";
   if (width === "75") return "mx-auto w-full sm:w-[75%]";
   if (width === "50") return "mx-auto w-full sm:w-[50%]";
 
-  if (defaultWidth === "text" || defaultWidth === "full") {
-    return "w-full";
-  }
-
-  return "mx-auto w-full sm:w-[90%]";
+  // All default panels share the text column. Only explicit SSOT widths narrow it.
+  return "w-full";
 }
 
 function resolveGapClass(

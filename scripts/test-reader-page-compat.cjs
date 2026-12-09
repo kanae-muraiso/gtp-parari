@@ -288,3 +288,18 @@ assert.equal(styledJoined.split("[[漢字|かんじ]]").length-1,12);
 for(const b of styledParts.flatMap(p=>p.textBlocks).filter(b=>b.text.includes("Paragraph")))assert.equal(b.style.backgroundColor,"yellow");
 assert.equal(styledParts.at(-1).textBlocks.at(-1).style.padding,"m");
 console.log("PASS: styled TEXT physical page fragments preserve style and inline markup without duplication");
+
+// The standard author/reader frame shares the full text column at every breakpoint.
+const {PanelFrame}=require("../src/components/parari/panels/shared/PanelFrame.tsx");
+const {DEFAULT_PANEL_VISUAL_STYLE}=require("../src/lib/parari/ssot-v2/panelStyle.ts");
+for(const defaultWidth of ["text","panel","full",undefined]){
+  for(const width of ["default","100","90","75","50"]){
+    const doc=new JSDOM(renderToStaticMarkup(React.createElement(PanelFrame,{defaultWidth,style:{...DEFAULT_PANEL_VISUAL_STYLE,width}},"Width check"))).window.document;
+    const classes=doc.body.firstElementChild.classList;
+    assert.ok(classes.contains("w-full"));
+    for(const narrow of ["90","75","50"]){
+      assert.equal(classes.contains("sm:w-["+narrow+"%]"),width===narrow,"only explicit width may narrow a panel");
+    }
+  }
+}
+console.log("PASS: all standard panel frames align to the text column; explicit responsive widths preserved.");
