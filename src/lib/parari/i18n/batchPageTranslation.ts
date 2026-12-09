@@ -1,5 +1,6 @@
 import {isCompletePageEdition,type PageTranslationManifest,type PageTranslationEdition} from "./pageContentLocale";
-import {UI_LOCALES} from "./locale";
+import {UI_LOCALES,type UiLocale} from "./locale";
+import {currentPageEdition,storedPageEdition,putPageEdition,type PageTranslationState} from "./pageTranslationSsot";
 
 export const BATCH_TRANSLATION_MAX_BYTES=4_000_000;
 const record=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==="object"&&!Array.isArray(x);
@@ -27,4 +28,32 @@ export function decodeBatchTranslation(manifest:PageTranslationManifest,input:un
   result.push(edition);
  }
  return result;
+}
+
+function currentDraft(manifest:PageTranslationManifest,state:PageTranslationState,locale:UiLocale){
+ return currentPageEdition(state,storedPageEdition(state,locale,"draft"),manifest.pageId,manifest.grammarVersion,manifest.sourceRevision);
+}
+export function pendingPagePublicationLocales(manifest:PageTranslationManifest,state:PageTranslationState):UiLocale[]{
+ return batchTargetLocales(manifest).filter(locale=>{
+   const draft=currentDraft(manifest,state,locale);
+   if(!draft||!isCompletePageEdition(manifest,draft))return false;
+   const published=currentPageEdition(state,storedPageEdition(state,locale,"published"),manifest.pageId,manifest.grammarVersion,manifest.sourceRevision);
+   return !published||!isCompletePageEdition(manifest,published)||manifest.fields.some(f=>draft.values[f.id]!==published.values[f.id]);
+ });
+}
+// The client confirms the exact displayed set of pending drafts; the route
+// separately checks the work/source revision and persists one CAS update.
+export function prepareBatchPublication(manifest:PageTranslationManifest,state:PageTranslationState,requested:unknown,validate:(edition:PageTranslationEdition)=>boolean){
+ const locales=pendingPagePublicationLocales(manifest,state);
+ if(!locales.length||!Array.isArray(requested)||requested.length!==locales.length||
+   !locales.every((locale,i)=>requested[i]===locale))return null;
+ let next=state;
+ for(const locale of locales){
+   const draft=currentDraft(manifest,state,locale);
+   if(!draft||!validate(draft))return null;
+   const updated=putPageEdition(next,{...draft,status:"published"},storedPageEdition(next,locale,"published")?.rowVersion??null);
+   if(!updated)return null;
+   next=updated;
+ }
+ return {state:next,locales};
 }
