@@ -7,7 +7,7 @@
 // - 未対応パネルを検出したら null とし、機能欠落を起こす切替を防ぐ。
 
 import "server-only";
-import { splitPageTranslationSsot } from "../i18n/pageTranslationSsot";
+import { pageTranslationSourceOnly } from "../i18n/pageTranslationSsot";
 import { parseLecture } from "@/lib/parari/lecture/lectureSsot";
 import { hasBookPageRefs } from "@/lib/parari/book/pageRefs";
 import { buildViewerDocument, type ViewerDocument } from "@/components/parari/viewer-v2/buildViewerDocument";
@@ -302,7 +302,7 @@ export function compileReaderView(
   try {
     // Referenced PAGEs require server-side entitlement-aware resolution.
     // Keep the legacy reader until that pipeline has a compiled equivalent.
-    ssot=splitPageTranslationSsot(ssot).source;
+    ssot=pageTranslationSourceOnly(ssot);
     if (hasBookPageRefs(ssot)) return null;
     const parsed = buildViewerDocument({
       content: ssot,
