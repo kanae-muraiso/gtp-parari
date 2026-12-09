@@ -8,8 +8,9 @@ import { useParams } from "next/navigation";
 import PublicViewerShell from "../../../components/parari/PublicViewerShell";
 import { supabase } from "../../../lib/supabaseClient";
 import { ParariBrandTopBar } from "@/components/parari/ParariTopBars";
-import { UI_LOCALES, isUiLocale, type UiLocale } from "@/lib/parari/i18n/locale";
-import { getPreferredUiLocale } from "@/components/parari/settings/PreferredUiLocale";
+import { isUiLocale, type UiLocale } from "@/lib/parari/i18n/locale";
+import { usePreferredUiLocale } from "@/components/parari/settings/PreferredUiLocale";
+import { contentLanguageOptions, explicitContentLanguage } from "@/lib/parari/i18n/pageViewerLanguage";
 import type { CompiledReaderView } from "@/lib/parari/reader/compileReaderView";
 
 type RenderMode = "scroll" | "cover-scroll" | "page-scroll" | "page";
@@ -32,7 +33,9 @@ export default function PublicPage() {
   const params = useParams<{ id: string }>();
   const id = params?.id ?? "";
 
-  const [contentLang,setContentLang]=React.useState<UiLocale|null>(null);
+  const {locale:uiLocale}=usePreferredUiLocale("ja");
+  const [languageSelection,setLanguageSelection]=React.useState<{workId:string;locale:UiLocale}|null>(null);
+  const contentLang=languageSelection?.workId===id?languageSelection.locale:null;
   const [localization,setLocalization]=React.useState<{availableLocales:UiLocale[];displayedLocale:UiLocale;sourceLocale:UiLocale;mode:string}|null>(null);
   const [loading, setLoading] = React.useState(true);
   const [book, setBook] = React.useState<BookRow | null>(null);
@@ -45,7 +48,8 @@ export default function PublicPage() {
     let active=true;
     const controller=new AbortController();
     setLoading(true);setNotFound(false);setLocalization(null);
-    const requested=contentLang??(()=>{const value=new URLSearchParams(window.location.search).get("contentLang");return isUiLocale(value)?value:getPreferredUiLocale();})();
+    const requested=contentLang??explicitContentLanguage(window.location.search);
+    const requestedSuffix=requested?"&contentLang="+encodeURIComponent(requested):"";
     const showSaleOrNotFound = async () => {
       const response = await fetch(`/api/commerce/work-preview?workId=${encodeURIComponent(id)}`).catch(()=>null);
       const result = await response?.json().catch(()=>null);
@@ -67,7 +71,7 @@ export default function PublicPage() {
       const { data: { session } } = await supabase.auth.getSession();
       if(!active)return;
       const response = await fetch(
-        `/api/works/share-read?id=${encodeURIComponent(id)}&contentLang=${encodeURIComponent(requested)}`,
+        `/api/works/share-read?id=${encodeURIComponent(id)}${requestedSuffix}`,
         {
           headers: session?.access_token
             ? { Authorization: `Bearer ${session.access_token}` }
@@ -131,7 +135,7 @@ export default function PublicPage() {
         key={book.id+":"+(localization?.displayedLocale??"original")}
         content={book.content ?? ""}
         compiledReader={compiledReader}
-        contentLanguageControl={localization && localization.availableLocales.length>1 ? <select aria-label="Content language / 本文の言語" className="h-9 max-w-[104px] rounded-full border border-neutral-200 bg-white px-2 text-xs font-semibold text-neutral-700 sm:max-w-[140px]" value={localization.displayedLocale} onChange={e=>{const value=e.target.value;if(!isUiLocale(value))return;const url=new URL(window.location.href);url.searchParams.set("contentLang",value);window.history.replaceState(window.history.state,"",url);setContentLang(value);}}>{UI_LOCALES.filter(l=>localization.availableLocales.includes(l.code)).map(l=><option key={l.code} value={l.code}>{l.label}</option>)}</select> : undefined}
+        contentLanguageControl={localization && localization.availableLocales.length>1 ? <select aria-label="Content language / 本文の言語" className="h-9 max-w-[140px] rounded-full border border-neutral-200 bg-white px-2 text-xs font-semibold text-neutral-700 sm:max-w-[180px]" value={localization.displayedLocale} onChange={e=>{const value=e.target.value;if(!isUiLocale(value))return;const url=new URL(window.location.href);url.searchParams.set("contentLang",value);window.history.replaceState(window.history.state,"",url);setLanguageSelection({workId:id,locale:value});}}>{contentLanguageOptions(localization.sourceLocale,localization.availableLocales,uiLocale).map(l=><option key={l.code} value={l.code}>{l.label}</option>)}</select> : undefined}
         renderMode={book.render_mode ?? null}
         physicalPagination={book.physical_pagination ?? false}
         bookId={book.id}
