@@ -65,10 +65,29 @@ const exchangeEditor=fs.readFileSync("src/app/collaboration/book/[id]/page.tsx",
 assert.match(exchangeEditor,/BookWritingHint mode="exchange"/);
 assert.match(exchangeEditor,/\/api\/collaboration\/add/);
 for(const locale of tool.languages) for(const key of ["diary.name","diary.exchangeName","diary.bookHint","diary.personalHint","diary.exchangeHint"]) assert.ok(dictionaries[locale][key]);
+const multilingualImage=require("../src/app/multilingual/opengraph-image.tsx").default;
+const {multilingualCopy,multilingualManualHref}=require("../src/lib/parari/extensions/multilingualCopy.ts");
+assert.equal(extensionSetup.multilingual.paid,false);
+assert.equal(extensionSetup.multilingual.key,"parari_extension_multilingual");
+assert.equal(extensionCatalog.find(t=>t.id==="multilingual").languages.length,10);
+assert.match(settings,/checked=\{multilingual.enabled\}/);
+assert.match(create,/!multilingual.loading&&multilingual.enabled/);
+assert.match(create,/multilingual: true/);
+assert.match(create,/selectedExtension==="multilingual"/);
+const landing=fs.readFileSync("src/app/multilingual/page.tsx","utf8");
+assert.match(landing,/ExtensionStartButton id="multilingual"/);
+assert.match(landing,/multilingualManualHref\(locale\)/);
+assert.match(landing,/opengraph-image/);
+for(const locale of tool.languages){
+ assert.equal(multilingualCopy[locale].length,8);
+ assert.equal(translate(locale,"extensions.multilingual.description"),multilingualCopy[locale][0]);
+ assert.equal(new URL(multilingualManualHref(locale)).pathname,"/p/3e41f84f-ac18-427c-809b-ec44c900f399");
+ assert.equal(new URL(multilingualManualHref(locale)).searchParams.get("contentLang"),locale);
+}
 const image=require("../src/app/collaboration/opengraph-image.tsx").default;
 const exchangeImage=require("../src/app/exchange-diary/opengraph-image.tsx").default;
 assert.equal(extensionCatalog.find(t=>t.id==="calendar-panel").name,"CALENDAR PANEL");
-assert.deepEqual(extensionCatalog.map(t=>t.id),["video-mixer","lecture","calendar-panel","collaboration","exchange-diary","fortune"]);
+assert.deepEqual(extensionCatalog.map(t=>t.id),["video-mixer","lecture","calendar-panel","collaboration","exchange-diary","fortune","multilingual"]);
 assert.equal(isExtensionId("__proto__"),false);assert.equal(isExtensionId("https://other.example"),false);
 for(const id of Object.keys(extensionSetup)){assert.ok(isExtensionId(id));assert.match(extensionStartHref(id,"ja"),/^\/extension\/start\?extension=/);assert.match(extensionCreationHref(id),/^\/editor\/new\?extension=.*#extensions$/);const urls=extensionCheckoutReturn("https://www.parari.app",id,"ja");assert.equal(new URL(urls.success).origin,"https://www.parari.app");assert.equal(new URL(urls.success).searchParams.get("extension"),id);assert.equal(new URL(urls.cancel).searchParams.get("extension"),id);}
 assert.equal(extensionSetup.collaboration.paid,true);assert.equal(extensionSetup["exchange-diary"].paid,true);
@@ -77,6 +96,10 @@ assert.ok(create.indexOf("{diaryModes.map")<create.indexOf('filter(template=>tem
 const start=fs.readFileSync("src/app/extension/start/page.tsx","utf8");assert.match(start,/getPlanEntitlements/);assert.match(start,/extensionSetup\[id\]\.key/);assert.match(start,/api\/billing\/sync/);assert.match(start,/activateStudioForCurrentUser/);
 assert.equal(extensionCatalog.find(t=>t.id==="exchange-diary").path,"/exchange-diary");
 (async()=>{
+ const multilingualBytes=Buffer.from(await multilingualImage().arrayBuffer());
+ assert.equal(multilingualBytes.subarray(0,8).toString("hex"),"89504e470d0a1a0a");
+ assert.equal(multilingualBytes.readUInt32BE(16),1200);assert.equal(multilingualBytes.readUInt32BE(20),630);
+ console.log("PASS: MULTILINGUAL catalog, free activation, ten locales, manual links, creation card and PNG OGP.");
  const response=image();const bytes=Buffer.from(await response.arrayBuffer());
  assert.equal(bytes.subarray(0,8).toString("hex"),"89504e470d0a1a0a");
  assert.equal(bytes.readUInt32BE(16),1200);assert.equal(bytes.readUInt32BE(20),630);

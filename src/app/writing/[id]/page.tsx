@@ -14,6 +14,7 @@ import { supabase } from "@/lib/supabaseClient";
 import { VideoMixerOwnerContext } from "@/components/parari/panels/videoMixer/VideoMixerPanel";
 import {canEditVideoWork,videoOfflineExpiry} from "@/lib/billing/videoAccess";
 import {loadVideoAccess} from "@/lib/billing/loadVideoAccess";
+import {useMultilingualExtension} from "@/components/parari/settings/LectureExtensionOption";
 import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
 import PublicLocaleSelect from "@/components/parari/settings/PublicLocaleSelect";
 import CanonicalSsotInspector from "@/components/parari/writing/CanonicalSsotInspector";
@@ -40,6 +41,7 @@ export default function WritingWorkPage() {
   const workId = decodeURIComponent(params.id);
 
   const {t,locale}=usePreferredUiLocale("ja");
+  const multilingualExtension=useMultilingualExtension();
   const [mixerAllowed,setMixerAllowed]=useState(false);
   const [mixerAccessUntil,setMixerAccessUntil]=useState(0);
   const fromVideo=usePathname().startsWith("/my/video-mixer/edit/");
@@ -704,7 +706,7 @@ export default function WritingWorkPage() {
             <VideoMixerOwnerContext.Provider value={work.visibility==="private"&&(mixerAllowed||hasMixer)?{ownerId:work.owner,workId:work.id,title,accessUntil:mixerAccessUntil,onRestoreTitle:changeTitle,onBusy:setMixerBusy}:null}>
             <PageOpeningLanguageContext.Provider value={{value:openingLanguage,onChange:changeOpeningLanguage}}>
             <PagePanelComposer
-              pageLocalizationEligible={!fromVideo && !hasMixer && isPageLocalizationEligible(work.created_at)}
+              pageLocalizationEligible={!multilingualExtension.loading && multilingualExtension.enabled && !fromVideo && !hasMixer && isPageLocalizationEligible(work.created_at)}
               onOpenPageTranslations={()=>{void (async()=>{if(!mixerBusy && await flushSave()) router.push(`/writing/${encodeURIComponent(work.id)}/translations`);})();}}
               allowVideoMixer={mixerAllowed&&work.visibility==="private"}
               videoTitleDisabled={mixerBusy||(hasMixer&&!mixerAllowed)}
