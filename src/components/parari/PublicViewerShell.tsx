@@ -34,6 +34,7 @@ type Props = {
   headerLogoUrl?: string | null;
   publicReadableText?: PublicReadableText | null;
   compiledReader?: CompiledReaderView | null;
+  contentLanguageControl?: React.ReactNode;
 };
 
 export default function PublicViewerShell({
@@ -46,6 +47,7 @@ export default function PublicViewerShell({
   headerLogoUrl = null,
   publicReadableText = null,
   compiledReader = null,
+  contentLanguageControl,
 }: Props) {
   const [isOwner, setIsOwner] = React.useState(false);
   const [ownerCheckDone, setOwnerCheckDone] = React.useState(false);
@@ -137,6 +139,7 @@ export default function PublicViewerShell({
             workId={bookId}
             content={viewerContent}
             compiledReader={compiledReader}
+            contentLanguageControl={contentLanguageControl}
             pageSlug={pageSlug}
             publicBasePath={publicBasePath}
             headerLogoUrl={headerLogoUrl}
