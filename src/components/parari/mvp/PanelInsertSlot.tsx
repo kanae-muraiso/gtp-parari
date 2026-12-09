@@ -351,7 +351,7 @@ function QuietInsertMenu({items,onSelect,onClose}:{items:PanelInsertItem[];onSel
   update();window.addEventListener("resize",update);window.addEventListener("scroll",update,true);document.addEventListener("pointerdown",dismiss);
   return()=>{window.removeEventListener("resize",update);window.removeEventListener("scroll",update,true);document.removeEventListener("pointerdown",dismiss);};
  },[onClose]);
- return <div ref={ref} className="absolute h-0 w-0">{position.ready&&createPortal(<div id="quiet-insert-menu-active" role="group" aria-label={t("editor.addPanel")} style={{left:position.left,top:position.top,maxHeight:position.maxHeight}} className="fixed z-[100] w-56 max-w-[calc(100vw-16px)] overflow-y-auto rounded-xl border border-neutral-200 bg-white p-1 shadow-lg" onKeyDown={event=>{if(event.key==="Escape")onClose();}}>
+ return <div ref={ref} className="absolute h-0 w-0">{position.ready&&createPortal(<div id="quiet-insert-menu-active" role="group" aria-label={t("editor.addPanel")} style={{left:position.left,top:position.top,maxHeight:position.maxHeight}} className="fixed z-[100] w-56 max-w-[calc(100vw-16px)] overflow-y-auto border-y border-neutral-200 bg-white p-1 shadow-sm" onKeyDown={event=>{if(event.key==="Escape")onClose();}}>
  <button type="button" className="block w-full px-3 py-1 text-right text-xs text-neutral-400" onClick={onClose}>{t("common.close")} ×</button>
- {items.map(item=><button key={item.tag} type="button" className="block w-full rounded px-3 py-2 text-left text-sm text-neutral-700 hover:bg-neutral-100" onClick={()=>onSelect(item.tag)}>{translatePanelLabel(locale,item.label)}</button>)}</div>,document.body)}</div>;
+ {items.map(item=><button key={item.tag} type="button" className="block w-full rounded px-3 py-2 text-left text-sm text-neutral-500 hover:bg-neutral-50 hover:text-neutral-800" onClick={()=>onSelect(item.tag)}>{translatePanelLabel(locale,item.label)}</button>)}</div>,document.body)}</div>;
 }
