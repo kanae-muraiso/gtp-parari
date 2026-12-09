@@ -14,7 +14,7 @@ import { supabase } from "@/lib/supabaseClient";
 import { VideoMixerOwnerContext } from "@/components/parari/panels/videoMixer/VideoMixerPanel";
 import {canEditVideoWork,videoOfflineExpiry} from "@/lib/billing/videoAccess";
 import {loadVideoAccess} from "@/lib/billing/loadVideoAccess";
-import {useMultilingualExtension} from "@/components/parari/settings/LectureExtensionOption";
+import {useMultilingualExtension,useVideoMixerExtension} from "@/components/parari/settings/LectureExtensionOption";
 import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
 import PublicLocaleSelect from "@/components/parari/settings/PublicLocaleSelect";
 import CanonicalSsotInspector from "@/components/parari/writing/CanonicalSsotInspector";
@@ -42,7 +42,9 @@ export default function WritingWorkPage() {
 
   const {t,locale}=usePreferredUiLocale("ja");
   const multilingualExtension=useMultilingualExtension();
+  const videoMixerExtension=useVideoMixerExtension();
   const [mixerAllowed,setMixerAllowed]=useState(false);
+  const mixerCreationEnabled=mixerAllowed&&!videoMixerExtension.loading&&videoMixerExtension.enabled;
   const [mixerAccessUntil,setMixerAccessUntil]=useState(0);
   const fromVideo=usePathname().startsWith("/my/video-mixer/edit/");
   const [mixerBusy,setMixerBusy]=useState(false);
@@ -380,7 +382,8 @@ export default function WritingWorkPage() {
   }
 
   async function makePrivateForMixer(){
-    if(!workRef.current||mixerBusy||privatizing||!window.confirm(t("studio.privateConfirm")))return;
+    if(!workRef.current||workRef.current.visibility==="private"||!mixerCreationEnabled||hasPageBodyContent(ssotRef.current)||mixerBusy||privatizing)return;
+    if(!window.confirm(t("studio.privateRequired")+"\n\n"+t("studio.privateConfirm")))return;
     setPrivatizing(true);
     try{
       if(!await flushSave())return;
@@ -391,7 +394,7 @@ export default function WritingWorkPage() {
       const result=await response.json();
       if(!response.ok||result.visibility!=="private")throw Error(result.message||"Visibility change failed.");
       // Reload the verified row, including any revision increment.
-      const nextUrl=new URL(location.href);nextUrl.searchParams.set("mode","editing");location.assign(nextUrl.href);
+      const nextUrl=new URL(location.href);nextUrl.searchParams.set("mode",focusActive?"focus":"editing");location.assign(nextUrl.href);
     }catch(e){setMessage(e instanceof Error?e.message:String(e));setState("error");}
     finally{setPrivatizing(false)}
   }
@@ -707,7 +710,6 @@ export default function WritingWorkPage() {
 
             {!focusActive&&<PublicLocaleSelect locale={locale} inPlace/>}
             {hasMixer&&<a className="ml-3 text-sm underline" href="/my/video-mixer">My LOCAL</a>}
-            {work.visibility!=="private"&&!hasMixer&&mixerAllowed&&!hasPageBodyContent(ssot)&&<div className="my-2 flex flex-wrap items-center gap-2 text-xs text-neutral-500">{t("studio.privateRequired")}<button type="button" className="rounded-full border px-3 py-2 font-semibold" disabled={privatizing||mixerBusy} onClick={()=>void makePrivateForMixer()}>{t("studio.makePrivate")}</button></div>}
             <VideoMixerOwnerContext.Provider value={work.visibility==="private"&&(mixerAllowed||hasMixer)?{ownerId:work.owner,workId:work.id,title,accessUntil:mixerAccessUntil,onRestoreTitle:changeTitle,onBusy:setMixerBusy}:null}>
             <PageOpeningLanguageContext.Provider value={{value:openingLanguage,onChange:changeOpeningLanguage}}>
             <PagePanelComposer
@@ -716,7 +718,8 @@ export default function WritingWorkPage() {
               focusPrefix={focusActive?<><WorkLimitsNotice source={ssot} compact/>{showInternalSsotUi&&<CanonicalSsotInspector compact workId={work.id} ownerId={work.owner} revision={work.revision} source={ssot} onChangeSource={scheduleSave} locale={locale}/>}</>:undefined}
               pageLocalizationEligible={!multilingualExtension.loading && multilingualExtension.enabled && !fromVideo && !hasMixer && isPageLocalizationEligible(work.created_at)}
               onOpenPageTranslations={()=>{void (async()=>{if(!mixerBusy && await flushSave()) router.push(`/writing/${encodeURIComponent(work.id)}/translations`);})();}}
-              allowVideoMixer={mixerAllowed&&work.visibility==="private"}
+              allowVideoMixer={mixerCreationEnabled&&work.visibility==="private"}
+              onRequestVideoMixerPrivate={mixerCreationEnabled&&work.visibility!=="private"&&!hasPageBodyContent(ssot)?makePrivateForMixer:undefined}
               videoTitleDisabled={mixerBusy||(hasMixer&&!mixerAllowed)}
               value={ssot}
               onChange={scheduleSave}
