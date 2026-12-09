@@ -9,7 +9,7 @@ import PublicViewerShell from "../../../components/parari/PublicViewerShell";
 import { supabase } from "../../../lib/supabaseClient";
 import { ParariBrandTopBar } from "@/components/parari/ParariTopBars";
 import { isUiLocale, type UiLocale } from "@/lib/parari/i18n/locale";
-import { usePreferredUiLocale } from "@/components/parari/settings/PreferredUiLocale";
+import { getPreferredUiLocale,usePreferredUiLocale } from "@/components/parari/settings/PreferredUiLocale";
 import { contentLanguageOptions, explicitContentLanguage } from "@/lib/parari/i18n/pageViewerLanguage";
 import type { CompiledReaderView } from "@/lib/parari/reader/compileReaderView";
 
@@ -52,6 +52,7 @@ function PublicPageReader({id}:{id:string}) {
     setLoading(true);setNotFound(false);setLocalization(null);
     const requested=contentLang??explicitContentLanguage(window.location.search);
     const requestedSuffix=requested?"&contentLang="+encodeURIComponent(requested):"";
+    const visitorSuffix="&visitorLang="+encodeURIComponent(getPreferredUiLocale());
     const showSaleOrNotFound = async () => {
       const response = await fetch(`/api/commerce/work-preview?workId=${encodeURIComponent(id)}`).catch(()=>null);
       const result = await response?.json().catch(()=>null);
@@ -73,7 +74,7 @@ function PublicPageReader({id}:{id:string}) {
       const { data: { session } } = await supabase.auth.getSession();
       if(!active)return;
       const response = await fetch(
-        `/api/works/share-read?id=${encodeURIComponent(id)}${requestedSuffix}`,
+        `/api/works/share-read?id=${encodeURIComponent(id)}${requestedSuffix}${visitorSuffix}`,
         {
           headers: session?.access_token
             ? { Authorization: `Bearer ${session.access_token}` }
