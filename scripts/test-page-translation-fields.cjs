@@ -266,3 +266,30 @@ assert.match(writingSource,/aria-label=\{t\("studio.removeImage"\)\}/);
 assert.match(writingSource,/<span aria-hidden="true">×<\/span>/);
 assert.doesNotMatch(writingSource,/\n\s*\{t\("studio.removeImage"\)\}\s*\n/);
 console.log("PASS: PAGE title default alignment, explicit width and icon-only Writing image removal.");
+
+
+// Indexed footer supports legacy reads, byte-exact source and lazy selected values.
+const {readPageTranslationFooter,pageTranslationSourceOnly}=require("../src/lib/parari/i18n/pageTranslationSsot.ts");
+assert.ok(canonical.startsWith(canonicalSource+"\npageTranslationData:\n"));
+const footer=readPageTranslationFooter(canonical);
+assert.ok(footer&&!footer.invalid);
+assert.equal(footer.source,canonicalSource);
+assert.deepEqual(footer.readEdition(0),withPublished.editions[0]);
+assert.deepEqual(footer.readEdition(1),withPublished.editions[1]);
+const oldInline=canonicalSource.replace("\n","\npageTranslationState: "+JSON.stringify(withPublished)+"\n");
+assert.deepEqual(splitPageTranslationSsot(oldInline),{source:canonicalSource,state:withPublished,invalid:false});
+assert.equal(pageTranslationSourceOnly(oldInline),canonicalSource);
+assert.equal(pageTranslationSourceOnly(canonical),canonicalSource);
+const corruptValues=canonical.slice(0,canonical.lastIndexOf("\n")+1)+"not JSON";
+const lazy=readPageTranslationFooter(corruptValues);
+assert.ok(lazy&&!lazy.invalid);
+assert.deepEqual(lazy.readEdition(0),withPublished.editions[0]);
+assert.equal(lazy.readEdition(1),null);
+assert.equal(splitPageTranslationSsot(corruptValues).invalid,true);
+assert.equal(pageTranslationSourceOnly(corruptValues),canonicalSource);
+for(const edgeSource of [canonicalSource+"\n",canonicalSource.replace(/\n/g,"\r\n"),canonicalSource+"\n絵文字😀"]){
+  const encoded=joinPageTranslationSsot(edgeSource,withPublished);
+  assert.equal(splitPageTranslationSsot(encoded).source,edgeSource);
+  assert.equal(pageTranslationSourceOnly(encoded),edgeSource);
+}
+console.log("PASS: indexed footer, selective lazy decoding, legacy migration and exact source boundaries.");
