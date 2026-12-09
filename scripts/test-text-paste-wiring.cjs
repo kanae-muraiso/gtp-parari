@@ -108,3 +108,22 @@ assert.match(composer,/"PICT"/);
 assert.match(quietMenu,/quiet\?"sticky top-\[48px\].*border-y border-neutral-200 bg-white/);
 assert.match(quietTop,/quiet \? "border-y border-neutral-200 bg-white/);
 console.log("PASS: compact memo and authorized SSOT; quiet header and editor menu; warnings remain visible.");
+
+// Expanded focus panels have no permanent panel header, and title editing only patches title bytes.
+const focusTitleCode=ts.transpileModule(fs.readFileSync("src/lib/parari/ssot-v2/focusPageTitle.ts","utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+const focusTitleModule={exports:{}};
+new Function("exports",focusTitleCode)(focusTitleModule.exports);
+const {focusPageTitle,replaceFocusPageTitle}=focusTitleModule.exports;
+const titleFixture="[PAGE]\ntitle: Before\nmainImage: https://example.com/image.jpg\nmultilingual: true\nsourceLocale: ja\n\n";
+assert.equal(focusPageTitle(titleFixture),"Before");
+assert.equal(replaceFocusPageTitle(titleFixture,"Before"),titleFixture);
+assert.equal(replaceFocusPageTitle(titleFixture,"After"),titleFixture.replace("title: Before","title: After"));
+assert.equal(replaceFocusPageTitle("[PAGE] Old\r\nvisibility: private\r\n","New"),"[PAGE] New\r\ntitle: New\r\nvisibility: private\r\n");
+assert.equal(replaceFocusPageTitle("[PAGE]\ntitle: Old\n","New\n[IMAGE]"),"[PAGE]\ntitle: New [IMAGE]\n");
+assert.equal(focusPageTitle("[PAGE]\ntitle:\nsubtitle: Keep"),"");
+assert.match(composer,/\(folded\|\|focusState==="edit"\)/);
+assert.match(composer,/onFocusTitleRawChange=/);
+assert.match(focusCard,/onDoubleClick=/);
+assert.match(focusCard,/onCompositionEnd=/);
+assert.match(focusCard,/focusDesign=\{focusMode==="edit"\}/);
+console.log("PASS: title-only source patch, collapsed labels hidden during view, double-click and IME wiring.");
