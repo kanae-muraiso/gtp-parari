@@ -92,6 +92,7 @@ export function PageInfoPanelEditor({
   data,
   onChangeRaw,
   publicBasePath,
+  focusDesign = false,
   pageLocalizationEligible = false,
   onOpenPageTranslations,
 }: PanelEditorProps<PageInfoPanelData>) {
@@ -359,7 +360,7 @@ export function PageInfoPanelEditor({
             </div>
           ) : null}
 
-      <details className="mt-4 rounded-xl border border-sky-200 bg-white px-3 py-2">
+      <details open={focusDesign?true:undefined} className="mt-4 rounded-xl border border-sky-200 bg-white px-3 py-2">
         <summary className="cursor-pointer select-none text-xs font-bold text-sky-700">
           PAGE設定
         </summary>
