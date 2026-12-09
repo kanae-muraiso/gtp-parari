@@ -13,6 +13,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
 import {focusPageTitle,replaceFocusPageTitle} from "@/lib/parari/ssot-v2/focusPageTitle";
 import type { PanelBlock } from "@/lib/parari/ssot-v2/panelTypes";
 import type {
@@ -55,6 +56,7 @@ type PanelBlockCardProps = {
   compactSpacing?: boolean;
   focusMode?: "view" | "edit";
   onFocusModeChange?: (next:"view"|"edit")=>void;
+  onFocusClose?: ()=>void;
   onFocusTitleRawChange?: (nextRaw:string)=>void;
 };
 
@@ -76,8 +78,10 @@ export function PanelBlockCard({
   compactSpacing = false,
   focusMode,
   onFocusModeChange,
+  onFocusClose,
   onFocusTitleRawChange,
 }: PanelBlockCardProps) {
+  const {t}=usePreferredUiLocale("ja");
   const [hasMounted, setHasMounted] = useState(false);
     const [localMode, setLocalMode] = useState<PanelCardMode>(() => isDirectEditPanel(block.tag) ? "edit" : "view");
 
@@ -135,6 +139,13 @@ export function PanelBlockCard({
       getBooleanMeta(bookInfoFields, ["toc"], false);
     const bookTitle =
       getMetaValue(bookInfoFields, ["title"], "BOOKタイトル") || "BOOKタイトル";
+
+    const focusActions=focusMode==="edit"?(
+      <div className="flex shrink-0 items-center justify-end gap-3 whitespace-nowrap text-xs text-neutral-500" data-focus-design-actions>
+        <button type="button" className="px-1 py-1 hover:text-neutral-800" onClick={()=>setMode("view")}>{t("panel.done")}</button>
+        <button type="button" className="px-1 py-1 hover:text-neutral-800" onClick={onFocusClose}>{t("common.close")}</button>
+      </div>
+    ):undefined;
 
     const handleEditorChangeRaw = (
       nextRaw: string,
@@ -292,7 +303,8 @@ export function PanelBlockCard({
                                     : panelFrameClass(block.tag, "edit"),
                                 ].join(" ")}
                               >
-              <div className={isDirectEditPanel(block.tag) ? "hidden" : "mb-2 flex flex-wrap items-center justify-between gap-2"}>
+              {focusMode==="edit"&&!isPageInfoPanel(block.tag)&&<div className="mb-2 flex items-center justify-end gap-3">{canStyle&&<PanelStyleControls compact value={panelStyle} onChange={handleStyleChange} allowWidth={canChangeWidthForPanel(block.tag)} allowTextSpacing={canChangeTextSpacingForPanel(block.tag)}/>}{hasMounted&&onDelete&&<button type="button" onClick={onDelete} className="px-1 py-1 text-xs text-neutral-400 hover:text-[#a36d77]">削除</button>}{focusActions}</div>}
+              <div className={focusMode||isDirectEditPanel(block.tag) ? "hidden" : "mb-2 flex flex-wrap items-center justify-between gap-2"}>
                 <button
                   type="button"
                   onClick={() => setMode("view")}
@@ -366,7 +378,7 @@ export function PanelBlockCard({
                 </div>
               </div>
 
-              {isDirectEditPanel(block.tag) && canStyle ? (
+              {!focusMode && isDirectEditPanel(block.tag) && canStyle ? (
                 <div className="absolute right-16 top-1 z-30">
                   <PanelStyleControls
                     compact
@@ -378,7 +390,7 @@ export function PanelBlockCard({
                 </div>
               ) : null}
 
-              {isDirectEditPanel(block.tag) && hasMounted && onDelete ? (
+              {!focusMode && isDirectEditPanel(block.tag) && hasMounted && onDelete ? (
                 <button
                   type="button"
                   onClick={onDelete}
@@ -402,6 +414,7 @@ export function PanelBlockCard({
                     onInsertAfter={onInsertAfter}
                     publicBasePath={publicBasePath}
                     focusDesign={focusMode==="edit"}
+                    focusDesignActions={isPageInfoPanel(block.tag)?focusActions:undefined}
                     pageLocalizationEligible={pageLocalizationEligible}
                     onOpenPageTranslations={onOpenPageTranslations}
                     ownerUsername={ownerUsername}
