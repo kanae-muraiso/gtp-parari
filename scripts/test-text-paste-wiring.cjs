@@ -26,7 +26,8 @@ Module._extensions[".ts"] = (module, filename) => module._compile(
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText, filename);
 const { parseBlocks } = require("../src/lib/parari/ssot-v2/parseBlocks.ts");
-const { isImplicitEmptyTextPanel, deleteEditorPanelSource, editorRenderBlocks } = require("../src/lib/parari/ssot-v2/editorTextPanels.ts");
+const { serializeBlocks } = require("../src/lib/parari/ssot-v2/serializeBlocks.ts");
+const { isImplicitEmptyTextPanel, deleteEditorPanelSource, editorRenderBlocks, insertEditorBlocks, insertFocusPanelAtMarker } = require("../src/lib/parari/ssot-v2/editorTextPanels.ts");
 const visible = source => parseBlocks(source).filter(block => !isImplicitEmptyTextPanel(source, block));
 const prefix = "[PAGE]\ntitle: Fixture\n\n[T]\n残す文章";
 for (const prior of [
@@ -187,3 +188,25 @@ assert.match(writingPage,/window.confirm\(t\("studio.privateRequired"\)/);
 assert.match(composer,/if\(item.tag==="VIDEO_MIXER"\)return canSelectMixer&&panelInSet/);
 assert.match(composer,/if\(tag==="VIDEO_MIXER"\)\{\s*if\(!canSelectMixer\)return;\s*if\(!canInsertMixer\)\{await onRequestVideoMixerPrivate\?\.\(\);return;\}/);
 console.log("PASS: VIDEO MIXER privacy request only on explicit selection, gated by authoring preference and permission.");
+
+// Inserting a panel at the end must not create an implicit continuation in focus mode.
+assert.match(composer,/!focusWriting && shouldAppendWritingContinuation\(tag\) \? createWritingContinuationBlock : undefined/);
+assert.match(editing,/if \(focusWriting\) \{\s*const replacementSsot = insertFocusPanelAtMarker/);
+for(const raw of ["[IMAGE]\nurl:\ncaption:","[BUTTON] Open | https://example.com","[LIST]\n- Item","[YOUTUBE]\n[TITLE] Video","[NOTICE]\nNote"]){
+ const base=visible("[PAGE]\ntitle: Keep");
+ const added=visible(raw);
+ const end=insertEditorBlocks(base,base.length,added);
+ const stored=serializeBlocks(end);
+ assert.equal(focusRender(stored).at(-1).kind,"panel");
+ assert.equal(focusRender(stored).length,base.length+added.length);
+ assert.equal(insertEditorBlocks(base,base.length,added,()=>fallback).at(-1),fallback);
+ const middle=insertEditorBlocks([...base,...visible("[T]\nKeep text")],base.length,added);
+ assert.equal(middle.at(-1).raw,"Keep text");
+ for(const [marked,expected] of [["Before@@M@@",["text","panel"]],["@@M@@",["panel"]],["Before@@M@@After",["text","panel","text"]],["@@M@@After",["panel","text"]]]){
+  const inline=insertFocusPanelAtMarker(marked,"@@M@@",raw);
+  assert.deepEqual(visible(inline).map(b=>b.kind),expected);
+ }
+}
+assert.equal(insertFocusPanelAtMarker("No marker","@@M@@","[IMAGE]"),null);
+assert.equal(insertEditorBlocks(visible("[PAGE]\ntitle: Keep"),1,visible("[T]\n\u200b")).at(-1).kind,"text");
+console.log("PASS: explicit focus insertion adds only the requested panel, including cursor insertion; legacy continuation preserved.");
