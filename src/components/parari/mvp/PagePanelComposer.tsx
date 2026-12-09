@@ -52,6 +52,7 @@ type PagePanelComposerProps = {
   onOpenPageTranslations?: () => void;
   renderCalendarPageHeader?: () => ReactNode;
   allowVideoMixer?: boolean;
+  onRequestVideoMixerPrivate?: () => Promise<void>;
   videoTitleDisabled?: boolean;
   hideLeadingInsertSlot?: boolean;
   authoringSet?: PanelSet;
@@ -209,6 +210,7 @@ export function PagePanelComposer({
   onOpenPageTranslations,
   renderCalendarPageHeader,
   allowVideoMixer = false,
+  onRequestVideoMixerPrivate,
   videoTitleDisabled = false,
   hideLeadingInsertSlot = false,
   value,
@@ -245,12 +247,14 @@ export function PagePanelComposer({
   const isMutatingRef = useRef(false);
   const videoBlocks=parseBlocks(value).filter(b=>b.kind!=="text"||b.raw.replace(/[\u200B\uFEFF]/g,"").trim());
   const hasMixer=videoBlocks.some(b=>b.kind==="panel"&&b.tag==="VIDEO_MIXER");
-  const canInsertMixer=allowVideoMixer&&!bookPage&&mode==="page"&&videoBlocks.length===1&&videoBlocks[0].kind==="panel"&&videoBlocks[0].tag==="PAGE";
+  const mixerEligiblePage=!bookPage&&mode==="page"&&videoBlocks.length===1&&videoBlocks[0].kind==="panel"&&videoBlocks[0].tag==="PAGE";
+  const canInsertMixer=allowVideoMixer&&mixerEligiblePage;
+  const canSelectMixer=mixerEligiblePage&&(allowVideoMixer||!!onRequestVideoMixerPrivate);
   const visibleContentInsertItems = useMemo(
     () =>
       CONTENT_INSERT_ITEMS.filter((item) => {
         if(hasMixer)return false;
-        if(item.tag==="VIDEO_MIXER")return canInsertMixer&&panelInSet(item.tag,panelSet);
+        if(item.tag==="VIDEO_MIXER")return canSelectMixer&&panelInSet(item.tag,panelSet);
         if(item.tag==="FORTUNE")return !fortuneLoading&&fortuneEnabled&&panelInSet(item.tag,panelSet);
          if(item.tag==="LECTURE")return lectureEnabled&&!bookPage&&mode==="page"&&panelInSet(item.tag,panelSet);
         if (!panelInSet(item.tag, panelSet)) return false;
@@ -266,7 +270,7 @@ export function PagePanelComposer({
             return true;
         }
       }),
-    [entitlements, panelSet, codeInsertEnabled,hasMixer,canInsertMixer,bookPage,mode,lectureEnabled,fortuneEnabled,fortuneLoading],
+    [entitlements, panelSet, codeInsertEnabled,hasMixer,canSelectMixer,bookPage,mode,lectureEnabled,fortuneEnabled,fortuneLoading],
   );
 const waitForNextPaint = () =>
     new Promise<void>((resolve) => {
@@ -644,7 +648,8 @@ const waitForNextPaint = () =>
       }
 
       if(tag==="VIDEO_MIXER"){
-        if(!canInsertMixer)return;
+        if(!canSelectMixer)return;
+        if(!canInsertMixer){await onRequestVideoMixerPrivate?.();return;}
         const header=videoBlocks[0].raw.trimEnd();
         const privateHeader=/^visibility:.*$/im.test(header)?header.replace(/^visibility:.*$/im,"visibility: private"):header+"\nvisibility: private";
         setStructureVersion(v=>v+1);
