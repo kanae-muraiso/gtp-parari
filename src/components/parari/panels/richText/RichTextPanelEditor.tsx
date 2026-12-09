@@ -240,7 +240,7 @@ export function RichTextPanelEditor({
             setMode("edit");
           }
         }}
-        className={`cursor-text rounded-xl border bg-white px-4 py-3 text-base leading-8 text-neutral-900 transition hover:bg-neutral-50/60 ${framed ? "border-neutral-200" : "border-transparent"}`}
+        className={`cursor-text rounded-xl bg-white py-3 text-base leading-8 text-neutral-900 transition hover:bg-neutral-50/60 ${framed ? "border border-neutral-200 px-4" : "px-0"}`}
         title={t("panel.clickEdit")}
       >
         {framed ? <div className="mb-1 text-xs font-semibold text-neutral-500">{t("panel.textLabel")}</div> : null}
