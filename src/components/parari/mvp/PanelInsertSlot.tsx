@@ -52,6 +52,7 @@ type PanelInsertSlotProps = {
   structureItems?: PanelInsertItem[];
   onSelect: (tag: PanelInsertTag) => void;
   placement?: "leading" | "between";
+  quiet?: boolean;
 };
 
 type InsertMenuName =
@@ -97,6 +98,7 @@ export function PanelInsertSlot({
   structureItems = [],
   onSelect,
   placement = "between",
+  quiet = false,
 }: PanelInsertSlotProps) {
   const {t,locale}=usePreferredUiLocale("ja");
   const [open, setOpen] = useState(false);
@@ -131,6 +133,13 @@ export function PanelInsertSlot({
   const toggleMenu = (menu: Exclude<InsertMenuName, null>) => {
     setOpenMenu((current) => (current === menu ? null : menu));
   };
+
+  if(quiet)return <div className="relative inline-flex shrink-0 items-center" onKeyDown={event=>{if(event.key==="Escape")closeAll();}}>
+    <button type="button" onClick={()=>setOpen(v=>!v)} className="group grid min-h-9 min-w-7 place-items-center rounded text-neutral-400 hover:text-neutral-700 focus-visible:outline focus-visible:outline-neutral-400" aria-expanded={open} aria-label={t("editor.addPanel")} title={t("editor.insertHere")}>
+      <span className={open?"hidden":"group-hover:hidden group-focus-visible:hidden"}>·</span><span className={open?"":"hidden group-hover:inline group-focus-visible:inline"}>+</span>
+    </button>
+    {open&&<QuietInsertMenu items={[...items,...structureItems]} onSelect={selectItem} onClose={closeAll}/>}
+  </div>;
 
   return (
     <div
@@ -328,4 +337,21 @@ function InsertDropdown({
       ) : null}
     </div>
   );
+}
+
+function QuietInsertMenu({items,onSelect,onClose}:{items:PanelInsertItem[];onSelect:(tag:PanelInsertTag)=>void;onClose:()=>void}){
+ const {t,locale}=usePreferredUiLocale("ja");
+ const ref=useRef<HTMLDivElement>(null);
+ const [position,setPosition]=useState({left:8,top:8,maxHeight:240,ready:false});
+ useLayoutEffect(()=>{
+  const trigger=ref.current?.parentElement;
+  if(!trigger)return;
+  const update=()=>{const rect=trigger.getBoundingClientRect(),w=window.innerWidth,h=window.innerHeight;const below=h-rect.bottom-8,above=rect.top-8;const height=Math.max(40,Math.min(320,Math.max(below,above)));setPosition({left:Math.max(8,Math.min(rect.left,w-232)),top:below>=Math.min(220,height)||below>=above?rect.bottom+4:Math.max(8,rect.top-height-4),maxHeight:height,ready:true});};
+  const dismiss=(e:PointerEvent)=>{if(e.target instanceof Node&&!trigger.contains(e.target)&&!document.getElementById("quiet-insert-menu-active")?.contains(e.target))onClose();};
+  update();window.addEventListener("resize",update);window.addEventListener("scroll",update,true);document.addEventListener("pointerdown",dismiss);
+  return()=>{window.removeEventListener("resize",update);window.removeEventListener("scroll",update,true);document.removeEventListener("pointerdown",dismiss);};
+ },[onClose]);
+ return <div ref={ref} className="absolute h-0 w-0">{position.ready&&createPortal(<div id="quiet-insert-menu-active" role="group" aria-label={t("editor.addPanel")} style={{left:position.left,top:position.top,maxHeight:position.maxHeight}} className="fixed z-[100] w-56 max-w-[calc(100vw-16px)] overflow-y-auto rounded-xl border border-neutral-200 bg-white p-1 shadow-lg" onKeyDown={event=>{if(event.key==="Escape")onClose();}}>
+ <button type="button" className="block w-full px-3 py-1 text-right text-xs text-neutral-400" onClick={onClose}>{t("common.close")} ×</button>
+ {items.map(item=><button key={item.tag} type="button" className="block w-full rounded px-3 py-2 text-left text-sm text-neutral-700 hover:bg-neutral-100" onClick={()=>onSelect(item.tag)}>{translatePanelLabel(locale,item.label)}</button>)}</div>,document.body)}</div>;
 }
