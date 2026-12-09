@@ -27,6 +27,7 @@ export type PanelEditorProps<TData = unknown> = {
   onReplaceWithSsot?: (replacementSsot: string) => void;
   onInsertAfter?: (raw: string) => void;
   publicBasePath?: string;
+  focusDesign?: boolean;
   pageLocalizationEligible?: boolean;
   onOpenPageTranslations?: () => void;
   renderNestedPanelEditor?: NestedPanelEditorRenderer;
