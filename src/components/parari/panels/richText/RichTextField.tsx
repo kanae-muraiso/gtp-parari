@@ -263,6 +263,7 @@ export function RichTextField({
             {!quiet || quietToolbar ? <RichTextToolbar
               englishMenuContainer={englishMenuContainer}
               visible={richTextActive}
+              quiet={quietToolbar}
               readingSupport={readingSupport}
               onChangeReadingSupport={onChangeReadingSupport}
               suppressNextChangeRef={suppressNextChangeRef}
@@ -404,6 +405,7 @@ function ExternalValueSyncPlugin({
 
 function RichTextToolbar({
   visible,
+  quiet=false,
   suppressNextChangeRef,
   panelizeActions,
   onPanelizeSelection,
@@ -419,6 +421,7 @@ function RichTextToolbar({
   toolbarControls,
 }: {
   visible: boolean;
+  quiet?: boolean;
   suppressNextChangeRef: MutableRefObject<boolean>;
   panelizeActions: RichTextPanelizeAction[];
   onPanelizeSelection?: (payload: RichTextPanelizePayload) => void;
@@ -1012,6 +1015,7 @@ function RichTextToolbar({
             englishMenuContainer,
           ) : null}
           <RichTextInlineInsertMenu
+            quiet={quiet}
             visible={visible}
             textActions={textActions}
             panelActions={panelActions}
