@@ -121,9 +121,19 @@ assert.equal(replaceFocusPageTitle(titleFixture,"After"),titleFixture.replace("t
 assert.equal(replaceFocusPageTitle("[PAGE] Old\r\nvisibility: private\r\n","New"),"[PAGE] New\r\ntitle: New\r\nvisibility: private\r\n");
 assert.equal(replaceFocusPageTitle("[PAGE]\ntitle: Old\n","New\n[IMAGE]"),"[PAGE]\ntitle: New [IMAGE]\n");
 assert.equal(focusPageTitle("[PAGE]\ntitle:\nsubtitle: Keep"),"");
-assert.match(composer,/\(folded\|\|focusState==="edit"\)/);
+assert.match(composer,/\{folded&&block.kind==="panel"&&<div/);
+assert.doesNotMatch(composer,/\(folded\|\|focusState==="edit"\)/);
 assert.match(composer,/onFocusTitleRawChange=/);
 assert.match(focusCard,/onDoubleClick=/);
 assert.match(focusCard,/onCompositionEnd=/);
 assert.match(focusCard,/focusDesign=\{focusMode==="edit"\}/);
 console.log("PASS: title-only source patch, collapsed labels hidden during view, double-click and IME wiring.");
+
+// Design action buttons live inside the PAGE title row, never above it in the composer.
+const pageDesign=fs.readFileSync("src/components/parari/panels/pageinfo/PageInfoPanelEditor.tsx","utf8");
+assert.match(composer,/onFocusClose=\{focusWriting\?\(\)=>setFocusState\(stableKey,null\)/);
+assert.match(focusCard,/data-focus-design-actions/);
+assert.match(focusCard,/focusDesignActions=\{isPageInfoPanel\(block.tag\)\?focusActions:undefined\}/);
+assert.match(pageDesign,/flex items-start justify-between gap-3/);
+assert.match(pageDesign,/\{focusDesign&&focusDesignActions\}/);
+console.log("PASS: folded-only labels, in-panel right-aligned design actions and standard editor isolation.");
