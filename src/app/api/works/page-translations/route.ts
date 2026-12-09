@@ -8,7 +8,7 @@ import { joinPageTranslationSsot,storedPageEdition,currentPageEdition,putPageEdi
 import { isUiLocale } from "@/lib/parari/i18n/locale";
 import { compileReaderView } from "@/lib/parari/reader/compileReaderView";
 import { isCompletePageEdition } from "@/lib/parari/i18n/pageContentLocale";
-import {decodeBatchTranslation,BATCH_TRANSLATION_MAX_BYTES} from "@/lib/parari/i18n/batchPageTranslation";
+import {decodeBatchTranslation,BATCH_TRANSLATION_MAX_BYTES,pendingPagePublicationLocales,prepareBatchPublication} from "@/lib/parari/i18n/batchPageTranslation";
 import { applyPageTranslation } from "@/lib/parari/i18n/pageTranslationFields";
 
 export const runtime = "nodejs";
@@ -43,14 +43,14 @@ async function ownerPage(request:NextRequest) {
 async function persist(access:Extract<Awaited<ReturnType<typeof ownerPage>>,{ok:true}>,state:PageTranslationState) {
   let content:string;
   try {content=joinPageTranslationSsot(access.resolved.source,state);}
-  catch {return fail("translation_state_too_large",422);}
+  catch {return {ok:false,response:fail("translation_state_too_large",422)} as const;}
   const result=await supabaseAdmin.from("parari_books")
     .update({content,updated_at:new Date().toISOString(),updated_by:access.userId})
     .eq("id",access.page.id).eq("owner",access.userId).eq("revision",access.page.revision)
     .select("revision").maybeSingle();
-  if(result.error)return fail("storage_unavailable",503);
-  if(!result.data)return fail("source_or_draft_changed",409);
-  return null;
+  if(result.error)return {ok:false,response:fail("storage_unavailable",503)} as const;
+  if(!result.data)return {ok:false,response:fail("source_or_draft_changed",409)} as const;
+  return {ok:true,revision:result.data.revision} as const;
 }
 
 // Bound the request before parsing; Content-Length alone is not reliable.
@@ -79,8 +79,9 @@ export async function GET(request:NextRequest) {
   const access=await ownerPage(request);
   if(access.ok===false) return access.response;
   const {manifest,deferred}=access.built;
+  const publishableLocales=deferred.length?[]:pendingPagePublicationLocales(manifest,access.resolved.state);
   const locale=request.nextUrl.searchParams.get("locale");
-  if(locale===null) return reply({ok:true,manifest,deferred,sourceVersion:access.resolved.state.sourceVersion,workRevision:access.page.revision,canSaveDraft:deferred.length===0&&manifest.fields.length>0});
+  if(locale===null) return reply({ok:true,manifest,deferred,sourceVersion:access.resolved.state.sourceVersion,workRevision:access.page.revision,publishableLocales,canSaveDraft:deferred.length===0&&manifest.fields.length>0});
   if(!isUiLocale(locale)||locale===manifest.sourceLocale) return fail("invalid_locale",400);
   const state=access.resolved.state;
   const data=storedPageEdition(state,locale,"draft");
@@ -100,7 +101,7 @@ export async function GET(request:NextRequest) {
     return reply({ok:true,reader:translated,locale:draft.locale,sourceRevision:manifest.sourceRevision,rowVersion:data?.rowVersion??null});
   }
   return reply({ok:true,manifest,deferred,canSaveDraft:deferred.length===0&&manifest.fields.length>0,
-    draft,workRevision:access.page.revision,rowVersion:data?.rowVersion??null,stale:Boolean(data&&!draft),sourceVersion:state.sourceVersion,
+    draft,workRevision:access.page.revision,publishableLocales,rowVersion:data?.rowVersion??null,stale:Boolean(data&&!draft),sourceVersion:state.sourceVersion,
     published:currentPublished,publicationStale:Boolean(storedPublished&&!currentPublished),draftMatchesPublished});
 }
 
@@ -130,9 +131,22 @@ export async function POST(request:NextRequest) {
       if(!updated)return fail("draft_conflict",409);
       next=updated;
     }
-    const failure=await persist(access,next);
-    if(failure)return failure;
-    return reply({ok:true,savedLocales:editions.map(e=>e.locale)});
+    const saved=await persist(access,next);
+    if(saved.ok===false)return saved.response;
+    return reply({ok:true,savedLocales:editions.map(e=>e.locale),workRevision:saved.revision,publishableLocales:pendingPagePublicationLocales(manifest,next)});
+  }
+  if(input.action==="publish_batch"){
+    if(input.expectedWorkRevision!==access.page.revision||input.sourceRevision!==manifest.sourceRevision)
+      return fail("source_or_draft_changed",409);
+    const reader=compileReaderView(access.resolved.source,access.page.id);
+    if(!reader)return fail("unsupported_fields",422);
+    const prepared=prepareBatchPublication(manifest,access.resolved.state,input.locales,
+      edition=>Boolean(applyPageTranslation(reader,manifest,edition)));
+    if(!prepared)return fail("invalid_or_stale_edition",409);
+    const saved=await persist(access,prepared.state);
+    if(saved.ok===false)return saved.response;
+    return reply({ok:true,publishedLocales:prepared.locales,workRevision:saved.revision,
+      publishableLocales:pendingPagePublicationLocales(manifest,prepared.state)});
   }
   if(input.action==="publish"){
     const locale=input.locale;
@@ -147,9 +161,9 @@ export async function POST(request:NextRequest) {
     const published={...draft,status:"published" as const};
     const next=putPageEdition(state,published,storedPageEdition(state,locale,"published")?.rowVersion??null);
     if(!next)return fail("draft_conflict",409);
-    const failure=await persist(access,next);
-    if(failure)return failure;
-    return reply({ok:true,published:true});
+    const saved=await persist(access,next);
+    if(saved.ok===false)return saved.response;
+    return reply({ok:true,published:true,workRevision:saved.revision,publishableLocales:pendingPagePublicationLocales(manifest,next)});
   }
   if(input.action!==undefined && input.action!=="save") return fail("invalid_action",400);
   if(new TextEncoder().encode(JSON.stringify(input)).byteLength>PAGE_TRANSLATION_MAX_BYTES+65536)return fail("too_large",413);
@@ -166,7 +180,7 @@ export async function POST(request:NextRequest) {
     sourceRevision:manifest.sourceRevision,locale:row.locale,status:"draft" as const,values:row.translated_values};
   const next=putPageEdition(state,edition,expected);
   if(!next)return fail("draft_conflict",409);
-  const failure=await persist(access,next);
-  if(failure)return failure;
-  return reply({ok:true,draft:edition,rowVersion:storedPageEdition(next,edition.locale,"draft")?.rowVersion});
+  const saved=await persist(access,next);
+  if(saved.ok===false)return saved.response;
+  return reply({ok:true,draft:edition,rowVersion:storedPageEdition(next,edition.locale,"draft")?.rowVersion,workRevision:saved.revision,publishableLocales:pendingPagePublicationLocales(manifest,next)});
 }
