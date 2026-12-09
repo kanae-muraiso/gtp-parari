@@ -177,3 +177,13 @@ for(const before of ["[PAGE]\ntitle: Keep","[PAGE]\ntitle: Keep\n\n[IMAGE] https
 }
 assert.equal(focusRender("")[0],fallback);
 console.log("PASS: deleting the last TEXT removes the saved block and rendered editor; explicit insertion restores TEXT.");
+
+// VIDEO MIXER privacy conversion is an explicit insert action, never an ambient editor notice.
+assert.doesNotMatch(writingPage,/\{work\.visibility!=="private"[^\n]*<div[^\n]*studio\.privateRequired/);
+assert.match(writingPage,/mixerCreationEnabled=mixerAllowed&&!videoMixerExtension.loading&&videoMixerExtension.enabled/);
+assert.match(writingPage,/allowVideoMixer=\{mixerCreationEnabled&&work.visibility==="private"\}/);
+assert.match(writingPage,/onRequestVideoMixerPrivate=\{mixerCreationEnabled&&work.visibility!=="private"&&!hasPageBodyContent\(ssot\)\?makePrivateForMixer:undefined\}/);
+assert.match(writingPage,/window.confirm\(t\("studio.privateRequired"\)/);
+assert.match(composer,/if\(item.tag==="VIDEO_MIXER"\)return canSelectMixer&&panelInSet/);
+assert.match(composer,/if\(tag==="VIDEO_MIXER"\)\{\s*if\(!canSelectMixer\)return;\s*if\(!canInsertMixer\)\{await onRequestVideoMixerPrivate\?\.\(\);return;\}/);
+console.log("PASS: VIDEO MIXER privacy request only on explicit selection, gated by authoring preference and permission.");
