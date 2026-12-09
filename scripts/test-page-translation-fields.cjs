@@ -308,3 +308,23 @@ assert.match(writingSource,/<CanonicalSsotInspector workId=\{work\.id\}/);
 assert.match(writingSource,/source=\{ssot\} onChangeSource=\{scheduleSave\}/);
 assert.match(writingSource,/loadedSsot = pageTranslationSourceOnly/);
 console.log("PASS: administrator-only lazy canonical snapshot, read-only copy and independent original editor.");
+
+
+// A publication policy is not an original-text edit. Preserve all editions,
+// source digest, source revision and the original bytes through every save.
+for(const policy of ["original","visitor","it"]){
+ const next=reconcilePageTranslationSource(canonical,canonicalSource,work.created_at,policy);
+ const resolved=resolvePageTranslationSource(next);
+ assert.equal(resolved.source,canonicalSource);
+ assert.equal(resolved.sourceRevision,initialManifest.sourceRevision);
+ assert.deepEqual(resolved.state.editions,withPublished.editions);
+ assert.equal(resolved.state.sourceVersion,withPublished.sourceVersion);
+ assert.equal(readPageTranslationFooter(next).index.openingLanguage,policy);
+ assert.equal(reconcilePageTranslationSource(next,canonicalSource,work.created_at),next);
+ const edited=reconcilePageTranslationSource(next,canonicalSource+"\\n追加",work.created_at);
+ assert.equal(resolvePageTranslationSource(edited).state.openingLanguage,policy);
+ assert.equal(resolvePageTranslationSource(edited).state.sourceVersion,withPublished.sourceVersion+1);
+}
+assert.throws(()=>reconcilePageTranslationSource(canonical,canonicalSource,work.created_at,"invalid"));
+assert.throws(()=>reconcilePageTranslationSource(canonicalSource,canonicalSource,"2026-12-07T00:00:00+09:00","it"));
+console.log("PASS: publication-only language policy preserves original bytes, revision and published editions.");
