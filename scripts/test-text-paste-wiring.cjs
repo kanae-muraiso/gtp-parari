@@ -75,3 +75,20 @@ assert.match(workspaceLinks,/<LogoutButton\s*\/>/);
 assert.match(worksPage,/href=\{videoOnly\?"\/my\/video-mixer\/new":"\/editor\/new"\}/);
 assert.match(composer,/\{ tag: "IMAGE", label: "画像" \}/);
 console.log("PASS: redundant shortcuts removed, creation and image panel entry preserved");
+
+// Experimental focus editor is a presentation choice, not a new SSOT grammar.
+const focusCard=fs.readFileSync("src/components/parari/editor-v2/PanelBlockCard.tsx","utf8");
+const focusSlot=fs.readFileSync("src/components/parari/mvp/PanelInsertSlot.tsx","utf8");
+assert.match(writingPage,/requestedMode==="focus"/);
+assert.match(writingPage,/focusWriting=\{focusActive\}/);
+assert.match(composer,/focusWriting&&block.kind==="panel"&&!focusState/);
+assert.match(composer,/flex flex-wrap items-start gap-x-1/);
+assert.match(composer,/focusWriting&&meaningfulBlocks.length>0/);
+assert.match(composer,/quiet=\{focusWriting\}/);
+assert.match(focusCard,/mode === "view" && focusMode/);
+assert.match(focusCard,/PanelFrame style=\{panelStyle\}/);
+assert.match(editing,/if\(focusWriting\)/);
+assert.match(editing,/RichTextField quiet quietToolbar/);
+assert.match(focusSlot,/aria-expanded=\{open\}/);
+assert.match(focusSlot,/group-hover:inline/);
+console.log("PASS: optional folded writing surface, quiet insertion, existing renderer and editor, no new SSOT grammar.");
