@@ -351,7 +351,7 @@ export function ImagePanelEditor({
       />
 
       {draftData.url.trim().length > 0 ? (
-        <div className="overflow-hidden rounded-xl">
+        <div>
           <ImagePanelRenderer block={block} data={draftData} />
         </div>
       ) : (

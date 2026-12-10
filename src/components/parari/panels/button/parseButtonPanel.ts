@@ -4,12 +4,16 @@
 import type { PanelBlock } from "@/lib/parari/ssot-v2/panelTypes";
 
 export type ButtonAlign = "left" | "center" | "right";
+export type ButtonWidth = "auto" | "25" | "50" | "75" | "100";
+const WIDTH_VALUES=new Set<ButtonWidth>(["25","50","75","100"]);
+export function normalizeButtonWidth(value:unknown):ButtonWidth{return WIDTH_VALUES.has(value as ButtonWidth)?value as ButtonWidth:"auto";}
 
 export type ButtonPanelData = {
   label: string;
   url: string;
   variant?: string;
   align: ButtonAlign;
+  width?: ButtonWidth;
   raw: string;
 };
 
@@ -25,7 +29,10 @@ export function parseButtonPanel(
   const match = firstLine.match(/^\s*\[BUTTON(?::([^\]\s]+))?\](.*)$/);
 
   const parsedVariant = match?.[1] ?? block.variant;
-  const { variant, align } = parseButtonVariantAndAlign(parsedVariant);
+  const tokens=String(parsedVariant??"").split(":");
+  const widthToken=tokens.find(token=>/^w(?:25|50|75|100)$/.test(token));
+  const width=normalizeButtonWidth(widthToken?.slice(1));
+  const { variant, align } = parseButtonVariantAndAlign(tokens.filter(token=>!/^w(?:25|50|75|100)$/.test(token)).join(":"));
 
   const content = match?.[2]?.trim() ?? "";
   const { label, url } = splitButtonContent(content);
@@ -35,6 +42,7 @@ export function parseButtonPanel(
     url,
     variant,
     align,
+    ...(width!=="auto"?{width}:{}),
     raw,
   };
 }

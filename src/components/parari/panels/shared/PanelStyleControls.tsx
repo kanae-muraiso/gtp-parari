@@ -1,5 +1,6 @@
 "use client";
 
+import {resolveBackgroundColorClass,resolveBorderColorClass} from "./PanelFrame";
 import type { PanelVisualStyle } from "@/lib/parari/ssot-v2/panelStyle";
 
 type Props = {
@@ -84,25 +85,12 @@ export function PanelStyleControls({
           </label>
         ) : null}
 
-        <label className="block">
+        <div>
           <span className="mb-1 block text-[11px] font-bold">背景色</span>
-          <select
-            value={value.backgroundColor}
-            onChange={(event) =>
-              patch(
-                "backgroundColor",
-                event.target.value as PanelVisualStyle["backgroundColor"],
-              )
-            }
-            className="w-full rounded-lg border border-neutral-200 bg-white px-2 py-1.5 text-xs outline-none"
-          >
-            {BACKGROUND_COLOR_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </label>
+          <div role="group" aria-label="背景色" className="flex flex-wrap gap-1.5">
+            {BACKGROUND_COLOR_OPTIONS.map(option=><button type="button" key={option.value} aria-label={option.label} title={option.label} aria-pressed={value.backgroundColor===option.value} onClick={()=>patch("backgroundColor",option.value)} className={"grid h-7 w-7 place-items-center rounded border border-neutral-200 "+resolveBackgroundColorClass(option.value)+(value.backgroundColor===option.value?" ring-2 ring-neutral-400 ring-offset-1":"")}>{option.value==="none"?"／":value.backgroundColor===option.value?"✓":""}</button>)}
+          </div>
+        </div>
 
         <label className="block">
           <span className="mb-1 block text-[11px] font-bold">境界線</span>
@@ -118,26 +106,12 @@ export function PanelStyleControls({
           </select>
         </label>
 
-        <label className="block">
+        <div>
           <span className="mb-1 block text-[11px] font-bold">境界線の色</span>
-          <select
-            value={value.borderColor}
-            disabled={value.border === "none"}
-            onChange={(event) =>
-              patch(
-                "borderColor",
-                event.target.value as PanelVisualStyle["borderColor"],
-              )
-            }
-            className="w-full rounded-lg border border-neutral-200 bg-white px-2 py-1.5 text-xs outline-none disabled:opacity-40"
-          >
-            {BORDER_COLOR_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </label>
+          <div role="group" aria-label="境界線の色" className="flex flex-wrap gap-1.5">
+            {BORDER_COLOR_OPTIONS.map(option=><button type="button" key={option.value} aria-label={option.label} title={option.label} disabled={value.border==="none"} aria-pressed={value.borderColor===option.value} onClick={()=>patch("borderColor",option.value)} className={"grid h-7 w-7 place-items-center rounded border-[4px] bg-white disabled:opacity-40 "+resolveBorderColorClass(option.value)+(value.borderColor===option.value?" ring-2 ring-neutral-400 ring-offset-1":"")}>{value.borderColor===option.value?"✓":""}</button>)}
+          </div>
+        </div>
 
         <label className="block">
           <span className="mb-1 block text-[11px] font-bold">角の丸み</span>

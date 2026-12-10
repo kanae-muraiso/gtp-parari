@@ -2,9 +2,9 @@
 // 2026-07-05 JST - BUTTON public renderer / align対応
 
 import type { PanelRendererProps } from "../panelDefinitionTypes";
-import type { ButtonPanelData, ButtonAlign } from "./parseButtonPanel";
+import {normalizeButtonWidth,type ButtonPanelData,type ButtonAlign} from "./parseButtonPanel";
 
-const BUTTON_VARIANT_CLASSES: Record<string, string> = {
+export const BUTTON_VARIANT_CLASSES: Record<string, string> = {
   primary: "bg-blue-600 parari-tone-bg-blue-600 text-white hover:bg-blue-700 parari-tone-hover-bg-blue-700",
   blue: "bg-blue-600 parari-tone-bg-blue-600 text-white hover:bg-blue-700 parari-tone-hover-bg-blue-700",
   dark: "bg-neutral-900 parari-tone-bg-neutral-900 text-white hover:bg-neutral-700 parari-tone-hover-bg-neutral-700",
@@ -20,6 +20,9 @@ const BUTTON_VARIANT_CLASSES: Record<string, string> = {
     "border border-neutral-200 parari-tone-border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50 parari-tone-hover-bg-neutral-50",
 };
 
+export function buttonWidthClass(width:unknown):string {
+  switch(normalizeButtonWidth(width)) {case "25":return "w-1/4";case "50":return "w-1/2";case "75":return "w-3/4";case "100":return "w-full";default:return "w-fit";}
+}
 export function ButtonPanelRenderer({
   data,
 }: PanelRendererProps<ButtonPanelData>) {
@@ -36,10 +39,11 @@ export function ButtonPanelRenderer({
   const buttonClass =
     BUTTON_VARIANT_CLASSES[variant] ?? BUTTON_VARIANT_CLASSES.dark;
 
+  const widthClass=buttonWidthClass(data.width);
   const body = (
     <span
       className={[
-        "inline-flex max-w-full items-center justify-center rounded-full px-5 py-2.5",
+        "inline-flex w-full max-w-full items-center justify-center break-words text-center rounded-full px-5 py-2.5",
         "text-sm font-bold leading-5 shadow-sm transition",
         buttonClass,
       ].join(" ")}
@@ -51,11 +55,11 @@ export function ButtonPanelRenderer({
   return (
     <div className={["my-4 flex w-full", justifyClass].join(" ")}>
       {url ? (
-        <a href={url} target="_blank" rel="noreferrer" className="max-w-full">
+        <a href={url} target="_blank" rel="noreferrer" className={"block max-w-full "+widthClass}>
           {body}
         </a>
       ) : (
-        body
+        <div className={"max-w-full "+widthClass}>{body}</div>
       )}
     </div>
   );

@@ -87,7 +87,7 @@ export function SafeReaderBody({
       case "button":
         return <PanelFrame key={index} style={block.style} gap={block.gap} defaultWidth="panel">
           <ButtonPanelRenderer block={{id:"reader-button-"+index,kind:"panel",tag:"BUTTON",raw:"",start:0,end:0,implemented:true}}
-            data={{label:block.label,url:block.url,variant:block.variant,align:block.align,raw:""}} />
+            data={{label:block.label,url:block.url,variant:block.variant,align:block.align,width:block.width,raw:""}} />
         </PanelFrame>;
       case "toc":
         return headings.length ? <PanelFrame key={index} style={block.style} gap={block.gap} defaultWidth="panel">

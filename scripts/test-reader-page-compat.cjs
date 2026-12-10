@@ -321,3 +321,12 @@ const {resolveGapClass}=require("../src/components/parari/panels/shared/PanelFra
 assert.equal(resolveGapClass("zero","default"),"mb-0");
 assert.equal(resolveGapClass("default","zero"),"mb-0");
 console.log("PASS: guides do not change reading layout; explicit and legacy zero gaps remain zero.");
+
+const widthSource="[PAGE]\ntitle: Width\n\n[BUTTON:primary:w50:center] Go | https://example.com\n\n[IMAGE pstyle.radius=m] https://example.com/round.png";
+const widthCompiled=compileReaderView(widthSource,"width-fixture");
+const widthButton=widthCompiled.blocksBySheetId["reader-page-1"].find(b=>b.kind==="button");
+assert.equal(widthButton.width,"50");assert.equal(widthButton.align,"center");assert.equal(widthButton.variant,"primary");
+const widthDoc=new JSDOM(renderToStaticMarkup(React.createElement(ParariViewer,{content:"",compiledReader:widthCompiled,workId:"width-fixture"}))).window.document;
+assert.ok(widthDoc.querySelector('a[href="https://example.com"]').classList.contains("w-1/2"));
+assert.ok(widthDoc.querySelector('img[src="https://example.com/round.png"]').getAttribute("style").includes("var(--parari-panel-radius"));
+console.log("PASS: BUTTON width and actual image radius reach compiled public renderer.");

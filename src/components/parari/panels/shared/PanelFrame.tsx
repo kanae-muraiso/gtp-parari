@@ -27,6 +27,7 @@ type PanelFrameProps = {
 type PanelFrameCssVariables = CSSProperties & {
   "--parari-line-height"?: string;
   "--parari-paragraph-gap"?: string;
+  "--parari-panel-radius"?: string;
 };
 
 export function PanelFrame({
@@ -46,6 +47,7 @@ export function PanelFrame({
 
   const textSpacingStyle: PanelFrameCssVariables = {
     "--parari-line-height": String(lineHeight),
+    "--parari-panel-radius": ({none:"0px",s:"6px",m:"12px",l:"16px"})[style?.radius??"none"],
     "--parari-paragraph-gap":
       `${lineHeight * paragraphGapRatio}em`,
   };
@@ -103,7 +105,7 @@ export function resolveGapClass(
   return legacyGap === "zero" ? "mb-0" : "mb-6";
 }
 
-function resolveBackgroundColorClass(
+export function resolveBackgroundColorClass(
   color: PanelVisualStyle["backgroundColor"],
 ): string {
   switch (color) {
@@ -129,7 +131,7 @@ function resolveBackgroundColorClass(
   }
 }
 
-function resolveBorderColorClass(color: PanelStyleColor): string {
+export function resolveBorderColorClass(color: PanelStyleColor): string {
   switch (color) {
     case "black":
       return "border-neutral-900 parari-tone-border-neutral-900";

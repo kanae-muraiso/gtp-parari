@@ -5,7 +5,9 @@ import type { PanelEditorProps } from "../panelDefinitionTypes";
 import {
   type ButtonAlign,
   type ButtonPanelData,
+  type ButtonWidth,
 } from "./parseButtonPanel";
+import {BUTTON_VARIANT_CLASSES,buttonWidthClass} from "./ButtonPanelRenderer";
 import { serializeButtonPanel } from "./serializeButtonPanel";
 
 const BUTTON_VARIANTS = [
@@ -55,7 +57,7 @@ export function ButtonPanelEditor({
     commitData(nextData);
   };
 
-  const buttonClass = directButtonClass(draftData.variant);
+  const buttonClass = BUTTON_VARIANT_CLASSES[draftData.variant??"dark"]??BUTTON_VARIANT_CLASSES.dark;
   const alignClass =
     draftData.align === "center"
       ? "justify-center"
@@ -66,12 +68,13 @@ export function ButtonPanelEditor({
   return (
     <div>
       <div className={["flex", alignClass].join(" ")}>
-        <div className={["inline-flex min-w-[160px] items-center rounded-full px-5 py-2 shadow-sm", buttonClass].join(" ")}>
+        <div className={["inline-flex max-w-full min-w-0 items-center rounded-full px-5 py-2.5 shadow-sm",buttonWidthClass(draftData.width), buttonClass].join(" ")}>
           <input
             value={draftData.label}
             onChange={(event) => updateDraftData({ label: event.target.value })}
             onBlur={() => commitData()}
-            className="w-full border-0 bg-transparent p-0 text-center text-sm font-semibold outline-none placeholder:opacity-60"
+            style={(draftData.width??"auto")==="auto"?{width:Math.max(6,Array.from(draftData.label||"ボタン文字").length)*1.15+"em"}:undefined}
+            className="min-w-0 w-full border-0 bg-transparent p-0 text-center text-sm font-bold outline-none placeholder:opacity-60"
             placeholder="ボタン文字"
           />
         </div>
@@ -92,20 +95,16 @@ export function ButtonPanelEditor({
           </label>
 
           <div className="flex flex-wrap gap-3">
+            <div className="w-full">
+              <span className="mb-1 block">色</span>
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label="色">
+                {BUTTON_VARIANTS.map(variant=><button type="button" key={variant.value} aria-label={variant.label} title={variant.label} aria-pressed={(draftData.variant??"")===variant.value} onClick={()=>updateAndCommitData({variant:variant.value||undefined})} className={"grid h-7 w-9 place-items-center rounded-md border border-neutral-200 "+(BUTTON_VARIANT_CLASSES[variant.value||"dark"]??BUTTON_VARIANT_CLASSES.dark)+((draftData.variant??"")===variant.value?" ring-2 ring-neutral-400 ring-offset-1":"")}>{(draftData.variant??"")===variant.value?"✓":""}</button>)}
+              </div>
+            </div>
             <label className="flex items-center gap-2">
-              色
-              <select
-                value={draftData.variant ?? ""}
-                onChange={(event) =>
-                  updateAndCommitData({
-                    variant: event.target.value || undefined,
-                  })
-                }
-                className="rounded-lg border border-neutral-200 parari-tone-border-neutral-200 bg-white px-2 py-1 text-xs outline-none"
-              >
-                {BUTTON_VARIANTS.map((variant) => (
-                  <option key={variant.value} value={variant.value}>{variant.label}</option>
-                ))}
+              ボタン幅
+              <select value={draftData.width??"auto"} onChange={event=>updateAndCommitData({width:event.target.value as ButtonWidth})} className="rounded-lg border border-neutral-200 bg-white px-2 py-1 text-xs">
+                {["auto","25","50","75","100"].map(width=><option key={width} value={width}>{width==="auto"?"自動":width+"%"}</option>)}
               </select>
             </label>
 
@@ -132,23 +131,3 @@ export function ButtonPanelEditor({
   );
 }
 
-function directButtonClass(variant?: string) {
-  switch (variant) {
-    case "dark":
-      return "bg-neutral-900 parari-tone-bg-neutral-900 text-white";
-    case "primary":
-      return "bg-blue-600 parari-tone-bg-blue-600 text-white";
-    case "green":
-      return "bg-green-600 parari-tone-bg-green-600 text-white";
-    case "red":
-      return "bg-red-600 parari-tone-bg-red-600 text-white";
-    case "amber":
-      return "bg-amber-400 parari-tone-bg-amber-400 text-amber-950 parari-tone-text-amber-950";
-    case "outline":
-      return "border border-neutral-300 parari-tone-border-neutral-300 bg-white text-neutral-800";
-    case "light":
-      return "bg-neutral-100 parari-tone-bg-neutral-100 text-neutral-800";
-    default:
-      return "bg-neutral-900 parari-tone-bg-neutral-900 text-white";
-  }
-}

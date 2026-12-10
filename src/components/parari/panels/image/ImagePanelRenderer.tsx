@@ -75,6 +75,7 @@ export function ImagePanelRenderer({
       src={src}
       alt={caption || "画像"}
       className="block h-auto w-full object-contain"
+      style={{borderRadius:"var(--parari-panel-radius, 0px)"}}
       loading="lazy"
     />
   );

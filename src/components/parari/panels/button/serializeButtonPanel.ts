@@ -1,7 +1,7 @@
 // apps/tools/parari/src/components/parari/panels/button/serializeButtonPanel.ts
 // 2026-07-05 JST - BUTTON serialize / align対応
 
-import type { ButtonPanelData } from "./parseButtonPanel";
+import {normalizeButtonWidth,type ButtonPanelData} from "./parseButtonPanel";
 
 export function serializeButtonPanel(data: ButtonPanelData): string {
   const variant = String(data.variant ?? "").trim();
@@ -9,7 +9,8 @@ export function serializeButtonPanel(data: ButtonPanelData): string {
     ? data.align
     : "";
 
-  const variantTokens = [variant, align].filter(Boolean);
+  const width=normalizeButtonWidth(data.width);
+  const variantTokens = [variant, width==="auto"?"":"w"+width, align].filter(Boolean);
   const tag =
     variantTokens.length > 0
       ? `[BUTTON:${variantTokens.join(":")}]`
