@@ -3,10 +3,11 @@
 // PART: Authoring preferences and export capabilities, independent of billing.
 import { parseBlocks } from "@/lib/parari/ssot-v2/parseBlocks";
 
-export type PanelSet = "standard" | "kindle";
+export type PanelSet = "standard" | "kindle" | "newsletter";
 export type EpubPanelPolicy = "native" | "simplify" | "link" | "unsupported";
 export const PANEL_SETS: Record<PanelSet, { label: string; tags: readonly string[] | null }> = {
   standard: { label: "標準", tags: null },
+  newsletter: { label: "NEWSLETTER", tags: ["TEXT", "T", "PAGE", "PAGEINFO", "IMAGE", "LIST", "BUTTON"] },
   kindle: { label: "Kindle出版用", tags: ["TEXT", "T", "BOOK", "CHAPTER", "PAGE", "BLANK_PAGE", "IMAGE", "TABLE", "NOTICE", "LIST", "ACCORDION", "BUTTON", "LINKS"] },
 };
 const POLICIES: Record<string, EpubPanelPolicy> = {
@@ -21,7 +22,9 @@ function workHeader(ssot: string) {
   return parseBlocks(ssot).find(block => block.kind === "panel" && /^(BOOK|PAGE|WEB)$/.test(block.tag));
 }
 export function readPanelSet(ssot: string): PanelSet {
-  return /^authoringSet:\s*kindle\s*$/im.test(workHeader(ssot)?.raw ?? "") ? "kindle" : "standard";
+  const header=workHeader(ssot); const raw=header?.raw ?? "";
+  if (header?.kind === "panel" && header.tag === "PAGE" && /^authoringSet:\s*newsletter\s*$/im.test(raw)) return "newsletter";
+  return /^authoringSet:\s*kindle\s*$/im.test(raw) ? "kindle" : "standard";
 }
 export function writePanelSet(ssot: string, set: PanelSet): string {
   const block = workHeader(ssot);
