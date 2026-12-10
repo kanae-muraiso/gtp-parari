@@ -1806,7 +1806,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
                           {!videoOnly&&kind !== "Web" && !localMixer ? (
                             <button type="button" className={detailItem}
                               onClick={() => setOpenWorkDetails({ workId: work.id, section: "export" })}>
-                              {t("出版する（EPUB3・PDF）","Publish (EPUB3 / PDF)")}
+                              {t("出版する（EPUB3・PDF・HTMLメール）","Publish (EPUB3 / PDF / HTML email)")}
                             </button>
                           ) : null}
                           {!videoOnly&&kind !== "Web" && !localMixer ? (
@@ -1863,7 +1863,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
                     {activeDetails === "export" && kind !== "Web" ? (
                       <section className="mt-3 rounded-2xl border border-neutral-200 bg-white p-4">
                         <h3 className="text-sm font-bold text-neutral-900">出版する</h3>
-                        <p className="mt-1 text-xs text-neutral-600">保存済みの作品を出力します。EPUB3とPDFは同じ書き出し権限です。</p>
+                        <p className="mt-1 text-xs text-neutral-600">保存済みの作品を出力します。EPUB3・PDF・HTMLメールは同じ書き出し権限です。</p>
                         {canExportPublishing ? (
                         <div className="mt-3 flex flex-wrap gap-2">
                           <EpubExportButton
@@ -1877,6 +1877,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
                             className="rounded-full border border-neutral-300 bg-white px-3 py-1.5 text-xs font-bold text-neutral-700 hover:bg-neutral-50">
                             PDFで保存する
                           </Link>
+                          {kind === "Page" ? <Link href={`/my/email-preview?workId=${encodeURIComponent(work.id)}`} target="_blank" rel="noopener noreferrer" prefetch={false} className="rounded-full border border-neutral-300 bg-white px-3 py-1.5 text-xs font-bold text-neutral-700 hover:bg-neutral-50">HTMLメール</Link> : null}
                         </div>
                         ) : (
                           <p className="mt-3 rounded-xl bg-amber-50 p-3 text-xs leading-6 text-amber-900">
