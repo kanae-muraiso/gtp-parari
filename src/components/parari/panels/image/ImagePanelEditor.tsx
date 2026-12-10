@@ -6,6 +6,7 @@ import { supabase } from "@/lib/supabaseClient";
 import { compressImageToJpeg } from "./imageUploadUtils";
 import type { PanelEditorProps } from "../panelDefinitionTypes";
 import { ImagePanelRenderer } from "./ImagePanelRenderer";
+import { ImageCropDialog } from "./ImageCropDialog";
 import type {
   ImagePanelData,
   ImagePanelGap,
@@ -78,6 +79,9 @@ export function ImagePanelEditor({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [draftData, setDraftData] = useState<ImagePanelData>(data);
   const [uploadStatus, setUploadStatus] = useState("");
+  const [cropSource, setCropSource] = useState<string | null>(null);
+  const currentDraft = useRef(draftData);
+  currentDraft.current = draftData;
   const [isUploading, setIsUploading] = useState(false);
   const [imageLibraryOpen, setImageLibraryOpen] = useState(false);
   const [imageLibraryFiles, setImageLibraryFiles] = useState<ImageLibraryFile[]>([]);
@@ -336,8 +340,25 @@ export function ImagePanelEditor({
     }
   };
 
+  const saveCroppedImage = async (blob: Blob, sourceUrl: string) => {
+    const { data: userData, error: userError } = await supabase.auth.getUser();
+    if (userError || !userData.user) throw new Error("ログインしてください");
+    if (currentDraft.current.url !== sourceUrl) throw new Error("画像が変更されています。もう一度お試しください。");
+    const path = `${userData.user.id}/inline/${Date.now()}-${crypto.randomUUID()}.jpg`;
+    const { error } = await supabase.storage.from("parari-images").upload(path, blob, { contentType: "image/jpeg", upsert: false });
+    if (error) throw new Error(error.message);
+    if (currentDraft.current.url !== sourceUrl) throw new Error("画像が変更されたため、作品への反映を中止しました。");
+    const { data: publicUrlData } = supabase.storage.from("parari-images").getPublicUrl(path);
+    const next = { ...currentDraft.current, url: publicUrlData.publicUrl };
+    setDraftData(next);
+    commitData(next);
+    setUploadStatus("トリミングした画像を反映しました");
+    setCropSource(null);
+  };
+
   return (
     <div>
+      {cropSource ? <ImageCropDialog key={cropSource} sourceUrl={cropSource} onClose={() => setCropSource(null)} onSave={saveCroppedImage} /> : null}
       <input
         ref={fileInputRef}
         type="file"
@@ -360,10 +381,11 @@ export function ImagePanelEditor({
         </div>
       )}
 
-      <div className="mt-2 flex justify-center">
+      <div className="mt-2 flex justify-center gap-2">
         <button type="button" onClick={openImageLibrary} disabled={isUploading} className="rounded-full border border-neutral-200 bg-white px-4 py-2 text-xs font-bold text-neutral-700 hover:bg-neutral-50 disabled:opacity-50">
           {isUploading ? "画像を処理中…" : draftData.url.trim().length > 0 ? "画像を変更" : "＋ 画像を選ぶ"}
         </button>
+        {draftData.url.trim() ? <button type="button" disabled={isUploading} onClick={() => setCropSource(draftData.url)} className="rounded-full border border-neutral-200 bg-white px-4 py-2 text-xs font-bold text-neutral-700 hover:bg-neutral-50 disabled:opacity-50">トリミング</button> : null}
       </div>
 
       <input
