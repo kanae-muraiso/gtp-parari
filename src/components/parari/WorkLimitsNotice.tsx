@@ -21,13 +21,13 @@ export function WorkLimitsNotice({source,compact=false}:{source:string;compact?:
     })().catch(()=>{});
     return ()=>{cancelled=true;};
   },[]);
-  if (!limits) return compact?<span className="inline-flex min-h-9 items-center px-1 text-xs text-neutral-500">▸ memo</span>:null;
+  if (!limits) return compact?<span className="inline-flex min-h-7 items-center px-1 text-xs text-neutral-500">▸ memo</span>:null;
   const issues=contentIssues(source,limits);
   const max=Math.max(...pageLengths(source));
   const expanded=open||issues.length>0;
   return <div className={compact?"contents":"my-3 rounded-xl border border-neutral-200 bg-white p-3 text-xs leading-6 text-neutral-600"}>
-    {compact&&<button type="button" aria-expanded={expanded} onClick={()=>setOpen(v=>!v)} className="min-h-9 px-1 text-xs text-neutral-500 hover:text-neutral-800">{expanded?"▾":"▸"} memo</button>}
-    {(!compact||expanded)&&<div className={compact?"order-last mb-2 w-full basis-full border-y border-neutral-200 py-2 text-xs leading-6 text-neutral-500":""}>
+    {compact&&<button type="button" aria-expanded={expanded} onClick={()=>setOpen(v=>!v)} className="min-h-7 px-1 text-xs text-neutral-500 hover:text-neutral-800">{expanded?"▾":"▸"} memo</button>}
+    {(!compact||expanded)&&<div className={compact?"order-last mb-2 max-h-[35vh] w-full basis-full overflow-auto border-y border-neutral-200 py-2 text-xs leading-6 text-neutral-500":""}>
     <p>1 BOOK：{limits.pageLimitPerWork ?? "無制限"} PAGE ／ 1 PAGE：{limits.charactersPerPage?.toLocaleString() ?? "無制限"}字{limits.charactersPerPage === null ? "" : `（現在最大 ${max.toLocaleString()}字）`}</p>
     <p>PAGEは内容のひとまとまりです。画面の表示枚数とは異なります。空白・改行・構造設定を除いて数えます。</p>
     {issues.length ? <p className="whitespace-pre-wrap font-bold text-amber-800">{issues.join("\n")}<br/>本文を切り詰めずに分割・整理してください。</p>:null}

@@ -107,7 +107,7 @@ assert.match(quietInspector,/user.id!==ownerId/);
 assert.match(quietInspector,/▸ SSOT/);
 assert.match(composer,/focusWriting&&focusPrefix/);
 assert.match(composer,/"PICT"/);
-assert.match(quietMenu,/quiet\?"sticky top-\[48px\].*border-y border-neutral-200 bg-white/);
+assert.match(quietMenu,/quiet\?"sticky top-\[calc\(var\(--parari-focus-topbar-height,20px\)\+28px\)\].*border-y border-neutral-200 bg-white/);
 assert.match(quietTop,/quiet \? "border-y border-neutral-200 bg-white/);
 console.log("PASS: compact memo and authorized SSOT; quiet header and editor menu; warnings remain visible.");
 
@@ -316,3 +316,11 @@ assert.match(composer,/focusShowBoundary=\{focusStates.showBoundaries\}/);
 assert.match(composer,/compactFocus=\{wysiwygText\}/);
 assert.match(bulkControls,/data-focus-guides/);
 console.log("PASS: WYSWYG enters without guides, repeats toggle guides only, and other modes reset them.");
+
+assert.match(composer,/sticky top-\[var\(--parari-focus-topbar-height,54px\)\]/);
+assert.match(composer,/observer.observe\(header\)/);
+assert.match(quietTop,/data-focus-owner-topbar/);
+assert.match(quietMemo,/min-h-7/);
+assert.match(quietInspector,/min-h-7/);
+assert.match(bulkControls,/min-h-7/);
+console.log("PASS: compact sticky editor menu aligned to measured owner header.");

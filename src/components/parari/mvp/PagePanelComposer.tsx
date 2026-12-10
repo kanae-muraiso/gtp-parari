@@ -248,6 +248,16 @@ export function PagePanelComposer({
   const [structureVersion, setStructureVersion] = useState(0);
   const [joinCaret,setJoinCaret]=useState<{version:number;index:number;offset:number}|null>(null);
   const [focusStates,setFocusStates]=useState(()=>allFocusPanelModes(null));
+  const focusToolbarRef=useRef<HTMLDivElement>(null);
+  useEffect(()=>{
+    if(!focusWriting)return;
+    const header=document.querySelector<HTMLElement>("[data-focus-owner-topbar]");
+    const toolbar=focusToolbarRef.current;
+    if(!header||!toolbar)return;
+    const update=()=>toolbar.parentElement?.style.setProperty("--parari-focus-topbar-height",`${header.getBoundingClientRect().height}px`);
+    update();
+    const observer=new ResizeObserver(update);observer.observe(header);return()=>observer.disconnect();
+  },[focusWriting]);
   const setFocusState=(key:string,next:FocusPanelMode)=>setFocusStates(prev=>overrideFocusPanelMode(prev,key,next));
   const deletionVersionRef = useRef(0);
   const deletionVersion = deletionVersionRef.current;
@@ -960,7 +970,7 @@ const waitForNextPaint = () =>
   }
   return (
     <div className={`relative space-y-0 ${bookPage ? "[&_[data-page-info-title]]:text-lg" : ""}`}>
-      {focusWriting&&<div className="mb-2 flex flex-wrap items-start gap-x-2 text-xs text-neutral-500" data-focus-toolbar>{focusToolbar}<FocusPanelControls locale={locale} modesInUse={focusModesInUse} defaultMode={focusStates.defaultMode} showBoundaries={focusStates.showBoundaries} onChange={setAllFocusStates}/>{focusWriting&&focusPrefix}</div>}
+      {focusWriting&&<div ref={focusToolbarRef} className="sticky top-[var(--parari-focus-topbar-height,54px)] z-[70] mb-1 flex flex-wrap items-start gap-x-2 border-b border-neutral-100 bg-white text-xs text-neutral-500" data-focus-toolbar>{focusToolbar}<FocusPanelControls locale={locale} modesInUse={focusModesInUse} defaultMode={focusStates.defaultMode} showBoundaries={focusStates.showBoundaries} onChange={setAllFocusStates}/>{focusWriting&&focusPrefix}</div>}
       {!focusWriting&&mode==="page" ? <details className="mb-1 text-right text-xs text-neutral-500"><summary className="inline-flex cursor-pointer select-none px-2 py-1">{t("editor.options")}</summary><label className="mt-1 flex items-center justify-end gap-2 rounded-lg bg-neutral-50 px-3 py-2"><input type="checkbox" checked={codeInsertEnabled} onChange={e=>toggleCodeInsertion(e.target.checked)}/> {t("editor.codeInsert")}</label></details> : null}
       {!focusWriting&&showPanelSetControls ? <PanelSetControls value={panelSet} source={value} onChange={authoringSet ? undefined : next => onChange(writePanelSet(value, next))} /> : null}
                    {isMutating ? (

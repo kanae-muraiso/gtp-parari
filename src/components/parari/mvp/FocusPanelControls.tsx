@@ -18,7 +18,7 @@ const modes:readonly FocusPanelMode[]=["view","edit",null];
 export function FocusPanelControls({locale,modesInUse,defaultMode,showBoundaries,onChange}:{locale:string;modesInUse:readonly FocusPanelMode[];defaultMode:FocusPanelMode;showBoundaries:boolean;onChange:(mode:FocusPanelMode)=>void}) {
   const labels=LABELS[locale]??LABELS.en;
   return <details className="group/panel relative inline-flex min-w-0 text-xs text-neutral-500" data-focus-panel-controls>
-    <summary className="inline-flex min-h-9 cursor-pointer list-none items-center gap-1 px-1 hover:text-neutral-800 [&::-webkit-details-marker]:hidden">
+    <summary className="inline-flex min-h-7 cursor-pointer list-none items-center gap-1 px-1 hover:text-neutral-800 [&::-webkit-details-marker]:hidden">
       <span aria-hidden="true" className="group-open/panel:hidden">▸</span><span aria-hidden="true" className="hidden group-open/panel:inline">▾</span><span>PANEL</span>
     </summary>
     <div className="absolute left-0 top-full z-40 flex w-max max-w-[calc(100vw-5rem)] flex-wrap items-center gap-1 rounded-lg border border-neutral-200 bg-white p-2 shadow-sm" role="group" aria-label="PANEL">

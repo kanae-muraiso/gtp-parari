@@ -697,7 +697,7 @@ export default function WritingWorkPage() {
         {state === "error" && !work ? (
           <p className="mt-12 text-sm text-red-600">{message}</p>
         ) : editingActive && work ? (
-          <section className={focusActive?"mt-6 flex-1 bg-white":"mt-8 flex-1 rounded-2xl bg-neutral-100 p-3 sm:p-5"}>
+          <section className={focusActive?"mt-1 flex-1 bg-white":"mt-8 flex-1 rounded-2xl bg-neutral-100 p-3 sm:p-5"}>
             {!hasMixer&&!focusActive&&<div className="mb-3"><div className="text-xs font-bold tracking-[0.16em] text-neutral-400">{t("studio.composition")}</div></div>}
 
             {lastExtractedPageId ? (

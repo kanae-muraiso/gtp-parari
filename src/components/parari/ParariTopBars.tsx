@@ -36,6 +36,7 @@ export function ParariOwnerTopBar({
 
   return (
     <div
+      data-focus-owner-topbar={quiet?"":undefined}
       className={[
         fixed
           ? "fixed inset-x-0 top-0 z-[9999]"
