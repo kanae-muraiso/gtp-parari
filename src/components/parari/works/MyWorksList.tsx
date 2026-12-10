@@ -23,6 +23,8 @@ import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLoca
 import {useCollaborationExtension} from "@/components/parari/settings/LectureExtensionOption";
 import {isContributionBook} from "@/lib/parari/book/contributions";
 import {readDiaryMode} from "@/lib/parari/templates/diaryTemplates";
+import {readPanelSet} from "@/lib/parari/authoring/panelSets";
+import {newsletterCopy} from "@/lib/parari/extensions/newsletterCopy";
 import { EpubExportButton } from "@/components/parari/EpubExportButton";
 import { KindlePublishingGuide } from "@/components/parari/KindlePublishingGuide";
 
@@ -1803,6 +1805,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
                               {msg("collaboration.manage")}
                             </button>
                           ) : null}
+                          {!videoOnly&&kind === "Page"&&!localMixer&&canExportPublishing&&readPanelSet(work.content??"")==="newsletter" ? <Link href={`/my/email-preview?workId=${encodeURIComponent(work.id)}`} target="_blank" rel="noopener noreferrer" prefetch={false} className={detailItem}>{newsletterCopy[locale][8]}</Link> : null}
                           {!videoOnly&&kind !== "Web" && !localMixer ? (
                             <button type="button" className={detailItem}
                               onClick={() => setOpenWorkDetails({ workId: work.id, section: "export" })}>
