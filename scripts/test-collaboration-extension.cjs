@@ -87,7 +87,7 @@ for(const locale of tool.languages){
 const image=require("../src/app/collaboration/opengraph-image.tsx").default;
 const exchangeImage=require("../src/app/exchange-diary/opengraph-image.tsx").default;
 assert.equal(extensionCatalog.find(t=>t.id==="calendar-panel").name,"CALENDAR PANEL");
-assert.deepEqual(extensionCatalog.map(t=>t.id),["video-mixer","lecture","calendar-panel","collaboration","exchange-diary","fortune","multilingual"]);
+assert.deepEqual(extensionCatalog.map(t=>t.id),["video-mixer","lecture","calendar-panel","collaboration","exchange-diary","fortune","multilingual","newsletter"]);
 assert.equal(isExtensionId("__proto__"),false);assert.equal(isExtensionId("https://other.example"),false);
 for(const id of Object.keys(extensionSetup)){assert.ok(isExtensionId(id));assert.match(extensionStartHref(id,"ja"),/^\/extension\/start\?extension=/);assert.match(extensionCreationHref(id),/^\/editor\/new\?extension=.*#extensions$/);const urls=extensionCheckoutReturn("https://www.parari.app",id,"ja");assert.equal(new URL(urls.success).origin,"https://www.parari.app");assert.equal(new URL(urls.success).searchParams.get("extension"),id);assert.equal(new URL(urls.cancel).searchParams.get("extension"),id);}
 assert.equal(extensionSetup.collaboration.paid,true);assert.equal(extensionSetup["exchange-diary"].paid,true);
