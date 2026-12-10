@@ -258,7 +258,7 @@ assert.match(focusSlot,/data-focus-insert-boundary className=\{"absolute inset-x
 assert.match(focusSlot,/group-hover:opacity-100 group-focus-visible:opacity-100 \[@media\(pointer:coarse\)\]:opacity-100/);
 assert.match(composer,/compactFocus=\{wysiwygText\}/);
 assert.match(editing,/minHeightClassName="min-h-\[1lh\]" writingRunway/);
-assert.match(composer,/data-focus-toolbar>\{focusToolbar\}<FocusPanelControls[^>]*\/>\{focusWriting&&focusPrefix\}/);
+assert.match(composer,/data-focus-toolbar>\{focusToolbar\}<FocusPanelControls.*?\/>\{focusWriting&&focusPrefix\}/);
 assert.match(quietMemo,/compact\?"contents"/);
 assert.match(quietInspector,/if\(compact\)return <>/);
 console.log("PASS: editor-only panel guides, overlay insertion, shared gaps, compact TEXT and unified control row.");
