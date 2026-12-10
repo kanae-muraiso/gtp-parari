@@ -1,9 +1,9 @@
 import {ImageResponse} from "next/og";
-export const alt="FORTUNE PANEL by PARARI — Zodiac, Numerology, Omikuji";
+export const alt="FORTUNE PANEL by PARARI — Six interactive fortunes";
 export const size={width:1200,height:630};
 export const contentType="image/png";
 export default function Image(){
  return new ImageResponse(<div style={{display:"flex",width:"100%",height:"100%",background:"#32204d",color:"#faf5ff",padding:64,alignItems:"center",gap:40,fontFamily:"sans-serif"}}>
- <div style={{display:"flex",flexDirection:"column",width:610,gap:26}}><div style={{display:"flex",fontSize:24,letterSpacing:5,color:"#d8b4fe"}}>PARARI EXTENSIONS</div><div style={{display:"flex",fontSize:64,fontWeight:800,letterSpacing:-2}}>FORTUNE PANEL</div><div style={{display:"flex",fontSize:28,color:"#e9d5ff"}}>Zodiac · Numerology · Omikuji</div></div>
+ <div style={{display:"flex",flexDirection:"column",width:610,gap:26}}><div style={{display:"flex",fontSize:24,letterSpacing:5,color:"#d8b4fe"}}>PARARI EXTENSIONS</div><div style={{display:"flex",fontSize:64,fontWeight:800,letterSpacing:-2}}>FORTUNE PANEL</div><div style={{display:"flex",fontSize:28,color:"#e9d5ff"}}>Six interactive fortunes</div></div>
  <div style={{display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",width:390,height:470,background:"#faf5ff",borderRadius:28,padding:28,gap:22,color:"#4c1d95"}}><svg width="160" height="160" viewBox="0 0 160 160"><circle cx="80" cy="80" r="69" fill="none" stroke="#a78bfa" strokeWidth="2"/><circle cx="80" cy="80" r="49" fill="none" stroke="#d8b4fe" strokeWidth="2"/><path d="M80 20 Q86 73 140 80 Q86 87 80 140 Q74 87 20 80 Q74 73 80 20Z" fill="#c49a4a"/>{Array.from({length:12},(_,i)=><circle key={i} cx={80+60*Math.cos(i*Math.PI/6)} cy={80+60*Math.sin(i*Math.PI/6)} r="3" fill="#a78bfa"/>)}</svg><div style={{display:"flex",fontSize:29,fontWeight:700}}>YOUR FORTUNE</div><div style={{display:"flex",width:320,background:"#fffbeb",border:"2px solid #fcd34d",borderRadius:12,padding:14,justifyContent:"center",fontSize:21}}>YYYY / MM / DD</div><div style={{display:"flex",gap:8}}>{["TODAY","WEEK","MONTH"].map(label=><div key={label} style={{display:"flex",background:"#e9d5ff",padding:"12px 13px",borderRadius:10,fontSize:17,fontWeight:700}}>{label}</div>)}</div></div></div>,size);
 }
