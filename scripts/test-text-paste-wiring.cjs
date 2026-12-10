@@ -80,7 +80,7 @@ console.log("PASS: redundant shortcuts removed, creation and image panel entry p
 // Experimental focus editor is a presentation choice, not a new SSOT grammar.
 const focusCard=fs.readFileSync("src/components/parari/editor-v2/PanelBlockCard.tsx","utf8");
 const focusSlot=fs.readFileSync("src/components/parari/mvp/PanelInsertSlot.tsx","utf8");
-assert.match(writingPage,/requestedMode==="focus"/);
+assert.match(writingPage,/setFocusWriting\(usesStandardPageEditor\(loadedSsot,requestedMode,fromVideo\)\)/);
 assert.match(writingPage,/focusWriting=\{focusActive\}/);
 assert.match(composer,/focusWriting&&block.kind==="panel"&&!focusState/);
 assert.match(composer,/flex flex-wrap items-start gap-x-1/);
@@ -257,7 +257,7 @@ assert.match(composer,/boundary=\{boundarySlot\}/);
 assert.match(focusSlot,/data-focus-insert-boundary className=\{"absolute inset-x-0 bottom-0 h-0/);
 assert.match(focusSlot,/group-hover:opacity-100 group-focus-visible:opacity-100 \[@media\(pointer:coarse\)\]:opacity-100/);
 assert.match(composer,/compactFocus=\{wysiwygText\}/);
-assert.match(editing,/compactFocus\?"min-h-\[1lh\]":"min-h-\[1lh\] focus:min-h-\[4lh\]"/);
+assert.match(editing,/minHeightClassName="min-h-\[1lh\]" writingRunway/);
 assert.match(composer,/data-focus-toolbar>\{focusToolbar\}<FocusPanelControls[^>]*\/>\{focusWriting&&focusPrefix\}/);
 assert.match(quietMemo,/compact\?"contents"/);
 assert.match(quietInspector,/if\(compact\)return <>/);
@@ -324,3 +324,25 @@ assert.match(quietMemo,/min-h-7/);
 assert.match(quietInspector,/min-h-7/);
 assert.match(bulkControls,/min-h-7/);
 console.log("PASS: compact sticky editor menu aligned to measured owner header.");
+
+// Standard PAGE editor and an active-only four-line writing runway.
+assert.equal(joinModule.exports.focusTextPresentation("A\nB\n\n"),"A\nB");
+assert.equal(joinModule.exports.focusTextPresentation("A\r\n\r\nB\r\n\r\n"),"A\r\n\r\nB");
+assert.equal(joinModule.exports.focusTextPresentation("\u200B\n"),"");
+assert.match(editing,/value=\{focusTextPresentation\(ssotText\)\}/);
+assert.match(rich,/writingRunway&&richTextActive\?\{paddingBottom:"calc\(4 \* var\(--parari-line-height, 2\) \* 1em\)"\}:undefined/);
+assert.match(rich,/setRichTextActive\(false\)/);
+const modeCode=ts.transpileModule(fs.readFileSync("src/lib/parari/authoring/pageEditorMode.ts","utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+const modeModule={exports:{}};
+new Function("exports","require",modeCode)(modeModule.exports,id=>id==="../ssot-v2/parseBlocks"?{parseBlocks}:require(id));
+const {usesStandardPageEditor}=modeModule.exports;
+for(const mode of [null,"focus","editing","writing"])assert.equal(usesStandardPageEditor("[PAGE]\ntitle: Test\n\n[T]\nText",mode,false),true);
+assert.equal(usesStandardPageEditor("[PAGE]\ntitle: Test","legacy",false),false);
+assert.equal(usesStandardPageEditor("[PAGE]\ntitle: Test",null,true),false);
+assert.equal(usesStandardPageEditor("[BOOK]\ntitle: Test\n\n[PAGE]\ntitle: P",null,false),false);
+assert.equal(usesStandardPageEditor("[WEB]\ntitle: Test",null,false),false);
+assert.equal(usesStandardPageEditor("[PAGE]\ntitle: Test\n\n[VIDEO_MIXER]",null,false),false);
+assert.doesNotMatch(writingPage,/新エディタ（試作）|Focus \(lab\)/);
+assert.match(composer,/settings=\{<>/);
+assert.match(bulkControls,/\{settings&&<details/);
+console.log("PASS: no structural trailing blank lines in focus TEXT, active-only writing runway, default PAGE editor, legacy escape hatch and retained authoring options.");

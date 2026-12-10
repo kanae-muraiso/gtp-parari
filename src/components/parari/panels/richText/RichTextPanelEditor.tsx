@@ -40,7 +40,7 @@ const LONG_TEXT_THRESHOLD = 30000;
 // 旧textarea fallbackは緊急退避用としてコードだけ残す。
 // const LONG_TEXT_THRESHOLD = Number.POSITIVE_INFINITY;
 
-import { insertFocusPanelAtMarker } from "@/lib/parari/ssot-v2/editorTextPanels";
+import { focusTextPresentation, insertFocusPanelAtMarker } from "@/lib/parari/ssot-v2/editorTextPanels";
 import { panelInSet, type PanelSet } from "@/lib/parari/authoring/panelSets";
 
 type RichTextPanelEditorProps = {
@@ -234,8 +234,8 @@ export function RichTextPanelEditor({
   };
 
   if(focusWriting){
-    return <RichTextField quiet quietToolbar value={ssotText.replace(/[\u200B\uFEFF]/g,"")} onChange={onChangeSsotText} placeholder={placeholder}
-      minHeightClassName={compactFocus?"min-h-[1lh]":"min-h-[1lh] focus:min-h-[4lh]"} onBackspaceAtStart={onBackspaceAtStart} joinCaretOffset={joinCaretOffset} readingSupport={readingSupport} onChangeReadingSupport={onChangeReadingSupport}
+    return <RichTextField quiet quietToolbar value={focusTextPresentation(ssotText)} onChange={onChangeSsotText} placeholder={placeholder}
+      minHeightClassName="min-h-[1lh]" writingRunway onBackspaceAtStart={onBackspaceAtStart} joinCaretOffset={joinCaretOffset} readingSupport={readingSupport} onChangeReadingSupport={onChangeReadingSupport}
       panelizeActions={resolvedPanelizeActions} onPanelizeSelection={handlePanelizeSelection} onSplitText={onSplitText} toolbarControls={toolbarControls}/>;
   }
 

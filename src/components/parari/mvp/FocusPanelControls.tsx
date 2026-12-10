@@ -1,4 +1,6 @@
 "use client";
+import type {ReactNode} from "react";
+import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
 import type {FocusPanelMode} from "@/lib/parari/ssot-v2/focusPanelModes";
 
 const LABELS:Record<string,readonly [string,string,string]> = {
@@ -15,7 +17,8 @@ const LABELS:Record<string,readonly [string,string,string]> = {
 };
 const modes:readonly FocusPanelMode[]=["view","edit",null];
 
-export function FocusPanelControls({locale,modesInUse,defaultMode,showBoundaries,onChange}:{locale:string;modesInUse:readonly FocusPanelMode[];defaultMode:FocusPanelMode;showBoundaries:boolean;onChange:(mode:FocusPanelMode)=>void}) {
+export function FocusPanelControls({locale,modesInUse,defaultMode,showBoundaries,onChange,settings}:{locale:string;modesInUse:readonly FocusPanelMode[];defaultMode:FocusPanelMode;showBoundaries:boolean;onChange:(mode:FocusPanelMode)=>void;settings?:ReactNode}) {
+  const {t}=usePreferredUiLocale("ja");
   const labels=LABELS[locale]??LABELS.en;
   return <details className="group/panel relative inline-flex min-w-0 text-xs text-neutral-500" data-focus-panel-controls>
     <summary className="inline-flex min-h-7 cursor-pointer list-none items-center gap-1 px-1 hover:text-neutral-800 [&::-webkit-details-marker]:hidden">
@@ -27,6 +30,7 @@ export function FocusPanelControls({locale,modesInUse,defaultMode,showBoundaries
         return <button key={mode??"closed"} type="button" aria-pressed={active} data-focus-panel-mode={mode??"closed"} data-focus-guides={mode==="view"?String(showBoundaries):undefined} onClick={()=>onChange(mode)}
           className={"rounded border px-2 py-1 transition "+(active?"border-neutral-400 bg-neutral-100 text-neutral-800":"border-neutral-200 bg-white hover:bg-neutral-50 hover:text-neutral-800")}>{labels[index]}</button>;
       })}
+      {settings&&<details className="basis-full border-t border-neutral-100 pt-1"><summary className="cursor-pointer px-1 py-1 text-neutral-500">{t("editor.options")}</summary><div className="mt-1 max-h-[40vh] w-full overflow-auto">{settings}</div></details>}
     </div>
   </details>;
 }

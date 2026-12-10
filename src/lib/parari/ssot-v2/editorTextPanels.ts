@@ -72,3 +72,10 @@ export function joinAdjacentEditorTextPanels(source:string, previous:SsotBlock, 
   const caretOffset=left.length;
   return {source:source.slice(0,previous.start)+(merged||"\u200B")+trailing+source.slice(current.end),caretOffset};
 }
+
+/** SSOT's trailing panel separator is not an editable blank paragraph. Only
+ * the presentation value is normalized; reading/closing never writes source.
+ */
+export function focusTextPresentation(raw:string):string {
+  return raw.replace(/[\u200B\uFEFF]/g,"").trimEnd();
+}

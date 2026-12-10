@@ -118,6 +118,7 @@ type RichTextFieldProps = {
   onChangeReadingSupport?: (next: TextReadingSupportOptions) => void;
   quiet?: boolean;
   quietToolbar?: boolean;
+  writingRunway?: boolean;
   borderless?: boolean;
   inlineOnly?: boolean;
   onEnter?: () => void;
@@ -157,6 +158,7 @@ export function RichTextField({
   onChangeReadingSupport,
   quiet = false,
   quietToolbar = false,
+  writingRunway = false,
   borderless = false,
   inlineOnly = false,
   onEnter,
@@ -310,6 +312,7 @@ export function RichTextField({
             contentEditable={
                 <ContentEditable
                   className={`${minHeightClassName} w-full cursor-text ${quiet ? "px-0 py-0 text-[17px] leading-8" : "px-3 py-2 text-sm leading-7"} text-neutral-900 outline-none`}
+                  style={writingRunway&&richTextActive?{paddingBottom:"calc(4 * var(--parari-line-height, 2) * 1em)"}:undefined}
                   spellCheck={false}
                   aria-placeholder={placeholder}
                   placeholder={

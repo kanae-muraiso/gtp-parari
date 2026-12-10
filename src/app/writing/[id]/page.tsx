@@ -20,6 +20,7 @@ import PublicLocaleSelect from "@/components/parari/settings/PublicLocaleSelect"
 import CanonicalSsotInspector from "@/components/parari/writing/CanonicalSsotInspector";
 
 import { isPageLocalizationEligible } from "@/lib/parari/i18n/pageContentLocale";
+import {usesStandardPageEditor} from "@/lib/parari/authoring/pageEditorMode";
 import { PagePanelComposer } from "@/components/parari/mvp/PagePanelComposer";
 import {canSetWorkPalette,readWorkPalette,workPaletteStyle,writeWorkPalette} from "@/lib/parari/ssot-v2/workPalette";
 import {WorkPalettePicker} from "@/components/parari/panels/shared/WorkPalettePicker";
@@ -132,12 +133,11 @@ export default function WritingWorkPage() {
           : String(data.title ?? ""));
 
 
-      // A new, genuinely blank PAGE opens in Writing. Existing work with
-      // written text, media or other content opens straight in Editing.
-      // Explicit ?mode=writing remains available for a requested focus view.
+      // Ordinary PAGEs now open in the single writing surface by default.
+      // The prior editor remains reachable explicitly as ?mode=legacy.
       const query=new URLSearchParams(window.location.search);const requestedMode=fromVideo?"editing":query.get("mode");
-      setFocusWriting(requestedMode==="focus");
-      setEditingPinned(requestedMode==="editing"||(hasPageBodyContent(loadedSsot) && requestedMode !== "writing"));
+      setFocusWriting(usesStandardPageEditor(loadedSsot,requestedMode,fromVideo));
+      setEditingPinned(requestedMode==="legacy"||requestedMode==="editing"||(hasPageBodyContent(loadedSsot) && requestedMode !== "writing"));
 
       workRef.current = data;
       ssotRef.current = loadedSsot;
@@ -180,7 +180,7 @@ export default function WritingWorkPage() {
       const shouldToggle = controlCandidateRef.current;
       controlCandidateRef.current = false;
 
-      if (shouldToggle) {
+      if (shouldToggle&&!focusWriting) {
         setEditingPinned((current) => !current);
       }
     };
@@ -198,7 +198,7 @@ export default function WritingWorkPage() {
       window.removeEventListener("keyup", onKeyUp, true);
       window.removeEventListener("blur", onBlur);
     };
-  }, []);
+  }, [focusWriting]);
 
   // Save the latest title and SSOT together. A single in-flight writer also
   // serializes edits made while the network request is running.
@@ -675,7 +675,7 @@ export default function WritingWorkPage() {
                 </button>
               </div>
             </div>}
-            {!fromVideo&&!hasMixer&&<button type="button" className={focusActive?"px-2 py-1 text-xs text-neutral-500 hover:text-neutral-800":"px-2 py-1 text-xs text-white/70 hover:text-white"} onClick={()=>{setFocusWriting(v=>!v);const u=new URL(location.href);if(focusActive)u.searchParams.delete("mode");else u.searchParams.set("mode","focus");history.replaceState(null,"",u);}}>{focusActive?(locale==="ja"?"通常編集":"Standard"):(locale==="ja"?"新エディタ（試作）":"Focus (lab)")}</button>}
+            {!fromVideo&&!hasMixer&&!focusActive&&usesStandardPageEditor(ssot,null,fromVideo)&&<button type="button" className="px-2 py-1 text-xs text-white/70 hover:text-white" onClick={()=>{setFocusWriting(true);const u=new URL(location.href);u.searchParams.delete("mode");history.replaceState(null,"",u);}}>{locale==="ja"?"標準エディタ":"Standard editor"}</button>}
             {!focusActive&&<span className="mx-0.5 hidden h-6 w-px bg-white/25 sm:block" aria-hidden="true" />}
             <ParariTopBarButton quiet={focusActive} href={hasMixer?`/my/video-mixer?view=${encodeURIComponent(workId)}`:`/p/${workId}`}>
               <span className="inline-flex items-center gap-1.5">
