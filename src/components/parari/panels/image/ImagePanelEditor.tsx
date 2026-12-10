@@ -6,6 +6,9 @@ import { supabase } from "@/lib/supabaseClient";
 import { compressImageToJpeg } from "./imageUploadUtils";
 import type { PanelEditorProps } from "../panelDefinitionTypes";
 import { ImagePanelRenderer } from "./ImagePanelRenderer";
+import { ImageCropDialog } from "./ImageCropDialog";
+import { ImageTextDialog } from "./ImageTextDialog";
+import { clearImageText, readImageText, writeImageText, type OverlaySettings } from "./imageTextComposition";
 import type {
   ImagePanelData,
   ImagePanelGap,
@@ -78,6 +81,10 @@ export function ImagePanelEditor({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [draftData, setDraftData] = useState<ImagePanelData>(data);
   const [uploadStatus, setUploadStatus] = useState("");
+  const [cropSource, setCropSource] = useState<string | null>(null);
+  const [textSource, setTextSource] = useState<string | null>(null);
+  const currentDraft = useRef(draftData);
+  currentDraft.current = draftData;
   const [isUploading, setIsUploading] = useState(false);
   const [imageLibraryOpen, setImageLibraryOpen] = useState(false);
   const [imageLibraryFiles, setImageLibraryFiles] = useState<ImageLibraryFile[]>([]);
@@ -214,7 +221,7 @@ export function ImagePanelEditor({
     const { data: publicUrlData } = supabase.storage
       .from("parari-images")
       .getPublicUrl(path);
-    const nextData = { ...draftData, url: publicUrlData.publicUrl };
+    const nextData = { ...draftData, url: publicUrlData.publicUrl, extraLines: clearImageText(draftData.extraLines) };
     setDraftData(nextData);
     commitData(nextData);
     setUploadStatus("マイ画像を反映しました");
@@ -325,6 +332,7 @@ export function ImagePanelEditor({
       const nextData = {
         ...draftData,
         url: publicUrlData.publicUrl,
+        extraLines: clearImageText(draftData.extraLines),
       };
       setDraftData(nextData);
       commitData(nextData);
@@ -336,8 +344,49 @@ export function ImagePanelEditor({
     }
   };
 
+  const saveCroppedImage = async (blob: Blob, sourceUrl: string) => {
+    const { data: userData, error: userError } = await supabase.auth.getUser();
+    if (userError || !userData.user) throw new Error("ログインしてください");
+    if (currentDraft.current.url !== sourceUrl) throw new Error("画像が変更されています。もう一度お試しください。");
+    const path = `${userData.user.id}/inline/${Date.now()}-${crypto.randomUUID()}.jpg`;
+    const { error } = await supabase.storage.from("parari-images").upload(path, blob, { contentType: "image/jpeg", upsert: false });
+    if (error) throw new Error(error.message);
+    if (currentDraft.current.url !== sourceUrl) throw new Error("画像が変更されたため、作品への反映を中止しました。");
+    const { data: publicUrlData } = supabase.storage.from("parari-images").getPublicUrl(path);
+    const next = { ...currentDraft.current, url: publicUrlData.publicUrl, extraLines: clearImageText(currentDraft.current.extraLines) };
+    setDraftData(next);
+    commitData(next);
+    setUploadStatus("トリミングした画像を反映しました");
+    setCropSource(null);
+  };
+
+  const composition = readImageText(draftData.extraLines,draftData.url);
+  const saveTextImage = async (blob:Blob,settings:OverlaySettings) => {
+    if(!textSource || currentDraft.current.url !== textSource) throw new Error("画像が変更されました。もう一度お試しください。");
+    const expectedUrl=textSource;
+    const sourceUrl=readImageText(currentDraft.current.extraLines,expectedUrl)?.sourceUrl??expectedUrl;
+    if(!/^https:\/\/[^\s]+$/i.test(sourceUrl)||sourceUrl.length>2048) throw new Error("HTTPS画像を選択してください。");
+    const {data:userData,error:userError}=await supabase.auth.getUser();
+    if(userError||!userData.user) throw new Error("ログインしてください。");
+    if(currentDraft.current.url!==expectedUrl) throw new Error("画像が変更されました。");
+    const path=userData.user.id+"/inline/"+Date.now()+"-"+crypto.randomUUID()+".jpg";
+    const {error}=await supabase.storage.from("parari-images").upload(path,blob,{contentType:"image/jpeg",upsert:false});
+    if(error) throw new Error(error.message);
+    if(currentDraft.current.url!==expectedUrl) throw new Error("画像が変更されたため、作品への反映を中止しました。");
+    const renderedUrl=supabase.storage.from("parari-images").getPublicUrl(path).data.publicUrl;
+    const next={...currentDraft.current,url:renderedUrl,extraLines:writeImageText(currentDraft.current.extraLines,{version:1,sourceUrl,renderedUrl,settings})};
+    setDraftData(next);commitData(next);setUploadStatus("文字入り画像を反映しました");setTextSource(null);
+  };
+  const removeTextImage=()=>{
+    if(!composition || currentDraft.current.url!==textSource)return;
+    if(!window.confirm("文字入れを取り消し、元画像に戻しますか？"))return;
+    const next={...currentDraft.current,url:composition.sourceUrl,extraLines:clearImageText(currentDraft.current.extraLines)};
+    setDraftData(next);commitData(next);setTextSource(null);setUploadStatus("元画像に戻しました");
+  };
   return (
     <div>
+      {textSource ? <ImageTextDialog key={textSource} sourceUrl={composition?.sourceUrl??textSource} initial={composition?.settings} onClose={()=>setTextSource(null)} onSave={saveTextImage} onRemove={composition?removeTextImage:undefined}/> : null}
+      {cropSource ? <ImageCropDialog key={cropSource} sourceUrl={cropSource} onClose={() => setCropSource(null)} onSave={saveCroppedImage} /> : null}
       <input
         ref={fileInputRef}
         type="file"
@@ -360,10 +409,12 @@ export function ImagePanelEditor({
         </div>
       )}
 
-      <div className="mt-2 flex justify-center">
+      <div className="mt-2 flex flex-wrap justify-center gap-2">
         <button type="button" onClick={openImageLibrary} disabled={isUploading} className="rounded-full border border-neutral-200 bg-white px-4 py-2 text-xs font-bold text-neutral-700 hover:bg-neutral-50 disabled:opacity-50">
           {isUploading ? "画像を処理中…" : draftData.url.trim().length > 0 ? "画像を変更" : "＋ 画像を選ぶ"}
         </button>
+        {draftData.url.trim() ? <button type="button" disabled={isUploading} onClick={() => { if (!composition || window.confirm("文字入り画像を切り抜きます。切り抜き後は文字を個別に再編集できなくなります。よろしいですか？")) setCropSource(draftData.url); }} className="rounded-full border border-neutral-200 bg-white px-4 py-2 text-xs font-bold text-neutral-700 hover:bg-neutral-50 disabled:opacity-50">トリミング</button> : null}
+        {draftData.url.trim() ? <button type="button" disabled={isUploading} onClick={()=>setTextSource(draftData.url)} className="rounded-full border border-neutral-200 bg-white px-4 py-2 text-xs font-bold text-neutral-700 hover:bg-neutral-50 disabled:opacity-50">{composition?"文字を再編集":"文字入れ"}</button> : null}
       </div>
 
       <input
@@ -476,7 +527,7 @@ export function ImagePanelEditor({
             <span className="mb-1 block text-[11px] font-bold">画像URL</span>
             <input
               value={draftData.url}
-              onChange={(event) => updateDraftData({ url: event.target.value })}
+              onChange={(event) => updateDraftData({ url: event.target.value, extraLines: clearImageText(draftData.extraLines) })}
               onBlur={() => commitData()}
               className="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm outline-none"
               placeholder="https://..."
