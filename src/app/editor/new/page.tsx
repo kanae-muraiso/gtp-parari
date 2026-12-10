@@ -17,7 +17,9 @@ import PublicLocaleSelect from "@/components/parari/settings/PublicLocaleSelect"
 import { useRouter,usePathname } from "next/navigation";
 import {rememberVideoHome} from "@/lib/parari/workspace/videoHome";
 import { supabase } from "@/lib/supabaseClient";
-import {useCalendarPageExtension,useExchangeDiaryExtension,useLectureExtension,useVideoMixerExtension,useCollaborationExtension,useFortuneExtension,useMultilingualExtension} from "@/components/parari/settings/LectureExtensionOption";
+import {useCalendarPageExtension,useExchangeDiaryExtension,useLectureExtension,useVideoMixerExtension,useCollaborationExtension,useFortuneExtension,useMultilingualExtension,useNewsletterExtension} from "@/components/parari/settings/LectureExtensionOption";
+import {makeNewsletterTemplate} from "@/lib/parari/templates/newsletterTemplate";
+import {newsletterCopy} from "@/lib/parari/extensions/newsletterCopy";
 import {createFortunePanel} from "@/components/parari/panels/fortune/fortuneSsot";
 import {isExtensionId,extensionSetup,extensionStartHref} from "@/lib/parari/extensions/setup";
 import {availableDiaryModes,makeDiaryTemplate,type DiaryMode} from "@/lib/parari/templates/diaryTemplates";
@@ -52,6 +54,7 @@ export default function EditorNewPage() {
   const lecture=useLectureExtension(),video=useVideoMixerExtension(),collaboration=useCollaborationExtension();
   const fortune=useFortuneExtension();
   const multilingual=useMultilingualExtension();
+  const newsletter=useNewsletterExtension();
   const [selectedExtension,setSelectedExtension]=React.useState<string|null>(null);
   React.useEffect(()=>{const id=new URLSearchParams(location.search).get("extension");if(isExtensionId(id))setSelectedExtension(id);},[]);
   const [diaryDialog,setDiaryDialog]=React.useState<DiaryMode|null>(null);
@@ -127,6 +130,7 @@ export default function EditorNewPage() {
           ...(template.id==="video-composition"?{videoComposition:true}:{}),
           ...(template.id==="lecture"?{lectureComposition:true}:{}),
           ...(template.id==="collaboration-book"?{collaborationComposition:true}:{}),
+          ...(template.id==="newsletter"?{privateWork:true}:{}),
         },
       }),
     });
@@ -163,7 +167,7 @@ export default function EditorNewPage() {
     router.push(
       videoOnly?`/my/video-mixer/edit/${encodeURIComponent(result.id)}`:template.id==="collaboration-book"?`/editor-v2/${encodeURIComponent(result.id)}`:template.kind === "book"
         ? `/editor/book/${result.id}`
-        : `/writing/${result.id}${template.id==="video-composition"?("?mode=editing"+(videoOnly?"&from=video":"")):(template.id==="fortune"||template.id==="multilingual")?"?mode=editing":""}`,
+        : `/writing/${result.id}${template.id==="video-composition"?("?mode=editing"+(videoOnly?"&from=video":"")):(template.id==="fortune"||template.id==="multilingual"||template.id==="newsletter")?"?mode=editing":""}`,
     );
     } catch { setState({type:"error",message:msg("create.createFailed")}); }
   };
@@ -359,7 +363,8 @@ export default function EditorNewPage() {
              </button>)}
              {!fortune.loading&&fortune.enabled&&<button type="button" disabled={state.type==="creating"} onClick={()=>void createFromTemplate({id:"fortune",kind:"page",title:"FORTUNE PANEL",description:msg("extensions.fortune.description"),initialTitle:"FORTUNE PANEL",ssot:"[PAGE]\ntitle: FORTUNE PANEL\nvisibility: private\n\n"+createFortunePanel()})} className={"rounded-2xl border bg-purple-50 p-5 text-left hover:bg-purple-100 disabled:opacity-50 "+(selectedExtension==="fortune"?"border-purple-700 ring-2 ring-purple-200":"border-purple-200")}><span className="block font-bold">FORTUNE PANEL</span><span className="mt-2 block text-sm text-neutral-600">{msg("extensions.fortune.description")}</span></button>}
              {!multilingual.loading&&multilingual.enabled&&<button type="button" disabled={state.type==="creating"} onClick={()=>void createFromTemplate({id:"multilingual",kind:"page",title:"MULTILINGUAL",description:msg("extensions.multilingual.description"),initialTitle:msg("create.newPage"),ssot:"[PAGE]\ntitle: "+msg("create.newPage")+"\nvisibility: private\nmultilingual: true\n\n[T]\n"+msg("create.bodyPrompt")})} className={"rounded-2xl border bg-emerald-50/50 p-5 text-left hover:bg-emerald-50 disabled:opacity-50 "+(selectedExtension==="multilingual"?"border-emerald-700 ring-2 ring-emerald-200":"border-emerald-200")}><span className="block font-bold">MULTILINGUAL</span><span className="mt-2 block text-sm text-neutral-600">{msg("extensions.multilingual.description")}</span></button>}
-              {defaultParariTemplates.filter(template=>template.id==="lecture"&&!lecture.loading&&lecture.enabled).map(template=>{
+              {!newsletter.loading&&newsletter.enabled&&<button type="button" disabled={state.type==="creating"} onClick={()=>void createFromTemplate(makeNewsletterTemplate(locale))} className={"rounded-2xl border bg-emerald-50/50 p-5 text-left hover:bg-emerald-50 disabled:opacity-50 "+(selectedExtension==="newsletter"?"border-emerald-700 ring-2 ring-emerald-200":"border-emerald-200")}><span className="block font-bold">NEWSLETTER</span><span className="mt-2 block text-sm text-neutral-600">{msg("extensions.newsletter.description")}</span><span className="mt-2 block text-xs leading-5 text-neutral-500">{newsletterCopy[locale][1]}</span></button>}
+               {defaultParariTemplates.filter(template=>template.id==="lecture"&&!lecture.loading&&lecture.enabled).map(template=>{
                const id="lecture";
                return <button key={template.id} type="button" disabled={state.type==="creating"} onClick={()=>void createFromTemplate(template)} className={"rounded-2xl border bg-emerald-50/50 p-5 text-left hover:bg-emerald-50 disabled:opacity-50 "+(selectedExtension===id?"border-emerald-700 ring-2 ring-emerald-200":"border-emerald-200")}>
                  <span className="block font-bold">LECTURE</span><span className="mt-2 block text-sm text-neutral-600">{msg("create.lecture")}</span>
@@ -369,8 +374,8 @@ export default function EditorNewPage() {
                <span className="block font-bold">VIDEO MIXER</span><span className="mt-2 block text-sm text-neutral-600">{msg("create.video")}</span>
              </button>)}
             </div>
-            {!video.enabled&&!lecture.enabled&&!collaboration.enabled&&!fortune.enabled&&!multilingual.enabled&&!diaryModes.length&&<p className="mt-3 text-sm text-neutral-500">{msg("create.noExtensions")} <a href="/extension" className="underline">{msg("extensions.tools")} →</a></p>}
-            {isExtensionId(selectedExtension)&&!(selectedExtension==="calendar-panel"?diary.enabled:selectedExtension==="exchange-diary"?exchange.enabled:selectedExtension==="video-mixer"?video.enabled:selectedExtension==="lecture"?lecture.enabled:selectedExtension==="fortune"?fortune.enabled:selectedExtension==="multilingual"?multilingual.enabled:collaboration.enabled)&&<a href={extensionStartHref(selectedExtension,locale)} className="mt-3 inline-flex rounded-lg border px-3 py-2 text-sm">{extensionSetup[selectedExtension].name} · {msg("common.settings")}</a>}
+            {!video.enabled&&!lecture.enabled&&!collaboration.enabled&&!fortune.enabled&&!multilingual.enabled&&!newsletter.enabled&&!diaryModes.length&&<p className="mt-3 text-sm text-neutral-500">{msg("create.noExtensions")} <a href="/extension" className="underline">{msg("extensions.tools")} →</a></p>}
+            {isExtensionId(selectedExtension)&&!(selectedExtension==="calendar-panel"?diary.enabled:selectedExtension==="exchange-diary"?exchange.enabled:selectedExtension==="video-mixer"?video.enabled:selectedExtension==="lecture"?lecture.enabled:selectedExtension==="fortune"?fortune.enabled:selectedExtension==="multilingual"?multilingual.enabled:selectedExtension==="newsletter"?newsletter.enabled:collaboration.enabled)&&<a href={extensionStartHref(selectedExtension,locale)} className="mt-3 inline-flex rounded-lg border px-3 py-2 text-sm">{extensionSetup[selectedExtension].name} · {msg("common.settings")}</a>}
           </section>}
 
           {state.message ? (

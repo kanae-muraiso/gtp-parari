@@ -7,6 +7,7 @@ export const extensionSetup={
  "exchange-diary":{key:"parari_extension_exchange_diary",path:"/exchange-diary",name:"EXCHANGE DIARY",paid:true},
  multilingual:{key:"parari_extension_multilingual",path:"/multilingual",name:"MULTILINGUAL",paid:false},
  fortune:{key:"parari_extension_fortune",path:"/fortune",name:"FORTUNE PANEL",paid:false},
+ newsletter:{key:"parari_extension_newsletter",path:"/newsletter",name:"NEWSLETTER",paid:false},
 } as const;
 export type ExtensionId=keyof typeof extensionSetup;
 export function isExtensionId(v:unknown):v is ExtensionId{return typeof v==="string"&&Object.prototype.hasOwnProperty.call(extensionSetup,v);}
