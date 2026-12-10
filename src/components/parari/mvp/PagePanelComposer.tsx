@@ -13,7 +13,7 @@ import type {
   TextBlock,
 } from "@/lib/parari/ssot-v2/panelTypes";
 import {useLectureExtension,useFortuneExtension} from "@/components/parari/settings/LectureExtensionOption";
-import {allFocusPanelModes,focusPanelMode,overrideFocusPanelMode,type FocusPanelMode} from "@/lib/parari/ssot-v2/focusPanelModes";
+import {allFocusPanelModes,focusPanelMode,overrideFocusPanelMode,selectAllFocusPanelMode,type FocusPanelMode} from "@/lib/parari/ssot-v2/focusPanelModes";
 import {FocusPanelControls} from "./FocusPanelControls";
 import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
 
@@ -249,7 +249,6 @@ export function PagePanelComposer({
   const [joinCaret,setJoinCaret]=useState<{version:number;index:number;offset:number}|null>(null);
   const [focusStates,setFocusStates]=useState(()=>allFocusPanelModes(null));
   const setFocusState=(key:string,next:FocusPanelMode)=>setFocusStates(prev=>overrideFocusPanelMode(prev,key,next));
-  const setAllFocusStates=(next:FocusPanelMode)=>setFocusStates(allFocusPanelModes(next));
   const deletionVersionRef = useRef(0);
   const deletionVersion = deletionVersionRef.current;
   const [codeInsertEnabled,setCodeInsertEnabled]=useState(false);
@@ -348,6 +347,8 @@ const waitForNextPaint = () =>
       onChange(joined.source);
       return true;
     };
+    const focusPanelKeys=renderBlocks.flatMap((block,index)=>block.kind==="panel"?[`${structureVersion}-${block.kind}-${index}`]:[]);
+    const setAllFocusStates=(next:FocusPanelMode)=>setFocusStates(prev=>selectAllFocusPanelMode(prev,next,focusPanelKeys));
     const focusModesInUse=renderBlocks.flatMap((block,index)=>block.kind==="panel"?[focusPanelMode(focusStates,`${structureVersion}-${block.kind}-${index}`)]:[]);
 
     const replaceBlockRaw = (blockId: string, nextRaw: string) => {
@@ -959,7 +960,7 @@ const waitForNextPaint = () =>
   }
   return (
     <div className={`relative space-y-0 ${bookPage ? "[&_[data-page-info-title]]:text-lg" : ""}`}>
-      {focusWriting&&<div className="mb-2 flex flex-wrap items-start gap-x-2 text-xs text-neutral-500" data-focus-toolbar>{focusToolbar}<FocusPanelControls locale={locale} modesInUse={focusModesInUse} onChange={setAllFocusStates}/>{focusWriting&&focusPrefix}</div>}
+      {focusWriting&&<div className="mb-2 flex flex-wrap items-start gap-x-2 text-xs text-neutral-500" data-focus-toolbar>{focusToolbar}<FocusPanelControls locale={locale} modesInUse={focusModesInUse} defaultMode={focusStates.defaultMode} showBoundaries={focusStates.showBoundaries} onChange={setAllFocusStates}/>{focusWriting&&focusPrefix}</div>}
       {!focusWriting&&mode==="page" ? <details className="mb-1 text-right text-xs text-neutral-500"><summary className="inline-flex cursor-pointer select-none px-2 py-1">{t("editor.options")}</summary><label className="mt-1 flex items-center justify-end gap-2 rounded-lg bg-neutral-50 px-3 py-2"><input type="checkbox" checked={codeInsertEnabled} onChange={e=>toggleCodeInsertion(e.target.checked)}/> {t("editor.codeInsert")}</label></details> : null}
       {!focusWriting&&showPanelSetControls ? <PanelSetControls value={panelSet} source={value} onChange={authoringSet ? undefined : next => onChange(writePanelSet(value, next))} /> : null}
                    {isMutating ? (
@@ -1028,7 +1029,7 @@ const waitForNextPaint = () =>
                                    <PanelFrame
                                      style={textPanelStyle ?? undefined}
                                      defaultWidth="text"
-                                     editorBoundary={wysiwygText}
+                                     editorBoundary={wysiwygText&&focusStates.showBoundaries}
                                      suppressGap
                                    >
                                      <RichTextPanelEditor
@@ -1107,6 +1108,7 @@ const waitForNextPaint = () =>
                                       block={block}
                                       compactSpacing
                                       focusMode={focusWriting?(focusState??"view"):undefined}
+                                      focusShowBoundary={focusStates.showBoundaries}
                                       onFocusModeChange={focusWriting?next=>setFocusState(stableKey,next):undefined}
                                       onFocusClose={focusWriting?()=>setFocusState(stableKey,null):undefined}
                                       onFocusTitleRawChange={focusWriting&&isPageInfoBlock(block)?raw=>{if(raw!==block.raw)onChange(value.slice(0,block.start)+raw+value.slice(block.end));}:undefined}

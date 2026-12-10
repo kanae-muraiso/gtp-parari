@@ -55,6 +55,7 @@ type PanelBlockCardProps = {
   renderNestedPanelViewer?: NestedPanelViewerRenderer;
   compactSpacing?: boolean;
   focusMode?: "view" | "edit";
+  focusShowBoundary?: boolean;
   onFocusModeChange?: (next:"view"|"edit")=>void;
   onFocusClose?: ()=>void;
   onFocusTitleRawChange?: (nextRaw:string)=>void;
@@ -77,6 +78,7 @@ export function PanelBlockCard({
   renderNestedPanelViewer,
   compactSpacing = false,
   focusMode,
+  focusShowBoundary = false,
   onFocusModeChange,
   onFocusClose,
   onFocusTitleRawChange,
@@ -227,7 +229,7 @@ export function PanelBlockCard({
             <div className="group/focus relative min-w-0" tabIndex={0} aria-label={displayPanelTag(block.tag)}
               onDoubleClick={event=>{const target=event.target;if(target instanceof Element&&target.closest("a,button,input,textarea,select,video,audio,iframe,[contenteditable],[role=button]"))return;setMode("edit");}}
               onKeyDown={event=>{if(event.target===event.currentTarget&&event.key==="Enter"){event.preventDefault();setMode("edit");}}}>
-              <PanelFrame style={panelStyle} defaultWidth={defaultWidthForPanelTag(block.tag)} suppressGap editorBoundary>
+              <PanelFrame style={panelStyle} defaultWidth={defaultWidthForPanelTag(block.tag)} suppressGap editorBoundary={focusShowBoundary}>
                 {isPageInfoPanel(block.tag) ? <FocusPageTitle raw={block.raw} align={getMetaValue(bookInfoFields,["titleAlign","title_align"],"left")} onChangeRaw={onFocusTitleRawChange??onChangeRaw} onOpen={()=>setMode("edit")}/> : Renderer ? <Renderer block={contentBlock} data={data as never} renderNestedPanelViewer={renderNestedPanelViewer}/> : <PanelRawPreview/>}
               </PanelFrame>
               <button type="button" aria-label="パネル設計 / Panel design" title="パネル設計 / Panel design" onClick={()=>setMode("edit")}
