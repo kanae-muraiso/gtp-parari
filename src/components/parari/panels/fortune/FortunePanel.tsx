@@ -4,7 +4,7 @@ import type { PanelEditorProps, PanelRendererProps } from "../panelDefinitionTyp
 import { usePreferredUiLocale } from "@/components/parari/settings/PreferredUiLocale";
 import { FORTUNE_METHODS, FORTUNE_STYLES, FORTUNE_PERIODS, serializeFortunePanel, type FortuneConfig, type FortunePeriod } from "./fortuneSsot";
 import { calculate, localDay, dayKey, parseBirth, type FortuneResult } from "./fortuneEngine";
-import { fortuneCopy, fortuneParagraphs } from "./fortuneCopy";
+import { fortuneCopy, fortuneParagraphs, periodReading } from "./fortuneCopy";
 import { FortunePhase2Panel } from "./FortunePhase2Panel";
 const inputClass="w-full rounded-lg border border-neutral-300 bg-transparent px-3 py-2";
 const birthDateClass="w-full rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-neutral-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600";
@@ -47,8 +47,8 @@ function FortuneOriginalRenderer({data}:PanelRendererProps<FortuneConfig>) {
    <div className="text-center text-xl font-semibold">{active.value.fortune!==undefined?c.fortunes[active.value.fortune]:c.themes[active.value.theme]}</div>
    {active.value.sign!==undefined&&<p><span aria-hidden="true" className="mr-2 text-2xl text-amber-600">{["♈","♉","♊","♋","♌","♍","♎","♏","♐","♑","♒","♓"][active.value.sign]}</span>{c.labels[7]}: {c.signs[active.value.sign]}</p>}
    {active.value.number!==undefined&&<p className="text-center"><span className="mx-auto mb-2 flex h-16 w-16 items-center justify-center rounded-full border-2 border-amber-400 bg-amber-50 text-3xl font-bold text-purple-900">{active.value.number}</span>{c.labels[8]}</p>}
-   {data.method!=="omikuji"&&<p className="text-xs opacity-70">{active.value.start}</p>}
-   <div className="space-y-3 text-sm leading-7">{fortuneParagraphs(data,active.value,locale).map((paragraph,i)=><p key={i}>{paragraph}</p>)}</div>
+   {data.method!=="omikuji"&&<p className="text-center text-sm font-semibold text-purple-800">{c.periods[FORTUNE_PERIODS.indexOf(active.period)]} · {active.value.start}</p>}
+   <div className="space-y-4 text-sm leading-7">{data.method==="omikuji"?fortuneParagraphs(data,active.value,locale).map((paragraph,i)=><p key={i}>{paragraph}</p>):periodReading(data,active.value,locale,active.period).map(section=><div key={section.label}><h5 className="mb-1 font-semibold text-purple-800">{section.label}</h5><p>{section.text}</p></div>)}</div>
   </div>}
   <p className="text-xs opacity-70">{c.disclaimer}</p>
  </section>;

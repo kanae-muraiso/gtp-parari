@@ -88,3 +88,16 @@ const {richCopy,tarotImage}=require("../src/components/parari/panels/fortune/for
 for(const {code} of UI_LOCALES){for(let theme=0;theme<6;theme++){const p=fortuneParagraphs(a,{theme,variant:0,start:""},code);assert.equal(p.length,3);assert.ok(p.every(s=>s.length>10));}assert.equal(richCopy(code).labels.length,4);}
 const fs=require("node:fs");for(let i=0;i<22;i++){const buf=fs.readFileSync("public"+tarotImage(i));assert.equal(buf.subarray(0,2).toString("hex"),"ffd8");}for(const {code} of UI_LOCALES){assert.equal(richCopy(code).cards.length,22);assert.ok(richCopy(code).cards.every(note=>note.length>10));}
 console.log("FORTUNE: detailed ten-language readings and 22 local tarot images passed.");
+
+const {periodReading}=require("../src/components/parari/panels/fortune/fortuneCopy.ts");
+for(const {code} of UI_LOCALES)for(const method of ["astrology","numerology"]){
+ const config={...a,method};
+ const periods=["day","week","month"];
+ const readings=periods.map(period=>periodReading(config,calculate(config,birth,today,period),code,period));
+ for(let i=0;i<3;i++){assert.equal(readings[i].length,3);assert.ok(readings[i].every(s=>s.label&&s.text.length>12));}
+ for(let section=0;section<3;section++)assert.equal(new Set(readings.map(r=>r[section].text)).size,3,code+" "+method+" "+section);
+}
+assert.notEqual(calculate(a,birth,today,"day").theme,calculate(a,birth,parseBirth("2026-12-09"),"day").theme);
+assert.deepEqual(calculate(a,birth,today,"week"),calculate(a,birth,parseBirth("2026-12-09"),"week"));
+assert.deepEqual(calculate(a,birth,today,"month"),calculate(a,birth,parseBirth("2026-12-09"),"month"));
+console.log("FORTUNE: all three reading sections differ across day, week, month in ten locales; period stability passed.");

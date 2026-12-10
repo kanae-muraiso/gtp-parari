@@ -43,5 +43,8 @@ export function calculate(config: FortuneConfig, birth: Day | null, today: Day, 
   }
   const sign = zodiac(birth), current = zodiac(start);
   const relation = (current-sign+12)%12;
-  return { theme:relation%6, variant:seed%4, sign, start:key };
+  // Editorial entertainment theme: retain the approximate solar relation, but rotate by civil period.
+  const ordinal=Math.floor(Date.UTC(start.year,start.month-1,start.day)/86400000);
+  const cycle=period==="day"?ordinal:period==="week"?Math.floor((ordinal+3)/7):start.year*12+start.month-1;
+  return { theme:((relation+cycle)%6+6)%6, variant:seed%4, sign, start:key };
 }

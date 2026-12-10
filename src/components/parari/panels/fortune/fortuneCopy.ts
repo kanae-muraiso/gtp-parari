@@ -35,4 +35,6 @@ export function fortuneText(config:FortuneConfig,result:FortuneResult,locale:str
 }
 
 import {richCopy} from "./fortuneRichCopy";
+import {periodCopy} from "./fortunePeriodCopy";
+export function periodReading(config:FortuneConfig,result:FortuneResult,locale:string,period:FortunePeriod){const p=periodCopy(locale,period,result.theme);return [{label:p.labels[0],text:p.overview+" "+fortuneText(config,result,locale)},{label:p.labels[1],text:p.work},{label:p.labels[2],text:p.relationships}];}
 export function fortuneParagraphs(config:FortuneConfig,result:FortuneResult,locale:string){const rich=richCopy(locale);return [rich.overview[result.theme],fortuneText(config,result,locale),rich.practical[result.theme]];}
