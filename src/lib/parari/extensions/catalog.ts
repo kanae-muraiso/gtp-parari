@@ -9,4 +9,5 @@ export const extensionCatalog = [
  { id:"exchange-diary", name:"EXCHANGE DIARY", path:"/exchange-diary", ogp:"/exchange-diary/opengraph-image", alt:"EXCHANGE DIARY by PARARI — Your pages, one shared book", descriptionKey:"diary.exchangeDescription", languages:UI_LOCALES.map(x=>x.code) },
  { id:"fortune", name:"FORTUNE PANEL", path:"/fortune", ogp:"/fortune/opengraph-image", alt:"FORTUNE PANEL by PARARI — Zodiac, Numerology, Omikuji", descriptionKey:"extensions.fortune.description", languages:UI_LOCALES.map(x=>x.code) },
  { id:"multilingual", name:"MULTILINGUAL", path:"/multilingual", ogp:"/multilingual/opengraph-image", alt:"MULTILINGUAL by PARARI — One PAGE, ten languages", descriptionKey:"extensions.multilingual.description", languages:UI_LOCALES.map(x=>x.code) },
+ { id:"newsletter", name:"NEWSLETTER", path:"/newsletter", ogp:"/newsletter/opengraph-image", alt:"NEWSLETTER by PARARI — Write once, deliver by email", descriptionKey:"extensions.newsletter.description", languages:UI_LOCALES.map(x=>x.code) },
 ] as const;
