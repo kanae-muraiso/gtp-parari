@@ -19,11 +19,11 @@ export function epubPanelPolicy(tag: string): EpubPanelPolicy { return POLICIES[
 export function panelInSet(tag: string, set: PanelSet): boolean { return PANEL_SETS[set].tags?.includes(tag.toUpperCase()) ?? true; }
 
 function workHeader(ssot: string) {
-  return parseBlocks(ssot).find(block => block.kind === "panel" && /^(BOOK|PAGE|WEB)$/.test(block.tag));
+  return parseBlocks(ssot).find(block => block.kind === "panel" && /^(BOOK|PAGE|PAGEINFO|WEB)$/.test(block.tag));
 }
 export function readPanelSet(ssot: string): PanelSet {
   const header=workHeader(ssot); const raw=header?.raw ?? "";
-  if (header?.kind === "panel" && header.tag === "PAGE" && /^authoringSet:\s*newsletter\s*$/im.test(raw)) return "newsletter";
+  if (header?.kind === "panel" && ["PAGE","PAGEINFO"].includes(header.tag) && /^authoringSet:\s*newsletter\s*$/im.test(raw)) return "newsletter";
   return /^authoringSet:\s*kindle\s*$/im.test(raw) ? "kindle" : "standard";
 }
 export function writePanelSet(ssot: string, set: PanelSet): string {
