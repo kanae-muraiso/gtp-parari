@@ -33,3 +33,6 @@ export function fortuneText(config:FortuneConfig,result:FortuneResult,locale:str
  const tone=["gentle","practical","mystic","playful"].indexOf(config.style);
  return c.prefixes[Math.max(0,tone)]+" "+c.advice[result.theme][result.variant];
 }
+
+import {richCopy} from "./fortuneRichCopy";
+export function fortuneParagraphs(config:FortuneConfig,result:FortuneResult,locale:string){const rich=richCopy(locale);return [rich.overview[result.theme],fortuneText(config,result,locale),rich.practical[result.theme]];}

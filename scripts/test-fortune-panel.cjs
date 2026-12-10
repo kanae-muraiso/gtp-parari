@@ -82,3 +82,9 @@ assert.equal(match.relation,0);assert.equal(match.relation,reverse.relation);ass
 assert.equal(compatibilityReading(birth,parseBirth("2099-01-01"),today,a.id),null);
 for(const {code} of UI_LOCALES){const c=phase2Copy(code);assert.equal(c.cards.length,22);assert.equal(c.keywords.length,22);assert.equal(c.labels.length,13);assert.equal(c.relations.length,3);}
 console.log("FORTUNE phase 2: all six SSOT methods, 22 cards, 64 hexagrams, symmetric compatibility and ten locales passed.");
+
+const {fortuneParagraphs}=require("../src/components/parari/panels/fortune/fortuneCopy.ts");
+const {richCopy,tarotImage}=require("../src/components/parari/panels/fortune/fortuneRichCopy.ts");
+for(const {code} of UI_LOCALES){for(let theme=0;theme<6;theme++){const p=fortuneParagraphs(a,{theme,variant:0,start:""},code);assert.equal(p.length,3);assert.ok(p.every(s=>s.length>10));}assert.equal(richCopy(code).labels.length,4);}
+const fs=require("node:fs");for(let i=0;i<22;i++){const buf=fs.readFileSync("public"+tarotImage(i));assert.equal(buf.subarray(0,2).toString("hex"),"ffd8");}assert.equal(richCopy("ja").cards.length,22);assert.equal(richCopy("en").cards.length,22);
+console.log("FORTUNE: detailed ten-language readings and 22 local tarot images passed.");
