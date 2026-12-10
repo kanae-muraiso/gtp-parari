@@ -52,3 +52,23 @@ export function insertFocusPanelAtMarker(markedRaw: string, marker: string, pane
   const hasText = (value: string) => value.replace(/[\s\u200B\uFEFF]/g, "").length > 0;
   return [hasText(before) ? "[T]\n" + before : "", panelRaw.trim(), hasText(after) ? "[T]\n" + after : ""].filter(Boolean).join("\n\n");
 }
+
+/** Join consecutive TEXTs by removing only their structural separator.
+ * Keep the earlier panel's attributes. Preserve heading paragraph boundaries
+ * because joining a heading with plain text would change its semantic role.
+ */
+export function joinAdjacentEditorTextPanels(source:string, previous:SsotBlock, current:SsotBlock, currentText?:string):{source:string;caretOffset:number}|null {
+  if(previous.kind!=="text"||current.kind!=="text"||previous.end>current.start)return null;
+  const header=textPanelHeaderStart(source,current);
+  if(header===null||header<previous.start)return null;
+  // The intervening bytes must only be whitespace and the actual second TEXT header.
+  if(source.slice(previous.end,header).trim())return null;
+  const left=previous.raw.trimEnd().replace(/^\u200B$/,"");
+  const right=(currentText??current.raw).trimEnd().replace(/^\u200B$/,"");
+  const lastParagraph=left.split(/\n{2,}/).at(-1)??"";
+  const separator=left&&right&&(/^(#{2,3})[ \t]/.test(lastParagraph)||/^(#{2,3})[ \t]/.test(right))?"\n\n":"";
+  const trailing=current.raw.match(/\s*$/)?.[0]??"";
+  const merged=left+separator+right;
+  const caretOffset=left.length;
+  return {source:source.slice(0,previous.start)+(merged||"\u200B")+trailing+source.slice(current.end),caretOffset};
+}

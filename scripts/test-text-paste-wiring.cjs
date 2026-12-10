@@ -257,8 +257,33 @@ assert.match(composer,/boundary=\{boundarySlot\}/);
 assert.match(focusSlot,/data-focus-insert-boundary className=\{"absolute inset-x-0 bottom-0 h-0/);
 assert.match(focusSlot,/group-hover:opacity-100 group-focus-visible:opacity-100 \[@media\(pointer:coarse\)\]:opacity-100/);
 assert.match(composer,/compactFocus=\{wysiwygText\}/);
-assert.match(editing,/compactFocus\?"min-h-\[2rem\]"/);
+assert.match(editing,/compactFocus\?"min-h-\[1lh\]":"min-h-\[1lh\] focus:min-h-\[4lh\]"/);
 assert.match(composer,/data-focus-toolbar>\{focusToolbar\}<FocusPanelControls[^>]*\/>\{focusWriting&&focusPrefix\}/);
 assert.match(quietMemo,/compact\?"contents"/);
 assert.match(quietInspector,/if\(compact\)return <>/);
 console.log("PASS: editor-only panel guides, overlay insertion, shared gaps, compact TEXT and unified control row.");
+
+const joinCode=ts.transpileModule(fs.readFileSync("src/lib/parari/ssot-v2/editorTextPanels.ts","utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+const joinModule={exports:{}};
+new Function("exports",joinCode)(joinModule.exports);
+const {joinAdjacentEditorTextPanels}=joinModule.exports;
+for(const [left,right,expected] of [["前半","後半","前半後半"],["**太字**","!!red|赤!!","**太字**!!red|赤!!"],["## 見出し","本文","## 見出し\n\n本文"],["一行目\n二行目","次","一行目\n二行目次"]]){
+ const source="[PAGE]\ntitle: Test\n\n[T pstyle.width=75]\n"+left+"\n\n[T pstyle.width=75]\n"+right+"\n\n[IMAGE] https://example.com/a.png";
+ const list=visible(source);const joined=joinAdjacentEditorTextPanels(source,list[1],list[2]);
+ assert.ok(joined);
+ assert.equal(joined.caretOffset,left.length);
+ assert.equal(visible(joined.source).filter(b=>b.kind==="text").length,1);
+ assert.equal(visible(joined.source)[1].raw.trimEnd(),expected);
+ assert.equal(visible(joined.source)[1].attrs,"pstyle.width=75");
+ assert.ok(joined.source.endsWith("[IMAGE] https://example.com/a.png"));
+}
+const noJoin="[T]\nA\n\n[IMAGE] https://example.com/a.png\n\n[T]\nB";
+assert.equal(joinAdjacentEditorTextPanels(noJoin,visible(noJoin)[0],visible(noJoin)[2]),null);
+assert.match(rich,/registerCommand\(KEY_BACKSPACE_COMMAND/);
+assert.match(rich,/selection\.anchor\.offset!==0/);
+assert.match(rich,/node\.getPreviousSibling\(\)/);
+assert.match(composer,/onBackspaceAtStart=\{focusWriting&&renderBlocks\[index-1\]\?\.kind==="text"/);
+assert.match(focusSlot,/structureItems=\{structureItems\}/);
+assert.match(focusSlot,/groups\.map\(group/);
+for(const tag of ["VIDEO","MENU","ETTEXT"])assert.ok(composer.includes('case "'+tag+'":'));
+console.log("PASS: adjacent TEXT join, retained formatting/attrs, boundary-only Backspace, compact inactive text and hierarchical insert menu.");

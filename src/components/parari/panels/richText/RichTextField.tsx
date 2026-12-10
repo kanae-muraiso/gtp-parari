@@ -30,6 +30,7 @@ import {
   COMMAND_PRIORITY_CRITICAL,
   FORMAT_TEXT_COMMAND,
   KEY_ENTER_COMMAND,
+  KEY_BACKSPACE_COMMAND,
   type EditorState,
   type LexicalEditor,
   type LexicalNode,
@@ -120,6 +121,8 @@ type RichTextFieldProps = {
   borderless?: boolean;
   inlineOnly?: boolean;
   onEnter?: () => void;
+  onBackspaceAtStart?: (currentText:string) => boolean;
+  joinCaretOffset?: number;
   autoFocus?: boolean;
   toolbarControls?: ReactNode;
 };
@@ -157,6 +160,8 @@ export function RichTextField({
   borderless = false,
   inlineOnly = false,
   onEnter,
+  onBackspaceAtStart,
+  joinCaretOffset,
   autoFocus = false,
   toolbarControls,
 }: RichTextFieldProps) {
@@ -186,7 +191,20 @@ export function RichTextField({
           console.error(error);
         },
         editorState: () => {
-          importParariSsotTextToLexical(initialValueRef.current);
+          const raw=initialValueRef.current;
+          if(joinCaretOffset===undefined){importParariSsotTextToLexical(raw);return;}
+          const offset=Math.max(0,Math.min(joinCaretOffset,raw.length));
+          if(offset===0){importParariSsotTextToLexical(raw);$getRoot().selectStart();return;}
+          const marker=createPanelMarker();
+          importParariSsotTextToLexical(raw.slice(0,offset)+marker+raw.slice(offset));
+          for(const node of $getRoot().getAllTextNodes()){
+            const text=node.getTextContent(),at=text.indexOf(marker);
+            if(at<0)continue;
+            node.setTextContent(text.slice(0,at)+text.slice(at+marker.length));
+            node.select(at,at);
+            return;
+          }
+          $getRoot().selectEnd();
         },
       }),
       [],
@@ -248,6 +266,7 @@ export function RichTextField({
               <ForceEditablePlugin />
               {autoFocus ? <AutoFocusPlugin /> : null}
               <SoftReturnPlugin onEnter={onEnter} />
+              <TextBoundaryPlugin onBackspaceAtStart={onBackspaceAtStart} focusAfterJoin={joinCaretOffset!==undefined}/>
             <DictionaryHighlightPlugin
               enabled={dictionaryMarksEnabled}
               colorEnabled={readingSupport?.eikenLevel ?? false}
@@ -323,6 +342,32 @@ function ForceEditablePlugin() {
     editor.setEditable(true);
   }, [editor]);
 
+  return null;
+}
+
+// Intercept only unmodified Backspace at the absolute start of a collapsed
+// selection. Ordinary deletes, selected ranges, later lines and IME stay native.
+function TextBoundaryPlugin({onBackspaceAtStart,focusAfterJoin}:{onBackspaceAtStart?:(currentText:string)=>boolean;focusAfterJoin:boolean}) {
+  const [editor]=useLexicalComposerContext();
+  useEffect(()=>{
+    if(focusAfterJoin)editor.focus(undefined,{defaultSelection:"rootStart"});
+  },[editor,focusAfterJoin]);
+  useEffect(()=>{
+    if(!onBackspaceAtStart)return;
+    return editor.registerCommand(KEY_BACKSPACE_COMMAND,event=>{
+      if(!event||event.isComposing||editor.isComposing()||event.shiftKey||event.altKey||event.metaKey||event.ctrlKey)return false;
+      const selection=$getSelection();
+      if(!$isRangeSelection(selection)||!selection.isCollapsed()||selection.anchor.offset!==0)return false;
+      let node:LexicalNode|null=selection.anchor.getNode();
+      while(node&&node.getKey()!==$getRoot().getKey()){
+        if(node.getPreviousSibling())return false;
+        node=node.getParent();
+      }
+      if(!node||!onBackspaceAtStart(exportLexicalToParariSsotText()))return false;
+      event.preventDefault();
+      return true;
+    },COMMAND_PRIORITY_CRITICAL);
+  },[editor,onBackspaceAtStart]);
   return null;
 }
 

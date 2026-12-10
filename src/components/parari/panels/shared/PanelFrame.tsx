@@ -52,7 +52,7 @@ export function PanelFrame({
 
   const classes = [
     resolveWidthClass(style?.width ?? "default"),
-    editorBoundary ? "outline outline-1 outline-dashed outline-[#c4c4c4] -outline-offset-1" : "",
+    editorBoundary ? "relative after:pointer-events-none after:absolute after:inset-0 after:z-10 after:rounded-lg after:border after:border-[#e6e6e6] after:content-['']" : "",
     suppressGap ? "" : resolveGapClass(style?.gap ?? "default", gap),
     resolveBackgroundColorClass(style?.backgroundColor ?? "none"),
     style?.border === "thin" ? "border" : "",

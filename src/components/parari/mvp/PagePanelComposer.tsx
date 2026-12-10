@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { parseBlocks } from "@/lib/parari/ssot-v2/parseBlocks";
 import { serializeBlocks } from "@/lib/parari/ssot-v2/serializeBlocks";
-import { deleteEditorPanelSource, isImplicitEmptyTextPanel, editorRenderBlocks, insertEditorBlocks } from "@/lib/parari/ssot-v2/editorTextPanels";
+import { deleteEditorPanelSource, joinAdjacentEditorTextPanels, isImplicitEmptyTextPanel, editorRenderBlocks, insertEditorBlocks } from "@/lib/parari/ssot-v2/editorTextPanels";
 import type {
   SsotBlock,
   TextBlock,
@@ -82,6 +82,7 @@ type PagePanelComposerProps = {
 import { initialLectureSettings,serializeLecture } from "@/lib/parari/lecture/lectureSsot";
 import { initialVideoMixerSettings,serializeVideoMixer } from "@/lib/parari/video-mixer/videoMixerSsot";
 import { createFortunePanel } from "@/components/parari/panels/fortune/fortuneSsot";
+import {createEmptyEtTextPanelData,serializeEtTextPanelData} from "@/components/parari/panels/ettext/etTextSsot";
 import { createTablePanel } from "@/components/parari/panels/table/tableSsot";
 
 const EMPTY_TEXT_BLOCK_ID = "__parari_empty_rich_text_panel__";
@@ -108,6 +109,7 @@ function countPagePanels(ssot: string): number {
 const CONTENT_INSERT_ITEMS: PanelInsertItem[] = [
   { tag: "TEXT", label: "文章" },
   { tag: "IMAGE", label: "画像" },
+  { tag: "VIDEO", label: "動画" },
   { tag: "YOUTUBE", label: "YouTube" },
   { tag: "INSTAGRAM", label: "Instagram" },
   { tag: "AUDIO", label: "音声" },
@@ -121,6 +123,8 @@ const CONTENT_INSERT_ITEMS: PanelInsertItem[] = [
   { tag: "BUTTON", label: "ボタン" },
   { tag: "ACCORDION", label: "開閉" },
   { tag: "LINKS", label: "リンク" },
+  { tag: "MENU", label: "メニュー" },
+  { tag: "ETTEXT", label: "ETTEXT" },
   { tag: "QA", label: "QA" },
   { tag: "CAROUSEL", label: "カルーセル" },
 
@@ -242,6 +246,7 @@ export function PagePanelComposer({
     mode === "page" &&
     (Boolean(authoringSet) || /^\s*\[(BOOK|PAGE)\b/.test(value));
   const [structureVersion, setStructureVersion] = useState(0);
+  const [joinCaret,setJoinCaret]=useState<{version:number;index:number;offset:number}|null>(null);
   const [focusStates,setFocusStates]=useState(()=>allFocusPanelModes(null));
   const setFocusState=(key:string,next:FocusPanelMode)=>setFocusStates(prev=>overrideFocusPanelMode(prev,key,next));
   const setAllFocusStates=(next:FocusPanelMode)=>setFocusStates(allFocusPanelModes(next));
@@ -330,6 +335,19 @@ const waitForNextPaint = () =>
     const isSerializedSame = serialized === value;
 
     const renderBlocks = editorRenderBlocks(meaningfulBlocks, createEmptyTextBlock);
+    const joinPreviousText=(index:number,currentText:string):boolean=>{
+      if(!focusWriting||deletionVersion!==deletionVersionRef.current||index<1)return false;
+      const previous=renderBlocks[index-1],current=renderBlocks[index];
+      if(!previous||!current||previous.kind!=="text"||current.kind!=="text"||previous.id===EMPTY_TEXT_BLOCK_ID||current.id===EMPTY_TEXT_BLOCK_ID)return false;
+      const joined=joinAdjacentEditorTextPanels(value,previous,current,currentText);
+      if(!joined)return false;
+      if((previous.attrs??"").trim()!==(current.attrs??"").trim()&&!window.confirm(locale==="ja"?"前のTEXTのスタイルに合わせて結合しますか？":"Merge using the previous TEXT panel’s style?"))return false;
+      deletionVersionRef.current+=1;
+      setJoinCaret({version:structureVersion+1,index:index-1,offset:joined.caretOffset});
+      setStructureVersion(v=>v+1);
+      onChange(joined.source);
+      return true;
+    };
     const focusModesInUse=renderBlocks.flatMap((block,index)=>block.kind==="panel"?[focusPanelMode(focusStates,`${structureVersion}-${block.kind}-${index}`)]:[]);
 
     const replaceBlockRaw = (blockId: string, nextRaw: string) => {
@@ -835,6 +853,12 @@ const waitForNextPaint = () =>
         "imageWidth: normal",
           ].join("\n");
               
+        case "VIDEO":
+          return "[VIDEO]\n[TITLE] 動画\n[VIDEO_WIDTH] 100";
+        case "MENU":
+          return "[MENU] メニュー | #";
+        case "ETTEXT":
+          return serializeEtTextPanelData(createEmptyEtTextPanelData());
         case "YOUTUBE":
           return [
             "[YOUTUBE]",
@@ -1010,6 +1034,8 @@ const waitForNextPaint = () =>
                                      <RichTextPanelEditor
                                        focusWriting={focusWriting}
                                        compactFocus={wysiwygText}
+                                       onBackspaceAtStart={focusWriting&&renderBlocks[index-1]?.kind==="text"?raw=>joinPreviousText(index,raw):undefined}
+                                       joinCaretOffset={joinCaret?.version===structureVersion&&joinCaret.index===index?joinCaret.offset:undefined}
                                        lastText={index===renderBlocks.length-1}
                                        framed={bookPage}
                                        toolbarControls={textPanelStyle ? (

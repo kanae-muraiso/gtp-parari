@@ -21,6 +21,7 @@ export type PanelInsertTag =
   | "PAGE"
   | "BLANK_PAGE"
   | "IMAGE"
+  | "VIDEO"
   | "YOUTUBE"
   | "INSTAGRAM"
   | "AUDIO"
@@ -34,6 +35,8 @@ export type PanelInsertTag =
   | "BUTTON"
   | "ACCORDION"
   | "LINKS"
+  | "MENU"
+  | "ETTEXT"
   | "QA"
   | "CAROUSEL"
   | "FORM"
@@ -66,6 +69,7 @@ type InsertMenuName =
 const DIRECT_TAGS: PanelInsertTag[] = ["TEXT", "IMAGE"];
 
 const MEDIA_TAGS: PanelInsertTag[] = [
+  "VIDEO",
   "YOUTUBE",
   "INSTAGRAM",
   "AUDIO",
@@ -82,6 +86,8 @@ const PANEL_TAGS: PanelInsertTag[] = [
   "BUTTON",
   "ACCORDION",
   "LINKS",
+  "MENU",
+  "ETTEXT",
   "QA",
   "CAROUSEL",
 ];
@@ -141,14 +147,14 @@ export function PanelInsertSlot({
     <button type="button" onClick={()=>setOpen(v=>!v)} className={"group absolute inset-x-0 top-0 flex h-4 -translate-y-1/2 items-center justify-center text-neutral-600 focus-visible:outline-none "+(open?"z-40":"z-20")} aria-expanded={open} aria-label={t("editor.addPanel")} title={t("editor.insertHere")}>
       <span className={"grid h-6 w-7 place-items-center rounded border border-neutral-200 bg-white text-sm leading-none shadow-sm transition-opacity "+(open?"opacity-100":"opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 [@media(pointer:coarse)]:opacity-100")}>+</span>
     </button>
-    {open&&<QuietInsertMenu items={[...items,...structureItems]} onSelect={selectItem} onClose={closeAll}/>}
+    {open&&<QuietInsertMenu items={items} structureItems={structureItems} onSelect={selectItem} onClose={closeAll}/>}
   </div>;
 
   if(quiet)return <div className="relative inline-flex shrink-0 items-center" onKeyDown={event=>{if(event.key==="Escape")closeAll();}}>
     <button type="button" onClick={()=>setOpen(v=>!v)} className="group grid min-h-9 min-w-7 place-items-center rounded text-neutral-400 hover:text-neutral-700 focus-visible:outline focus-visible:outline-neutral-400" aria-expanded={open} aria-label={t("editor.addPanel")} title={t("editor.insertHere")}>
       <span className={open?"hidden":"group-hover:hidden group-focus-visible:hidden"}>·</span><span className={open?"":"hidden group-hover:inline group-focus-visible:inline"}>+</span>
     </button>
-    {open&&<QuietInsertMenu items={[...items,...structureItems]} onSelect={selectItem} onClose={closeAll}/>}
+    {open&&<QuietInsertMenu items={items} structureItems={structureItems} onSelect={selectItem} onClose={closeAll}/>}
   </div>;
 
   return (
@@ -349,9 +355,17 @@ function InsertDropdown({
   );
 }
 
-function QuietInsertMenu({items,onSelect,onClose}:{items:PanelInsertItem[];onSelect:(tag:PanelInsertTag)=>void;onClose:()=>void}){
+function QuietInsertMenu({items,structureItems,onSelect,onClose}:{items:PanelInsertItem[];structureItems:PanelInsertItem[];onSelect:(tag:PanelInsertTag)=>void;onClose:()=>void}){
  const {t,locale}=usePreferredUiLocale("ja");
  const ref=useRef<HTMLDivElement>(null);
+ const [category,setCategory]=useState<string|null>(null);
+ const groups=[
+  {key:"media",label:t("editor.media"),items:items.filter(item=>MEDIA_TAGS.includes(item.tag))},
+  {key:"panels",label:t("editor.panels"),items:items.filter(item=>PANEL_TAGS.includes(item.tag))},
+  {key:"operations",label:t("editor.operations"),items:items.filter(item=>OPERATION_TAGS.includes(item.tag))},
+  {key:"structure",label:t("editor.structure"),items:structureItems},
+ ].filter(group=>group.items.length>0);
+ const direct=items.filter(item=>!groups.some(group=>group.key!=="structure"&&group.items.some(groupItem=>groupItem.tag===item.tag)));
  const [position,setPosition]=useState({left:8,top:8,maxHeight:240,ready:false});
  useLayoutEffect(()=>{
   const trigger=ref.current?.parentElement;
@@ -363,5 +377,6 @@ function QuietInsertMenu({items,onSelect,onClose}:{items:PanelInsertItem[];onSel
  },[onClose]);
  return <div ref={ref} className="absolute h-0 w-0">{position.ready&&createPortal(<div id="quiet-insert-menu-active" role="group" aria-label={t("editor.addPanel")} style={{left:position.left,top:position.top,maxHeight:position.maxHeight}} className="fixed z-[100] w-56 max-w-[calc(100vw-16px)] overflow-y-auto border-y border-neutral-200 bg-white p-1 shadow-sm" onKeyDown={event=>{if(event.key==="Escape")onClose();}}>
  <button type="button" className="block w-full px-3 py-1 text-right text-xs text-neutral-400" onClick={onClose}>{t("common.close")} ×</button>
- {items.map(item=><button key={item.tag} type="button" className="block w-full rounded px-3 py-2 text-left text-sm text-neutral-500 hover:bg-neutral-50 hover:text-neutral-800" onClick={()=>onSelect(item.tag)}>{translatePanelLabel(locale,item.label)}</button>)}</div>,document.body)}</div>;
+ {direct.map(item=><button key={item.tag} type="button" className="block w-full rounded px-3 py-2 text-left text-sm text-neutral-500 hover:bg-neutral-50 hover:text-neutral-800" onClick={()=>onSelect(item.tag)}>{translatePanelLabel(locale,item.label)}</button>)}
+ {groups.map(group=><div key={group.key} className="border-t border-neutral-100"><button type="button" aria-expanded={category===group.key} className="flex w-full items-center justify-between rounded px-3 py-2 text-left text-sm text-neutral-500 hover:bg-neutral-50 hover:text-neutral-800" onClick={()=>setCategory(v=>v===group.key?null:group.key)}>{group.label}<span aria-hidden="true">{category===group.key?"▾":"▸"}</span></button>{category===group.key&&<div className="ml-3 border-l border-neutral-200">{group.items.map(item=><button key={item.tag} type="button" className="block w-full rounded px-3 py-2 text-left text-sm text-neutral-500 hover:bg-neutral-50 hover:text-neutral-800" onClick={()=>onSelect(item.tag)}>{translatePanelLabel(locale,item.label)}</button>)}</div>}</div>)}</div>,document.body)}</div>;
 }

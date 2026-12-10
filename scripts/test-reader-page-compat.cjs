@@ -311,7 +311,9 @@ for(const gap of ["default","zero","s","m","l"]){
  const guided=new JSDOM(renderToStaticMarkup(React.createElement(PanelFrame,{style,editorBoundary:true,suppressGap:true},"test"))).window.document.body.firstElementChild;
  assert.equal(plain.hasAttribute("data-focus-panel-boundary"),false);
  assert.equal(guided.hasAttribute("data-focus-panel-boundary"),true);
- assert.ok(guided.classList.contains("outline-dashed"));
+ assert.ok(guided.classList.contains("after:rounded-lg"));
+ assert.ok(guided.classList.contains("after:border-[#e6e6e6]"));
+ assert.ok(guided.classList.contains("after:pointer-events-none"));
  assert.equal(guided.classList.contains("mb-6"),false);
  assert.ok(plain.classList.contains(({default:"mb-6",zero:"mb-0",s:"mb-2",m:"mb-4",l:"mb-8"})[gap]));
 }

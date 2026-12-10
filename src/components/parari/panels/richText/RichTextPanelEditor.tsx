@@ -48,6 +48,8 @@ type RichTextPanelEditorProps = {
   focusWriting?: boolean;
   lastText?: boolean;
   compactFocus?: boolean;
+  onBackspaceAtStart?: (currentText:string)=>boolean;
+  joinCaretOffset?: number;
   editControls?: import("react").ReactNode;
   toolbarControls?: import("react").ReactNode;
   panelSet?: PanelSet;
@@ -99,6 +101,8 @@ export function RichTextPanelEditor({
   focusWriting = false,
   lastText = false,
   compactFocus = false,
+  onBackspaceAtStart,
+  joinCaretOffset,
   editControls,
   toolbarControls,
   ssotText,
@@ -231,7 +235,7 @@ export function RichTextPanelEditor({
 
   if(focusWriting){
     return <RichTextField quiet quietToolbar value={ssotText.replace(/[\u200B\uFEFF]/g,"")} onChange={onChangeSsotText} placeholder={placeholder}
-      minHeightClassName={compactFocus?"min-h-[2rem]":lastText?"min-h-[55vh]":"min-h-[2rem]"} readingSupport={readingSupport} onChangeReadingSupport={onChangeReadingSupport}
+      minHeightClassName={compactFocus?"min-h-[1lh]":"min-h-[1lh] focus:min-h-[4lh]"} onBackspaceAtStart={onBackspaceAtStart} joinCaretOffset={joinCaretOffset} readingSupport={readingSupport} onChangeReadingSupport={onChangeReadingSupport}
       panelizeActions={resolvedPanelizeActions} onPanelizeSelection={handlePanelizeSelection} onSplitText={onSplitText} toolbarControls={toolbarControls}/>;
   }
 
