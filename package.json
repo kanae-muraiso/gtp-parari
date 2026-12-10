@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev -p 3001",
-    "build": "npm run test:work-palette && npm run test:page-content-localization && npm run test:page-translation-fields && npm run test:fortune-panel && npm run test:notification && npm run test:book-contributions && npm run test:collaboration-extension && npm run test:calendar-og && npm run test:calendar-page && npm run test:ui-i18n && npm run test:video-mixer-ssot && npm run test:pdf-import && npm run test:paste-envelope && npm run test:html-conversion && npm run test:text-split && npm run test:markdown-conversion && npm run test:markdown-security && npm run test:text-paste-wiring && npm run test:login-turnstile && npm run test:share-access && npm run test:unlisted-rls && npm run test:book-resolve-security && npm run test:reader-page-compat && npm run test:reader-interaction-compat && npm run test:reader-panel-matrix && npm run test:reader-functional-panels && next build",
+    "build": "npm run test:email-export && npm run test:work-palette && npm run test:page-content-localization && npm run test:page-translation-fields && npm run test:fortune-panel && npm run test:notification && npm run test:book-contributions && npm run test:collaboration-extension && npm run test:calendar-og && npm run test:calendar-page && npm run test:ui-i18n && npm run test:video-mixer-ssot && npm run test:pdf-import && npm run test:paste-envelope && npm run test:html-conversion && npm run test:text-split && npm run test:markdown-conversion && npm run test:markdown-security && npm run test:text-paste-wiring && npm run test:login-turnstile && npm run test:share-access && npm run test:unlisted-rls && npm run test:book-resolve-security && npm run test:reader-page-compat && npm run test:reader-interaction-compat && npm run test:reader-panel-matrix && npm run test:reader-functional-panels && next build",
     "start": "next start -p 3001",
     "typecheck": "tsc --noEmit && npm run test:class-b-payment && npm run test:class-b-checkin && npm run test:class-b-quotas && npm run test:class-b-lab && npm run test:class-b-operations && npm run test:class-b-stripe && npm run test:class-b-square-payments && npm run test:class-b-signed-webhook",
     "test:work-palette": "node scripts/test-work-palette.cjs",
@@ -55,7 +55,8 @@
     "test:calendar-og": "node scripts/test-calendar-og.cjs",
     "test:collaboration-extension": "node scripts/test-collaboration-extension.cjs",
     "test:book-contributions": "node scripts/test-book-contributions.cjs",
-    "test:notification": "node scripts/test-notification.cjs"
+    "test:notification": "node scripts/test-notification.cjs",
+    "test:email-export": "node scripts/test-email-export.cjs"
   },
   "dependencies": {
     "@lexical/link": "^0.43.0",
