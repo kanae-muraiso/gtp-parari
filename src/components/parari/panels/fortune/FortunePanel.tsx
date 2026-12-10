@@ -5,6 +5,7 @@ import { usePreferredUiLocale } from "@/components/parari/settings/PreferredUiLo
 import { FORTUNE_METHODS, FORTUNE_STYLES, FORTUNE_PERIODS, serializeFortunePanel, type FortuneConfig, type FortunePeriod } from "./fortuneSsot";
 import { calculate, localDay, dayKey, parseBirth, type FortuneResult } from "./fortuneEngine";
 import { fortuneCopy, fortuneText } from "./fortuneCopy";
+import { FortunePhase2Panel } from "./FortunePhase2Panel";
 const inputClass="w-full rounded-lg border border-neutral-300 bg-transparent px-3 py-2";
 const birthDateClass="w-full rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-neutral-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600";
 const buttonClass="rounded-xl border border-purple-300 bg-purple-200 px-3 py-2 text-sm font-medium text-purple-950 transition-colors enabled:hover:bg-purple-300 aria-expanded:bg-purple-700 aria-expanded:border-purple-700 aria-expanded:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-600 disabled:cursor-not-allowed disabled:bg-purple-100 disabled:text-purple-700";
@@ -15,11 +16,15 @@ export function FortunePanelEditor({data,onChangeRaw}:PanelEditorProps<FortuneCo
   <label className="block text-sm">{c.labels[0]}<select className={inputClass} value={data.method} onChange={e=>change({method:e.target.value as FortuneConfig["method"]})}>{FORTUNE_METHODS.map((m,i)=><option key={m} value={m}>{c.methods[i]}</option>)}</select></label>
   <label className="block text-sm">{c.labels[1]}<input className={inputClass} maxLength={120} value={data.title} onChange={e=>change({title:e.target.value})}/></label>
   <label className="block text-sm">{c.labels[2]}<select className={inputClass} value={data.style} onChange={e=>change({style:e.target.value as FortuneConfig["style"]})}>{FORTUNE_STYLES.map((s,i)=><option key={s} value={s}>{c.styles[i]}</option>)}</select></label>
-  {data.method!=="omikuji"&&<fieldset className="space-y-1"><legend>{c.labels[3]}</legend>{FORTUNE_PERIODS.map((p,i)=><label key={p} className="mr-3 inline-flex items-center gap-1 text-sm"><input type="checkbox" checked={data.periods.includes(p)} disabled={data.periods.length===1&&data.periods.includes(p)} onChange={e=>change({periods:e.target.checked?[...data.periods,p]:data.periods.filter(x=>x!==p)})}/>{c.periods[i]}</label>)}</fieldset>}
+  {(data.method==="astrology"||data.method==="numerology")&&<fieldset className="space-y-1"><legend>{c.labels[3]}</legend>{FORTUNE_PERIODS.map((p,i)=><label key={p} className="mr-3 inline-flex items-center gap-1 text-sm"><input type="checkbox" checked={data.periods.includes(p)} disabled={data.periods.length===1&&data.periods.includes(p)} onChange={e=>change({periods:e.target.checked?[...data.periods,p]:data.periods.filter(x=>x!==p)})}/>{c.periods[i]}</label>)}</fieldset>}
   <FortunePanelRenderer key={JSON.stringify(data)} block={{id:"preview",kind:"panel",tag:"FORTUNE",raw:"",start:0,end:0,implemented:true}} data={data}/>
  </div>;
 }
-export function FortunePanelRenderer({data}:PanelRendererProps<FortuneConfig>) {
+export function FortunePanelRenderer(props:PanelRendererProps<FortuneConfig>) {
+ if(props.data.method==="tarot"||props.data.method==="compatibility"||props.data.method==="iching")return <FortunePhase2Panel key={JSON.stringify(props.data)} data={props.data}/>;
+ return <FortuneOriginalRenderer {...props}/>;
+}
+function FortuneOriginalRenderer({data}:PanelRendererProps<FortuneConfig>) {
  const {locale}=usePreferredUiLocale(),c=fortuneCopy(locale);
  const [birth,setBirth]=useState("");
  const [result,setResult]=useState<{value:FortuneResult;period:FortunePeriod;signature:string}|null>(null);

@@ -49,10 +49,36 @@ const {translate}=require("../src/lib/parari/i18n/messages.ts");
 assert.equal(extensionSetup.fortune.paid,false);
 assert.equal(extensionCatalog.find(t=>t.id==="fortune").languages.length,10);
 for(const {code} of UI_LOCALES){
- const c=fortuneCopy(code);assert.equal(c.methods.length,3);assert.equal(c.signs.length,12);assert.equal(c.labels.length,9);assert.equal(c.advice.length,6);
+ const c=fortuneCopy(code);assert.equal(c.methods.length,6);assert.equal(c.signs.length,12);assert.equal(c.labels.length,9);assert.equal(c.advice.length,6);
  for(let theme=0;theme<6;theme++)for(let variant=0;variant<4;variant++)assert.ok(fortuneText(a,{theme,variant},code));
  assert.ok(translate(code,"extensions.fortune.description"));
  if(code!=="en")assert.notEqual(c.disclaimer,fortuneCopy("en").disclaimer);
 }
 const og=require("../src/app/fortune/opengraph-image.tsx").default;
 (async()=>{const bytes=Buffer.from(await og().arrayBuffer());assert.equal(bytes.subarray(0,8).toString("hex"),"89504e470d0a1a0a");assert.equal(bytes.readUInt32BE(16),1200);assert.equal(bytes.readUInt32BE(20),630);console.log("FORTUNE: ten locales, extension catalog and PNG OGP passed.");})().catch(e=>{console.error(e);process.exitCode=1;});
+
+const {FORTUNE_METHODS}=require("../src/components/parari/panels/fortune/fortuneSsot.ts");
+const {tarotReading,compatibilityReading,hexagramNumber,hexagramNames,castIChing,readIChing}=require("../src/components/parari/panels/fortune/fortunePhase2Engine.ts");
+const {phase2Copy}=require("../src/components/parari/panels/fortune/fortunePhase2Copy.ts");
+assert.equal(FORTUNE_METHODS.length,6);
+for(const method of FORTUNE_METHODS){
+ const config={...a,method};assert.deepEqual(parseFortunePanel(serializeFortunePanel(config)),config);
+ const reader=compileReaderView("[PAGE] Test\n\n"+serializeFortunePanel(config),"phase2");
+ assert.equal(Object.values(reader.blocksBySheetId).flat().find(b=>b.tag==="FORTUNE").data.method,method);
+}
+for(let i=0;i<100;i++){
+ const seed="tarot-"+i,cards=[0,1,2].map(j=>tarotReading(seed,j).card);
+ assert.equal(new Set(cards).size,3);assert.ok(cards.every(c=>c>=0&&c<22));
+ assert.deepEqual(tarotReading(seed,1),tarotReading(seed,1));
+ const r=castIChing(seed);assert.equal(r.lines.length,6);assert.ok(r.lines.every(n=>n>=6&&n<=9));assert.deepEqual(r,castIChing(seed));
+}
+const all=new Set(Array.from({length:64},(_,i)=>hexagramNumber(Array.from({length:6},(_,j)=>i&(1<<j)?7:8))));
+assert.equal(all.size,64);assert.equal(hexagramNames.length,64);
+assert.equal(hexagramNumber([7,7,7,7,7,7]),1);assert.equal(hexagramNumber([8,8,8,8,8,8]),2);
+assert.equal(hexagramNumber([7,9,8,7,6,8]),54);
+assert.equal(readIChing([9,9,9,9,9,9],"x").relating,2);
+const partner=parseBirth("1990-08-01"),match=compatibilityReading(birth,partner,today,a.id),reverse=compatibilityReading(partner,birth,today,a.id);
+assert.equal(match.relation,0);assert.equal(match.relation,reverse.relation);assert.equal(match.variant,reverse.variant);
+assert.equal(compatibilityReading(birth,parseBirth("2099-01-01"),today,a.id),null);
+for(const {code} of UI_LOCALES){const c=phase2Copy(code);assert.equal(c.cards.length,22);assert.equal(c.keywords.length,22);assert.equal(c.labels.length,13);assert.equal(c.relations.length,3);}
+console.log("FORTUNE phase 2: all six SSOT methods, 22 cards, 64 hexagrams, symmetric compatibility and ten locales passed.");
