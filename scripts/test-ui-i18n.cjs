@@ -26,7 +26,7 @@ try{
  const toolbar=fs.readFileSync("src/components/parari/viewer-v2/ReaderToolbar.tsx","utf8");assert.match(toolbar,/reader\.pageTurn/);assert.match(toolbar,/PublicLocaleSelect locale=\{locale\} inPlace/);assert.match(toolbar,/onChangeDisplayMode\("page-turn"\)/);
  const shelf=fs.readFileSync("src/app/my/bookshelf/Bookshelf.tsx","utf8");assert.match(shelf,/t\("shelf\.reading"\)/);assert.match(shelf,/value="to_read"/);assert.match(shelf,/user_shelf_items/);
  const panels=require("../src/lib/parari/i18n/panelLabels.ts");assert.equal(panels.translatePanelLabel("ko","文章"),"글");assert.equal(panels.translatePanelLabel("es","VIDEO MIXER"),"VIDEO MIXER");assert.equal(panels.translatePanelLabel("en","constructor"),"constructor");
- const editor=fs.readFileSync("src/app/writing/[id]/page.tsx","utf8");assert.match(editor,/t\("studio\.writing"\)/);assert.match(editor,/t\("studio\.editing"\)/);assert.match(editor,/flushSave/);
+ const editor=fs.readFileSync("src/app/writing/[id]/page.tsx","utf8");assert.match(editor,/legacyRecovery&&!fromVideo&&!focusActive/);const reader=fs.readFileSync("src/components/parari/PublicViewerShell.tsx","utf8");assert.match(reader,/href=\{editHref\}>\{t\("works\.edit"\)\}/);assert.doesNotMatch(reader,/>\s*(Writing|Editing)\s*</);assert.equal(translate("ja","works.edit"),"編集");assert.match(editor,/flushSave/);
  const surface=fs.readFileSync("src/components/parari/writing/WritingSsotSurface.tsx","utf8");assert.match(surface,/parseBlocks\(value\)/);assert.match(surface,/onChange\(before \+ body \+ boundary \+ after\.replace/);
  const {settingsCopy,settingsText}=require("../src/lib/parari/i18n/settingsCopy.ts");
  const {bookInfoCopy,bookInfoText}=require("../src/lib/parari/i18n/bookInfoCopy.ts");

@@ -12,6 +12,7 @@ import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLoca
 
 import { BookSsotInspector } from "@/components/parari/BookSsotInspector";
 import { isLegacyBookSsot } from "@/lib/parari/book/pageRefs";
+import {usesStandardPageEditor} from "@/lib/parari/authoring/pageEditorMode";
 import { WorkLimitsNotice, DraftRecovery } from "@/components/parari/WorkLimitsNotice";
 import { EnglishAuthoringProvider } from "@/components/parari/english/EnglishAuthoringProvider";
 import {
@@ -364,6 +365,11 @@ export default function BookPanelSequenceEditorPage() {
     }
 
       const isOwner = data.owner === user.id;
+      const requestedMode=new URLSearchParams(window.location.search).get("mode");
+      if(isOwner&&usesStandardPageEditor(data.content??"",requestedMode,false)){
+        window.location.replace(`/writing/${encodeURIComponent(data.id)}`);
+        return;
+      }
 
       let isEditor = false;
 

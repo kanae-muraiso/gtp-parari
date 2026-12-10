@@ -16,7 +16,9 @@ import BookViewTracker from "./BookViewTracker";
 import ReaderLibraryActions from "./ReaderLibraryActions";
 import CompleteLibraryIntent from "./CompleteLibraryIntent";
 import { ParariViewer } from "./viewer-v2/ParariViewer";
-import { isBookSsot } from "@/lib/parari/book/pageRefs";
+import { isBookSsot, isWritingPageWithBookInfo } from "@/lib/parari/book/pageRefs";
+import {isWebLikeSsot} from "./viewer-v2/web/webSsot";
+import {usePreferredUiLocale} from "./settings/PreferredUiLocale";
 import type { PublicReadableText } from "@/lib/parari/seo/publicReadableText";
 import type { CompiledReaderView } from "@/lib/parari/reader/compileReaderView";
 
@@ -49,6 +51,7 @@ export default function PublicViewerShell({
   compiledReader = null,
   contentLanguageControl,
 }: Props) {
+  const {t}=usePreferredUiLocale("ja");
   const [isOwner, setIsOwner] = React.useState(false);
   const [ownerCheckDone, setOwnerCheckDone] = React.useState(false);
 
@@ -73,7 +76,9 @@ export default function PublicViewerShell({
   }, [ownerId]);
 
   const viewerContent = resolveViewerContent(content, doc);
-  const isBook = compiledReader ? compiledReader.document.format === "book" : isBookSsot(viewerContent);
+  const isBook = compiledReader ? compiledReader.document.format === "book" : isBookSsot(viewerContent)&&!isWritingPageWithBookInfo(viewerContent);
+  const isWeb = compiledReader ? compiledReader.document.format === "web" : isWebLikeSsot(viewerContent);
+  const editHref=isBook?`/editor/book/${encodeURIComponent(bookId)}`:isWeb?`/editor-v2/${encodeURIComponent(bookId)}`:`/writing/${encodeURIComponent(bookId)}`;
 
   return (
     <div>
@@ -97,22 +102,9 @@ export default function PublicViewerShell({
               leftLabel="作品リストへ"
               actions={
                 <>
-                  {!isBook ? (
-                    <ParariTopBarButton href={`/writing/${bookId}`}>
-                      Writing
-                    </ParariTopBarButton>
-                  ) : null}
-                  <ParariTopBarButton
-                    href={
-                      isBook
-                        ? `/editor/book/${bookId}`
-                        : `/writing/${bookId}?mode=editing`
-                    }
-                  >
-                    Editing
-                  </ParariTopBarButton>
+                  <ParariTopBarButton href={editHref}>{t("works.edit")}</ParariTopBarButton>
                   <ParariTopBarButton active>
-                    表示
+                    {t("studio.view")}
                   </ParariTopBarButton>
                 </>
               }

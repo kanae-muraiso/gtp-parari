@@ -334,7 +334,7 @@ assert.match(rich,/writingRunway&&richTextActive\?\{paddingBottom:"calc\(4 \* va
 assert.match(rich,/setRichTextActive\(false\)/);
 const modeCode=ts.transpileModule(fs.readFileSync("src/lib/parari/authoring/pageEditorMode.ts","utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
 const modeModule={exports:{}};
-new Function("exports","require",modeCode)(modeModule.exports,id=>id==="../ssot-v2/parseBlocks"?{parseBlocks}:require(id));
+new Function("exports","require",modeCode)(modeModule.exports,id=>id==="../ssot-v2/parseBlocks"?{parseBlocks}:id==="../book/pageRefs"?{isWritingPageWithBookInfo:source=>/^\s*\[BOOK(?:INFO)?\]/i.test(source)&&/^workType:\s*page\s*$/im.test(source)}:require(id));
 const {usesStandardPageEditor}=modeModule.exports;
 for(const mode of [null,"focus","editing","writing"])assert.equal(usesStandardPageEditor("[PAGE]\ntitle: Test\n\n[T]\nText",mode,false),true);
 assert.equal(usesStandardPageEditor("[PAGE]\ntitle: Test","legacy",false),false);
@@ -346,3 +346,15 @@ assert.doesNotMatch(writingPage,/新エディタ（試作）|Focus \(lab\)/);
 assert.match(composer,/settings=\{<>/);
 assert.match(bulkControls,/\{settings&&<details/);
 console.log("PASS: no structural trailing blank lines in focus TEXT, active-only writing runway, default PAGE editor, legacy escape hatch and retained authoring options.");
+
+assert.equal(usesStandardPageEditor("[BOOK]\nworkType: page\n\n[PAGE]\ntitle: P",null,false),true);
+const publicShell=fs.readFileSync("src/components/parari/PublicViewerShell.tsx","utf8");
+assert.equal((publicShell.match(/href=\{editHref\}/g)||[]).length,1);
+assert.match(publicShell,/t\("works.edit"\)/);
+assert.doesNotMatch(publicShell,/>\s*(Writing|Editing)\s*</);
+assert.match(writingPage,/legacyRecovery&&!fromVideo&&!focusActive/);
+const olderEditor=fs.readFileSync("src/app/editor-v2/[id]/page.tsx","utf8");
+assert.match(olderEditor,/isOwner&&usesStandardPageEditor\(data.content\?\?"",requestedMode,false\)/);
+const styleControl=fs.readFileSync("src/components/parari/panels/shared/PanelStyleControls.tsx","utf8");
+assert.match(styleControl,/text-xs font-normal text-neutral-500 hover:text-neutral-800/);
+console.log("PASS: a single localized edit entry, ordinary PAGE owner redirects, explicit recovery only and quiet style controls.");

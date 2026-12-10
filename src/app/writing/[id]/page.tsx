@@ -4,7 +4,8 @@ import { PageOpeningLanguageContext } from "@/components/parari/panels/pageinfo/
 import type {PageOpeningLanguage} from "@/lib/parari/i18n/pageViewerLanguage";
 import { pageTranslationSourceOnly,readPageTranslationFooter } from "@/lib/parari/i18n/pageTranslationSsot";
 import { WorkLimitsNotice, DraftRecovery } from "@/components/parari/WorkLimitsNotice";
-import { isLegacyBookSsot } from "@/lib/parari/book/pageRefs";
+import { isLegacyBookSsot, isReferenceBookSsot } from "@/lib/parari/book/pageRefs";
+import {isWebLikeSsot} from "@/components/parari/viewer-v2/web/webSsot";
 import { isContributionBook } from "@/lib/parari/book/contributions";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter,usePathname } from "next/navigation";
@@ -67,6 +68,7 @@ export default function WritingWorkPage() {
   const [message, setMessage] = useState("");
   const [editingPinned, setEditingPinned] = useState(false);
   const [focusWriting,setFocusWriting]=useState(false);
+  const [legacyRecovery,setLegacyRecovery]=useState(false);
   const [extractingPage, setExtractingPage] = useState(false);
   const [lastExtractedPageId, setLastExtractedPageId] = useState<string | null>(null);
   const [promotingToBook, setPromotingToBook] = useState(false);
@@ -114,7 +116,11 @@ export default function WritingWorkPage() {
       }
 
       if(fromVideo&&!isVideoPage(data.content)){setState("error");setMessage(t("studio.notVideo"));return;}
-      if (isLegacyBookSsot(data.content ?? "")) {
+      if (isReferenceBookSsot(data.content ?? "")) {
+        router.replace(`/editor/book/${encodeURIComponent(data.id)}`);
+        return;
+      }
+      if (isLegacyBookSsot(data.content ?? "") || isWebLikeSsot(data.content ?? "")) {
         router.replace(`/editor-v2/${encodeURIComponent(data.id)}`);
         return;
       }
@@ -136,6 +142,7 @@ export default function WritingWorkPage() {
       // Ordinary PAGEs now open in the single writing surface by default.
       // The prior editor remains reachable explicitly as ?mode=legacy.
       const query=new URLSearchParams(window.location.search);const requestedMode=fromVideo?"editing":query.get("mode");
+      setLegacyRecovery(requestedMode==="legacy"&&!fromVideo&&!existingMixer);
       setFocusWriting(usesStandardPageEditor(loadedSsot,requestedMode,fromVideo));
       setEditingPinned(requestedMode==="legacy"||requestedMode==="editing"||(hasPageBodyContent(loadedSsot) && requestedMode !== "writing"));
 
@@ -180,7 +187,7 @@ export default function WritingWorkPage() {
       const shouldToggle = controlCandidateRef.current;
       controlCandidateRef.current = false;
 
-      if (shouldToggle&&!focusWriting) {
+      if (shouldToggle&&legacyRecovery&&!focusWriting) {
         setEditingPinned((current) => !current);
       }
     };
@@ -198,7 +205,7 @@ export default function WritingWorkPage() {
       window.removeEventListener("keyup", onKeyUp, true);
       window.removeEventListener("blur", onBlur);
     };
-  }, [focusWriting]);
+  }, [focusWriting,legacyRecovery]);
 
   // Save the latest title and SSOT together. A single in-flight writer also
   // serializes edits made while the network request is running.
@@ -638,7 +645,7 @@ export default function WritingWorkPage() {
               {statusText}
             </span>
             {contribution&&<><ParariTopBarButton quiet={focusActive} href={"/collaboration/book/"+encodeURIComponent(contribution.bookId)}>{t("collaboration.openBook")}</ParariTopBarButton>{contribution.deliveredAt?<span className={focusActive?"text-xs text-neutral-500":"text-xs text-white/80"}>{t("notification.sent")}</span>:<ParariTopBarButton quiet={focusActive} onClick={()=>void deliverContribution()} disabled={delivering}>{t("notification.deliver")}</ParariTopBarButton>}</>}
-            {!fromVideo&&!focusActive&&<div className="flex items-center gap-1.5">
+            {legacyRecovery&&!fromVideo&&!focusActive&&<div className="flex items-center gap-1.5">
               <span className="hidden text-xs font-medium text-white/65 lg:inline">
                 {t("studio.workspace")}
               </span>
@@ -675,7 +682,7 @@ export default function WritingWorkPage() {
                 </button>
               </div>
             </div>}
-            {!fromVideo&&!hasMixer&&!focusActive&&usesStandardPageEditor(ssot,null,fromVideo)&&<button type="button" className="px-2 py-1 text-xs text-white/70 hover:text-white" onClick={()=>{setFocusWriting(true);const u=new URL(location.href);u.searchParams.delete("mode");history.replaceState(null,"",u);}}>{locale==="ja"?"標準エディタ":"Standard editor"}</button>}
+            {!fromVideo&&!hasMixer&&!focusActive&&usesStandardPageEditor(ssot,null,fromVideo)&&<button type="button" className="px-2 py-1 text-xs text-white/70 hover:text-white" onClick={()=>{setLegacyRecovery(false);setFocusWriting(true);const u=new URL(location.href);u.searchParams.delete("mode");history.replaceState(null,"",u);}}>{locale==="ja"?"標準エディタ":"Standard editor"}</button>}
             {!focusActive&&<span className="mx-0.5 hidden h-6 w-px bg-white/25 sm:block" aria-hidden="true" />}
             <ParariTopBarButton quiet={focusActive} href={hasMixer?`/my/video-mixer?view=${encodeURIComponent(workId)}`:`/p/${workId}`}>
               <span className="inline-flex items-center gap-1.5">
