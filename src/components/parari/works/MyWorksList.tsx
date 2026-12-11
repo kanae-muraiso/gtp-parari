@@ -1617,7 +1617,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
 
           {status === "ready" &&
           works.length > 0 &&
-          visibleWorks.length === 0 && !loadingRemainingWorks ? (
+          visibleWorks.length === 0 && !loadingRemainingWorks && !listIncomplete ? (
             <div className="rounded-3xl bg-white p-8 text-center text-sm text-neutral-400 shadow-sm">
               {msg("works.noMatch")}
             </div>
