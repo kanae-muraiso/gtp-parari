@@ -19,7 +19,7 @@ export function calendarAt(day:Day,minutes:number|null,offset=540){
  const near=minutes===null?phase(stamp-720*60000)!==phase(stamp+719*60000):phase(stamp-30*60000)!==phase(stamp+30*60000);
  return {year,month,near};
 }
-export function nineStar(day:Day){const c=calendarAt(day,null);return {star:mod(2026-c.year,9)+1,near:c.near};}
+export function nineStar(day:Day){const c=calendarAt(day,null);return {star:mod(2026-c.year,9)+1,near:day.month===2&&c.near};}
 export function nineStarReading(birth:Day,today:Day,period:FortunePeriod,panel:string){
  const b=nineStar(birth),start=periodStart(today,period),ordinal=Math.floor(Date.UTC(start.year,start.month-1,start.day)/86400000);
  const cycle=period==="day"?ordinal:period==="week"?Math.floor((ordinal+3)/7):start.year*12+start.month-1;

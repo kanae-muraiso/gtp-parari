@@ -49,7 +49,7 @@ const {translate}=require("../src/lib/parari/i18n/messages.ts");
 assert.equal(extensionSetup.fortune.paid,false);
 assert.equal(extensionCatalog.find(t=>t.id==="fortune").languages.length,10);
 for(const {code} of UI_LOCALES){
- const c=fortuneCopy(code);assert.equal(c.methods.length,6);assert.equal(c.signs.length,12);assert.equal(c.labels.length,9);assert.equal(c.advice.length,6);
+ const c=fortuneCopy(code);assert.equal(c.methods.length,9);assert.equal(c.signs.length,12);assert.equal(c.labels.length,9);assert.equal(c.advice.length,6);
  for(let theme=0;theme<6;theme++)for(let variant=0;variant<4;variant++)assert.ok(fortuneText(a,{theme,variant},code));
  assert.ok(translate(code,"extensions.fortune.description"));
  if(code!=="en")assert.notEqual(c.disclaimer,fortuneCopy("en").disclaimer);
@@ -60,7 +60,7 @@ const og=require("../src/app/fortune/opengraph-image.tsx").default;
 const {FORTUNE_METHODS}=require("../src/components/parari/panels/fortune/fortuneSsot.ts");
 const {tarotReading,compatibilityReading,hexagramNumber,hexagramNames,castIChing,readIChing}=require("../src/components/parari/panels/fortune/fortunePhase2Engine.ts");
 const {phase2Copy}=require("../src/components/parari/panels/fortune/fortunePhase2Copy.ts");
-assert.equal(FORTUNE_METHODS.length,6);
+assert.equal(FORTUNE_METHODS.length,9);
 for(const method of FORTUNE_METHODS){
  const config={...a,method};assert.deepEqual(parseFortunePanel(serializeFortunePanel(config)),config);
  const reader=compileReaderView("[PAGE] Test\n\n"+serializeFortunePanel(config),"phase2");
@@ -81,7 +81,7 @@ const partner=parseBirth("1990-08-01"),match=compatibilityReading(birth,partner,
 assert.equal(match.relation,0);assert.equal(match.relation,reverse.relation);assert.equal(match.variant,reverse.variant);
 assert.equal(compatibilityReading(birth,parseBirth("2099-01-01"),today,a.id),null);
 for(const {code} of UI_LOCALES){const c=phase2Copy(code);assert.equal(c.cards.length,22);assert.equal(c.keywords.length,22);assert.equal(c.labels.length,13);assert.equal(c.relations.length,3);}
-console.log("FORTUNE phase 2: all six SSOT methods, 22 cards, 64 hexagrams, symmetric compatibility and ten locales passed.");
+console.log("FORTUNE phase 2: all nine SSOT methods, 22 cards, 64 hexagrams, symmetric compatibility and ten locales passed.");
 
 const {fortuneParagraphs}=require("../src/components/parari/panels/fortune/fortuneCopy.ts");
 const {richCopy,tarotImage}=require("../src/components/parari/panels/fortune/fortuneRichCopy.ts");
@@ -101,3 +101,24 @@ assert.notEqual(calculate(a,birth,today,"day").theme,calculate(a,birth,parseBirt
 assert.deepEqual(calculate(a,birth,today,"week"),calculate(a,birth,parseBirth("2026-12-09"),"week"));
 assert.deepEqual(calculate(a,birth,today,"month"),calculate(a,birth,parseBirth("2026-12-09"),"month"));
 console.log("FORTUNE: all three reading sections differ across day, week, month in ten locales; period stability passed.");
+
+const {nineStar,nineStarReading,fourPillars,fiveGrids,strokeElement}=require("../src/components/parari/panels/fortune/fortuneEasternEngine.ts");
+const {easternCopy}=require("../src/components/parari/panels/fortune/fortuneEasternCopy.ts");
+const {nameStrokes}=require("../src/components/parari/panels/fortune/fortuneNameStrokes.ts");
+assert.equal(nineStar(parseBirth("2026-03-01")).star,1);
+assert.equal(nineStar(parseBirth("2026-01-01")).star,2);
+assert.equal(nineStar(parseBirth("2025-03-01")).star,2);
+const fp=fourPillars(parseBirth("2000-01-07"),720,540);
+assert.deepEqual(fp.pillars.map(p=>p.text),["己卯","丁丑","甲子","庚午"]);
+assert.deepEqual(fourPillars(parseBirth("1990-01-15"),720,540).pillars.map(p=>p.text),["己巳","丁丑","庚辰","壬午"]);
+assert.equal(fourPillars(parseBirth("2026-02-03"),null,540).pillars[0].text,"乙巳");
+assert.equal(fourPillars(parseBirth("2026-02-05"),null,540).pillars[0].text,"丙午");
+assert.equal(fourPillars(parseBirth("2000-01-07"),null,540).pillars[3],null);
+assert.equal(fourPillars(parseBirth("2000-01-07"),1440,540),null);
+assert.deepEqual(fiveGrids([3,5],[4,9]),[8,9,13,12,21]);
+assert.deepEqual(fiveGrids([3],[4]),[4,7,5,2,7]);
+assert.equal(fiveGrids([0],[4]),null);assert.equal(fiveGrids([3],[]),null);
+assert.equal(strokeElement(10),4);assert.equal(strokeElement(11),0);
+assert.ok(Object.keys(nameStrokes).length>=2100);assert.equal(nameStrokes["山"],3);assert.equal(nameStrokes["田"],5);
+for(const {code} of UI_LOCALES){const p=easternCopy(code);assert.equal(p.methods.length,3);assert.equal(p.labels.length,24);assert.equal(p.stars.length,9);assert.equal(p.notes.length,5);const readings=["day","week","month"].map(period=>periodReading({...a,method:"nine-star"},nineStarReading(birth,today,period,a.id),code,period));assert.equal(new Set(readings.map(r=>r[0].text)).size,3);}
+console.log("FORTUNE phase 3: nine-star calendar, four pillars, editable five grids, stroke data and ten languages passed.");
