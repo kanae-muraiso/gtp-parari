@@ -584,6 +584,7 @@ export default {
   "shelf.removeNamed": "{shelf}에서 {title} 제거",
   "shelf.removeShelf": "책장에서 제거",
   "shelf.noCover": "표지 이미지 없음",
+  "studio.quickWrite": "지금 쓰기",
   "studio.manage": "운영",
   "studio.sales": "판매",
   "studio.toStudio": "STUDIO · 내 작품으로",
