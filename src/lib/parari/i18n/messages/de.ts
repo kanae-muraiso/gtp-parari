@@ -584,7 +584,6 @@ export default {
   "shelf.removeNamed": "{title} aus {shelf} entfernen",
   "shelf.removeShelf": "Aus Regal entfernen",
   "shelf.noCover": "Kein Umschlagbild",
-  "studio.quickWrite": "Jetzt schreiben",
   "studio.manage": "Verwalten",
   "studio.sales": "Verkauf",
   "studio.toStudio": "Zu STUDIO / Meine Werke",

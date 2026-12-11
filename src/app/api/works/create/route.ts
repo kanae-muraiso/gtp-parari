@@ -275,8 +275,10 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const isMonitor = await getIsMonitorUser(user.id);
-    const billing = await getUserBillingByUserId(user.id);
+    const [isMonitor, billing] = await Promise.all([
+      getIsMonitorUser(user.id),
+      getUserBillingByUserId(user.id),
+    ]);
     const effectivePlan = getEffectivePlan(billing);
     const limits = getPlanLimits(effectivePlan);
     // Diary format selection is not an authorization grant. Normal work quotas still apply.

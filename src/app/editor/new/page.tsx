@@ -204,6 +204,13 @@ export default function EditorNewPage() {
       return;
     }
 
+    // PAGE and BOOK creation already authenticates in submitCreate and again on the server.
+    // Reserve this preliminary user lookup for WEB's username requirement only.
+    if (template.kind !== "web") {
+      await submitCreate(template, createStableSlug(template.kind));
+      return;
+    }
+
     setState({
       type: "creating",
       message: msg("diary.creating"),
@@ -270,10 +277,6 @@ export default function EditorNewPage() {
       return;
     }
 
-    await submitCreate(
-      template,
-      createStableSlug(template.kind),
-    );
   };
 
   return (
