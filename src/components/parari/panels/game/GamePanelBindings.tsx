@@ -1,0 +1,34 @@
+"use client";
+import { lazy, Suspense } from "react";
+import type { PanelEditorProps, PanelRendererProps } from "../panelDefinitionTypes";
+import { usePreferredUiLocale } from "@/components/parari/settings/PreferredUiLocale";
+import { serializeGamePanel, type GameConfig } from "./gameConfig";
+const GamePanel = lazy(() => import("./GamePanel"));
+const labels = {
+ ja:["三目並べ","タイトル","対戦方式","コンピューター","2人対戦","難易度","やさしい","普通","難しい","読み込み中"],
+ en:["Tic-tac-toe","Title","Mode","Computer","Two players","Difficulty","Easy","Normal","Hard","Loading"],
+ ko:["틱택토","제목","대전 방식","컴퓨터","2인 대전","난이도","쉬움","보통","어려움","로딩 중"],
+ "zh-CN":["井字棋","标题","对战方式","电脑","双人对战","难度","简单","普通","困难","加载中"],
+ "zh-TW":["井字棋","標題","對戰方式","電腦","雙人對戰","難度","簡單","普通","困難","載入中"],
+ es:["Tres en raya","Título","Modo","Computadora","Dos jugadores","Dificultad","Fácil","Normal","Difícil","Cargando"],
+ "pt-BR":["Jogo da velha","Título","Modo","Computador","Dois jogadores","Dificuldade","Fácil","Normal","Difícil","Carregando"],
+ de:["Tic-Tac-Toe","Titel","Modus","Computer","Zwei Spieler","Schwierigkeit","Leicht","Normal","Schwer","Lädt"],
+ fr:["Morpion","Titre","Mode","Ordinateur","Deux joueurs","Difficulté","Facile","Normal","Difficile","Chargement"],
+ it:["Tris","Titolo","Modalità","Computer","Due giocatori","Difficoltà","Facile","Normale","Difficile","Caricamento"],
+};
+export function GamePanelRenderer({data}: PanelRendererProps<GameConfig>) {
+ const {locale}=usePreferredUiLocale(), c=labels[locale]??labels.en;
+ return <Suspense fallback={<p role="status" className="py-4 text-center text-sm">{c[9]}</p>}><GamePanel config={data} locale={locale}/></Suspense>;
+}
+export function GamePanelEditor({data,block,onChangeRaw}: PanelEditorProps<GameConfig>) {
+ const {locale}=usePreferredUiLocale(), c=labels[locale]??labels.en;
+ const change=(patch:Partial<GameConfig>)=>onChangeRaw?.(serializeGamePanel({...data,...patch}));
+ const input="w-full rounded-lg border border-current/25 bg-transparent px-3 py-2";
+ return <div className="space-y-3">
+  <p className="font-semibold">{c[0]}</p>
+  <label className="block text-sm">{c[1]}<input className={input} maxLength={120} value={data.title} onChange={e=>change({title:e.target.value})}/></label>
+  <label className="block text-sm">{c[2]}<select className={input} value={data.mode} onChange={e=>change({mode:e.target.value as GameConfig["mode"]})}><option value="computer">{c[3]}</option><option value="local">{c[4]}</option></select></label>
+  {data.mode==="computer"&&<label className="block text-sm">{c[5]}<select className={input} value={data.difficulty} onChange={e=>change({difficulty:e.target.value as GameConfig["difficulty"]})}><option value="easy">{c[6]}</option><option value="normal">{c[7]}</option><option value="hard">{c[8]}</option></select></label>}
+  <GamePanelRenderer block={block} data={data}/>
+ </div>;
+}
