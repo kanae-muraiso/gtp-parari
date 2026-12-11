@@ -71,6 +71,12 @@ type WorkRow = {
   stable_slug: string | null;
 };
 
+function appendWorkListPage(current: WorkRow[], incoming: WorkRow[]): WorkRow[] {
+  const ids = new Set(current.map((work) => work.id));
+  return [...current, ...incoming.filter((work) => !ids.has(work.id))]
+    .sort((left, right) => getUpdatedTime(right) - getUpdatedTime(left));
+}
+
 type WorkCategoryRow = {
   id: string;
   owner: string;
@@ -97,6 +103,8 @@ type LoadStatus = "loading" | "ready" | "error" | "login-required";
 
 // Keep the last owner list in memory for navigation back from the editor.
 const WORK_LIST_CACHE_MS = 5 * 60 * 1000;
+const WORK_LIST_INITIAL_PAGE_SIZE = 25;
+const WORK_LIST_BACKGROUND_PAGE_SIZE = 100;
 let ownerListCache: {
   userId: string;
   expiresAt: number;
@@ -117,6 +125,10 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
   const [registeredSaleIds, setRegisteredSaleIds] = React.useState<Set<string> | null>(null);
     const [sharedWorks, setSharedWorks] = React.useState<WorkRow[]>([]);
   const [status, setStatus] = React.useState<LoadStatus>("loading");
+  const [loadingRemainingWorks,setLoadingRemainingWorks]=React.useState(false);
+  const [listIncomplete,setListIncomplete]=React.useState(false);
+  const worksMutationRevisionRef=React.useRef(0);
+  const deletedWorksDuringLoadRef=React.useRef<Set<string>>(new Set());
   const [message, setMessage] = React.useState("");
   const [currentUserId, setCurrentUserId] = React.useState<string | null>(null);
   const [copiedWorkId, setCopiedWorkId] = React.useState<string | null>(null);
@@ -177,6 +189,10 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
     const loadWorks = async () => {
       setStatus("loading");
       setMessage("");
+      setLoadingRemainingWorks(false);
+      setListIncomplete(false);
+      deletedWorksDuringLoadRef.current=new Set();
+      const mutationRevisionAtLoadStart=worksMutationRevisionRef.current;
 
       const {
         data: { session },
@@ -226,11 +242,15 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
       }
 
       const workColumns = "id,title,content,visibility,is_public,created_at,updated_at,stable_slug";
+      const loadOwnedPage = (from: number, pageSize: number) =>
+        supabase.from("parari_books").select(workColumns)
+          .eq("owner", userId).or("is_deleted.is.null,is_deleted.eq.false")
+          .order("updated_at", { ascending: false }).order("id", {ascending:true})
+          .range(from,from+pageSize-1);
 
       async function loadOwnedList() {
         const [owner, category, links] = await Promise.all([
-          supabase.from("parari_books").select(workColumns)
-            .eq("owner", userId).or("is_deleted.is.null,is_deleted.eq.false").order("updated_at", { ascending: false }),
+          loadOwnedPage(0,WORK_LIST_INITIAL_PAGE_SIZE),
           supabase.from("parari_work_categories").select("id,owner,name,sort_order")
             .eq("owner", userId).order("sort_order", { ascending: true }).order("name", { ascending: true }),
           supabase.from("parari_work_category_links").select("work_id,category_id,owner")
@@ -247,19 +267,51 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
         if (category.error) console.warn("[my/works] category load failed:", category.error);
         if (links.error) console.warn("[my/works] category link load failed:", links.error);
 
-        const nextWorks = (owner.data ?? []) as WorkRow[];
+        const firstWorks = (owner.data ?? []) as WorkRow[];
         const nextCategories = (category.data ?? cached?.categories ?? []) as WorkCategoryRow[];
         const nextLinks = (links.data ?? cached?.categoryLinks ?? []) as WorkCategoryLinkRow[];
-        // A refresh must not overwrite edits made while the cached list is visible.
-        setWorks((current) => cached && current !== cached.works ? current : nextWorks);
+        let loadedWorks = [...firstWorks];
+        if(!cached)setWorks(firstWorks);
         setCategories((current) => cached && current !== cached.categories ? current : nextCategories);
         setCategoryLinks((current) => cached && current !== cached.categoryLinks ? current : nextLinks);
+        setLoadingRemainingWorks(firstWorks.length===WORK_LIST_INITIAL_PAGE_SIZE);
         setStatus("ready");
 
+        let offset=firstWorks.length;
+        while(firstWorks.length===WORK_LIST_INITIAL_PAGE_SIZE){
+          const {data:page,error:pageError}=await loadOwnedPage(offset,WORK_LIST_BACKGROUND_PAGE_SIZE);
+          if(cancelled)return;
+          if(pageError){
+            console.error("[my/works] remaining works load failed:",pageError);
+            setMessage(t("残りの作品を読み込めませんでした。表示できた作品は利用できます。再読み込みして再試行してください。","Could not load the remaining works. Loaded works are still available. Reload to retry."));
+            setListIncomplete(true);
+            setLoadingRemainingWorks(false);
+            return;
+          }
+          const pageWorks=(page??[]) as WorkRow[];
+          if(!pageWorks.length)break;
+          const existingIds=new Set(loadedWorks.map(work=>work.id));
+          loadedWorks=[...loadedWorks,...pageWorks.filter(work=>!existingIds.has(work.id))];
+          setWorks(current=>appendWorkListPage(current,pageWorks));
+          offset+=pageWorks.length;
+          if(pageWorks.length<WORK_LIST_BACKGROUND_PAGE_SIZE)break;
+        }
+
+        if(cancelled)return;
+        const deletedDuringLoad=deletedWorksDuringLoadRef.current;
+        setWorks(current=>{
+          if(worksMutationRevisionRef.current===mutationRevisionAtLoadStart){
+            return loadedWorks;
+          }
+          const fetchedById=new Map(loadedWorks.map(work=>[work.id,work]));
+          for(const work of current)fetchedById.set(work.id,work);
+          return [...fetchedById.values()].filter(work=>!deletedDuringLoad.has(work.id)).sort((left,right)=>getUpdatedTime(right)-getUpdatedTime(left));
+        });
+        setLoadingRemainingWorks(false);
         ownerListCache = {
           userId: userId,
           expiresAt: Date.now() + WORK_LIST_CACHE_MS,
-          works: nextWorks,
+          works: loadedWorks.filter(work=>!deletedDuringLoad.has(work.id)),
           categories: nextCategories,
           categoryLinks: nextLinks,
         };
@@ -320,10 +372,10 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
   }, []);
 
   React.useEffect(() => {
-    if (status === "ready" && ownerListCache && ownerListCache.userId === currentUserId) {
+    if (status === "ready" && !loadingRemainingWorks && !listIncomplete && ownerListCache && ownerListCache.userId === currentUserId) {
       ownerListCache = { ...ownerListCache, works:allWorks, categories, categoryLinks };
     }
-  }, [status, currentUserId, allWorks, categories, categoryLinks]);
+  }, [status, currentUserId, allWorks, categories, categoryLinks,loadingRemainingWorks,listIncomplete]);
 
   const onCopyPublicUrl = React.useCallback(async (workId: string) => {
     const url = createPublicUrl(workId);
@@ -413,6 +465,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
             return;
           }
 
+          worksMutationRevisionRef.current+=1;
           setWorks((current) =>
             current.map((item) =>
               item.id === work.id
@@ -468,6 +521,8 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
         return;
       }
 
+      worksMutationRevisionRef.current+=1;
+      deletedWorksDuringLoadRef.current.add(workId);
       setWorks((current) => current.filter((work) => work.id !== workId));
       if(videoOnly)void loadVideoAccess().then(setVideoAccess).catch(()=>setVideoAccess(null));
       setDeletingWorkIds((current) =>
@@ -1336,6 +1391,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
                   <StatusBadge
                     status={status}
                     count={works.length - hiddenBookPageIds.size + sharedWorks.length}
+                    loadingMore={loadingRemainingWorks||listIncomplete}
                   />
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
@@ -1544,6 +1600,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
               {msg("works.loading")}
             </div>
           ) : null}
+          {loadingRemainingWorks ? <p className="mb-3 text-center text-xs text-neutral-400" role="status">{t("新しい順の作品を表示しました。残りを読み込んでいます…","Showing recent works. Loading the rest…")}</p> : null}
 
           {status === "ready" &&
           works.length === 0 &&
@@ -1560,7 +1617,7 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
 
           {status === "ready" &&
           works.length > 0 &&
-          visibleWorks.length === 0 ? (
+          visibleWorks.length === 0 && !loadingRemainingWorks ? (
             <div className="rounded-3xl bg-white p-8 text-center text-sm text-neutral-400 shadow-sm">
               {msg("works.noMatch")}
             </div>
@@ -2357,13 +2414,15 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
 function StatusBadge({
   status,
   count,
+  loadingMore=false,
 }: {
   status: LoadStatus;
   count: number;
+  loadingMore?:boolean;
 }) {
   const {t}=useUiLanguage();
   const {t:msg,locale}=usePreferredUiLocale("ja");
-  const label = status==="loading"?msg("works.loadingShort"):status==="ready"?t(`${count}件`,`${count} works`):status==="login-required"?msg("works.loginRequired"):msg("works.error");
+  const label = status==="loading"?msg("works.loadingShort"):status==="ready"?loadingMore?t(`${count}件以上`,`${count}+ works`):t(`${count}件`,`${count} works`):status==="login-required"?msg("works.loginRequired"):msg("works.error");
 
   return (
     <div className="rounded-full bg-neutral-100 px-3 py-1 text-xs font-bold text-neutral-500">
