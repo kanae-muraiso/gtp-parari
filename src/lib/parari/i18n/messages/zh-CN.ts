@@ -584,6 +584,7 @@ export default {
   "shelf.removeNamed": "从{shelf}移除{title}",
   "shelf.removeShelf": "从书架移除",
   "shelf.noCover": "无封面图片",
+  "studio.quickWrite": "立即开始写作",
   "studio.manage": "运营",
   "studio.sales": "销售",
   "studio.toStudio": "前往 STUDIO／我的作品",
