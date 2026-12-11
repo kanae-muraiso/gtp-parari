@@ -71,7 +71,7 @@ try {
   const editor = fs.readFileSync("src/components/parari/panels/pageinfo/PageInfoPanelEditor.tsx","utf8");
   assert.ok(writing.includes('id,owner,title,content,revision,visibility,created_at'));
   assert.ok(writing.includes('isPageLocalizationEligible(work.created_at)'));
-  assert.match(writing,/pageLocalizationEligible=\{!multilingualExtension.loading && multilingualExtension.enabled/);
+  assert.match(writing,/pageLocalizationEligible=\{!isInstantNew&&!multilingualExtension.loading && multilingualExtension.enabled/);
   const readRoute=fs.readFileSync("src/app/api/works/share-read/route.ts","utf8");
   assert.doesNotMatch(readRoute,/parari_extension_multilingual|useMultilingualExtension/);
   assert.ok(composer.includes('pageLocalizationEligible = false'));

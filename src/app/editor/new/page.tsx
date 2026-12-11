@@ -64,6 +64,7 @@ export default function EditorNewPage() {
   const diaryModes=availableDiaryModes(!diary.loading&&diary.enabled,!exchange.loading&&exchange.enabled);
   const [videoAccess,setVideoAccess]=React.useState<VideoAccess|null>(null);
   React.useEffect(()=>{let live=true;void loadVideoAccess().then(a=>{if(live)setVideoAccess(a)}).catch(()=>{});return()=>{live=false};},[]);
+  React.useEffect(()=>{router.prefetch("/writing/new");},[router]);
   const [state, setState] = React.useState<CreateState>({
     type: "idle",
     message: "",
@@ -200,6 +201,10 @@ export default function EditorNewPage() {
   }
 
   const createFromTemplate = async (template: ParariTemplate) => {
+    if (template.id === "page-basic" && template.kind === "page") {
+      router.push("/writing/new");
+      return;
+    }
     if (state.type === "creating") {
       return;
     }

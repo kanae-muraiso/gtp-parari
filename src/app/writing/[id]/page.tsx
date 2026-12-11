@@ -43,6 +43,8 @@ export default function WritingWorkPage() {
   const router = useRouter();
   const params = useParams<{ id: string }>();
   const workId = decodeURIComponent(params.id);
+  const isInstantNew = workId === "new";
+  const instantBlankSsot = createBlankPageSsot();
 
   const {t,locale}=usePreferredUiLocale("ja");
   const multilingualExtension=useMultilingualExtension();
@@ -53,34 +55,35 @@ export default function WritingWorkPage() {
   const fromVideo=usePathname().startsWith("/my/video-mixer/edit/");
   const [mixerBusy,setMixerBusy]=useState(false);
   const [privatizing,setPrivatizing]=useState(false);
-  const [work, setWork] = useState<WorkRow | null>(null);
+  const [work, setWork] = useState<WorkRow | null>(isInstantNew ? {id:"new",owner:"",title:null,content:instantBlankSsot,revision:0,visibility:"unlisted",created_at:null} : null);
   const [openingLanguage,setOpeningLanguage]=useState<PageOpeningLanguage>("original");
   const openingLanguageRef=useRef<PageOpeningLanguage>("original");
   const [contribution,setContribution]=useState<{bookId:string;deliveredAt:string|null}|null>(null);
   const [delivering,setDelivering]=useState(false);
   const deliveryLock=useRef(false);
-  useEffect(()=>{let live=true;setContribution(null);async function check(){try{const {data:{session}}=await supabase.auth.getSession();if(!session)return;const r=await fetch("/api/collaboration/contribution-status?pageId="+encodeURIComponent(workId),{headers:{Authorization:"Bearer "+session.access_token},cache:"no-store"});const j=await r.json();if(live&&r.ok&&j.ok)setContribution(j.contribution);}catch{}}void check();return()=>{live=false;};},[workId]);
+  useEffect(()=>{let live=true;setContribution(null);if(isInstantNew)return()=>{live=false;};async function check(){try{const {data:{session}}=await supabase.auth.getSession();if(!session)return;const r=await fetch("/api/collaboration/contribution-status?pageId="+encodeURIComponent(workId),{headers:{Authorization:"Bearer "+session.access_token},cache:"no-store"});const j=await r.json();if(live&&r.ok&&j.ok)setContribution(j.contribution);}catch{}}void check();return()=>{live=false;};},[workId,isInstantNew]);
   const [title, setTitle] = useState("");
   const [mainImageUrl, setMainImageUrl] = useState("");
   const [showTitle, setShowTitle] = useState(false);
-  const [ssot, setSsot] = useState("");
-  const [state, setState] = useState<"loading" | "idle" | "saving" | "saved" | "error">("loading");
+  const [ssot, setSsot] = useState(isInstantNew ? instantBlankSsot : "");
+  const [state, setState] = useState<"loading" | "idle" | "saving" | "saved" | "error">(isInstantNew ? "idle" : "loading");
   const [message, setMessage] = useState("");
   const [editingPinned, setEditingPinned] = useState(false);
-  const [focusWriting,setFocusWriting]=useState(false);
+  const [focusWriting,setFocusWriting]=useState(isInstantNew);
   const [legacyRecovery,setLegacyRecovery]=useState(false);
   const [extractingPage, setExtractingPage] = useState(false);
   const [lastExtractedPageId, setLastExtractedPageId] = useState<string | null>(null);
   const [promotingToBook, setPromotingToBook] = useState(false);
 
   const workRef = useRef<WorkRow | null>(null);
-  const ssotRef = useRef("");
+  const instantCreatePromiseRef = useRef<Promise<WorkRow> | null>(null);
+  const ssotRef = useRef(isInstantNew ? instantBlankSsot : "");
   const titleRef = useRef("");
   const mainImageUrlRef = useRef("");
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const saveLockRef = useRef(false);
   const savePromiseRef = useRef<Promise<boolean> | null>(null);
-  const savedSnapshotRef = useRef<{ title: string; ssot: string; openingLanguage:PageOpeningLanguage } | null>(null);
+  const savedSnapshotRef = useRef<{ title: string; ssot: string; openingLanguage:PageOpeningLanguage } | null>(isInstantNew ? {title:"",ssot:instantBlankSsot,openingLanguage:"original"} : null);
   const navigationLockRef = useRef(false);
   const [showInternalSsotUi, setShowInternalSsotUi] = useState(false);
   const controlCandidateRef = useRef(false);
@@ -89,6 +92,30 @@ export default function WritingWorkPage() {
     let cancelled = false;
 
     async function load() {
+      if (isInstantNew) {
+        const createTask = instantCreatePromiseRef.current ?? (async (): Promise<WorkRow> => {
+          const {data:{session},error:sessionError}=await supabase.auth.getSession();
+          if(sessionError||!session?.access_token)throw new Error(t("library.loginNeeded"));
+          const createRequestId=crypto.randomUUID();
+          const response=await fetch("/api/works/create",{method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${session.access_token}`},body:JSON.stringify({createRequestId,stableSlug:`page-${createRequestId.replace(/-/g,"").slice(0,12)}`,template:{kind:"page",initialTitle:"",ssot:instantBlankSsot}})});
+          const result=await response.json().catch(()=>null);
+          if(!response.ok||!result?.ok||!result.id)throw new Error(result?.message??t("studio.saveFailed"));
+          const {data,error}=await supabase.from("parari_books").select("id,owner,title,content,revision,visibility,created_at").eq("id",result.id).maybeSingle<WorkRow>();
+          if(error||!data)throw new Error(t("studio.openFailed"));
+          return data;
+        })();
+        instantCreatePromiseRef.current=createTask;
+        void createTask.then(async created=>{
+          if(cancelled)return;
+          workRef.current=created;setWork(created);
+          const saved=await flushSave();
+          if(!cancelled&&saved&&!navigationLockRef.current)router.replace(`/writing/${encodeURIComponent(created.id)}`);
+        }).catch(error=>{
+          if(cancelled)return;
+          setState("error");setMessage(error instanceof Error?error.message:t("studio.saveFailed"));
+        });
+        return;
+      }
       const { data: { session }, error: sessionError } = await supabase.auth.getSession();
       const user = session?.user ?? null;
       if (sessionError || !user || cancelled) {
@@ -247,6 +274,12 @@ export default function WritingWorkPage() {
       saveTimerRef.current = null;
     }
     if (savePromiseRef.current) return savePromiseRef.current;
+    if (!workRef.current && isInstantNew && instantCreatePromiseRef.current) {
+      try {
+        const created=await instantCreatePromiseRef.current;
+        if(!workRef.current){workRef.current=created;setWork(created);}
+      } catch { return false; }
+    }
     if (!workRef.current) return false;
 
     const task = (async (): Promise<boolean> => {
@@ -344,7 +377,7 @@ export default function WritingWorkPage() {
 
   // Only internal PARARI administrators may inspect raw SSOT.
   useEffect(() => {
-    if (!work) return;
+    if (!work || isInstantNew) return;
     let cancelled = false;
     void (async () => {
       try {
@@ -361,7 +394,7 @@ export default function WritingWorkPage() {
       }
     })();
     return () => { cancelled = true; };
-  }, [work?.id]);
+  }, [work?.id,isInstantNew]);
 
   // Intercept the ordinary editor links (works list, viewer, etc.) so the
   // pending debounced save finishes before the browser leaves the editor.
@@ -695,12 +728,12 @@ export default function WritingWorkPage() {
             </div>}
             {!fromVideo&&!hasMixer&&!focusActive&&usesStandardPageEditor(ssot,null,fromVideo)&&<button type="button" className="px-2 py-1 text-xs text-white/70 hover:text-white" onClick={()=>{setLegacyRecovery(false);setFocusWriting(true);const u=new URL(location.href);u.searchParams.delete("mode");history.replaceState(null,"",u);}}>{locale==="ja"?"標準エディタ":"Standard editor"}</button>}
             {!focusActive&&<span className="mx-0.5 hidden h-6 w-px bg-white/25 sm:block" aria-hidden="true" />}
-            <ParariTopBarButton quiet={focusActive} href={hasMixer?`/my/video-mixer?view=${encodeURIComponent(workId)}`:`/p/${workId}`}>
+            {work?.id!=="new"&&<ParariTopBarButton quiet={focusActive} href={hasMixer?`/my/video-mixer?view=${encodeURIComponent(workId)}`:`/p/${workId}`}>
               <span className="inline-flex items-center gap-1.5">
                 <span aria-hidden="true">◉</span>
                 {t("studio.view")}
               </span>
-            </ParariTopBarButton>
+            </ParariTopBarButton>}
           </>
         }
       />
@@ -739,7 +772,7 @@ export default function WritingWorkPage() {
               focusWriting={focusActive}
               focusToolbar={focusActive&&canSetWorkPalette(ssot)?<WorkPalettePicker value={workPalette} locale={locale} align="left" onChange={palette=>scheduleSave(writeWorkPalette(ssotRef.current,palette))}/>:undefined}
               focusPrefix={focusActive?<><WorkLimitsNotice source={ssot} compact/>{showInternalSsotUi&&<CanonicalSsotInspector compact workId={work.id} ownerId={work.owner} revision={work.revision} source={ssot} onChangeSource={scheduleSave} locale={locale}/>}</>:undefined}
-              pageLocalizationEligible={!multilingualExtension.loading && multilingualExtension.enabled && !fromVideo && !hasMixer && isPageLocalizationEligible(work.created_at)}
+              pageLocalizationEligible={!isInstantNew&&!multilingualExtension.loading && multilingualExtension.enabled && !fromVideo && !hasMixer && isPageLocalizationEligible(work.created_at)}
               onOpenPageTranslations={()=>{void (async()=>{if(!mixerBusy && await flushSave()) router.push(`/writing/${encodeURIComponent(work.id)}/translations`);})();}}
               allowVideoMixer={mixerCreationEnabled&&work.visibility==="private"}
               onRequestVideoMixerPrivate={mixerCreationEnabled&&work.visibility!=="private"&&!hasPageBodyContent(ssot)?makePrivateForMixer:undefined}
