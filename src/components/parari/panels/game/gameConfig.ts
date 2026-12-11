@@ -18,7 +18,7 @@ export function normalizeGameConfig(value: unknown): GameConfig {
 export function createGameConfig(): GameConfig {
   return normalizeGameConfig({id: globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2) + Date.now().toString(36)});
 }
-// Draft codec: not registered with the global SSOT parser yet.
+// Author settings only; reader play state is never serialized.
 export function parseGamePanel(raw: string): GameConfig {
   try {
     return normalizeGameConfig(JSON.parse(raw.split(/\r?\n/).find(line => line.startsWith("config: "))?.slice(8) ?? "{}"));
