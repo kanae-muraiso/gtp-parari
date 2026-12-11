@@ -26,11 +26,14 @@ function TicTacToe({ config, locale }: { config: GameConfig; locale: string }) {
   const outcome = result(board);
   const status = outcome.winner === "draw" ? draw : outcome.winner ? outcome.winner + won : nextPlayer(board) + turn;
   function move(index: number) {
+    // Keep randomness outside React state updater (Strict Mode may replay it).
+    const randomValues = [Math.random(), Math.random()];
     setBoard(previous => {
       if (config.mode === "computer" && nextPlayer(previous) !== "X") return previous;
       const next = play(previous, index);
       if (next === previous || config.mode !== "computer" || result(next).winner !== null) return next;
-      const aiIndex = computerMove(next, config.difficulty);
+      let randomIndex = 0;
+      const aiIndex = computerMove(next, config.difficulty, () => randomValues[randomIndex++] ?? randomValues[1]);
       return aiIndex === null ? next : play(next, aiIndex);
     });
   }
