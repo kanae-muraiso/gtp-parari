@@ -1,3 +1,4 @@
+import {easternCopy} from "./fortuneEasternCopy";
 import {phase2Copy} from "./fortunePhase2Copy";
 import {fortuneTranslations} from "./fortuneTranslations";
 import type {UiLocale} from "@/lib/parari/i18n/locale";
@@ -27,7 +28,7 @@ const en: typeof ja = {
   prefixes:["Take it gently, at your own pace.","Start with a concrete action.","Receive the theme with a quiet mind.","Your cosmic homework begins with one small step."],
   disclaimer:"For entertainment, not scientific prediction. Zodiac signs are approximate date bands, not birth charts or precise astronomical calculations. Inputs stay on your device."
 };
-export function fortuneCopy(locale:string) { const base=locale === "ja" ? ja : fortuneTranslations[locale as UiLocale] ?? en; return {...base,methods:[...base.methods,...phase2Copy(locale).methods]}; }
+export function fortuneCopy(locale:string) { const base=locale === "ja" ? ja : fortuneTranslations[locale as UiLocale] ?? en; return {...base,methods:[...base.methods,...phase2Copy(locale).methods,...easternCopy(locale).methods]}; }
 export function fortuneText(config:FortuneConfig,result:FortuneResult,locale:string):string {
  const c=fortuneCopy(locale);
  const tone=["gentle","practical","mystic","playful"].indexOf(config.style);

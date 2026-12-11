@@ -1,4 +1,4 @@
-export const FORTUNE_METHODS = ["astrology", "numerology", "omikuji", "tarot", "compatibility", "iching"] as const;
+export const FORTUNE_METHODS = ["astrology", "numerology", "omikuji", "tarot", "compatibility", "iching", "nine-star", "four-pillars", "name-reading"] as const;
 export const FORTUNE_STYLES = ["gentle", "practical", "mystic", "playful"] as const;
 export const FORTUNE_PERIODS = ["day", "week", "month"] as const;
 export type FortuneMethod = typeof FORTUNE_METHODS[number];
