@@ -71,7 +71,7 @@ for(const page of [quick,writingPage]){
   assert.doesNotMatch(page,/<footer className="fixed bottom-5/);
   assert.match(page,/<PagePanelComposer/);
 }
-assert.doesNotMatch(workspaceLinks,/href="\/editor\/quick"/);
+assert.match(workspaceLinks,/href="\/editor\/quick"/);
 assert.match(workspaceLinks,/<LogoutButton\s*\/>/);
 assert.match(worksPage,/href=\{videoOnly\?"\/my\/video-mixer\/new":"\/editor\/new"\}/);
 assert.match(composer,/\{ tag: "IMAGE", label: "画像" \}/);
