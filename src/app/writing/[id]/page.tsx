@@ -89,8 +89,9 @@ export default function WritingWorkPage() {
     let cancelled = false;
 
     async function load() {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user || cancelled) {
+      const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+      const user = session?.user ?? null;
+      if (sessionError || !user || cancelled) {
         setState("error");
         setMessage(t("library.loginNeeded"));
         return;
@@ -125,12 +126,22 @@ export default function WritingWorkPage() {
         return;
       }
 
-      const access=await loadVideoAccess().catch(()=>null);
-      if(cancelled)return;
+      // VIDEO quota is optional for the initial writing surface. Start its check in parallel
+      // and let ordinary PAGE authors begin typing while the quota request completes.
+      const accessPromise=loadVideoAccess().catch(()=>null);
       const loadedSsot = pageTranslationSourceOnly(data.content ?? createBlankPageSsot());
       const existingMixer=parseBlocks(loadedSsot).some(b=>b.kind==="panel"&&b.tag==="VIDEO_MIXER");
-      const allowed=!!access&&(existingMixer?canEditVideoWork(access,workId):access.canCreate);
-      setMixerAllowed(allowed);setMixerAccessUntil(allowed?videoOfflineExpiry():0);
+      const applyMixerAccess=(access: Awaited<typeof accessPromise>)=>{
+        if(cancelled)return;
+        const allowed=!!access&&(existingMixer?canEditVideoWork(access,workId):access.canCreate);
+        setMixerAllowed(allowed);setMixerAccessUntil(allowed?videoOfflineExpiry():0);
+      };
+      if(fromVideo||existingMixer){
+        applyMixerAccess(await accessPromise);
+        if(cancelled)return;
+      }else{
+        void accessPromise.then(applyMixerAccess);
+      }
       const parsed = parsePageMeta(loadedSsot);
       const resolvedTitle =
         parsed.title ||

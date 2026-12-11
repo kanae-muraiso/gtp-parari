@@ -584,7 +584,6 @@ export default {
   "shelf.removeNamed": "{title}を{shelf}から外す",
   "shelf.removeShelf": "棚から外す",
   "shelf.noCover": "表紙画像なし",
-  "studio.quickWrite": "今すぐ書く",
   "studio.manage": "運営",
   "studio.sales": "販売",
   "studio.toStudio": "STUDIO・作品リストへ",

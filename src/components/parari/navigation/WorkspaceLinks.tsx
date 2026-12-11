@@ -77,7 +77,6 @@ export default function WorkspaceLinks({ area }: WorkspaceLinksProps) {
       </div>
 
       <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
-        <Link href="/editor/quick" className="shrink-0 rounded-lg bg-neutral-950 px-3 py-2 text-xs font-bold text-white transition hover:bg-neutral-800">{t("studio.quickWrite")}</Link>
         <Link href={localizedHref("/extension",locale)} className="shrink-0 rounded-lg px-2 py-1.5 text-xs font-bold tracking-wide text-neutral-700 hover:bg-white/70 hover:text-neutral-950">EXTENSIONS</Link>
         <PublicLocaleSelect locale={locale} inPlace/>
         <NotificationBell/>

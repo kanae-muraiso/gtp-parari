@@ -584,7 +584,6 @@ export default {
   "shelf.removeNamed": "Retirer {title} de {shelf}",
   "shelf.removeShelf": "Retirer de l’étagère",
   "shelf.noCover": "Aucune image de couverture",
-  "studio.quickWrite": "Écrire maintenant",
   "studio.manage": "Gérer",
   "studio.sales": "Ventes",
   "studio.toStudio": "Accéder à STUDIO / Mes œuvres",
