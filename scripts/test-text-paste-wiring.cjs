@@ -58,7 +58,7 @@ if (previousTsLoader) Module._extensions[".ts"] = previousTsLoader;
 else delete Module._extensions[".ts"];
 console.log("PASS: explicit TEXT removal and implicit separator filtering");
 
-// The two obsolete shortcuts are absent, but normal creation and image editing remain.
+// The global quick-write entry and the explicit format chooser both remain available.
 const quick=fs.readFileSync("src/app/editor/quick/page.tsx","utf8");
 const writingPage=fs.readFileSync("src/app/writing/[id]/page.tsx","utf8");
 const workspaceLinks=fs.readFileSync("src/components/parari/navigation/WorkspaceLinks.tsx","utf8");
@@ -71,7 +71,7 @@ for(const page of [quick,writingPage]){
   assert.doesNotMatch(page,/<footer className="fixed bottom-5/);
   assert.match(page,/<PagePanelComposer/);
 }
-assert.doesNotMatch(workspaceLinks,/href="\/editor\/quick"/);
+assert.match(workspaceLinks,/href="\/editor\/quick"/);
 assert.match(workspaceLinks,/<LogoutButton\s*\/>/);
 assert.match(worksPage,/href=\{videoOnly\?"\/my\/video-mixer\/new":"\/editor\/new"\}/);
 assert.match(composer,/\{ tag: "IMAGE", label: "画像" \}/);
