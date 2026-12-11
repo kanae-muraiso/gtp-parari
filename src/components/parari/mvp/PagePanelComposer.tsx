@@ -81,6 +81,7 @@ type PagePanelComposerProps = {
 
 import { initialLectureSettings,serializeLecture } from "@/lib/parari/lecture/lectureSsot";
 import { initialVideoMixerSettings,serializeVideoMixer } from "@/lib/parari/video-mixer/videoMixerSsot";
+import { createGameConfig, serializeGamePanel } from "@/components/parari/panels/game/gameConfig";
 import { createFortunePanel } from "@/components/parari/panels/fortune/fortuneSsot";
 import {createEmptyEtTextPanelData,serializeEtTextPanelData} from "@/components/parari/panels/ettext/etTextSsot";
 import { createTablePanel } from "@/components/parari/panels/table/tableSsot";
@@ -119,6 +120,7 @@ const CONTENT_INSERT_ITEMS: PanelInsertItem[] = [
   { tag: "LIST", label: "リスト" },
   { tag: "TABLE", label: "表" },
   { tag: "FORTUNE", label: "FORTUNE" },
+  { tag: "GAME", label: "GAME" },
   { tag: "MARKDOWN", label: "コード挿入" },
   { tag: "BUTTON", label: "ボタン" },
   { tag: "ACCORDION", label: "開閉" },
@@ -276,6 +278,7 @@ export function PagePanelComposer({
       CONTENT_INSERT_ITEMS.filter((item) => {
         if(hasMixer)return false;
         if(item.tag==="VIDEO_MIXER")return canSelectMixer&&panelInSet(item.tag,panelSet);
+        if(item.tag==="GAME")return process.env.NEXT_PUBLIC_PARARI_GAME_PREVIEW==="1"&&!bookPage&&mode==="page"&&panelInSet(item.tag,panelSet);
         if(item.tag==="FORTUNE")return !fortuneLoading&&fortuneEnabled&&panelInSet(item.tag,panelSet);
          if(item.tag==="LECTURE")return lectureEnabled&&!bookPage&&mode==="page"&&panelInSet(item.tag,panelSet);
         if (!panelInSet(item.tag, panelSet)) return false;
@@ -694,6 +697,7 @@ const waitForNextPaint = () =>
         return;
       }
       if(hasMixer)return;
+      if(tag==="GAME"&&(process.env.NEXT_PUBLIC_PARARI_GAME_PREVIEW!=="1"||bookPage||mode!=="page"||!panelInSet(tag,panelSet)))return;
       const nextRaw = createInitialPanelSsot(tag);
 
       if (!isMeaningfulRaw(nextRaw)) {
@@ -895,6 +899,9 @@ const waitForNextPaint = () =>
               
         case "NOTICE":
           return "[NOTICE]\nお知らせ\n\nここに内容を書きます";
+
+        case "GAME":
+          return serializeGamePanel(createGameConfig());
 
         case "FORTUNE":
           return createFortunePanel();
@@ -1151,7 +1158,7 @@ const waitForNextPaint = () =>
                                       }
                                       onReplaceWithSsot={(nextSsot)=>replaceBlockWithSsot(block.id,nextSsot)}
                                       onChangeRaw={(nextRaw) => {
-                                        if (block.tag === "TABLE" || block.tag === "FORTUNE" || block.tag === "VIDEO_MIXER" || block.tag === "LECTURE") replaceBlockRaw(block.id, nextRaw);
+                                        if (block.tag === "TABLE" || block.tag === "GAME" || block.tag === "FORTUNE" || block.tag === "VIDEO_MIXER" || block.tag === "LECTURE") replaceBlockRaw(block.id, nextRaw);
                                         else void runLockedMutation(() => replaceBlockRaw(block.id, nextRaw));
                                       }}
                                       onDelete={
