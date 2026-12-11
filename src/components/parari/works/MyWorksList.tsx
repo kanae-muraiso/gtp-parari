@@ -179,9 +179,10 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
       setMessage("");
 
       const {
-        data: { user },
+        data: { session },
         error: userError,
-      } = await supabase.auth.getUser();
+      } = await supabase.auth.getSession();
+      const user = session?.user ?? null;
 
       if (cancelled) {
         return;
