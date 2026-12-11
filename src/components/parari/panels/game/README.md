@@ -1,7 +1,7 @@
 # GAME PANEL foundation (2026-12-12)
 
 Development branch: game-panel-foundation; based on main. No existing file edits in phase 0.
-Status: isolated tic-tac-toe engine, draft SSOT codec and reader UI. Not registered in EDITOR, VIEWER or production.
+Status: GAME registered in SSOT parser, panel registry, editor and compiled reader on this branch. Author insertion defaults off; set NEXT_PUBLIC_PARARI_GAME_PREVIEW=1 only in isolated development/preview to try it. Production and fixed preview unchanged.
 
 ## Architecture
 - GameConfig holds author-owned settings only. Reader play state is local to each mounted panel, never written to work SSOT or database.
@@ -13,12 +13,12 @@ Status: isolated tic-tac-toe engine, draft SSOT codec and reader UI. Not registe
 - Preserve existing PAGE, BOOK, WEB and legacy SSOT. Never add loading overhead to pages without GAME.
 - Keep production and fixed preview untouched until registration and tests are ready.
 
-## Next integration checklist
-1. Register GAME as explicit protected SSOT container and panel tag; round-trip malformed input and adjacent TEXT; preserve unknown game/version configs on future compatibility path.
-2. Register author picker/settings and panel edit preview; preserve panel ID and style.
-3. Connect compiled and legacy reader paths with lazy game loader; ensure touch and keyboard interaction without triggering page-turn actions. Confirm PAPER/WEB/SLIDE behavior.
+## Integration checklist (code written; build/browser tests pending)
+1. GAME tag/container registered; codec and adjacent TEXT regression tests added. Future unknown game/version preservation remains to be implemented.
+2. Author picker and edit preview wired behind an opt-in preview flag; verify panel ID/style preservation in browser.
+3. Compiled reader and shared registry connected to lazy loader; verify legacy reader, touch/keyboard and PAPER/WEB/SLIDE behavior.
 4. Add localized editor labels, extension discovery, and server-side entitlement/quota enforcement.
-5. Wire engine test into build and add reader/editor regression tests and production bundle check.
+5. Engine and SSOT/reader tests wired into build; add browser regression tests and verify production bundle.
 6. Merge latest main into this dedicated branch before preview; check existing performance and test all ten languages on desktop/mobile.
 7. Publish only after owner verification.
 
