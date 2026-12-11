@@ -12,7 +12,7 @@ export const PAGE_TRANSLATION_PANEL_POLICY = {
   NOTICE:"fields", LIST:"fields", ACCORDION:"fields", LINKS:"fields",
   BUTTON:"fields", MENU:"fields", TABLE:"fields", IMAGE:"fields",
   VIDEO:"fields", AUDIO:"fields", YOUTUBE:"fields", INSTAGRAM:"fields",
-  FORTUNE:"fields", CAROUSEL:"nested",
+  FORTUNE:"fields", GAME:"fields", CAROUSEL:"nested",
   QA:"special", MARKDOWN:"special", ETTEXT:"special",
   FORM:"reference", APPLICATION:"reference", CALENDAR:"reference", MEMBERSHIP:"reference",
   VIDEO_MIXER:"local", LECTURE:"local",
@@ -140,7 +140,7 @@ function traversePageFields(reader: CompiledReaderView, replacements?: Readonly<
               {const title=add(id+".title",block.data.title), caption=add(id+".caption",block.data.caption); if(replacements){block.data.title=title;block.data.caption=caption;}}
               if(block.tag==="AUDIO") {const next=add(id+".transcript",block.data.transcript); if(replacements) block.data.transcript=next;}
               break;
-            case "FORTUNE": {const next=add(id+".title",block.data.title); if(replacements) block.data.title=next; break;}
+            case "GAME": case "FORTUNE": {const next=add(id+".title",block.data.title); if(replacements) block.data.title=next; break;}
             case "MENU":
               if(Array.isArray(block.data.items)) block.data.items.forEach((item,j)=>{
                 if(item && typeof item==="object") {const next=add(id+".item."+j+".label",item.label); if(replacements) item.label=next;}
