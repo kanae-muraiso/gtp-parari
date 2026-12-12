@@ -1,4 +1,5 @@
 import { characterGrowthIssue, workKind, workUsage, pageCount as countPagePanels } from "@/lib/parari/limits/workLimits";
+import {exceedsGameQuota,mayAffectGameQuota,GAME_LIMIT_MESSAGE} from "@/lib/parari/limits/gameQuota";
 import { loadOwnedWorks } from "@/lib/parari/limits/loadOwnedWorks";
 import { reconcilePageTranslationSource } from "@/lib/parari/i18n/pageTranslationSource";
 import { splitPageTranslationSsot } from "@/lib/parari/i18n/pageTranslationSsot";
@@ -391,6 +392,12 @@ export async function POST(request: NextRequest) {
       const billing = await getUserBillingByUserId(ownerUserId);
     const effectivePlan = getEffectivePlan(billing);
     const limits = getPlanLimits(effectivePlan);
+    if(effectivePlan==="free"&&!isMonitor&&(mayAffectGameQuota(content)||mayAffectGameQuota(currentWork.content))){
+      const owned=await loadOwnedWorks(ownerUserId);
+      const row=owned.find(w=>w.id===workId);
+      if(!row)return NextResponse.json({ok:false,message:"作品を確認できませんでした。"},{status:409});
+      if(exceedsGameQuota(owned,{...row,content}))return NextResponse.json({ok:false,code:"GAME_LIMIT_REACHED",message:GAME_LIMIT_MESSAGE},{status:403});
+    }
     if(mixers.length){const access=getVideoAccess(billing,isMonitor,await loadOwnedWorks(ownerUserId),isVideoMixerMonitor(user.app_metadata));const already=parseBlocks(currentWork.content??"").some(b=>b.kind==="panel"&&b.tag==="VIDEO_MIXER");if(!(already?canEditVideoWork(access,workId):access.canCreate))return NextResponse.json({ok:false,code:"VIDEO_LIMIT_REACHED",message:"FREE includes one editable VIDEO MIXER work. Upgrade to PLUS to edit additional works."},{status:403});}
     // 2026-10-31 JST — PART: Preserve existing oversize content; block only growth.
     if (!isMonitor) {
