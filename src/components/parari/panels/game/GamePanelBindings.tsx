@@ -5,6 +5,9 @@ import { usePreferredUiLocale } from "@/components/parari/settings/PreferredUiLo
 import { GAME_IDS, serializeGamePanel, type GameConfig } from "./gameConfig";
 const GamePanel = lazy(() => import("./GamePanel"));
 const ReversiPanel = lazy(() => import("./ReversiPanel"));
+const GomokuPanel = lazy(() => import("./GomokuPanel"));
+const gomokuNames={ja:"五目並べ",en:"Gomoku",ko:"오목","zh-CN":"五子棋","zh-TW":"五子棋",es:"Gomoku","pt-BR":"Gomoku",de:"Gomoku",fr:"Gomoku",it:"Gomoku"};
+const localModeNames={ja:"同じ端末で2人対戦",en:"Two players (same device)",ko:"같은 기기에서 2인 대전","zh-CN":"同设备双人对战","zh-TW":"同裝置雙人對戰",es:"Dos jugadores (mismo dispositivo)","pt-BR":"Dois jogadores (mesmo dispositivo)",de:"Zwei Spieler (ein Gerät)",fr:"Deux joueurs (même appareil)",it:"Due giocatori (stesso dispositivo)"};
 const reversiNames={ja:"リバーシ",en:"Reversi",ko:"리버시","zh-CN":"黑白棋","zh-TW":"黑白棋",es:"Reversi","pt-BR":"Reversi",de:"Reversi",fr:"Reversi",it:"Reversi"};
 const gameLabels={ja:"ゲーム",en:"Game",ko:"게임","zh-CN":"游戏","zh-TW":"遊戲",es:"Juego","pt-BR":"Jogo",de:"Spiel",fr:"Jeu",it:"Gioco"};
 const labels = {
@@ -21,7 +24,7 @@ const labels = {
 };
 export function GamePanelRenderer({data}: PanelRendererProps<GameConfig>) {
  const {locale}=usePreferredUiLocale(), c=labels[locale]??labels.en;
- const Component=data.game==="reversi"?ReversiPanel:GamePanel;
+ const Component=data.game==="gomoku"?GomokuPanel:data.game==="reversi"?ReversiPanel:GamePanel;
  return <Suspense fallback={<p role="status" className="py-4 text-center text-sm">{c[9]}</p>}><Component config={data} locale={locale}/></Suspense>;
 }
 export function GamePanelEditor({data,block,onChangeRaw}: PanelEditorProps<GameConfig>) {
@@ -29,9 +32,9 @@ export function GamePanelEditor({data,block,onChangeRaw}: PanelEditorProps<GameC
  const change=(patch:Partial<GameConfig>)=>onChangeRaw?.(serializeGamePanel({...data,...patch}));
  const input="w-full rounded-lg border border-current/25 bg-transparent px-3 py-2";
  return <div className="space-y-3">
-  <label className="block text-sm">{gameLabels[locale]??gameLabels.en}<select className={input} value={data.game} onChange={e=>change({game:e.target.value as GameConfig["game"]})}>{GAME_IDS.map(id=><option key={id} value={id}>{id==="reversi"?reversiNames[locale]??reversiNames.en:c[0]}</option>)}</select></label>
+  <label className="block text-sm">{gameLabels[locale]??gameLabels.en}<select className={input} value={data.game} onChange={e=>change({game:e.target.value as GameConfig["game"]})}>{GAME_IDS.map(id=><option key={id} value={id}>{id==="gomoku"?gomokuNames[locale]??gomokuNames.en:id==="reversi"?reversiNames[locale]??reversiNames.en:c[0]}</option>)}</select></label>
   <label className="block text-sm">{c[1]}<input className={input} maxLength={120} value={data.title} onChange={e=>change({title:e.target.value})}/></label>
-  <label className="block text-sm">{c[2]}<select className={input} value={data.mode} onChange={e=>change({mode:e.target.value as GameConfig["mode"]})}><option value="computer">{c[3]}</option><option value="local">{c[4]}</option></select></label>
+  <label className="block text-sm">{c[2]}<select className={input} value={data.mode} onChange={e=>change({mode:e.target.value as GameConfig["mode"]})}><option value="computer">{c[3]}</option><option value="local">{localModeNames[locale]??localModeNames.en}</option></select></label>
   {data.mode==="computer"&&<label className="block text-sm">{c[5]}<select className={input} value={data.difficulty} onChange={e=>change({difficulty:e.target.value as GameConfig["difficulty"]})}><option value="easy">{c[6]}</option><option value="normal">{c[7]}</option><option value="hard">{c[8]}</option></select></label>}
   <GamePanelRenderer block={block} data={data}/>
  </div>;
