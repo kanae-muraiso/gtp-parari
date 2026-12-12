@@ -20,7 +20,12 @@ import {
   themes,
   Draft,
 } from "@/lib/parari/newsletter/edition";
-import { extractTextBlockHeadings } from "@/lib/parari/reader/readerToc";
+import { PanelEditor } from "@/components/parari/newsletter/PanelEditor";
+import {
+  selectPanels,
+  layout,
+  publishable,
+} from "@/lib/parari/newsletter/edition";
 
 const input =
   "block w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 py-2 text-base";
@@ -145,6 +150,50 @@ export default function NewsletterStudio() {
     locked = useRef(false),
     revision = useRef(0);
   const book = data?.book;
+  const [target, changeTarget] = useState<"general" | "customer">("general");
+  const panels = draft?.panels || [];
+  const mixed = panels.some(
+    (p) => p.kind === "headline" && p.target === "customer",
+  );
+  const selected = selectPanels(panels, target);
+  const view = layout(
+    selected,
+    panels.some((p) => p.kind === "headline"),
+  );
+  const [saving, savingNow] = useState(false);
+  const edits = useRef(0);
+  useEffect(() => {
+    if (!draft || !dirty || busy || error || preview !== "edit") return;
+    const n = edits.current;
+    const timer = setTimeout(async () => {
+      if (locked.current || n !== edits.current) return;
+      locked.current = true;
+      savingNow(true);
+      try {
+        const result = await call<{ revision: number }>("save", {
+          book: book.id,
+          revision: revision.current,
+          draft,
+        });
+        revision.current = result.revision;
+        set((v) => ({
+          ...v,
+          book: { ...v.book, draft, revision: result.revision },
+        }));
+        if (n === edits.current) {
+          mark(false);
+          say("自動保存しました");
+        }
+      } catch (e) {
+        if (n === edits.current)
+          fail(e.message || "自動保存できませんでした。");
+      } finally {
+        locked.current = false;
+        savingNow(false);
+      }
+    }, 2000);
+    return () => clearTimeout(timer);
+  }, [dirty, draft, busy, saving, preview, error, book]);
   async function run(job: () => Promise<void>) {
     if (locked.current) return;
     locked.current = true;
@@ -173,18 +222,21 @@ export default function NewsletterStudio() {
     return () => watch?.data.subscription.unsubscribe();
   }, []);
   function update(change: Partial<Draft>) {
+    edits.current++;
+    fail("");
     write((v) => ({ ...v, ...change }));
     mark(true);
     say("");
   }
   async function submit(publish: boolean) {
+    if (publish && target !== "general") return;
     const payload = issueData(draft, revision.current, publish);
     if (
       publish &&
       !confirm(
         "第" +
           (book.last_number + 1) +
-          "号を発行し、購読者の書棚を更新しますか？ この開発版では発行後の修正はできません。",
+          "号（一般用）を発行し、購読者の書棚を更新しますか？ この開発版では発行後の修正はできません。",
       )
     )
       return;
@@ -200,7 +252,11 @@ export default function NewsletterStudio() {
         write(undefined);
         show("edit");
         inspect("");
-        say("発行しました。書棚に最新号が表示されます。");
+        say(
+          mixed
+            ? "一般用を発行しました。共通・顧客用の原稿は下書きに残っています。"
+            : "発行しました。書棚に最新号が表示されます。",
+        );
         await reload();
       } else {
         set({ ...data, book: { ...book, draft, revision: r.revision } });
@@ -222,7 +278,12 @@ export default function NewsletterStudio() {
       ...empty(book.design),
       body: "## " + sample[book.design] + "\n\n",
     };
-    write(d);
+    changeTarget("general");
+    write({
+      ...d,
+      body: "",
+      panels: d.panels ?? [{ kind: "text", text: d.body }],
+    });
     show("edit");
     mark(false);
     say("");
@@ -365,11 +426,12 @@ export default function NewsletterStudio() {
               </button>
             </form>
           ) : draft ? (
-            <section className={card}>
+            <section inert={busy} className={card}>
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   className={secondary}
                   onClick={() => {
+                    if (saving) return;
                     if (!dirty || confirm("未保存の変更を破棄しますか？")) {
                       write(undefined);
                       mark(false);
@@ -384,7 +446,10 @@ export default function NewsletterStudio() {
                   <button
                     key={v}
                     className={preview === v ? primary : secondary}
-                    onClick={() => show(v)}
+                    onClick={() => {
+                      show(v);
+                      if (v === "edit") changeTarget("general");
+                    }}
                   >
                     {["編集", "未購読者", "購読者"][j]}
                   </button>
@@ -441,31 +506,22 @@ export default function NewsletterStudio() {
                     placeholder="執筆者（任意）"
                     maxLength={100}
                   />
-                  <div className="flex flex-wrap items-center gap-3">
-                    <button
-                      className={secondary}
-                      onClick={() =>
-                        update({
-                          body:
-                            draft.body.trimEnd() + "\n\n## 新しい見出し\n\n",
-                        })
+                  <PanelEditor
+                    panels={panels}
+                    onChange={(v) => update({ panels: v })}
+                    chooseImage={(file, done) => {
+                      if (saving) {
+                        fail("保存後に画像を選択してください。");
+                        return;
                       }
-                    >
-                      ＋ 見出し
-                    </button>
-                    <small>
-                      ## 大見出し、###
-                      小見出し。前後に空行を入れると目次に載ります。
-                    </small>
-                  </div>
-                  <textarea
-                    className={input + " min-h-72 leading-8"}
-                    aria-label="本文"
-                    maxLength={20000}
-                    value={draft.body}
-                    onChange={(e) => update({ body: e.target.value })}
-                    placeholder="ここに本文を書いてください。"
+                      void run(async () => done(await photo(file)));
+                    }}
                   />
+                  {mixed && (
+                    <p className="rounded-lg bg-amber-50 p-3 text-sm">
+                      顧客用はプレビューのみです。一般用を発行すると、共通・顧客用の原稿は下書きに残ります。誌名・今号のタイトル・トップ画像・号の執筆者は共通です。
+                    </p>
+                  )}
                   <label className="block">
                     <input
                       type="checkbox"
@@ -477,6 +533,25 @@ export default function NewsletterStudio() {
                 </>
               ) : (
                 <>
+                  <div className="flex gap-2">
+                    <button
+                      className={target === "general" ? primary : secondary}
+                      onClick={() => changeTarget("general")}
+                    >
+                      一般用
+                    </button>
+                    <button
+                      className={target === "customer" ? primary : secondary}
+                      onClick={() => changeTarget("customer")}
+                    >
+                      顧客用
+                    </button>
+                  </div>
+                  {target === "customer" && (
+                    <p className="text-sm text-amber-800">
+                      顧客用の見本です。顧客専用誌への発行は準備中です。
+                    </p>
+                  )}
                   <h2 className={title}>{draft.title || "無題"}</h2>
                   <img
                     src={draft.cover}
@@ -484,13 +559,18 @@ export default function NewsletterStudio() {
                     className="w-full rounded-xl"
                   />
                   <EditionBody
-                    text={
+                    blocks={
                       preview === "member" || book.open_latest
-                        ? draft.body
+                        ? view.blocks
                         : undefined
                     }
-                    toc={extractTextBlockHeadings(draft.body)}
+                    toc={view.toc}
                   />
+                  {target === "general" && !publishable(selected) && (
+                    <p className="text-sm text-amber-800">
+                      一般用の本文、見出し、画像、ボタンの入力を確認してください。
+                    </p>
+                  )}
                   {preview === "guest" && <p>無料で購読する</p>}
                   {preview === "member" && draft.ack && (
                     <button className={secondary} disabled>
@@ -500,9 +580,12 @@ export default function NewsletterStudio() {
                 </>
               )}
               <div className="sticky bottom-2 flex flex-wrap items-center gap-2 rounded-xl border bg-white p-3">
-                <small>{dirty ? "未保存" : ""}</small>
+                <small aria-live="polite">
+                  {saving ? "保存中…" : dirty ? "未保存" : "保存済み"}
+                </small>
                 <button
                   className={secondary}
+                  disabled={saving}
                   onClick={() =>
                     void submit(false).catch(() =>
                       fail("本文とタイトルの入力を確認してください。"),
@@ -518,14 +601,19 @@ export default function NewsletterStudio() {
                 ) : (
                   <button
                     className={primary}
-                    disabled={!draft.title.trim() || !draft.body.trim()}
+                    disabled={
+                      saving ||
+                      !draft.title.trim() ||
+                      target !== "general" ||
+                      !publishable(selected)
+                    }
                     onClick={() =>
                       void submit(true).catch(() =>
                         fail("本文とタイトルの入力を確認してください。"),
                       )
                     }
                   >
-                    今すぐ発行
+                    {mixed ? "一般用を発行" : "今すぐ発行"}
                   </button>
                 )}
               </div>

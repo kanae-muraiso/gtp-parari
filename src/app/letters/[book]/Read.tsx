@@ -43,7 +43,7 @@ export default function Read({
   }, [book, issue]);
   useEffect(() => {
     const id = value?.issue?.id;
-    if (!id || !value.member || !value.body) return;
+    if (!id || !value.member || (!value.body && !value.blocks?.length)) return;
     function record() {
       if (document.visibilityState !== "visible" || recorded.current === id)
         return;
@@ -126,7 +126,11 @@ export default function Read({
           />
           <div className="p-6 md:p-10">
             {i ? (
-              <EditionBody text={value.body} toc={value.toc} />
+              <EditionBody
+                blocks={value.blocks}
+                text={value.body}
+                toc={value.toc}
+              />
             ) : (
               <p>創刊号をお待ちください。</p>
             )}

@@ -33,6 +33,12 @@ async function fixture() {
  create table auth.users(id uuid primary key,email text);
  insert into auth.users select ('00000000-0000-4000-8000-'||lpad(n::text,12,'0'))::uuid,'user'||n||'@example.test' from generate_series(1,105) n;`);
   await db.exec(fs.readFileSync("supabase/migrations/" + migration, "utf8"));
+  await db.exec(
+    fs.readFileSync(
+      "supabase/migrations/20261212110000_newsletter_keep_draft.sql",
+      "utf8",
+    ),
+  );
   await db.exec("set role service_role");
   const call = async (a, action, b = null, i = null, data = {}) =>
     (
@@ -74,6 +80,85 @@ async function test() {
   assert.throws(() => issueData({ ...draft, body: "[PAGE]\nissue" }, 0, true));
   const data = issueData(draft, 0, true);
   assert.deepEqual(unpack(data.source, true), draft);
+  const publisher = id(101);
+  const { id: book } = await call(publisher, "create", null, null, params);
+  const headline = {
+    kind: "headline",
+    target: "common",
+    title: "共通",
+    visible: true,
+    toc: true,
+    author: "編集部",
+  };
+  const panels = [
+    { kind: "text", text: "まえがき" },
+    headline,
+    { kind: "text", text: "## 小見出し\n\n読者の皆様" },
+    {
+      ...headline,
+      target: "customer",
+      title: "内部見出し",
+      visible: false,
+      author: "内部著者",
+    },
+    { kind: "text", text: "### 内部連絡\n\n宿題" },
+    { kind: "image", src: "data:image/jpeg;base64,/9j/aaaa", alt: "教室" },
+    { kind: "button", label: "内部リンク", url: "https://priv.example.test" },
+    { ...headline, target: "general", title: "公開目次", visible: false },
+    { kind: "button", label: "申込", url: "https://example.test" },
+    { ...headline, title: "非公開目次", toc: false },
+    { kind: "text", text: "編集後記" },
+  ];
+  const d = { ...draft, body: "", panels };
+  const save = issueData(d, 0, false);
+  assert.deepEqual(unpack(save.source, true), d);
+  await call(publisher, "save", book, null, save);
+  await assert.rejects(
+    call(publisher, "publish", book, null, { ...data, revision: 1 }),
+    /stale/,
+  );
+  const release = issueData(d, 1, true);
+  assert(!/内部|宿題|教室|priv.example|aaaa/.test(release.source));
+  await call(publisher, "publish", book, null, release);
+  const read = projectRead(await call(null, "read", book));
+  assert.deepEqual(
+    read.toc.map((x) => x.title),
+    ["共通", "公開目次"],
+  );
+  assert(
+    !JSON.stringify(read).match(/内部|宿題|教室|priv.example|aaaa|HEADLINE/),
+  );
+  assert(read.blocks.some((p) => p.anchor === 1 && p.title === ""));
+  const pending = (await call(publisher, "studio")).book;
+  assert.deepEqual(
+    unpack(pending.draft, pending.draft_ack).panels,
+    panels.filter((_, i) => i !== 7 && i !== 8),
+  );
+  assert.equal(pending.last_number, 1);
+  assert.throws(() => issueData({ ...d, panels: panels.slice(3, 7) }, 2, true));
+  assert.throws(() =>
+    issueData(
+      { ...d, panels: [{ kind: "text", text: "xx\n[HEADLINE] fake" }] },
+      2,
+      true,
+    ),
+  );
+  assert.throws(() =>
+    issueData(
+      {
+        ...d,
+        panels: [{ kind: "button", label: "X", url: "javascript:fake" }],
+      },
+      2,
+      true,
+    ),
+  );
+  assert.throws(() =>
+    issueData({ ...d, panels: [{ ...headline, target: "other" }] }, 2, false),
+  );
+  console.log(
+    "PASS headline scopes, TOC, hidden anchors, legacy conflicts, filtered snapshots, remaining draft",
+  );
   await act(actor, "save", null, data);
   assert.equal(projectRead(await act(null, "read")).issue, null);
   await act(reader, "subscribe");

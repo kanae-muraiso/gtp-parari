@@ -1,5 +1,5 @@
 import { supabase } from "@/lib/supabaseClient";
-import type { Draft } from "@/lib/parari/newsletter/edition";
+import type { Draft, ReaderBlock } from "@/lib/parari/newsletter/edition";
 export type Book = {
   id: string;
   title: string;
@@ -36,6 +36,7 @@ export type Reading = {
   issues: Issue[];
   toc: { level: number; title: string }[];
   body?: string;
+  blocks?: ReaderBlock[];
   author?: string;
 };
 export type Receipt = {
