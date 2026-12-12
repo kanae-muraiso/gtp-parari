@@ -12,7 +12,7 @@ import type {
   SsotBlock,
   TextBlock,
 } from "@/lib/parari/ssot-v2/panelTypes";
-import {useLectureExtension,useFortuneExtension} from "@/components/parari/settings/LectureExtensionOption";
+import {useLectureExtension,useFortuneExtension,useGameExtension} from "@/components/parari/settings/LectureExtensionOption";
 import {allFocusPanelModes,focusPanelMode,overrideFocusPanelMode,selectAllFocusPanelMode,type FocusPanelMode} from "@/lib/parari/ssot-v2/focusPanelModes";
 import {FocusPanelControls} from "./FocusPanelControls";
 import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
@@ -81,6 +81,7 @@ type PagePanelComposerProps = {
 
 import { initialLectureSettings,serializeLecture } from "@/lib/parari/lecture/lectureSsot";
 import { initialVideoMixerSettings,serializeVideoMixer } from "@/lib/parari/video-mixer/videoMixerSsot";
+import { createGameConfig, serializeGamePanel } from "@/components/parari/panels/game/gameConfig";
 import { createFortunePanel } from "@/components/parari/panels/fortune/fortuneSsot";
 import {createEmptyEtTextPanelData,serializeEtTextPanelData} from "@/components/parari/panels/ettext/etTextSsot";
 import { createTablePanel } from "@/components/parari/panels/table/tableSsot";
@@ -119,6 +120,7 @@ const CONTENT_INSERT_ITEMS: PanelInsertItem[] = [
   { tag: "LIST", label: "リスト" },
   { tag: "TABLE", label: "表" },
   { tag: "FORTUNE", label: "FORTUNE" },
+  { tag: "GAME", label: "GAME" },
   { tag: "MARKDOWN", label: "コード挿入" },
   { tag: "BUTTON", label: "ボタン" },
   { tag: "ACCORDION", label: "開閉" },
@@ -240,6 +242,8 @@ export function PagePanelComposer({
   const textPlaceholder=suppliedPlaceholder??t("editor.bodyPlaceholder");
   const {enabled:lectureEnabled}=useLectureExtension();
    const {enabled:fortuneEnabled,loading:fortuneLoading}=useFortuneExtension();
+   const {enabled:gameEnabled,loading:gameLoading}=useGameExtension();
+   const gameAvailable=process.env.NEXT_PUBLIC_PARARI_GAME_PREVIEW==="1"||(!gameLoading&&gameEnabled);
   const panelSet = authoringSet ?? readPanelSet(value);
   const showPanelSetControls =
     !bookPage &&
@@ -276,6 +280,7 @@ export function PagePanelComposer({
       CONTENT_INSERT_ITEMS.filter((item) => {
         if(hasMixer)return false;
         if(item.tag==="VIDEO_MIXER")return canSelectMixer&&panelInSet(item.tag,panelSet);
+        if(item.tag==="GAME")return gameAvailable&&!bookPage&&mode==="page"&&panelInSet(item.tag,panelSet);
         if(item.tag==="FORTUNE")return !fortuneLoading&&fortuneEnabled&&panelInSet(item.tag,panelSet);
          if(item.tag==="LECTURE")return lectureEnabled&&!bookPage&&mode==="page"&&panelInSet(item.tag,panelSet);
         if (!panelInSet(item.tag, panelSet)) return false;
@@ -291,7 +296,7 @@ export function PagePanelComposer({
             return true;
         }
       }),
-    [entitlements, panelSet, codeInsertEnabled,hasMixer,canSelectMixer,bookPage,mode,lectureEnabled,fortuneEnabled,fortuneLoading],
+    [entitlements, panelSet, codeInsertEnabled,hasMixer,canSelectMixer,bookPage,mode,lectureEnabled,fortuneEnabled,fortuneLoading,gameAvailable],
   );
 const waitForNextPaint = () =>
     new Promise<void>((resolve) => {
@@ -694,6 +699,7 @@ const waitForNextPaint = () =>
         return;
       }
       if(hasMixer)return;
+      if(tag==="GAME"&&(!gameAvailable||bookPage||mode!=="page"||!panelInSet(tag,panelSet)))return;
       const nextRaw = createInitialPanelSsot(tag);
 
       if (!isMeaningfulRaw(nextRaw)) {
@@ -895,6 +901,9 @@ const waitForNextPaint = () =>
               
         case "NOTICE":
           return "[NOTICE]\nお知らせ\n\nここに内容を書きます";
+
+        case "GAME":
+          return serializeGamePanel(createGameConfig());
 
         case "FORTUNE":
           return createFortunePanel();
@@ -1151,7 +1160,7 @@ const waitForNextPaint = () =>
                                       }
                                       onReplaceWithSsot={(nextSsot)=>replaceBlockWithSsot(block.id,nextSsot)}
                                       onChangeRaw={(nextRaw) => {
-                                        if (block.tag === "TABLE" || block.tag === "FORTUNE" || block.tag === "VIDEO_MIXER" || block.tag === "LECTURE") replaceBlockRaw(block.id, nextRaw);
+                                        if (block.tag === "TABLE" || block.tag === "GAME" || block.tag === "FORTUNE" || block.tag === "VIDEO_MIXER" || block.tag === "LECTURE") replaceBlockRaw(block.id, nextRaw);
                                         else void runLockedMutation(() => replaceBlockRaw(block.id, nextRaw));
                                       }}
                                       onDelete={

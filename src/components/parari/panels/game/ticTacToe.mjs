@@ -1,0 +1,7 @@
+const wins = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+export function initialBoard(){return Array(9).fill(null)}
+export function result(board){for(const line of wins){const [a,b,c]=line;if(board[a]!==null&&board[a]===board[b]&&board[a]===board[c])return {winner:board[a],line};}return {winner:board.every(v=>v!==null)?"draw":null,line:[]};}
+export function nextPlayer(board){return board.filter(v=>v==="X").length===board.filter(v=>v==="O").length?"X":"O";}
+export function play(board,index){if(!Number.isInteger(index)||index<0||index>=9||board[index]!==null||result(board).winner!==null)return board;const next=board.slice();next[index]=nextPlayer(board);return next;}
+function score(board,ai,depth){const outcome=result(board).winner;if(outcome!==null)return outcome==="draw"?0:outcome===ai?10-depth:depth-10;const maximize=nextPlayer(board)===ai;let best=maximize?-Infinity:Infinity;for(let i=0;i<9;i++)if(board[i]===null){const s=score(play(board,i),ai,depth+1);best=maximize?Math.max(best,s):Math.min(best,s);}return best;}
+export function computerMove(board,difficulty="normal",random=Math.random){if(result(board).winner!==null)return null;const moves=board.map((v,i)=>v===null?i:-1).filter(i=>i>=0);const pick=()=>moves[Math.min(moves.length-1,Math.max(0,Math.floor(random()*moves.length)))];if(difficulty==="easy"||(difficulty==="normal"&&random()<0.3))return pick();const ai=nextPlayer(board);let best=-Infinity,index=moves[0];for(const i of moves){const s=score(play(board,i),ai,1);if(s>best){best=s;index=i;}}return index;}

@@ -1,4 +1,5 @@
 import { workKind, workUsage, contentIssues } from "@/lib/parari/limits/workLimits";
+import {exceedsGameQuota,mayAffectGameQuota,GAME_LIMIT_MESSAGE} from "@/lib/parari/limits/gameQuota";
 import { loadOwnedWorks } from "@/lib/parari/limits/loadOwnedWorks";
 import { parseBlocks } from "@/lib/parari/ssot-v2/parseBlocks";
 import { parseLecture } from "@/lib/parari/lecture/lectureSsot";
@@ -517,6 +518,8 @@ export async function POST(request: NextRequest) {
           return NextResponse.json({ok:false,code:"PAGE_POOL_LIMIT_REACHED",message:"保存できるPAGEの総数に達しました。不要な独立PAGEを整理してください。"},{status:403});
       }
 
+    const initialVisibility = composition || lectureComposition || body?.template?.privateImport === true || body?.template?.privateWork === true || body?.template?.collaborationComposition === true || body?.template?.diaryMode === "personal" || body?.template?.diaryMode === "exchange" ? "private" : "unlisted";
+    if(effectivePlan==="free"&&!isMonitor&&mayAffectGameQuota(ssot)&&exceedsGameQuota(owned,{id:"new-game-quota-check",content:ssot,visibility:initialVisibility,is_public:false}))return NextResponse.json({ok:false,code:"GAME_LIMIT_REACHED",message:GAME_LIMIT_MESSAGE},{status:403});
     const { data, error } = await supabaseAdmin
         .from("parari_books")
         .insert({
@@ -525,7 +528,7 @@ export async function POST(request: NextRequest) {
           stable_slug: stableSlug,
           create_request_id: createRequestId,
           content: ssot,
-          visibility: composition || lectureComposition || body?.template?.privateImport === true || body?.template?.privateWork === true || body?.template?.collaborationComposition === true || body?.template?.diaryMode === "personal" || body?.template?.diaryMode === "exchange" ? "private" : "unlisted",
+          visibility: initialVisibility,
           is_public: false,
           is_deleted: false,
           render_mode: kind === "book" ? "page" : "scroll",

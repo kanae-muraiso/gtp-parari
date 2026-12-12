@@ -1,5 +1,6 @@
 import { workUsage } from "@/lib/parari/limits/workLimits";
 import { parseBlocks } from "@/lib/parari/ssot-v2/parseBlocks";
+import {exceedsGameQuota,mayAffectGameQuota,GAME_LIMIT_MESSAGE} from "@/lib/parari/limits/gameQuota";
 import { loadOwnedWorks } from "@/lib/parari/limits/loadOwnedWorks";
 import { checkSavedWork } from "@/lib/parari/limits/checkSavedWork";
 // src/app/api/works/visibility/route.ts
@@ -284,6 +285,14 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    if(visibility!=="private"&&mayAffectGameQuota(currentWork.content)){
+      const [monitor,billing]=await Promise.all([getIsMonitorUser(currentWork.owner),getUserBillingByUserId(currentWork.owner)]);
+      if(!monitor&&getEffectivePlan(billing)==="free"){
+        const owned=await loadOwnedWorks(currentWork.owner),row=owned.find(w=>w.id===workId);
+        if(!row)return NextResponse.json({ok:false,message:"作品を確認できませんでした。"},{status:409});
+        if(exceedsGameQuota(owned,{...row,visibility,is_public:willBePublic}))return NextResponse.json({ok:false,code:"GAME_LIMIT_REACHED",message:GAME_LIMIT_MESSAGE},{status:403});
+      }
+    }
     const { data: updatedWork, error: updateError } =
       await supabaseAdmin
         .from("parari_books")

@@ -29,6 +29,7 @@ import { webInfoDefinition } from "./webinfo/webInfoDefinition";
 import { formDefinition } from "./form/formDefinition";
 import { carouselDefinition } from "./carousel/carouselDefinition";
 
+import { gameDefinition } from "./game/gameDefinition";
 import { fortuneDefinition } from "./fortune/fortuneDefinition";
 import { tableDefinition } from "./table/tableDefinition";
 import {markdownDefinition} from "./markdown/markdownDefinition";
@@ -47,6 +48,7 @@ const panelDefinitions: Record<string, PanelDefinition<any>> = {
   LIST: listDefinition,
   TABLE: tableDefinition,
   FORTUNE: fortuneDefinition,
+  GAME: gameDefinition,
   MARKDOWN: markdownDefinition,
   QA: qaDefinition,
   IMAGE: imageDefinition,

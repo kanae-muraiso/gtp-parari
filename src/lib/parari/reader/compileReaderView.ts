@@ -19,6 +19,7 @@ import { resolvePanelVisualStyle, stripPanelStyleAttrs, stripPanelVisualStyleFro
 import { resolvePanelGap } from "@/components/parari/panels/shared/panelGap";
 import { parsePageInfoDisplay, type PageInfoDisplay } from "@/components/parari/panels/pageinfo/pageInfoDisplay";
 import { parseQaPanel } from "@/components/parari/panels/qa/parseQaPanel";
+import { parseGamePanel } from "@/components/parari/panels/game/gameConfig";
 import { parseFortunePanel } from "@/components/parari/panels/fortune/fortuneSsot";
 import { parseTablePanel } from "@/components/parari/panels/table/tableSsot";
 import { parseImagePanel, type ImageWidthMode } from "@/components/parari/panels/image/parseImagePanel";
@@ -49,7 +50,7 @@ export type SafeReaderBlock =
   | { kind: "qa"; type: "yesno" | "select" | "text" | "order"; question: string; options: { text: string; correct: boolean }[]; answer: string; guide: string; placeholder: string; style: PanelVisualStyle; gap: "default" | "zero" }
   | { kind: "image"; src: string; caption: string; link: string; imageWidth: ImageWidthMode; style: PanelVisualStyle; gap: "default" | "zero" }
   | { kind: "button"; label: string; url: string; variant?: string; align: ButtonAlign; width?: ButtonWidth; style: PanelVisualStyle; gap: "default" | "zero" }
-  | { kind: "panel"; tag: "VIDEO" | "VIDEO_MIXER" | "LECTURE" | "AUDIO" | "YOUTUBE" | "INSTAGRAM" | "APPLICATION" | "CALENDAR" | "MEMBERSHIP" | "FORM" | "MENU" | "MARKDOWN" | "ETTEXT" | "FORTUNE"; data: Record<string, unknown>; style: PanelVisualStyle; gap: "default" | "zero" }
+  | { kind: "panel"; tag: "VIDEO" | "VIDEO_MIXER" | "LECTURE" | "AUDIO" | "YOUTUBE" | "INSTAGRAM" | "APPLICATION" | "CALENDAR" | "MEMBERSHIP" | "FORM" | "MENU" | "MARKDOWN" | "ETTEXT" | "FORTUNE" | "GAME"; data: Record<string, unknown>; style: PanelVisualStyle; gap: "default" | "zero" }
   | { kind: "carousel"; cards: { id: string; blocks: SafeReaderBlock[] }[]; style: PanelVisualStyle; gap: "default" | "zero" }
   | { kind: "toc"; style: PanelVisualStyle; gap: "default" | "zero" }
   | { kind: "unknown"; tag: string; style: PanelVisualStyle; gap: "default" | "zero" };
@@ -143,6 +144,10 @@ function compileBlocks(body: string, depth = 0, privateLectureOwnerId?: string):
           blocks.push(visible);
         }
         output.push({kind:"legacyUi",tag:panel.tag,blocks,...frame});
+        break;
+      }
+      case "GAME": {
+        output.push({kind:"panel",tag:"GAME",...frame,data:{...parseGamePanel(contentRaw)}});
         break;
       }
       case "FORTUNE": {

@@ -515,6 +515,7 @@ function isDirectEditPanel(tag: string): boolean {
     normalizedTag === "LIST" ||
     normalizedTag === "TABLE" ||
     normalizedTag === "FORTUNE" ||
+    normalizedTag === "GAME" ||
     normalizedTag === "LINKS" ||
     normalizedTag === "BUTTON" ||
     normalizedTag === "IMAGE" ||

@@ -41,6 +41,7 @@ const EXPLICIT_CONTAINER_PANEL_TAGS = new Set([
   "CAROUSEL",
   "TABLE",
   "FORTUNE",
+  "GAME",
   "MARKDOWN",
 ]);
 
