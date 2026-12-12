@@ -5,6 +5,7 @@ import Link from "next/link";
 import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
 import PublicLocaleSelect from "@/components/parari/settings/PublicLocaleSelect";
 import { supabase } from "@/lib/supabaseClient";
+import NewsletterShelf from "@/components/parari/newsletter/Shelf";
 import MyAreaHeader from "@/components/parari/navigation/MyAreaHeader";
 import LibraryV2Menu from "@/components/parari/navigation/LibraryV2Menu";
 import useParariExperience from "@/components/parari/hooks/useParariExperience";
@@ -373,6 +374,7 @@ export default function LibraryV2Page() {
       <div className="mt-6">
         <div className="mb-3 flex justify-end"><PublicLocaleSelect locale={locale} inPlace/></div>
         <BookshelfAnnouncements />
+        {me&&<NewsletterShelf user={me} key={me}/>}
         <div className="flex flex-wrap gap-2" role="tablist" aria-label={t("shelf.display")}>
           {visibleTabs.map(item=><button type="button" role="tab" aria-selected={tab===item.id} key={item.id} onClick={()=>setTab(item.id)}
             className={"rounded-full border px-3 py-2 text-sm "+(tab===item.id?WORKSPACE_PALETTE.library.tabActive:"bg-white text-neutral-800 hover:bg-emerald-50")}>{t(item.name)}</button>)}

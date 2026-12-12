@@ -1,0 +1,634 @@
+"use client";
+import { useState, useEffect, useRef } from "react";
+import MyAreaHeader from "@/components/parari/navigation/MyAreaHeader";
+import { supabase } from "@/lib/supabaseClient";
+import {
+  call,
+  date,
+  login,
+  primary,
+  secondary,
+  url,
+  Receipt,
+  Studio,
+} from "@/components/parari/newsletter/client";
+import { EditionBody } from "@/components/parari/newsletter/EditionBody";
+import {
+  empty,
+  issueData,
+  lake,
+  themes,
+  Draft,
+} from "@/lib/parari/newsletter/edition";
+import { extractTextBlockHeadings } from "@/lib/parari/reader/readerToc";
+
+const input =
+  "block w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 py-2 text-base";
+const card = "space-y-4 rounded-2xl border bg-white p-5 sm:p-7";
+const title = "break-words font-serif text-2xl font-bold";
+const pct = (n: number, total: number) =>
+  total ? Math.round((100 * n) / total) + "%" : "―";
+const sample = [
+  "今月のひとこま",
+  "窓辺からの手紙",
+  "特集",
+  "一枚の写真から",
+  "今月の報告",
+  "お知らせ",
+  "今月の予定",
+  "ひとこと",
+];
+async function photo(file: File) {
+  if (
+    !/^image\/(jpeg|png|webp)$/.test(file.type) ||
+    file.size > 12 * 1024 * 1024
+  )
+    throw Error("12MB以内のJPEG・PNG・WebPを選択してください。");
+  const im = await createImageBitmap(file);
+  const canvas = document.createElement("canvas"),
+    ctx = canvas.getContext("2d");
+  const width = Math.min(im.width, im.height * 2);
+  try {
+    for (const size of [1200, 900, 640]) {
+      canvas.width = size;
+      canvas.height = size / 2;
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, size, size / 2);
+      ctx.drawImage(
+        im,
+        (im.width - width) / 2,
+        (im.height - width / 2) / 2,
+        width,
+        width / 2,
+        0,
+        0,
+        size,
+        size / 2,
+      );
+      const jpeg = canvas.toDataURL("image/jpeg", 0.82);
+      if (jpeg.length <= 240000) return jpeg;
+    }
+    throw Error("画像を小さくしてお試しください。");
+  } finally {
+    im.close();
+  }
+}
+function Report({
+  book,
+  issue,
+  ack,
+}: {
+  book: string;
+  issue: string;
+  ack: boolean;
+}) {
+  const [rows, set] = useState<Receipt[]>(),
+    [error, fail] = useState("");
+  useEffect(() => {
+    call<{ readers: Receipt[] }>("report", { book, issue })
+      .then((r) => set(r.readers))
+      .catch((e) => fail(e.message));
+  }, [book, issue]);
+  return (
+    <div className="mt-3 rounded-xl bg-slate-50 p-4">
+      <p className="mb-2 text-xs">現在の購読者 ・ 発行後の登録は集計対象外</p>
+      {error ||
+        (!rows
+          ? "読み込み中…"
+          : !rows.length
+            ? "購読者はまだいません。"
+            : rows.map((r) => (
+                <details key={r.email} className="border-t py-2 text-sm">
+                  <summary className="cursor-pointer break-all">
+                    {!r.targeted
+                      ? "― 対象外"
+                      : !r.first
+                        ? "🔴 未閲覧"
+                        : !ack
+                          ? "🟢 閲覧済み"
+                          : r.confirmed
+                            ? "🟢 確認済み"
+                            : "🟡 未確認"}
+                    　{r.email}
+                  </summary>
+                  <p>閲覧 {r.opens}回</p>
+                  {[
+                    ["初回", r.first],
+                    ["最終", r.last],
+                    ["確認", r.confirmed],
+                  ].map(([name, s]) =>
+                    s ? (
+                      <p key={name}>
+                        {name}　{new Date(s).toLocaleString("ja-JP")}
+                      </p>
+                    ) : null,
+                  )}
+                </details>
+              )))}
+    </div>
+  );
+}
+export default function NewsletterStudio() {
+  const [data, set] = useState<Studio>(),
+    [busy, wait] = useState(false),
+    [error, fail] = useState(""),
+    [note, say] = useState("");
+  const [design, choose] = useState(0),
+    [name, rename] = useState(""),
+    [publisher, by] = useState(""),
+    [intro, describe] = useState(""),
+    [open, expose] = useState(false);
+  const [draft, write] = useState<Draft>(),
+    [preview, show] = useState<"edit" | "guest" | "member">("edit"),
+    [report, inspect] = useState("");
+  const [dirty, mark] = useState(false),
+    locked = useRef(false),
+    revision = useRef(0);
+  const book = data?.book;
+  async function run(job: () => Promise<void>) {
+    if (locked.current) return;
+    locked.current = true;
+    wait(true);
+    fail("");
+    say("");
+    try {
+      await job();
+    } catch (e) {
+      fail(e.message || "通信エラー");
+    } finally {
+      locked.current = false;
+      wait(false);
+    }
+  }
+  async function reload() {
+    const v = await call<Studio>("studio");
+    revision.current = v.book?.revision || 0;
+    set(v);
+  }
+  useEffect(() => {
+    void run(reload);
+    const watch = supabase?.auth.onAuthStateChange((event) => {
+      if (event === "SIGNED_OUT") location.reload();
+    });
+    return () => watch?.data.subscription.unsubscribe();
+  }, []);
+  function update(change: Partial<Draft>) {
+    write((v) => ({ ...v, ...change }));
+    mark(true);
+    say("");
+  }
+  async function submit(publish: boolean) {
+    const payload = issueData(draft, revision.current, publish);
+    if (
+      publish &&
+      !confirm(
+        "第" +
+          (book.last_number + 1) +
+          "号を発行し、購読者の書棚を更新しますか？ この開発版では発行後の修正はできません。",
+      )
+    )
+      return;
+    await run(async () => {
+      const r = await call<{ revision: number }>(publish ? "publish" : "save", {
+        book: book.id,
+        revision: payload.revision,
+        draft,
+      });
+      revision.current = r.revision;
+      mark(false);
+      if (publish) {
+        write(undefined);
+        show("edit");
+        inspect("");
+        say("発行しました。書棚に最新号が表示されます。");
+        await reload();
+      } else {
+        set({ ...data, book: { ...book, draft, revision: r.revision } });
+        say("下書きを保存しました");
+      }
+    });
+  }
+  useEffect(() => {
+    if (!dirty || !draft) return;
+    function warn(e: BeforeUnloadEvent) {
+      e.preventDefault();
+      e.returnValue = true;
+    }
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty, draft]);
+  function start() {
+    const d = book.draft || {
+      ...empty(book.design),
+      body: "## " + sample[book.design] + "\n\n",
+    };
+    write(d);
+    show("edit");
+    mark(false);
+    say("");
+    fail("");
+  }
+  async function copy(href: string) {
+    try {
+      await navigator.clipboard.writeText(location.origin + href);
+      say("URLをコピーしました");
+    } catch {
+      prompt("URL", location.origin + href);
+    }
+  }
+  return (
+    <main className="min-h-screen bg-[#f5f6f7] px-3 py-5 text-slate-900">
+      <div className="mx-auto max-w-4xl space-y-5">
+        <MyAreaHeader title="NEWSLETTER" area="studio" />
+        <div className="flex flex-wrap justify-between gap-2 text-sm">
+          <a href="/my/works">← 作品一覧</a>
+          <span>無料・一般購読　1誌／100人まで（開発版）</span>
+        </div>
+        {error && (
+          <p
+            role="alert"
+            className="sticky top-2 z-10 rounded-xl bg-red-50 p-4 text-red-900"
+          >
+            {error === "login" ? (
+              <a className="underline" href={login("/my/newsletters")}>
+                ログインして始める
+              </a>
+            ) : (
+              error
+            )}
+          </p>
+        )}
+        {note && (
+          <p
+            role="status"
+            className="rounded-xl bg-emerald-50 p-3 text-emerald-900"
+          >
+            {note}
+          </p>
+        )}
+        {busy && <p role="status">処理中…</p>}
+        <fieldset disabled={busy} className="min-w-0 space-y-5">
+          {!data ? null : !book ? (
+            <form
+              className={card}
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (
+                  !confirm(
+                    "誌名・発行者・紹介文・線画を公開し、先行購読を受け付けますか？",
+                  )
+                )
+                  return;
+                void run(async () => {
+                  await call("create", {
+                    title: name,
+                    publisher,
+                    intro,
+                    design,
+                    open,
+                  });
+                  await reload();
+                  say("先行購読の受付を開始しました。");
+                });
+              }}
+            >
+              <h2 className={title}>書棚に届くニュースレター</h2>
+              <p className="text-sm text-slate-600">
+                最初の一冊を作ります。毎号PARARIの書棚に届き、メール配信はありません。
+              </p>
+              <h3 className="font-bold">01　誌面の線画を選ぶ</h3>
+              <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+                {themes.map((t, n) => (
+                  <button
+                    type="button"
+                    key={t}
+                    aria-pressed={design === n}
+                    onClick={() => choose(n)}
+                    className={
+                      "overflow-hidden rounded-xl border pb-2 text-xs font-bold " +
+                      (design === n ? "ring-2 ring-blue-800" : "")
+                    }
+                  >
+                    <img className="mb-2 w-full" src={lake(n)} alt="" />
+                    {t}
+                  </button>
+                ))}
+              </div>
+              <h3 className="font-bold">02　発行者と誌名</h3>
+              <label className="block">
+                ニュースレター名
+                <input
+                  required
+                  maxLength={100}
+                  value={name}
+                  onChange={(e) => rename(e.target.value)}
+                  className={input}
+                />
+              </label>
+              <label className="block">
+                発行者名
+                <input
+                  required
+                  maxLength={100}
+                  value={publisher}
+                  onChange={(e) => by(e.target.value)}
+                  className={input}
+                />
+              </label>
+              <label className="block">
+                紹介文（任意）
+                <input
+                  maxLength={300}
+                  value={intro}
+                  onChange={(e) => describe(e.target.value)}
+                  className={input}
+                />
+              </label>
+              <h3 className="font-bold">03　未購読者に見せる範囲</h3>
+              <select
+                aria-label="公開範囲"
+                className={input}
+                value={open ? "all" : "toc"}
+                onChange={(e) => expose(e.target.value === "all")}
+              >
+                <option value="toc">トップ画像と目次のみ</option>
+                <option value="all">最新号の全文</option>
+              </select>
+              <p className="text-sm">
+                誌名・発行者・紹介文と各号のタイトル、トップ画像、目次は一般公開されます。過去号の本文は購読者限定です。この開発版では創刊後の誌名・公開設定の変更や廃刊はできません。
+              </p>
+              <button
+                className={primary}
+                disabled={!name.trim() || !publisher.trim()}
+              >
+                誌を作成して先行購読を受け付ける
+              </button>
+            </form>
+          ) : draft ? (
+            <section className={card}>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  className={secondary}
+                  onClick={() => {
+                    if (!dirty || confirm("未保存の変更を破棄しますか？")) {
+                      write(undefined);
+                      mark(false);
+                      say("");
+                      fail("");
+                    }
+                  }}
+                >
+                  ← 発行管理
+                </button>
+                {(["edit", "guest", "member"] as const).map((v, j) => (
+                  <button
+                    key={v}
+                    className={preview === v ? primary : secondary}
+                    onClick={() => show(v)}
+                  >
+                    {["編集", "未購読者", "購読者"][j]}
+                  </button>
+                ))}
+              </div>
+              <div className="border-b pb-3 text-sm font-semibold text-blue-900">
+                {book.title}　／　第{book.last_number + 1}号　 ·　{" "}
+                {book.publisher}
+              </div>
+              {preview === "edit" ? (
+                <>
+                  <input
+                    className={input + " font-serif text-2xl font-bold"}
+                    maxLength={120}
+                    aria-label="今号のタイトル"
+                    value={draft.title}
+                    onChange={(e) => update({ title: e.target.value })}
+                    placeholder="今号のタイトル"
+                  />
+                  <label className="block cursor-pointer">
+                    <img
+                      alt="トップ画像"
+                      className="aspect-[2/1] w-full rounded-xl object-cover"
+                      src={draft.cover}
+                    />
+                    <span className="mt-2 block text-sm text-blue-900">
+                      写真に替える（中央を横長に切り抜き）
+                    </span>
+                    <input
+                      type="file"
+                      className="sr-only"
+                      accept="image/jpeg,image/png,image/webp"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        e.target.value = "";
+                        if (f)
+                          void run(async () =>
+                            update({ cover: await photo(f) }),
+                          );
+                      }}
+                    />
+                  </label>
+                  <button
+                    className={secondary}
+                    onClick={() => update({ cover: lake(book.design) })}
+                  >
+                    線画に戻す
+                  </button>
+                  <input
+                    aria-label="執筆者"
+                    className={input}
+                    value={draft.author}
+                    onChange={(e) => update({ author: e.target.value })}
+                    placeholder="執筆者（任意）"
+                    maxLength={100}
+                  />
+                  <div className="flex flex-wrap items-center gap-3">
+                    <button
+                      className={secondary}
+                      onClick={() =>
+                        update({
+                          body:
+                            draft.body.trimEnd() + "\n\n## 新しい見出し\n\n",
+                        })
+                      }
+                    >
+                      ＋ 見出し
+                    </button>
+                    <small>
+                      ## 大見出し、###
+                      小見出し。前後に空行を入れると目次に載ります。
+                    </small>
+                  </div>
+                  <textarea
+                    className={input + " min-h-72 leading-8"}
+                    aria-label="本文"
+                    maxLength={20000}
+                    value={draft.body}
+                    onChange={(e) => update({ body: e.target.value })}
+                    placeholder="ここに本文を書いてください。"
+                  />
+                  <label className="block">
+                    <input
+                      type="checkbox"
+                      checked={draft.ack}
+                      onChange={(e) => update({ ack: e.target.checked })}
+                    />{" "}
+                    読者に「確認しました」を求める
+                  </label>
+                </>
+              ) : (
+                <>
+                  <h2 className={title}>{draft.title || "無題"}</h2>
+                  <img
+                    src={draft.cover}
+                    alt="トップ画像"
+                    className="w-full rounded-xl"
+                  />
+                  <EditionBody
+                    text={
+                      preview === "member" || book.open_latest
+                        ? draft.body
+                        : undefined
+                    }
+                    toc={extractTextBlockHeadings(draft.body)}
+                  />
+                  {preview === "guest" && <p>無料で購読する</p>}
+                  {preview === "member" && draft.ack && (
+                    <button className={secondary} disabled>
+                      確認しました
+                    </button>
+                  )}
+                </>
+              )}
+              <div className="sticky bottom-2 flex flex-wrap items-center gap-2 rounded-xl border bg-white p-3">
+                <small>{dirty ? "未保存" : ""}</small>
+                <button
+                  className={secondary}
+                  onClick={() =>
+                    void submit(false).catch(() =>
+                      fail("本文とタイトルの入力を確認してください。"),
+                    )
+                  }
+                >
+                  下書き保存
+                </button>
+                {preview === "edit" ? (
+                  <button className={primary} onClick={() => show("guest")}>
+                    発行前に確認
+                  </button>
+                ) : (
+                  <button
+                    className={primary}
+                    disabled={!draft.title.trim() || !draft.body.trim()}
+                    onClick={() =>
+                      void submit(true).catch(() =>
+                        fail("本文とタイトルの入力を確認してください。"),
+                      )
+                    }
+                  >
+                    今すぐ発行
+                  </button>
+                )}
+              </div>
+            </section>
+          ) : (
+            <>
+              <section className={card}>
+                <div className="flex flex-wrap gap-5">
+                  <img
+                    className="w-44 rounded-xl object-cover"
+                    src={lake(book.design)}
+                    alt=""
+                  />
+                  <div className="min-w-0">
+                    <small>
+                      {book.last_number ? "発行中" : "創刊準備中"}　／　購読者{" "}
+                      {data.subscribers}人
+                    </small>
+                    <h2 className={title}>{book.title}</h2>
+                    <p>{book.publisher}</p>
+                  </div>
+                </div>
+                <p className="text-sm">
+                  {book.open_latest
+                    ? "最新号の全文を一般公開"
+                    : "トップ画像と目次を一般公開"}{" "}
+                  ・ メール配信なし
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <button className={primary} onClick={start}>
+                    {book.draft
+                      ? "下書きを開く"
+                      : book.last_number
+                        ? "＋ 次号を作成"
+                        : "創刊号を作成"}
+                  </button>
+                  <a className={secondary} href={url(book.id)}>
+                    公開ページ
+                  </a>
+                  <button
+                    className={secondary}
+                    onClick={() => copy(url(book.id))}
+                  >
+                    固定URLをコピー
+                  </button>
+                  <button
+                    className={secondary}
+                    onClick={() => void run(reload)}
+                  >
+                    更新
+                  </button>
+                </div>
+              </section>
+              <section className={card}>
+                <h2 className="text-lg font-bold">発行履歴と閲覧状況</h2>
+                {!data.issues.length && (
+                  <p>発行後、号ごとの閲覧状況がここに表示されます。</p>
+                )}
+                {data.issues.map((i) => (
+                  <div key={i.id} className="space-y-3 border-t py-4">
+                    <p className="text-sm">
+                      {date(i.date)}　 第{i.number}号
+                    </p>
+                    <a
+                      className="block break-words text-lg font-bold"
+                      href={url(book.id, i.id)}
+                    >
+                      {i.title} ↗
+                    </a>
+                    <p>
+                      発行時 {i.total}人　閲覧 {i.opened}人（
+                      {pct(i.opened, i.total)}）
+                      {i.ack &&
+                        "　確認 " +
+                          i.confirmed +
+                          "人（" +
+                          pct(i.confirmed, i.total) +
+                          "）"}
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        className={secondary}
+                        onClick={() => inspect(report === i.id ? "" : i.id)}
+                      >
+                        読者別の状況
+                      </button>
+                      <button
+                        className={secondary}
+                        onClick={() => copy(url(book.id, i.id))}
+                      >
+                        号別URLをコピー
+                      </button>
+                    </div>
+                    {report === i.id && (
+                      <Report book={book.id} issue={i.id} ack={i.ack} />
+                    )}
+                  </div>
+                ))}
+              </section>
+            </>
+          )}
+        </fieldset>
+      </div>
+    </main>
+  );
+}
