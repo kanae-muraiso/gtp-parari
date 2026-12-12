@@ -154,6 +154,11 @@ export default function Read({
             >
               <h2 className="break-words text-lg font-bold">{b.title}</h2>
               <p className="break-words">{b.intro}</p>
+              {b.customer && (
+                <p className="text-sm font-bold">
+                  招待制 ・ ご案内を受けたメールアドレスでログインしてください。
+                </p>
+              )}
               {owner ? (
                 <p>発行者として閲覧中</p>
               ) : member ? (

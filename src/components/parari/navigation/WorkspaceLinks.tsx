@@ -94,6 +94,7 @@ export default function WorkspaceLinks({ area }: WorkspaceLinksProps) {
               >
                 {t("common.settings")}
               </Link>
+              <Link href="/my/organizations" onClick={closeAccountMenu} className={menuLinkClass(false)}>{locale==="ja" ? "事業・団体" : "My ORGANIZATIONS"}</Link>
               {isStaff && area !== "library" ? (
                 <Link
                   href="/my/operations"

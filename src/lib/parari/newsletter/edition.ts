@@ -8,6 +8,8 @@ export type Draft = {
   body: string;
   ack: boolean;
   panels?: Panel[];
+  customerTitle?: string;
+  customerCover?: string;
 };
 export const themes = [
   "BASIC",
@@ -49,7 +51,7 @@ const line = (s: unknown, max: number, required = false) => {
 };
 export function newBook(input: any) {
   const title = line(input.title, 100, true),
-    publisher = line(input.publisher, 100, true),
+    publisher = line(input.publisher, 160, true),
     intro = line(input.intro, 300);
   if (
     !Number.isInteger(input.design) ||
@@ -74,7 +76,12 @@ export function newBook(input: any) {
     ].join("\n"),
   };
 }
-export function issueData(d: Draft, revision: number, publish: boolean) {
+export function issueData(
+  d: Draft,
+  revision: number,
+  publish: boolean,
+  audience: "general" | "customer" = "general",
+) {
   const title = line(d.title, 120, publish),
     author = line(d.author, 100),
     cover = line(d.cover, 240000);
@@ -111,7 +118,7 @@ export function issueData(d: Draft, revision: number, publish: boolean) {
       panels.filter((p) => p.kind === "image").length > 6
     )
       throw new Invalid();
-    const general = selectPanels(panels, "general");
+    const general = selectPanels(panels, audience);
     if (publish && !publishable(general)) throw new Invalid();
     const custom = panels.some((p) => p.kind === "headline");
     function serialize(list: Panel[]) {
@@ -299,6 +306,12 @@ export function unpack(source: string, ack = false): Draft {
     ? decode(start < 0 ? "" : source.slice(start + 5))
     : undefined;
   return {
+    ...(field("customerCover")
+      ? {
+          customerCover: field("customerCover"),
+          customerTitle: field("customerTitle"),
+        }
+      : {}),
     ...(panels ? { panels } : {}),
     title: field("title"),
     author: field("author"),
@@ -311,9 +324,12 @@ export function projectRead(data: any) {
   const { source, ...view } = data;
   if (!source) return { ...view, issue: null, toc: [] };
   const draft = unpack(source);
+  const publisher = source.split("\n")[1];
+  if (publisher?.startsWith("publisherName: "))
+    view.book = { ...view.book, publisher: JSON.parse(publisher.slice(15)) };
   if (draft.panels) {
     const { toc, blocks } = layout(
-      selectPanels(draft.panels, "general"),
+      selectPanels(draft.panels, data.book?.customer ? "customer" : "general"),
       source.includes("\nnewsletterPanels: headlines\n"),
     );
     return {
@@ -330,4 +346,97 @@ export function projectRead(data: any) {
       ? { body: draft.body, author: draft.author }
       : {}),
   };
+}
+
+export type Destination = "general" | "customer" | "both";
+export function manuscript(
+  d: Draft,
+  revision: number,
+  publish: boolean,
+  destination: Destination,
+  partner: string | null,
+  publisher: string,
+  customerPublisher?: string,
+) {
+  if (
+    !["general", "customer", "both"].includes(destination) ||
+    (!partner && destination !== "general")
+  )
+    throw new Invalid();
+  if (!partner) return { ...issueData(d, revision, publish), publisher };
+  if (!Array.isArray(d.panels)) throw new Invalid();
+  const customerTitle = line(d.customerTitle ?? "", 120);
+  const customerCover = d.customerCover || d.cover;
+  const customerDraft = {
+    ...d,
+    title: customerTitle || d.title,
+    cover: customerCover,
+  };
+  const general = issueData(d, revision, publish && destination !== "customer");
+  const customer = issueData(
+    customerDraft,
+    revision,
+    publish && destination !== "general",
+    "customer",
+  );
+  function master(source: string, pendingTitle = customerTitle) {
+    return source.replace(
+      "[PAGE]\n",
+      () =>
+        "[PAGE]\ncustomerTitle: " +
+        pendingTitle +
+        "\ncustomerCover: " +
+        customerCover +
+        "\n",
+    );
+  }
+  const base = { revision, version: 3, partner, ack: d.ack, publisher };
+  if (!publish) return { ...base, source: master(general.source) };
+  const other = destination === "customer" ? "general" : "customer";
+  const retain =
+    destination !== "both" &&
+    (d.panels.some((p) => p.kind === "headline" && p.target === other) ||
+      (destination === "general" ? !!customerTitle : !!d.title.trim()));
+  return {
+    ...base,
+    ...(destination === "customer"
+      ? {}
+      : { source: general.source, title: general.title }),
+    ...(destination === "general"
+      ? {}
+      : {
+          customer: {
+            source: customer.source,
+            title: customer.title,
+            ack: d.ack,
+            publisher: customerPublisher,
+          },
+        }),
+    remaining: retain
+      ? master(
+          issueData(
+            {
+              ...d,
+              title: destination === "general" ? "" : d.title,
+              panels: selectPanels(d.panels, other),
+            },
+            revision,
+            false,
+          ).source,
+          destination === "general" ? customerTitle || d.title.trim() : "",
+        )
+      : null,
+  };
+}
+export function inviteList(raw: string) {
+  if (typeof raw !== "string" || raw.length > 30000) throw new Invalid();
+  const all = raw
+    .toLowerCase()
+    .split(/[\s,;、]+/)
+    .filter(Boolean);
+  const emails = [...new Set(all)];
+  const invalid = emails.filter(
+    (e) => e.length > 254 || !/^([^@\s]+)@([^@\s]+)\.([^@\s]+)$/.test(e),
+  );
+  return { emails, invalid, duplicates: all.length - emails.length };
 }

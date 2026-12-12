@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getUserPlanAccess } from "@/lib/billing/access";
 import { supabaseAdmin } from "@/lib/billing/supabaseAdmin";
 import { isContributionUuid as uuid } from "@/lib/parari/book/contributions";
 import {
   newBook,
-  issueData,
+  manuscript,
+  inviteList,
   projectRead,
   Invalid,
   unpack,
@@ -53,6 +55,10 @@ export async function POST(req: NextRequest) {
       ![
         "studio",
         "create",
+        "pair",
+        "invite",
+        "revoke",
+        "bind",
         "save",
         "publish",
         "report",
@@ -81,12 +87,52 @@ export async function POST(req: NextRequest) {
     if (!user && (action !== "read" || token)) return fail("login", 401);
     if (action === "subscribe" && input.consent !== true)
       return fail("consent");
-    const payload =
-      action === "create"
-        ? newBook(input)
-        : action === "save" || action === "publish"
-          ? issueData(input.draft || {}, input.revision, action === "publish")
-          : {};
+    let payload: object = {};
+    if (["create", "pair", "bind"].includes(action)) {
+      if (input.org != null && !uuid(input.org)) throw new Invalid();
+      if (action === "bind") {
+        if (!input.org || !Number.isSafeInteger(input.revision))
+          throw new Invalid();
+        payload = {
+          org: input.org,
+          publisher: input.publisher,
+          revision: input.revision,
+        };
+      } else {
+        const pair = action === "pair";
+        if (pair) {
+          const access = await getUserPlanAccess(user.id);
+          if (!access.isMonitor && access.effectivePlan === "free")
+            return fail("plan", 403);
+        }
+        payload = {
+          ...newBook(pair ? { ...input, open: false } : input),
+          org: input.org,
+          revision: input.revision,
+          eligible: pair,
+        };
+      }
+    } else if (action === "invite" || action === "revoke") {
+      const { emails, invalid } = inviteList(input.emails);
+      if (
+        invalid.length ||
+        !emails.length ||
+        emails.length > (action === "invite" ? 100 : 1)
+      )
+        throw new Invalid();
+      payload = action === "invite" ? { emails } : { email: emails[0] };
+    } else if (action === "save" || action === "publish") {
+      if (input.partner != null && !uuid(input.partner)) throw new Invalid();
+      payload = manuscript(
+        input.draft || {},
+        input.revision,
+        action === "publish",
+        input.destination ?? "general",
+        input.partner ?? null,
+        input.publisher,
+        input.customerPublisher,
+      );
+    }
     const { data, error } = await supabaseAdmin.rpc("newsletter_action", {
       p_actor: user?.id ?? null,
       p_action: action,
@@ -98,6 +144,7 @@ export async function POST(req: NextRequest) {
       if (error.code === "23505" || error.message === "stale")
         return fail("stale", 409);
       if (error.message === "missing") return fail("missing", 404);
+      if (error.message === "invitation") return fail("invitation", 403);
       if (error.message === "full") return fail("full", 409);
       if (error.message === "unopened") return fail("unopened", 409);
       return fail("unavailable", 503);

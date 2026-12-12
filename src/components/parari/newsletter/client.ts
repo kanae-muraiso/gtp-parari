@@ -8,9 +8,14 @@ export type Book = {
   design: number;
   open_latest: boolean;
   last_number: number;
+  customer?: boolean;
+  org_id?: string;
 };
 export type Issue = { id: string; number: number; title: string; date: string };
 export type Studio = {
+  organizations: { id: string; name: string; parent: string | null }[];
+  partner?: Studio;
+  invites: { email: string; active: boolean }[];
   book: null | (Book & { draft: Draft | null; revision: number });
   subscribers: number;
   issues: (Issue & {
@@ -55,6 +60,9 @@ export type ShelfItem = Book & {
 };
 const messages: Record<string, string> = {
   stale: "別の画面で更新されました。再読み込みしてご確認ください。",
+  plan: "無料プランは1誌までです。2誌目にはPLUS以上が必要です。",
+  invitation:
+    "招待されたメールアドレスで本人確認を済ませてから購読してください。",
   full: "現在、購読受付は満員です。",
   missing: "この号は見つかりません。",
   unopened: "本文を開いてからもう一度お試しください。",

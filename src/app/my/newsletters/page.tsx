@@ -15,11 +15,17 @@ import {
 import { EditionBody } from "@/components/parari/newsletter/EditionBody";
 import {
   empty,
-  issueData,
+  manuscript,
+  Destination,
   lake,
   themes,
   Draft,
 } from "@/lib/parari/newsletter/edition";
+import {
+  OrganizationSelect,
+  PublicationSettings,
+  PairForm,
+} from "@/components/parari/newsletter/PublicationSettings";
 import { PanelEditor } from "@/components/parari/newsletter/PanelEditor";
 import {
   selectPanels,
@@ -150,7 +156,36 @@ export default function NewsletterStudio() {
     locked = useRef(false),
     revision = useRef(0);
   const book = data?.book;
+  const [org, pick] = useState("");
+  const [customerTab, tab] = useState(false);
+  const partner = data?.partner?.book;
+  const active = customerTab && partner ? data.partner : data;
+  const current = active?.book;
+  const context = {
+    partner: partner?.id,
+    publisher: book?.publisher,
+    customerPublisher: partner?.publisher,
+  };
+  async function change(
+    action: string,
+    fields: Record<string, unknown>,
+    message: string,
+  ) {
+    await run(async () => {
+      await call(action, fields);
+      await reload();
+      if (action === "pair") tab(true);
+      inspect("");
+      say(message);
+    });
+  }
   const [target, changeTarget] = useState<"general" | "customer">("general");
+  const customer = target === "customer";
+  const display = customer && partner ? partner : book;
+  const issueTitle =
+    customer && partner ? draft?.customerTitle || draft?.title : draft?.title;
+  const issueCover =
+    customer && partner ? draft?.customerCover || draft?.cover : draft?.cover;
   const panels = draft?.panels || [];
   const mixed = panels.some(
     (p) => p.kind === "headline" && p.target === "customer",
@@ -172,6 +207,7 @@ export default function NewsletterStudio() {
       try {
         const result = await call<{ revision: number }>("save", {
           book: book.id,
+          ...context,
           revision: revision.current,
           draft,
         });
@@ -228,21 +264,37 @@ export default function NewsletterStudio() {
     mark(true);
     say("");
   }
-  async function submit(publish: boolean) {
-    if (publish && target !== "general") return;
-    const payload = issueData(draft, revision.current, publish);
+  async function submit(publish: boolean, destination: Destination = target) {
+    if (publish && destination !== "general" && !partner) return;
+    const payload = manuscript(
+      draft,
+      revision.current,
+      publish,
+      publish ? destination : "general",
+      partner?.id || null,
+      book.publisher,
+      partner?.publisher,
+    );
+    const labels = [
+      destination !== "customer" ? book : null,
+      destination !== "general" ? partner : null,
+    ]
+      .filter(Boolean)
+      .map((b) => "「" + b.title + "」第" + (b.last_number + 1) + "号")
+      .join(" と ");
     if (
       publish &&
       !confirm(
-        "第" +
-          (book.last_number + 1) +
-          "号（一般用）を発行し、購読者の書棚を更新しますか？ この開発版では発行後の修正はできません。",
+        labels +
+          " を発行しますか？ 表紙と目次は一般公開されます。発行後の修正はできません。",
       )
     )
       return;
     await run(async () => {
       const r = await call<{ revision: number }>(publish ? "publish" : "save", {
         book: book.id,
+        ...context,
+        destination: publish ? destination : "general",
         revision: payload.revision,
         draft,
       });
@@ -252,11 +304,8 @@ export default function NewsletterStudio() {
         write(undefined);
         show("edit");
         inspect("");
-        say(
-          mixed
-            ? "一般用を発行しました。共通・顧客用の原稿は下書きに残っています。"
-            : "発行しました。書棚に最新号が表示されます。",
-        );
+        tab(destination === "customer");
+        say(labels + " を発行しました。");
         await reload();
       } else {
         set({ ...data, book: { ...book, draft, revision: r.revision } });
@@ -278,9 +327,10 @@ export default function NewsletterStudio() {
       ...empty(book.design),
       body: "## " + sample[book.design] + "\n\n",
     };
-    changeTarget("general");
+    changeTarget(customerTab && partner ? "customer" : "general");
     write({
       ...d,
+      customerCover: d.customerCover || lake(partner?.design ?? book.design),
       body: "",
       panels: d.panels ?? [{ kind: "text", text: d.body }],
     });
@@ -303,7 +353,7 @@ export default function NewsletterStudio() {
         <MyAreaHeader title="NEWSLETTER" area="studio" />
         <div className="flex flex-wrap justify-between gap-2 text-sm">
           <a href="/my/works">← 作品一覧</a>
-          <span>無料・一般購読　1誌／100人まで（開発版）</span>
+          <span>無料は1誌まで　各誌100人まで（開発版）</span>
         </div>
         {error && (
           <p
@@ -343,6 +393,7 @@ export default function NewsletterStudio() {
                 void run(async () => {
                   await call("create", {
                     title: name,
+                    org: org || null,
                     publisher,
                     intro,
                     design,
@@ -386,11 +437,20 @@ export default function NewsletterStudio() {
                   className={input}
                 />
               </label>
+              <OrganizationSelect
+                data={data}
+                value={org}
+                choose={(id, v) => {
+                  pick(id);
+                  by(v);
+                }}
+              />
               <label className="block">
                 発行者名
                 <input
                   required
-                  maxLength={100}
+                  maxLength={160}
+                  readOnly={!!org}
                   value={publisher}
                   onChange={(e) => by(e.target.value)}
                   className={input}
@@ -448,7 +508,6 @@ export default function NewsletterStudio() {
                     className={preview === v ? primary : secondary}
                     onClick={() => {
                       show(v);
-                      if (v === "edit") changeTarget("general");
                     }}
                   >
                     {["編集", "未購読者", "購読者"][j]}
@@ -456,11 +515,14 @@ export default function NewsletterStudio() {
                 ))}
               </div>
               <div className="border-b pb-3 text-sm font-semibold text-blue-900">
-                {book.title}　／　第{book.last_number + 1}号　 ·　{" "}
-                {book.publisher}
+                {display.title}　／　第{display.last_number + 1}号　 ·　
+                {display.publisher}
               </div>
               {preview === "edit" ? (
                 <>
+                  {partner && (
+                    <h3 className="font-semibold">一般用 ・ {book.title}</h3>
+                  )}
                   <input
                     className={input + " font-serif text-2xl font-bold"}
                     maxLength={120}
@@ -479,6 +541,7 @@ export default function NewsletterStudio() {
                       写真に替える（中央を横長に切り抜き）
                     </span>
                     <input
+                      disabled={saving}
                       type="file"
                       className="sr-only"
                       accept="image/jpeg,image/png,image/webp"
@@ -498,6 +561,51 @@ export default function NewsletterStudio() {
                   >
                     線画に戻す
                   </button>
+                  {partner && (
+                    <div className="space-y-3 rounded-xl bg-slate-50 p-4">
+                      <h3 className="font-semibold">
+                        顧客用 ・ {partner.title}
+                      </h3>
+                      <input
+                        className={input}
+                        aria-label="顧客用タイトル"
+                        placeholder="空欄なら一般用と同じタイトル"
+                        value={draft.customerTitle || ""}
+                        maxLength={120}
+                        onChange={(e) =>
+                          update({ customerTitle: e.target.value })
+                        }
+                      />
+                      <img
+                        src={draft.customerCover}
+                        className="w-44 rounded-lg"
+                        alt="顧客用の表紙"
+                      />
+                      <label className="block text-sm">
+                        顧客用の写真を選択
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          className="block w-full"
+                          disabled={saving}
+                          onChange={(e) => {
+                            const f = e.target.files?.[0];
+                            e.target.value = "";
+                            if (f)
+                              void run(async () =>
+                                update({ customerCover: await photo(f) }),
+                              );
+                          }}
+                        />
+                      </label>
+                      <button
+                        className={secondary}
+                        onClick={() => update({ customerCover: draft.cover })}
+                      >
+                        一般用の表紙をコピー
+                      </button>
+                    </div>
+                  )}
                   <input
                     aria-label="執筆者"
                     className={input}
@@ -517,7 +625,12 @@ export default function NewsletterStudio() {
                       void run(async () => done(await photo(file)));
                     }}
                   />
-                  {mixed && (
+                  {partner && (
+                    <p className="rounded-lg bg-blue-50 p-3 text-sm">
+                      発行前に両方の表紙と目次を確認してください。顧客誌でも表紙・目次は一般公開されます。掲載先が共通の本文は両方に入ります。
+                    </p>
+                  )}
+                  {mixed && !partner && (
                     <p className="rounded-lg bg-amber-50 p-3 text-sm">
                       顧客用はプレビューのみです。一般用を発行すると、共通・顧客用の原稿は下書きに残ります。誌名・今号のタイトル・トップ画像・号の執筆者は共通です。
                     </p>
@@ -547,28 +660,29 @@ export default function NewsletterStudio() {
                       顧客用
                     </button>
                   </div>
-                  {target === "customer" && (
+                  {target === "customer" && !partner && (
                     <p className="text-sm text-amber-800">
-                      顧客用の見本です。顧客専用誌への発行は準備中です。
+                      顧客用の見本です。発行するには発行管理で顧客誌を追加してください。
                     </p>
                   )}
-                  <h2 className={title}>{draft.title || "無題"}</h2>
+                  <h2 className={title}>{issueTitle || "無題"}</h2>
                   <img
-                    src={draft.cover}
+                    src={issueCover}
                     alt="トップ画像"
                     className="w-full rounded-xl"
                   />
                   <EditionBody
                     blocks={
-                      preview === "member" || book.open_latest
+                      preview === "member" ||
+                      (target === "general" && book.open_latest)
                         ? view.blocks
                         : undefined
                     }
                     toc={view.toc}
                   />
-                  {target === "general" && !publishable(selected) && (
+                  {!publishable(selected) && (
                     <p className="text-sm text-amber-800">
-                      一般用の本文、見出し、画像、ボタンの入力を確認してください。
+                      本文、見出し、画像、ボタンの入力を確認してください。
                     </p>
                   )}
                   {preview === "guest" && <p>無料で購読する</p>}
@@ -599,45 +713,94 @@ export default function NewsletterStudio() {
                     発行前に確認
                   </button>
                 ) : (
-                  <button
-                    className={primary}
-                    disabled={
-                      saving ||
-                      !draft.title.trim() ||
-                      target !== "general" ||
-                      !publishable(selected)
-                    }
-                    onClick={() =>
-                      void submit(true).catch(() =>
-                        fail("本文とタイトルの入力を確認してください。"),
-                      )
-                    }
-                  >
-                    {mixed ? "一般用を発行" : "今すぐ発行"}
-                  </button>
+                  <>
+                    {" "}
+                    <button
+                      className={primary}
+                      disabled={
+                        saving ||
+                        !issueTitle?.trim() ||
+                        (customer && !partner) ||
+                        !publishable(selected)
+                      }
+                      onClick={() =>
+                        void submit(true).catch(() =>
+                          fail("本文とタイトルの入力を確認してください。"),
+                        )
+                      }
+                    >
+                      {customer
+                        ? "顧客用を発行"
+                        : mixed || partner
+                          ? "一般用を発行"
+                          : "今すぐ発行"}
+                    </button>
+                    {partner && (
+                      <button
+                        className={secondary}
+                        disabled={
+                          saving ||
+                          !draft.title.trim() ||
+                          !publishable(selectPanels(panels, "general")) ||
+                          !publishable(selectPanels(panels, "customer"))
+                        }
+                        onClick={() =>
+                          void submit(true, "both").catch(() =>
+                            fail("両誌の本文・タイトルを確認してください。"),
+                          )
+                        }
+                      >
+                        2誌同時に発行
+                      </button>
+                    )}
+                  </>
                 )}
               </div>
             </section>
           ) : (
             <>
+              {partner ? (
+                <div className="flex gap-2">
+                  {[false, true].map((v) => (
+                    <button
+                      key={String(v)}
+                      className={v === customerTab ? primary : secondary}
+                      onClick={() => {
+                        tab(v);
+                        inspect("");
+                      }}
+                    >
+                      {v ? "顧客用" : "一般用"}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <PairForm data={data} change={change} />
+              )}
               <section className={card}>
                 <div className="flex flex-wrap gap-5">
                   <img
                     className="w-44 rounded-xl object-cover"
-                    src={lake(book.design)}
+                    src={lake(current.design)}
                     alt=""
                   />
                   <div className="min-w-0">
                     <small>
-                      {book.last_number ? "発行中" : "創刊準備中"}　／　購読者{" "}
-                      {data.subscribers}人
+                      {current.last_number ? "発行中" : "創刊準備中"}
+                      　／　購読者 {active.subscribers}人
                     </small>
-                    <h2 className={title}>{book.title}</h2>
-                    <p>{book.publisher}</p>
+                    <h2 className={title}>{current.title}</h2>
+                    <p>{current.publisher}</p>
                   </div>
                 </div>
+                <PublicationSettings
+                  key={current.id + current.revision}
+                  data={active}
+                  change={change}
+                />
                 <p className="text-sm">
-                  {book.open_latest
+                  {current.customer ? "招待制 ・ " : null}
+                  {current.open_latest
                     ? "最新号の全文を一般公開"
                     : "トップ画像と目次を一般公開"}{" "}
                   ・ メール配信なし
@@ -646,16 +809,16 @@ export default function NewsletterStudio() {
                   <button className={primary} onClick={start}>
                     {book.draft
                       ? "下書きを開く"
-                      : book.last_number
+                      : current.last_number
                         ? "＋ 次号を作成"
                         : "創刊号を作成"}
                   </button>
-                  <a className={secondary} href={url(book.id)}>
+                  <a className={secondary} href={url(current.id)}>
                     公開ページ
                   </a>
                   <button
                     className={secondary}
-                    onClick={() => copy(url(book.id))}
+                    onClick={() => copy(url(current.id))}
                   >
                     固定URLをコピー
                   </button>
@@ -669,17 +832,17 @@ export default function NewsletterStudio() {
               </section>
               <section className={card}>
                 <h2 className="text-lg font-bold">発行履歴と閲覧状況</h2>
-                {!data.issues.length && (
+                {!active.issues.length && (
                   <p>発行後、号ごとの閲覧状況がここに表示されます。</p>
                 )}
-                {data.issues.map((i) => (
+                {active.issues.map((i) => (
                   <div key={i.id} className="space-y-3 border-t py-4">
                     <p className="text-sm">
                       {date(i.date)}　 第{i.number}号
                     </p>
                     <a
                       className="block break-words text-lg font-bold"
-                      href={url(book.id, i.id)}
+                      href={url(current.id, i.id)}
                     >
                       {i.title} ↗
                     </a>
@@ -702,13 +865,13 @@ export default function NewsletterStudio() {
                       </button>
                       <button
                         className={secondary}
-                        onClick={() => copy(url(book.id, i.id))}
+                        onClick={() => copy(url(current.id, i.id))}
                       >
                         号別URLをコピー
                       </button>
                     </div>
                     {report === i.id && (
-                      <Report book={book.id} issue={i.id} ack={i.ack} />
+                      <Report book={current.id} issue={i.id} ack={i.ack} />
                     )}
                   </div>
                 ))}

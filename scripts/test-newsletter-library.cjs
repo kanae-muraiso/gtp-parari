@@ -20,7 +20,7 @@ function load(path) {
   );
   return exp;
 }
-const { issueData, newBook, unpack, projectRead } = load(
+const { manuscript, issueData, newBook, unpack, projectRead } = load(
   "src/lib/parari/newsletter/edition",
 );
 const migration = fs
@@ -30,8 +30,9 @@ const id = (n) => "00000000-0000-4000-8000-" + String(n).padStart(12, "0");
 async function fixture() {
   const db = new PGlite();
   await db.exec(`create role authenticated;create role anon;create role service_role bypassrls;create schema auth;
- create table auth.users(id uuid primary key,email text);
- insert into auth.users select ('00000000-0000-4000-8000-'||lpad(n::text,12,'0'))::uuid,'user'||n||'@example.test' from generate_series(1,105) n;`);
+ create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz default now());
+ create function auth.uid() returns uuid language sql as $$select null::uuid$$;
+ insert into auth.users(id,email) select ('00000000-0000-4000-8000-'||lpad(n::text,12,'0'))::uuid,'user'||n||'@example.test' from generate_series(1,105) n;`);
   await db.exec(fs.readFileSync("supabase/migrations/" + migration, "utf8"));
   await db.exec(
     fs.readFileSync(
@@ -39,6 +40,13 @@ async function fixture() {
       "utf8",
     ),
   );
+  for (const file of [
+    "20261212070344_my_organizations",
+    "20261212114828_newsletter_pair",
+  ])
+    await db.exec(
+      fs.readFileSync("supabase/migrations/" + file + ".sql", "utf8"),
+    );
   await db.exec("set role service_role");
   const call = async (a, action, b = null, i = null, data = {}) =>
     (
@@ -206,6 +214,117 @@ async function test() {
     undefined,
   );
   await assert.rejects(call(reader, "read", hidden.id, first), /missing/);
+  const org = id(500),
+    writer = id(104);
+  await db.exec("reset role");
+  await db.query(
+    "insert into parari_organizations(id,owner_id,name,kind) values($1,$2,'青空','group')",
+    [org, writer],
+  );
+  await db.exec("set role service_role");
+  const orgParams = {
+    ...newBook({
+      title: "一般",
+      publisher: "青空",
+      intro: "",
+      open: true,
+      design: 2,
+    }),
+    org,
+  };
+  await assert.rejects(call(other, "create", null, null, orgParams), /stale/);
+  const root = (await call(writer, "create", null, null, orgParams)).id;
+  const pair = {
+    ...newBook({
+      title: "生徒",
+      publisher: "青空",
+      intro: "",
+      open: false,
+      design: 3,
+    }),
+    org,
+    revision: 0,
+  };
+  await assert.rejects(call(writer, "pair", root, null, pair), /plan/);
+  const cust = (
+    await call(writer, "pair", root, null, { ...pair, eligible: true })
+  ).id;
+  const studio = () => call(writer, "studio");
+  assert.equal((await studio()).partner.book.id, cust);
+  const invite = { emails: ["user2@example.test"] };
+  await assert.rejects(call(other, "invite", cust, null, invite), /missing/);
+  await call(writer, "invite", cust, null, invite);
+  await assert.rejects(call(other, "subscribe", cust), /invitation/);
+  assert.equal((await studio()).partner.subscribers, 0);
+  await call(reader, "subscribe", cust);
+  await call(other, "subscribe", root);
+  const doc = {
+    ...d,
+    customerTitle: "生徒用",
+    customerCover: "/newsletter/lake/3.webp",
+  };
+  function build(rev, dest, pub = true) {
+    return manuscript(doc, rev, pub, dest, cust, "青空", "青空");
+  }
+  await call(writer, "save", root, null, build(1, "general", false));
+  assert.deepEqual(unpack((await studio()).book.draft, true), doc);
+  const issue = await call(writer, "publish", root, null, build(2, "both"));
+  await assert.rejects(
+    call(writer, "publish", root, null, build(2, "both")),
+    /stale/,
+  );
+  assert.equal((await studio()).partner.issues[0].total, 1);
+  assert.equal((await studio()).issues[0].total, 1);
+  assert.equal((await studio()).book.draft, null);
+  const pubRead = await call(null, "read", root);
+  assert(
+    !/生徒用|内部|宿題|教室|priv.example|customerCover|lake\/3/.test(
+      pubRead.source,
+    ),
+  );
+  const privateRead = await call(reader, "read", cust);
+  assert(
+    privateRead.source.includes("宿題") && !privateRead.source.includes("申込"),
+  );
+  assert(JSON.stringify(projectRead(privateRead)).includes("宿題"));
+  assert(
+    !JSON.stringify(projectRead(await call(other, "read", cust))).includes(
+      "宿題",
+    ),
+  );
+  await call(writer, "publish", root, null, build(3, "customer"));
+  assert.equal((await studio()).book.last_number, 1);
+  assert.equal((await studio()).partner.book.last_number, 2);
+  assert(!(await studio()).book.draft.includes("宿題"));
+  await call(writer, "publish", root, null, build(4, "general"));
+  assert.equal((await studio()).partner.book.last_number, 2);
+  assert((await studio()).book.draft.includes("宿題"));
+  await call(writer, "revoke", cust, null, { email: invite.emails[0] });
+  assert(!(await call(reader, "read", cust)).allowed);
+  await assert.rejects(call(reader, "subscribe", cust), /invitation/);
+  await db.exec(
+    "reset role; update parari_organizations set name='新名称';set role service_role",
+  );
+  await assert.rejects(
+    call(writer, "publish", root, null, build(5, "both")),
+    /stale/,
+  );
+  assert.equal((await studio()).book.publisher, "新名称");
+  assert.equal((await studio()).book.last_number, 2);
+  const renamed = { ...build(5, "general"), publisher: "新名称" };
+  await call(writer, "publish", root, null, renamed);
+  assert.equal(
+    projectRead(await call(writer, "read", root, pubRead.issue.id)).book
+      .publisher,
+    "青空",
+  );
+  assert.equal(
+    projectRead(await call(writer, "read", root)).book.publisher,
+    "新名称",
+  );
+  console.log(
+    "PASS organization snapshots, two independent journals, dual publishing, invite acceptance and revocation",
+  );
   for (const role of ["authenticated", "anon"]) {
     await db.exec("set role " + role);
     await assert.rejects(act(actor, "studio"), { code: "42501" });
