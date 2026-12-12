@@ -6,6 +6,7 @@ export const extensionSetup={
  collaboration:{key:"parari_extension_collaboration",path:"/collaboration",name:"COLLABORATION",paid:true},
  "exchange-diary":{key:"parari_extension_exchange_diary",path:"/exchange-diary",name:"EXCHANGE DIARY",paid:true},
  multilingual:{key:"parari_extension_multilingual",path:"/multilingual",name:"MULTILINGUAL",paid:false},
+ game:{key:"parari_extension_game",path:"/game",name:"GAME PANEL",paid:false},
  fortune:{key:"parari_extension_fortune",path:"/fortune",name:"FORTUNE PANEL",paid:false},
  newsletter:{key:"parari_extension_newsletter",path:"/newsletter",name:"NEWSLETTER",paid:false},
 } as const;
