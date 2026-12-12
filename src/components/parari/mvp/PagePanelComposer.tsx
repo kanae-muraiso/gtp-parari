@@ -12,7 +12,7 @@ import type {
   SsotBlock,
   TextBlock,
 } from "@/lib/parari/ssot-v2/panelTypes";
-import {useLectureExtension,useFortuneExtension} from "@/components/parari/settings/LectureExtensionOption";
+import {useLectureExtension,useFortuneExtension,useGameExtension} from "@/components/parari/settings/LectureExtensionOption";
 import {allFocusPanelModes,focusPanelMode,overrideFocusPanelMode,selectAllFocusPanelMode,type FocusPanelMode} from "@/lib/parari/ssot-v2/focusPanelModes";
 import {FocusPanelControls} from "./FocusPanelControls";
 import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
@@ -242,6 +242,8 @@ export function PagePanelComposer({
   const textPlaceholder=suppliedPlaceholder??t("editor.bodyPlaceholder");
   const {enabled:lectureEnabled}=useLectureExtension();
    const {enabled:fortuneEnabled,loading:fortuneLoading}=useFortuneExtension();
+   const {enabled:gameEnabled,loading:gameLoading}=useGameExtension();
+   const gameAvailable=process.env.NEXT_PUBLIC_PARARI_GAME_PREVIEW==="1"||(!gameLoading&&gameEnabled);
   const panelSet = authoringSet ?? readPanelSet(value);
   const showPanelSetControls =
     !bookPage &&
@@ -278,7 +280,7 @@ export function PagePanelComposer({
       CONTENT_INSERT_ITEMS.filter((item) => {
         if(hasMixer)return false;
         if(item.tag==="VIDEO_MIXER")return canSelectMixer&&panelInSet(item.tag,panelSet);
-        if(item.tag==="GAME")return process.env.NEXT_PUBLIC_PARARI_GAME_PREVIEW==="1"&&!bookPage&&mode==="page"&&panelInSet(item.tag,panelSet);
+        if(item.tag==="GAME")return gameAvailable&&!bookPage&&mode==="page"&&panelInSet(item.tag,panelSet);
         if(item.tag==="FORTUNE")return !fortuneLoading&&fortuneEnabled&&panelInSet(item.tag,panelSet);
          if(item.tag==="LECTURE")return lectureEnabled&&!bookPage&&mode==="page"&&panelInSet(item.tag,panelSet);
         if (!panelInSet(item.tag, panelSet)) return false;
@@ -294,7 +296,7 @@ export function PagePanelComposer({
             return true;
         }
       }),
-    [entitlements, panelSet, codeInsertEnabled,hasMixer,canSelectMixer,bookPage,mode,lectureEnabled,fortuneEnabled,fortuneLoading],
+    [entitlements, panelSet, codeInsertEnabled,hasMixer,canSelectMixer,bookPage,mode,lectureEnabled,fortuneEnabled,fortuneLoading,gameAvailable],
   );
 const waitForNextPaint = () =>
     new Promise<void>((resolve) => {
@@ -697,7 +699,7 @@ const waitForNextPaint = () =>
         return;
       }
       if(hasMixer)return;
-      if(tag==="GAME"&&(process.env.NEXT_PUBLIC_PARARI_GAME_PREVIEW!=="1"||bookPage||mode!=="page"||!panelInSet(tag,panelSet)))return;
+      if(tag==="GAME"&&(!gameAvailable||bookPage||mode!=="page"||!panelInSet(tag,panelSet)))return;
       const nextRaw = createInitialPanelSsot(tag);
 
       if (!isMeaningfulRaw(nextRaw)) {
