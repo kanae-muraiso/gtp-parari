@@ -39,7 +39,7 @@ assert.throws(() => lib.resolveFields(child, { id: "other" }));
  grant usage on schema auth to authenticated;`);
   await db.exec(
     fs.readFileSync(
-      "supabase/migrations/20261212152000_my_organizations.sql",
+      "supabase/migrations/20261212070344_my_organizations.sql",
       "utf8",
     ),
   );
