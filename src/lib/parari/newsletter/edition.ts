@@ -1,0 +1,442 @@
+import { extractTextBlockHeadings } from "../reader/readerToc";
+import { parseBlocks } from "../ssot-v2/parseBlocks";
+
+export type Draft = {
+  title: string;
+  author: string;
+  cover: string;
+  body: string;
+  ack: boolean;
+  panels?: Panel[];
+  customerTitle?: string;
+  customerCover?: string;
+};
+export const themes = [
+  "BASIC",
+  "LETTER",
+  "MAGAZINE",
+  "PHOTO",
+  "REPORT",
+  "INFORMATION",
+  "SCHEDULE",
+  "SIMPLE",
+];
+export const lake = (n: number) => "/newsletter/lake/" + n + ".webp";
+export function coverSrc(
+  book: string,
+  issue: string | undefined,
+  design: number,
+) {
+  return issue
+    ? "/api/newsletters?book=" + book + "&issue=" + issue
+    : lake(design);
+}
+export const empty = (design: number): Draft => ({
+  title: "",
+  author: "",
+  cover: lake(design),
+  body: "",
+  ack: false,
+});
+export class Invalid extends Error {}
+const line = (s: unknown, max: number, required = false) => {
+  if (
+    typeof s !== "string" ||
+    s.length > max ||
+    /[\r\n\u0000]/.test(s) ||
+    (required && !s.trim())
+  )
+    throw new Invalid();
+  return s.trim();
+};
+export function newBook(input: any) {
+  const title = line(input.title, 100, true),
+    publisher = line(input.publisher, 160, true),
+    intro = line(input.intro, 300);
+  if (
+    !Number.isInteger(input.design) ||
+    !themes[input.design] ||
+    typeof input.open !== "boolean"
+  )
+    throw new Invalid();
+  return {
+    title,
+    publisher,
+    intro,
+    design: input.design,
+    open: input.open,
+    source: [
+      "[BOOK]",
+      "title: " + title,
+      "author: " + publisher,
+      "subtitle: " + intro,
+      "workType: book",
+      "visibility: private",
+      "toc: true",
+    ].join("\n"),
+  };
+}
+export function issueData(
+  d: Draft,
+  revision: number,
+  publish: boolean,
+  audience: "general" | "customer" = "general",
+) {
+  const title = line(d.title, 120, publish),
+    author = line(d.author, 100),
+    cover = line(d.cover, 240000);
+  if (
+    !/^\/newsletter\/lake\/[0-7]\.webp$/.test(cover) &&
+    !/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*$/.test(cover)
+  )
+    throw new Invalid();
+  if (
+    typeof d.body !== "string" ||
+    d.body.length > 20000 ||
+    d.body.includes("\u0000") ||
+    typeof d.ack !== "boolean" ||
+    !Number.isSafeInteger(revision) ||
+    revision < 0
+  )
+    throw new Invalid();
+  const body = d.body.replace(/\r\n?/g, "\n");
+  if (publish && !d.panels && !body.trim()) throw new Invalid();
+  const header = [
+    "[PAGE]",
+    "title: " + title,
+    "author: " + author,
+    "mainImage: " + cover,
+    "visibility: private",
+  ].join("\n");
+  if (d.panels !== undefined) {
+    if (body || !Array.isArray(d.panels) || d.panels.length > 100)
+      throw new Invalid();
+    const panels = d.panels.map(clean);
+    if (
+      panels.reduce((n, p) => n + (p.kind === "text" ? p.text.length : 0), 0) >
+        20000 ||
+      panels.filter((p) => p.kind === "image").length > 6
+    )
+      throw new Invalid();
+    const general = selectPanels(panels, audience);
+    if (publish && !publishable(general)) throw new Invalid();
+    const custom = panels.some((p) => p.kind === "headline");
+    function serialize(list: Panel[]) {
+      return [
+        header,
+        "newsletterPanels: " + (custom ? "headlines" : "text"),
+        "[T]",
+        ...list.map(encode),
+      ].join("\n");
+    }
+    return {
+      title,
+      source: serialize(publish ? general : panels),
+      ack: d.ack,
+      revision,
+      version: 2,
+      remaining:
+        publish &&
+        panels.some((p) => p.kind === "headline" && p.target === "customer")
+          ? serialize(selectPanels(panels, "customer"))
+          : null,
+    };
+  }
+  checkText(body);
+  return { title, source: header + "\n[T]\n" + body, ack: d.ack, revision };
+}
+
+export type Target = "common" | "general" | "customer";
+export type Panel =
+  | { kind: "text"; text: string }
+  | {
+      kind: "headline";
+      title: string;
+      author: string;
+      visible: boolean;
+      toc: boolean;
+      target: Target;
+    }
+  | { kind: "button"; label: string; url: string }
+  | { kind: "image"; src: string; alt: string };
+
+function checkText(text: string) {
+  const blocks = parseBlocks("[T]\n" + text);
+  if (
+    blocks.some((b) => b.kind !== "text") ||
+    /^\s*\[(?:T|HEADLINE|PAGE|BOOK|TOC|BUTTON|IMAGE)\b/im.test(text) ||
+    text.includes("\0")
+  )
+    throw new Invalid();
+}
+function clean(p: Panel): Panel {
+  if (!p || typeof p !== "object") throw new Invalid();
+  switch (p.kind) {
+    case "text": {
+      if (typeof p.text !== "string" || p.text.length > 20000)
+        throw new Invalid();
+      const text = p.text.replace(/\r\n?/g, "\n");
+      checkText(text);
+      return { kind: p.kind, text };
+    }
+    case "headline": {
+      if (
+        typeof p.visible !== "boolean" ||
+        typeof p.toc !== "boolean" ||
+        !["general", "customer", "common"].includes(p.target)
+      )
+        throw new Invalid();
+      return {
+        kind: p.kind,
+        title: line(p.title, 120),
+        author: line(p.author, 100),
+        target: p.target,
+        visible: p.visible,
+        toc: p.toc,
+      };
+    }
+    case "button": {
+      const url = line(p.url, 1500),
+        label = line(p.label, 100);
+      if (/[|]/.test(label + url)) throw new Invalid();
+      return { kind: p.kind, label, url };
+    }
+    case "image": {
+      const src = line(p.src, 240000);
+      if (src && !/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*$/.test(src))
+        throw new Invalid();
+      return { kind: p.kind, src, alt: line(p.alt, 160) };
+    }
+    default:
+      throw new Invalid();
+  }
+}
+export function validLink(url: string) {
+  try {
+    return /^https?:\/\//i.test(url) && !!new URL(url).hostname;
+  } catch {
+    return false;
+  }
+}
+export function publishable(list: Panel[]) {
+  return (
+    list.some((p) =>
+      p.kind === "text"
+        ? p.text.trim()
+        : p.kind === "button" || p.kind === "image",
+    ) &&
+    list.every((p) =>
+      p.kind === "headline"
+        ? (!p.visible && !p.toc) || !!p.title.trim()
+        : p.kind === "button"
+          ? !!p.label.trim() && validLink(p.url)
+          : p.kind === "image"
+            ? !!p.src
+            : true,
+    )
+  );
+}
+export function selectPanels(list: Panel[], target: Exclude<Target, "common">) {
+  let active = true;
+  return list.filter((p) => {
+    if (p.kind === "headline")
+      active = p.target === "common" || p.target === target;
+    return active;
+  });
+}
+function encode(p: Panel) {
+  switch (p.kind) {
+    case "text":
+      return "[T]\n" + p.text;
+    case "button":
+      return "[BUTTON]" + p.label + " | " + p.url;
+    case "image":
+      return "[IMAGE] " + p.src + "\n[CAPTION] " + p.alt;
+    case "headline":
+      return "[HEADLINE] " + JSON.stringify(p);
+  }
+}
+function decode(raw: string): Panel[] {
+  if (!raw) return [];
+  return raw.split(/\n(?=\[(?:T\]|HEADLINE\]|BUTTON\]|IMAGE\]))/).map((x) => {
+    if (x.startsWith("[T]\n")) return { kind: "text", text: x.slice(4) };
+    if (x.startsWith("[HEADLINE] ")) return JSON.parse(x.slice(11));
+    if (x.startsWith("[BUTTON]")) {
+      const [label, url] = x.slice(8).split(" | ");
+      return { kind: "button", label, url };
+    }
+    if (x.startsWith("[IMAGE] ")) {
+      const [src, alt] = x.slice(8).split("\n[CAPTION] ");
+      return { kind: "image", src, alt };
+    }
+    throw new Invalid();
+  });
+}
+export function layout(
+  panels: Panel[],
+  custom = panels.some((p) => p.kind === "headline"),
+) {
+  const toc: { level: number; title: string }[] = [];
+  const blocks = panels.map((p) => {
+    const start = toc.length;
+    if (p.kind === "headline") {
+      if (p.toc) toc.push({ level: 2, title: p.title });
+      return {
+        kind: p.kind,
+        title: p.visible ? p.title : "",
+        author: p.visible ? p.author : "",
+        anchor: p.toc ? start : undefined,
+      };
+    }
+    if (p.kind === "text") {
+      if (!custom) toc.push(...extractTextBlockHeadings(p.text));
+      return { ...p, start: custom ? undefined : start };
+    }
+    return p;
+  });
+  return { toc, blocks };
+}
+export type ReaderBlock = ReturnType<typeof layout>["blocks"][number];
+export function unpack(source: string, ack = false): Draft {
+  const start = source.indexOf("\n[T]\n"),
+    header = source.slice(0, start).split("\n");
+  const field = (name: string) =>
+    header.find((s) => s.startsWith(name + ": "))?.slice(name.length + 2) || "";
+  const panels = field("newsletterPanels")
+    ? decode(start < 0 ? "" : source.slice(start + 5))
+    : undefined;
+  return {
+    ...(field("customerCover")
+      ? {
+          customerCover: field("customerCover"),
+          customerTitle: field("customerTitle"),
+        }
+      : {}),
+    ...(panels ? { panels } : {}),
+    title: field("title"),
+    author: field("author"),
+    cover: field("mainImage"),
+    body: panels || start < 0 ? "" : source.slice(start + 5),
+    ack,
+  };
+}
+export function projectRead(data: any) {
+  const { source, ...view } = data;
+  if (!source) return { ...view, issue: null, toc: [] };
+  const draft = unpack(source);
+  const publisher = source.split("\n")[1];
+  if (publisher?.startsWith("publisherName: "))
+    view.book = { ...view.book, publisher: JSON.parse(publisher.slice(15)) };
+  if (draft.panels) {
+    const { toc, blocks } = layout(
+      selectPanels(draft.panels, data.book?.customer ? "customer" : "general"),
+      source.includes("\nnewsletterPanels: headlines\n"),
+    );
+    return {
+      ...view,
+      toc,
+      ...(data.allowed === true ? { blocks, author: draft.author } : {}),
+    };
+  }
+  const toc = extractTextBlockHeadings(draft.body);
+  return {
+    ...view,
+    toc,
+    ...(data.allowed === true
+      ? { body: draft.body, author: draft.author }
+      : {}),
+  };
+}
+
+export type Destination = "general" | "customer" | "both";
+export function manuscript(
+  d: Draft,
+  revision: number,
+  publish: boolean,
+  destination: Destination,
+  partner: string | null,
+  publisher: string,
+  customerPublisher?: string,
+) {
+  if (
+    !["general", "customer", "both"].includes(destination) ||
+    (!partner && destination !== "general")
+  )
+    throw new Invalid();
+  if (!partner) return { ...issueData(d, revision, publish), publisher };
+  if (!Array.isArray(d.panels)) throw new Invalid();
+  const customerTitle = line(d.customerTitle ?? "", 120);
+  const customerCover = d.customerCover || d.cover;
+  const customerDraft = {
+    ...d,
+    title: customerTitle || d.title,
+    cover: customerCover,
+  };
+  const general = issueData(d, revision, publish && destination !== "customer");
+  const customer = issueData(
+    customerDraft,
+    revision,
+    publish && destination !== "general",
+    "customer",
+  );
+  function master(source: string, pendingTitle = customerTitle) {
+    return source.replace(
+      "[PAGE]\n",
+      () =>
+        "[PAGE]\ncustomerTitle: " +
+        pendingTitle +
+        "\ncustomerCover: " +
+        customerCover +
+        "\n",
+    );
+  }
+  const base = { revision, version: 3, partner, ack: d.ack, publisher };
+  if (!publish) return { ...base, source: master(general.source) };
+  const other = destination === "customer" ? "general" : "customer";
+  const retain =
+    destination !== "both" &&
+    (d.panels.some((p) => p.kind === "headline" && p.target === other) ||
+      (destination === "general" ? !!customerTitle : !!d.title.trim()));
+  return {
+    ...base,
+    ...(destination === "customer"
+      ? {}
+      : { source: general.source, title: general.title }),
+    ...(destination === "general"
+      ? {}
+      : {
+          customer: {
+            source: customer.source,
+            title: customer.title,
+            ack: d.ack,
+            publisher: customerPublisher,
+          },
+        }),
+    remaining: retain
+      ? master(
+          issueData(
+            {
+              ...d,
+              title: destination === "general" ? "" : d.title,
+              panels: selectPanels(d.panels, other),
+            },
+            revision,
+            false,
+          ).source,
+          destination === "general" ? customerTitle || d.title.trim() : "",
+        )
+      : null,
+  };
+}
+export function inviteList(raw: string) {
+  if (typeof raw !== "string" || raw.length > 30000) throw new Invalid();
+  const all = raw
+    .toLowerCase()
+    .split(/[\s,;、]+/)
+    .filter(Boolean);
+  const emails = [...new Set(all)];
+  const invalid = emails.filter(
+    (e) => e.length > 254 || !/^([^@\s]+)@([^@\s]+)\.([^@\s]+)$/.test(e),
+  );
+  return { emails, invalid, duplicates: all.length - emails.length };
+}
