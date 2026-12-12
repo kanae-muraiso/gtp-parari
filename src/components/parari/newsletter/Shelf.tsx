@@ -1,15 +1,19 @@
 "use client";
 import { useEffect, useState } from "react";
-import { call, ShelfItem, url } from "./client";
+import { call, ShelfItem, url, proofUrl, TestItem } from "./client";
 import { coverSrc } from "@/lib/parari/newsletter/edition";
 export default function NewsletterShelf({ user }: { user: string }) {
   const [items, set] = useState<ShelfItem[]>([]);
+  const [tests, deliver] = useState<TestItem[]>([]);
   useEffect(() => {
     let live = true;
     function load() {
-      void call<{ items: ShelfItem[] }>("shelf")
+      void call<{ items: ShelfItem[]; tests?: TestItem[] }>("shelf")
         .then((r) => {
-          if (live) set(r.items);
+          if (live) {
+            set(r.items);
+            deliver(r.tests || []);
+          }
         })
         .catch(() => {});
     }
@@ -20,10 +24,32 @@ export default function NewsletterShelf({ user }: { user: string }) {
       window.removeEventListener("focus", load);
     };
   }, [user]);
-  if (!items.length) return null;
+  if (!tests.length && !items.length) return null;
   return (
     <section className="my-6">
-      <h2 className="mb-3 font-bold">購読中のニュースレター</h2>
+      {tests.length > 0 && (
+        <div className="mb-5 space-y-2">
+          <h2 className="font-bold">テスト発行</h2>
+          {tests.map((t) => (
+            <a
+              href={proofUrl(t.book, t.id)}
+              key={t.id}
+              className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3"
+            >
+              <b className="rounded bg-amber-900 px-2 py-1 text-xs text-white">
+                TEST
+              </b>
+              <span className="min-w-0 break-words">
+                {t.title}　／　{t.headline}
+              </span>
+              {t.confirmed && <small>確認済み</small>}
+            </a>
+          ))}
+        </div>
+      )}
+      {items.length > 0 && (
+        <h2 className="mb-3 font-bold">購読中のニュースレター</h2>
+      )}
       <div className="flex gap-4 overflow-x-auto pb-3">
         {items.map((i) => (
           <a

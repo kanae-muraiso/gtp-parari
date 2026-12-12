@@ -12,7 +12,30 @@ export type Book = {
   org_id?: string;
 };
 export type Issue = { id: string; number: number; title: string; date: string };
+export type TestItem = {
+  id: string;
+  book: string;
+  title: string;
+  headline: string;
+  confirmed: boolean;
+};
+export function proofUrl(book: string, id: string) {
+  return "/letters/" + book + "/test/" + id;
+}
 export type Studio = {
+  schedule?: {
+    due: string;
+    destination: "general" | "customer" | "both";
+    failed: boolean;
+  };
+  emails?: string[];
+  test?: {
+    id: string;
+    title: string;
+    ack: boolean;
+    confirmed: number;
+    created: string;
+  };
   organizations: { id: string; name: string; parent: string | null }[];
   partner?: Studio;
   invites: { email: string; active: boolean }[];
@@ -59,6 +82,8 @@ export type ShelfItem = Book & {
   headline: string | null;
 };
 const messages: Record<string, string> = {
+  past: "日本時間で未来の日時を指定してください。",
+  reserved: "予約中です。発行管理で予約を解除してから編集してください。",
   stale: "別の画面で更新されました。再読み込みしてご確認ください。",
   plan: "無料プランは1誌までです。2誌目にはPLUS以上が必要です。",
   invitation:

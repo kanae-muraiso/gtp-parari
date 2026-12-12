@@ -45,6 +45,15 @@ export async function GET(req: NextRequest) {
     },
   );
 }
+function due(value: unknown) {
+  if (
+    typeof value !== "string" ||
+    !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:00\+09:00$/.test(value) ||
+    !Number.isFinite(Date.parse(value))
+  )
+    throw new Invalid();
+  return value;
+}
 export async function POST(req: NextRequest) {
   try {
     if (!req.headers.get("content-type")?.startsWith("application/json"))
@@ -54,6 +63,13 @@ export async function POST(req: NextRequest) {
     if (
       ![
         "studio",
+        "test",
+        "proof",
+        "ackTest",
+        "dropTest",
+        "schedule",
+        "cancel",
+        "reschedule",
         "create",
         "pair",
         "invite",
@@ -74,7 +90,8 @@ export async function POST(req: NextRequest) {
     if (!["studio", "create", "shelf"].includes(action) && !uuid(book))
       return fail("invalid");
     if (
-      (issue !== null || ["confirm", "open"].includes(action)) &&
+      (issue !== null ||
+        ["confirm", "open", "proof", "ackTest", "dropTest"].includes(action)) &&
       !uuid(issue)
     )
       return fail("invalid");
@@ -121,17 +138,43 @@ export async function POST(req: NextRequest) {
       )
         throw new Invalid();
       payload = action === "invite" ? { emails } : { email: emails[0] };
-    } else if (action === "save" || action === "publish") {
+    } else if (["cancel", "reschedule"].includes(action)) {
+      if (!Number.isSafeInteger(input.revision)) throw new Invalid();
+      payload = {
+        revision: input.revision,
+        due: action === "reschedule" ? due(input.due) : undefined,
+      };
+    } else if (["save", "publish", "test", "schedule"].includes(action)) {
       if (input.partner != null && !uuid(input.partner)) throw new Invalid();
-      payload = manuscript(
-        input.draft || {},
-        input.revision,
-        action === "publish",
-        input.destination ?? "general",
-        input.partner ?? null,
-        input.publisher,
-        input.customerPublisher,
-      );
+      const compile = (publish: boolean) =>
+        manuscript(
+          input.draft || {},
+          input.revision,
+          publish,
+          input.destination ?? "general",
+          input.partner ?? null,
+          input.publisher,
+          input.customerPublisher,
+        );
+      if (action === "test" || action === "schedule") {
+        const destination = input.destination ?? "general";
+        const { emails, invalid } = inviteList(
+          action === "test" ? input.emails : "",
+        );
+        if (
+          invalid.length ||
+          emails.length > 10 ||
+          (action === "test" && destination === "both")
+        )
+          throw new Invalid();
+        payload = {
+          destination,
+          emails,
+          draft: compile(false),
+          release: compile(true),
+          due: action === "schedule" ? due(input.due) : undefined,
+        };
+      } else payload = compile(action === "publish");
     }
     const { data, error } = await supabaseAdmin.rpc("newsletter_action", {
       p_actor: user?.id ?? null,
@@ -141,6 +184,8 @@ export async function POST(req: NextRequest) {
       p_data: payload,
     });
     if (error) {
+      if (["past", "reserved"].includes(error.message))
+        return fail(error.message, 409);
       if (error.code === "23505" || error.message === "stale")
         return fail("stale", 409);
       if (error.message === "missing") return fail("missing", 404);
@@ -149,6 +194,8 @@ export async function POST(req: NextRequest) {
       if (error.message === "unopened") return fail("unopened", 409);
       return fail("unavailable", 503);
     }
+    if (action === "proof")
+      return json({ ...projectRead(data), cover: unpack(data.source).cover });
     if (action === "read") return json(projectRead(data));
     if (action === "studio" && data.book?.draft)
       data.book.draft = unpack(data.book.draft, data.book.draft_ack);

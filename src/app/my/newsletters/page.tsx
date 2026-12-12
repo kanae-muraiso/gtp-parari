@@ -26,6 +26,10 @@ import {
   PublicationSettings,
   PairForm,
 } from "@/components/parari/newsletter/PublicationSettings";
+import {
+  Dispatch,
+  DispatchStatus,
+} from "@/components/parari/newsletter/Dispatch";
 import { PanelEditor } from "@/components/parari/newsletter/PanelEditor";
 import {
   selectPanels,
@@ -686,6 +690,41 @@ export default function NewsletterStudio() {
                     </p>
                   )}
                   {preview === "guest" && <p>無料で購読する</p>}
+                  <Dispatch
+                    key={target}
+                    data={data}
+                    target={target}
+                    ready={!!issueTitle?.trim() && publishable(selected)}
+                    both={
+                      !!draft.title.trim() &&
+                      publishable(selectPanels(panels, "general")) &&
+                      publishable(selectPanels(panels, "customer"))
+                    }
+                    saving={saving}
+                    ack={draft.ack}
+                    submit={(request) =>
+                      void run(async () => {
+                        await call(request.action, {
+                          ...context,
+                          ...request,
+                          book: book.id,
+                          revision: revision.current,
+                          draft,
+                        });
+                        mark(false);
+                        write(undefined);
+                        show("edit");
+                        tab(request.destination === "customer");
+                        inspect("");
+                        say(
+                          request.action === "test"
+                            ? "テスト版を書棚に掲載しました。指定先の会員登録状況は表示しません。"
+                            : "発行を予約しました。",
+                        );
+                        await reload();
+                      })
+                    }
+                  />
                   {preview === "member" && draft.ack && (
                     <button className={secondary} disabled>
                       確認しました
@@ -775,8 +814,9 @@ export default function NewsletterStudio() {
                   ))}
                 </div>
               ) : (
-                <PairForm data={data} change={change} />
+                !data.schedule && <PairForm data={data} change={change} />
               )}
+              <DispatchStatus data={data} active={active} change={change} />
               <section className={card}>
                 <div className="flex flex-wrap gap-5">
                   <img
@@ -806,7 +846,11 @@ export default function NewsletterStudio() {
                   ・ メール配信なし
                 </p>
                 <div className="flex flex-wrap gap-2">
-                  <button className={primary} onClick={start}>
+                  <button
+                    disabled={!!data.schedule}
+                    className={primary}
+                    onClick={start}
+                  >
                     {book.draft
                       ? "下書きを開く"
                       : current.last_number

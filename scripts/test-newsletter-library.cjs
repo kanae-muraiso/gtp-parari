@@ -47,6 +47,14 @@ async function fixture() {
     await db.exec(
       fs.readFileSync("supabase/migrations/" + file + ".sql", "utf8"),
     );
+  await db.exec(
+    fs
+      .readFileSync(
+        "supabase/migrations/20261212120106_newsletter_dispatch.sql",
+        "utf8",
+      )
+      .split("-- Scheduler")[0],
+  );
   await db.exec("set role service_role");
   const call = async (a, action, b = null, i = null, data = {}) =>
     (
@@ -324,6 +332,89 @@ async function test() {
   );
   console.log(
     "PASS organization snapshots, two independent journals, dual publishing, invite acceptance and revocation",
+  );
+  // Dispatch regressions
+  const staff = id(105),
+    key = (await call(staff, "create", null, null, params)).id;
+  const execute = (action, fields = {}, test = null) =>
+    call(staff, action, key, test, fields);
+  const future = new Date(Date.now() + 3600000).toISOString();
+  const prepare = (revision) => ({
+    draft: issueData(d, revision, false),
+    release: issueData(d, revision, true),
+    emails: ["user2@example.test"],
+    destination: "general",
+    due: future,
+  });
+  const notices = async (user) => (await call(user, "notices")).items;
+  const firstTest = await execute("test", prepare(0));
+  assert.equal((await call(reader, "shelf")).tests[0].id, firstTest.test);
+  await assert.rejects(call(other, "proof", key, firstTest.test), /missing/);
+  assert(
+    !(await call(reader, "proof", key, firstTest.test)).source.includes("宿題"),
+  );
+  await call(reader, "ackTest", key, firstTest.test);
+  assert.equal((await execute("studio")).test.confirmed, 1);
+  assert.equal((await execute("studio")).issues.length, 0);
+  assert(
+    (await notices(reader)).some(
+      (n) => n.kind === "test" && n.id === firstTest.test,
+    ),
+  );
+  await call(reader, "dismiss", null, firstTest.test);
+  assert(!(await notices(reader)).some((n) => n.id === firstTest.test));
+  const repeat = await execute("test", prepare(1));
+  await assert.rejects(call(reader, "proof", key, firstTest.test), /missing/);
+  await assert.rejects(
+    execute("schedule", { ...prepare(2), due: "2020-01-01T00:00:00Z" }),
+    /past/,
+  );
+  await execute("schedule", prepare(2));
+  await assert.rejects(execute("publish", prepare(3).release), /reserved/);
+  await execute("reschedule", { revision: 3, due: future });
+  await assert.rejects(execute("cancel", { revision: 3 }), /stale/);
+  await execute("cancel", { revision: 4 });
+  assert((await execute("studio")).book.draft);
+  await execute("schedule", prepare(5));
+  await call(other, "subscribe", key);
+  await assert.rejects(db.query("select public.newsletter_dispatch_due()"), {
+    code: "42501",
+  });
+  await db.exec("reset role");
+  const tick = async () =>
+    (await db.query("select public.newsletter_dispatch_due() as n")).rows[0].n;
+  assert.equal(await tick(), 0);
+  await db.exec("update newsletter_queue set due=now()-interval '1 minute'");
+  assert.equal(await tick(), 1);
+  assert.equal(await tick(), 0);
+  await db.exec("set role service_role");
+  assert.equal((await execute("studio")).issues[0].total, 1);
+  await assert.rejects(call(reader, "proof", key, repeat.test), /missing/);
+  assert.deepEqual((await call(reader, "shelf")).tests, []);
+  await assert.rejects(execute("publish", prepare(6).release), /stale/);
+  assert.deepEqual((await execute("studio")).emails, ["user2@example.test"]);
+  await execute("schedule", prepare(7));
+  await db.exec(
+    "reset role;update newsletter_queue set due=now(),payload=jsonb_set(payload,'{revision}','0')",
+  );
+  assert.equal(await tick(), 0);
+  await db.exec("set role service_role");
+  assert((await execute("studio")).schedule.failed);
+  assert(
+    (await notices(staff)).some((n) => n.kind === "failed" && n.id === key),
+  );
+  assert.equal(
+    (await notices(other)).filter((n) => n.kind === "issue" && n.book === key)
+      .length,
+    1,
+  );
+  assert(
+    !(await notices(reader)).some((n) => n.kind === "test" && n.book === key),
+  );
+  await execute("cancel", { revision: 8 });
+  assert.equal((await execute("studio")).issues.length, 1);
+  console.log(
+    "PASS test delivery, access, supersession, reschedule, locking, due-time audience, idempotency, expiry and failure recovery",
   );
   for (const role of ["authenticated", "anon"]) {
     await db.exec("set role " + role);
