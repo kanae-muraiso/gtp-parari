@@ -4,7 +4,7 @@
   "use strict";
   const id = "G-4VMKNHZ094";
   const hosts = new Set(["parari.app", "www.parari.app"]);
-  const paths = new Set(["/","/packages","/extension","/newsletter","/video-mixer","/lecture","/lecture-extractor","/calendar-panel","/collaboration","/exchange-diary","/fortune","/game","/multilingual"]);
+  const paths = new Set(["/","/packages","/extension","/newsletter","/video-mixer","/lecture","/lecture-extractor","/calendar-panel","/collaboration","/exchange-diary","/fortune","/game","/multilingual","/research/2026"]);
   if (window.parent === window || !hosts.has(location.hostname)) return;
   let page = null;
   function send(name, fields) {
@@ -17,7 +17,7 @@
     if (data.type === "parari.analytics.page" && !page) {
       try {
         const url = new URL(data.location);
-        if (url.origin !== location.origin || !(paths.has(url.pathname) || /^\/public-work\/[0-9a-f-]{36}(\/chapter)?$/i.test(url.pathname))) return;
+        if (url.origin !== location.origin || !(paths.has(url.pathname) || /^\/public-work\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(\/chapter)?$/i.test(url.pathname))) return;
         url.hash = "";
         const allowed = {
           utm_source: /^(facebook|instagram|note|x|twitter|cpp|parari|newsletter|press|qr|line|linkedin)$/,

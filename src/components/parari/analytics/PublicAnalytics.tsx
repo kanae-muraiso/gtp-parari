@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 
 const CONSENT_KEY = "parari.analytics.consent.v1";
 const HOSTS = new Set(["parari.app", "www.parari.app"]);
-const STATIC_PATHS = new Set(["/packages", "/extension", "/newsletter", "/video-mixer", "/lecture", "/lecture-extractor", "/calendar-panel", "/collaboration", "/exchange-diary", "/fortune", "/game", "/multilingual"]);
+const STATIC_PATHS = new Set(["/packages", "/extension", "/newsletter", "/video-mixer", "/lecture", "/lecture-extractor", "/calendar-panel", "/collaboration", "/exchange-diary", "/fortune", "/game", "/multilingual", "/research/2026"]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SOURCES = new Set(["facebook","instagram","note","x","twitter","cpp","parari","newsletter","press","qr","line","linkedin"]);
 const MEDIA = new Set(["social","organic","email","referral","qr","newsletter","press"]);
