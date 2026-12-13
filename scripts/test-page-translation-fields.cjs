@@ -297,26 +297,23 @@ for(const edgeSource of [canonicalSource+"\n",canonicalSource.replace(/\n/g,"\r\
 console.log("PASS: indexed footer, selective lazy decoding, legacy migration and exact source boundaries.");
 
 
-// Admin inspector must show the actual saved canonical value, not editor state.
+// One SSOT input; full saved translations may be copied only on demand.
 const inspectorSource=require("node:fs").readFileSync("src/components/parari/writing/CanonicalSsotInspector.tsx","utf8");
-assert.match(inspectorSource,/if\(!open\)\{setSnapshot\(null\)/);
+assert.equal((inspectorSource.match(/<textarea\b/g)||[]).length,1);
+assert.match(inspectorSource,/value=\{source\} readOnly=\{readOnly\} onChange=\{e=>\{if\(!readOnly\)onChangeSource\(e\.target\.value\);\}\}/);
+assert.match(inspectorSource,/async function copyCanonical\(\)/);
+assert.match(inspectorSource,/if\(!allowCanonicalCopy\|\|busy\)return/);
+assert.match(inspectorSource,/user\.id!==ownerId/);
 assert.match(inspectorSource,/\.select\("content,revision"\)/);
 assert.match(inspectorSource,/\.eq\("owner",ownerId\)/);
-assert.match(inspectorSource,/value=\{snapshot\.content\} readOnly/);
-assert.match(inspectorSource,/navigator\.clipboard\.writeText\(snapshot\.content\)/);
-assert.match(inspectorSource,/value=\{source\} onChange=\{e=>onChangeSource\(e\.target\.value\)\}/);
-assert.match(inspectorSource,/const \[canonicalOpen,setCanonicalOpen\]=useState\(false\)/);
-assert.match(inspectorSource,/if\(!canonicalOpen\)\{setSnapshot\(null\);setStatus\("idle"\);return;\}/);
-const editableSourcePosition=inspectorSource.indexOf("value={source} onChange=");
-const canonicalDisclosurePosition=inspectorSource.indexOf("open={canonicalOpen} onToggle=");
-const canonicalSourcePosition=inspectorSource.indexOf("value={snapshot.content} readOnly");
-assert.ok(editableSourcePosition>=0 && editableSourcePosition<canonicalDisclosurePosition && canonicalDisclosurePosition<canonicalSourcePosition,"Editable original must be visible before the collapsed read-only canonical section");
-assert.match(inspectorSource,/\{canonicalOpen&&<div>/);
+assert.match(inspectorSource,/navigator\.clipboard\.writeText\(data\.content\)/);
+assert.match(inspectorSource,/onClick=\{\(\)=>void copyCanonical\(\)\}/);
+assert.doesNotMatch(inspectorSource,/canonicalOpen|value=\{snapshot\.content\}/);
 assert.match(writingSource,/showInternalSsotUi && work \?/);
 assert.match(writingSource,/<CanonicalSsotInspector workId=\{work\.id\}/);
 assert.match(writingSource,/source=\{ssot\} onChangeSource=\{scheduleSave\}/);
 assert.match(writingSource,/loadedSsot = pageTranslationSourceOnly/);
-console.log("PASS: administrator-only lazy canonical snapshot, read-only copy and independent original editor.");
+console.log("PASS: single SSOT editor and owner-checked explicit full translation copy.");
 
 
 // A publication policy is not an original-text edit. Preserve all editions,
