@@ -220,6 +220,7 @@ export default function BookPanelSequenceEditorPage() {
     
   const [showInternalSsotUi, setShowInternalSsotUi] = useState(false);
   const [classicBookUi,setClassicBookUi]=useState(false);
+  const [inlineSsotOpen,setInlineSsotOpen]=useState(false);
     
   const [status, setStatus] = useState<LoadStatus>({
     type: "loading",
@@ -1104,6 +1105,7 @@ export default function BookPanelSequenceEditorPage() {
                   <a href="/my/settings#english-authoring" target="_blank" rel="noopener noreferrer" className="rounded-full border border-neutral-300 bg-white px-3 py-1.5 text-xs font-bold text-neutral-600">
                     {t("editor.settings")}
                   </a>
+                  {modernBookUi&&publicPath&&<button type="button" onClick={handleCopyPublicUrl} className="px-2 py-1 text-xs text-neutral-500 hover:text-neutral-800">{copyMessage||t("works.copyURL")}</button>}
                   <ParariTopBarButton quiet={modernBookUi} href={publicPath}>
                     {t("studio.view")}
                   </ParariTopBarButton>
@@ -1195,9 +1197,8 @@ export default function BookPanelSequenceEditorPage() {
              </div>
            ) : null}
 
-             {publicPath ? (
-               <details open={modernBookUi?undefined:true} className={modernBookUi?"my-1 text-xs text-neutral-500":"mb-5 rounded-3xl border border-neutral-200 bg-white p-5 shadow-sm"}>
-                 <summary className="cursor-pointer">PUBLIC URL</summary>
+             {publicPath && !modernBookUi ? (
+               <div className="mb-5 rounded-3xl border border-neutral-200 bg-white p-5 shadow-sm">
                  <div className="text-xs font-bold tracking-[0.15em] text-neutral-400">
                    PUBLIC URL
                  </div>
@@ -1230,7 +1231,7 @@ export default function BookPanelSequenceEditorPage() {
                      {copyMessage}
                    </div>
                  ) : null}
-               </details>
+               </div>
              ) : null}
 
            {!modernBookUi&&<WorkLimitsNotice source={ssot} />}
@@ -1350,13 +1351,12 @@ export default function BookPanelSequenceEditorPage() {
                     key={modernBookUi?"inline-book-modern":"classic"}
                     focusWriting={modernBookUi}
                     focusToolbar={modernBookUi&&canEdit&&canSetWorkPalette(ssot)?<WorkPalettePicker value={readWorkPalette(ssot)} locale={locale} align="left" onChange={palette=>handleSsotChange(writeWorkPalette(latestSsotRef.current,palette))}/>:undefined}
-                    focusPrefix={modernBookUi?<><WorkLimitsNotice source={ssot} compact/>{compactSsot&&<details className="group/ssot w-full basis-full text-xs text-neutral-500" data-inline-book-ssot>
-                      <summary className="cursor-pointer px-1 py-1">SSOT</summary>
+                    focusPrefix={modernBookUi?<><WorkLimitsNotice source={ssot} compact/>{compactSsot&&<><button type="button" aria-expanded={inlineSsotOpen} onClick={()=>setInlineSsotOpen(v=>!v)} className="min-h-7 px-1 text-xs text-neutral-500 hover:text-neutral-800">{inlineSsotOpen?"▾ SSOT":"▸ SSOT"}</button>{inlineSsotOpen&&<div className="order-last max-h-[40vh] w-full basis-full overflow-auto border-b border-neutral-200 pb-2 text-xs text-neutral-500" data-inline-book-ssot>
                       <label className="block pt-2">{t("studio.adminSsot")}
                         <textarea aria-label={t("studio.adminSsot")} value={ssot} onChange={event=>handleSsotChange(event.target.value)} disabled={!canEdit||status.type==="saving"} spellCheck={false} className="mt-2 h-64 w-full resize-y rounded-lg border border-neutral-200 bg-white p-3 font-mono text-xs text-neutral-800"/>
                       </label>
                       {accessRole==="owner"&&row&&<BookSsotInspector source={row.content??""}/>}
-                    </details>}</>:undefined}
+                    </div>}</>}</>:undefined}
                     value={ssot}
                     onChange={handleSsotChange}
                  textPlaceholder={t("editor.body")}
