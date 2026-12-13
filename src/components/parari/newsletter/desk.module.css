@@ -304,3 +304,9 @@
 .body :global(.bg-white):has([contenteditable]) {
   background-color: transparent;
 }
+@media (max-width: 540px) {
+  .options.galleries {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

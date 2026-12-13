@@ -1,11 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import {
-  type Destination,
-  type Draft,
-  lake,
-  retro,
-} from "@/lib/parari/newsletter/edition";
+import { type Destination, type Draft } from "@/lib/parari/newsletter/edition";
+import { galleries, galleryOf, sampleCover } from "./coverArt";
 import { Cover } from "./Cover";
 import { OrganizationSelect } from "./PublicationSettings";
 import { CoverChoices, WritingDesk, type PickPhoto } from "./WritingDesk";
@@ -52,7 +48,7 @@ const hints = [
   "仮の名前のままでも進めます。",
   "後で決める場合は無料で準備を進めます。",
   "まずは記事の数と順序を選びます。写真や色はあとで変えられます。",
-  "レトロポスター、青い線画、写真を後からでも選べます。",
+  "4つの画風から選べます。後から写真にも変更できます。",
   "本文はそのまま、書体と配色を試せます。",
   "非公開です。まだ募集や発行は始まっていません。",
   "",
@@ -98,6 +94,7 @@ export function Launch({
           stamp.current = read.stamp;
           latest.current = read.setup;
           set(read.setup);
+          toggle(galleryOf(read.setup.draft.cover));
           category(Math.max(0, Math.floor(read.setup.sample / 3)));
           select(true);
           saveStatus("端末に保存済み");
@@ -571,7 +568,7 @@ export function Launch({
               ))}
             </div>
             <div className={css.options}>
-              {["レトロポスター", "青い線画", "骨格のみ"].map((s, i) => (
+              {[...galleries.map((g) => g.name), "骨格のみ"].map((s, i) => (
                 <button
                   key={s}
                   aria-pressed={format === i}
@@ -579,14 +576,15 @@ export function Launch({
                     toggle(i);
                     if (
                       v.sample >= 0 &&
-                      i !== 2 &&
-                      (draft.cover === lake(industry) ||
-                        draft.cover === retro(industry))
+                      galleries[i] &&
+                      galleries.some(
+                        (_, idx) => draft.cover === sampleCover(idx, industry),
+                      )
                     )
                       change({
                         draft: {
                           ...draft,
-                          cover: i === 1 ? lake(industry) : retro(industry),
+                          cover: sampleCover(i, industry),
                         },
                       });
                   }}
@@ -607,22 +605,22 @@ export function Launch({
                     shape: i,
                     draft: {
                       ...skeleton(i, id),
-                      cover: format === 1 ? lake(industry) : retro(industry),
+                      cover: sampleCover(format, industry),
                     },
                   }),
                 v.sample === id,
-                format === 2 ? (
+                !galleries[format] ? (
                   wire(i)
                 ) : (
                   <img
                     alt=""
                     className="w-20"
-                    src={format === 1 ? lake(industry) : retro(industry)}
+                    src={sampleCover(format, industry)}
                   />
                 ),
               );
             })}
-            {format !== 2 && v.sample >= 0 && (
+            {galleries[format] && v.sample >= 0 && (
               <Cover
                 design={draft.design}
                 book={identity}

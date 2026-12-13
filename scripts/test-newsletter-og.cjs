@@ -51,9 +51,13 @@ const { generateMetadata } = require("../src/app/letters/[book]/page.tsx");
 const {
   issueData,
   unpack,
-  lake,
   retro,
 } = require("../src/lib/parari/newsletter/edition");
+const {
+  galleries,
+  galleryOf,
+  sampleCover,
+} = require("../src/components/parari/newsletter/coverArt");
 const { skeleton } = require("../src/components/parari/newsletter/paper");
 const params = Promise.resolve({ book });
 const metadata = (issue) =>
@@ -84,7 +88,11 @@ async function test() {
   const draft = skeleton(1);
   assert.equal(draft.cover, retro(0));
   for (let i = 0; i < 8; i++) {
-    for (const cover of [retro(i), lake(i)]) {
+    assert.equal(galleries.length, 4);
+    for (const [style, gallery] of galleries.entries()) {
+      const cover = gallery.src(i);
+      assert.equal(galleryOf(cover), style);
+      assert.ok(fs.existsSync("public" + sampleCover(style, i)));
       assert.ok(fs.existsSync("public" + cover));
       assert.equal(
         unpack(issueData({ ...draft, cover }, 0, false).source).cover,
@@ -94,6 +102,8 @@ async function test() {
   }
   for (const cover of [
     retro(8),
+    "/newsletter/pop/8.webp",
+    "/newsletter/editorial/../0.webp",
     "/newsletter/retro/../0.webp",
     "https://example.org/0.webp",
   ])
@@ -115,6 +125,10 @@ async function test() {
     const png = Buffer.from(await r.arrayBuffer());
     assert.equal(png.readUInt32BE(16), w);
     assert.equal(png.readUInt32BE(20), h);
+  }
+  for (const g of galleries) {
+    data.source = issueData({ ...draft, cover: g.src(7) }, 0, false).source;
+    assert.equal((await get("issue=" + id)).status, 200);
   }
   data.issue = { ...data.issue, id: old, number: 1 };
   assert.ok((await metadata(old)).twitter.images[0].endsWith("issue=" + old));

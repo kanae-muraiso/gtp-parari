@@ -1,10 +1,9 @@
 "use client";
+import { galleries, galleryOf } from "./coverArt";
 import { photoAccept } from "./photo";
 import { useState, useRef, useLayoutEffect, type ReactNode } from "react";
 import { RichTextField } from "@/components/parari/panels/richText/RichTextField";
 import {
-  lake,
-  retro,
   standard,
   layout,
   selectPanels,
@@ -70,16 +69,6 @@ function Line({
     />
   );
 }
-const posters = [
-  "海辺の読書",
-  "春のローカル線",
-  "南の島の朝",
-  "夕暮れの港町",
-  "森の中の小さな書斎",
-  "パリの街角のカフェ",
-  "雪山と暖炉のある山荘",
-  "ニューヨークの朝",
-];
 export function CoverChoices({
   draft,
   update,
@@ -92,8 +81,8 @@ export function CoverChoices({
   styles?: boolean;
 }) {
   const design = draft.design ?? standard;
-  const [blue, setBlue] = useState(draft.cover.startsWith("/newsletter/lake/"));
-  const art = blue ? lake : retro;
+  const [gallery, setGallery] = useState(() => galleryOf(draft.cover));
+  const { src: art, titles } = galleries[gallery];
   const [undo, previous] = useState("");
   function image(src: string) {
     previous(draft.cover);
@@ -152,24 +141,24 @@ export function CoverChoices({
           </button>
         ))}
       </div>
-      <div className={css.options}>
-        <button
-          type="button"
-          aria-pressed={!blue}
-          onClick={() => setBlue(false)}
-        >
-          レトロポスター
-        </button>
-        <button type="button" aria-pressed={blue} onClick={() => setBlue(true)}>
-          青い線画
-        </button>
+      <div className={[css.options, css.galleries].join(" ")}>
+        {galleries.map(({ name }, i) => (
+          <button
+            type="button"
+            key={name}
+            aria-pressed={gallery === i}
+            onClick={() => setGallery(i)}
+          >
+            {name}
+          </button>
+        ))}
       </div>
       <div className={css.images}>
-        {Array.from({ length: 8 }, (_, i) => (
+        {titles.map((title, i) => (
           <button
             key={i}
-            aria-label={blue ? "線画 " + (i + 1) : posters[i]}
-            title={blue ? "線画 " + (i + 1) : posters[i]}
+            aria-label={title}
+            title={title}
             aria-pressed={draft.cover === art(i)}
             onClick={() => image(art(i))}
           >
@@ -207,7 +196,7 @@ export function CoverChoices({
         {undo && (
           <button
             onClick={() => {
-              setBlue(undo.startsWith("/newsletter/lake/"));
+              setGallery(galleryOf(undo));
               update({ cover: undo });
               previous("");
             }}
