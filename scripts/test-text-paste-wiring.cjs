@@ -358,3 +358,17 @@ assert.match(olderEditor,/isOwner&&usesStandardPageEditor\(data.content\?\?"",re
 const styleControl=fs.readFileSync("src/components/parari/panels/shared/PanelStyleControls.tsx","utf8");
 assert.match(styleControl,/text-xs font-normal text-neutral-500 hover:text-neutral-800/);
 console.log("PASS: a single localized edit entry, ordinary PAGE owner redirects, explicit recovery only and quiet style controls.");
+
+
+// Inline BOOKs use the shared modern UI without changing storage or edit locks.
+assert.match(olderEditor,/const inlineBook = !!row && isLegacyBookSsot\(row\.content \?\? ""\) && !isWebWork/);
+assert.match(olderEditor,/const modernBookUi = inlineBook && !classicBookUi/);
+assert.match(olderEditor,/useState\(false\);\s*\n\s*const \[inlineSsotOpen/);
+assert.match(olderEditor,/focusWriting=\{modernBookUi\}/);
+assert.match(olderEditor,/quiet=\{modernBookUi\}/);
+assert.match(olderEditor,/const compactSsot = modernBookUi && showInternalSsotUi && canEdit/);
+assert.match(olderEditor,/value=\{ssot\} onChange=\{event=>handleSsotChange\(event\.target\.value\)\} disabled=\{!canEdit\|\|status\.type==="saving"\}/);
+assert.match(olderEditor,/onChange=\{handleSsotChange\}/);
+assert.match(olderEditor,/canSave=\{!!row && canEdit\}/);
+assert.match(olderEditor,/setClassicBookUi\(v=>!v\)/);
+console.log("PASS: inline BOOK uses shared focus editor, with classic fallback, explicit save and locked admin SSOT.");
