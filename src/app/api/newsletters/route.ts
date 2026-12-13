@@ -184,7 +184,7 @@ export async function POST(req: NextRequest) {
       p_data: payload,
     });
     if (error) {
-      if (["past", "reserved"].includes(error.message))
+      if (["past", "reserved", "issue_limit"].includes(error.message))
         return fail(error.message, 409);
       if (error.code === "23505" || error.message === "stale")
         return fail("stale", 409);

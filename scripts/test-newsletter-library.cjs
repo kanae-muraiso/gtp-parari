@@ -55,6 +55,8 @@ async function fixture() {
       )
       .split("-- Scheduler")[0],
   );
+  await db.exec('create table profiles(user_id uuid,is_monitor boolean); create table user_billing(user_id uuid,plan text,billing_status text)');
+  await db.exec(fs.readFileSync("supabase/migrations/20261213050100_free_newsletter_issue_limit.sql", "utf8"));
   await db.exec("set role service_role");
   const call = async (a, action, b = null, i = null, data = {}) =>
     (
@@ -500,6 +502,32 @@ async function test() {
   console.log(
     "PASS test delivery, access, supersession, reschedule, locking, due-time audience, idempotency, expiry and failure recovery",
   );
+  for (let n=1; n<10; n++) {
+    const rev=(await execute("studio")).book.revision;
+    await execute("publish", prepare(rev).release);
+  }
+  const rev=(await execute("studio")).book.revision;
+  await assert.rejects(execute("schedule",prepare(rev)), /issue_limit/);
+  await assert.rejects(execute("publish",prepare(rev).release), /issue_limit/);
+  await execute("test",prepare(rev));
+  assert.equal((await execute("studio")).issues.length,10);
+  await db.exec("reset role");
+  await db.query("insert into user_billing values($1,'plus','active')",[staff]);
+  await db.exec("set role service_role");
+  // A change of plan between reservation and dispatch must not release issue 11.
+  await execute("schedule",prepare(rev+1));
+  await db.exec("reset role; update newsletter_queue set due=now()");
+  await db.query("delete from user_billing where user_id=$1",[staff]);
+  assert.equal(await tick(),0);
+  await db.exec("set role service_role");
+  assert.equal((await execute("studio")).issues.length,10);
+  await execute("cancel",{revision:rev+2});
+  await db.exec("reset role");
+  await db.query("insert into user_billing values($1,'plus','active')",[staff]);
+  await db.exec("set role service_role");
+  await execute("publish",prepare(rev+3).release);
+  assert.equal((await execute("studio")).issues.length,11);
+  console.log("PASS Free 10 issues, reservation limit, tests excluded, Plus upgrade");
   for (const role of ["authenticated", "anon"]) {
     await db.exec("set role " + role);
     await assert.rejects(act(actor, "studio"), { code: "42501" });
