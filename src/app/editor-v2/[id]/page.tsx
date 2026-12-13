@@ -1156,7 +1156,7 @@ export default function BookPanelSequenceEditorPage() {
     await new Promise<void>(resolve=>window.requestAnimationFrame(()=>resolve()));
     setLeaving(true);
     try{
-      if(!await flushBookAutoSave())return false;
+      if(!await flushBookAutoSave()||savedRowRef.current?.content!==latestSsotRef.current)return false;
       if(editLockStateRef.current!=="held")return true;
       if(!supabase)return false;
       const {data:{session}}=await supabase.auth.getSession();
@@ -1165,7 +1165,7 @@ export default function BookPanelSequenceEditorPage() {
       const result=await response.json().catch(()=>null);
       if(!response.ok||!result?.ok){setLimitMessage("編集権を解放できませんでした。もう一度お試しください。");return false;}
       editLockStateRef.current="idle";setEditLockState("idle");setEditLockHolder(null);
-      return true;
+      return savedRowRef.current?.content===latestSsotRef.current;
     }catch{setLimitMessage("保存または編集権の解放を確認できませんでした。");return false;}
     finally{setLeaving(false);}
   }
@@ -1195,7 +1195,7 @@ export default function BookPanelSequenceEditorPage() {
   });
 
  const webWarnings = getWebStructureWarnings(ssot);
- const ssotControl=row&&canInspectSsot?<CanonicalSsotInspector workId={row.id} ownerId={row.owner} revision={row.revision} source={showInternalSsotUi?ssot:row.content??""} onChangeSource={handleSsotChange} locale={locale} compact={modernBookUi} readOnly={!showInternalSsotUi||!canEdit||leaving||(!inlineBook&&status.type==="saving")} allowCanonicalCopy={false} autoSave={inlineBook}/>:null;
+ const ssotControl=row&&canInspectSsot?<CanonicalSsotInspector workId={row.id} ownerId={row.owner} revision={row.revision} source={showInternalSsotUi?ssot:row.content??""} onChangeSource={handleSsotChange} locale={locale} compact={modernBookUi&&canEdit} readOnly={!showInternalSsotUi||!canEdit||leaving||(!inlineBook&&status.type==="saving")} allowCanonicalCopy={false} autoSave={inlineBook}/>:null;
     
   return (
           
@@ -1209,7 +1209,7 @@ export default function BookPanelSequenceEditorPage() {
               actions={
                 <div className="flex items-center gap-2">
                   {inlineBook&&<span className="text-xs text-neutral-400" aria-live="polite">{autoSaveFailed?t("studio.saveFailed"):status.type==="saving"?t("studio.saveInProgress"):isDirty?t("studio.saveInProgress"):status.type==="success"?t("studio.saved"):""}</span>}
-                  {inlineBook&&autoSaveFailed&&canEdit&&<button type="button" className="text-xs text-neutral-500 underline" onClick={()=>void flushBookAutoSave()}>{t("common.retry")}</button>}
+                  {inlineBook&&autoSaveFailed&&canEdit&&<button type="button" className="text-xs text-neutral-500 underline" onClick={()=>void flushBookAutoSave()}>{t("editor.retry")}</button>}
                   {!modernBookUi&&inlineBook&&<button type="button" className={modernBookUi?"px-2 py-1 text-xs text-neutral-500 hover:text-neutral-800":"px-2 py-1 text-xs text-white/80"} onClick={()=>setClassicBookUi(v=>!v)}>{modernBookUi?(locale==="ja"?"従来の編集表示":"Classic editor"):(locale==="ja"?"標準エディタ":"Standard editor")}</button>}
                   {!modernBookUi&&<a href="/my/settings#english-authoring" target="_blank" rel="noopener noreferrer" className="rounded-full border border-neutral-300 bg-white px-3 py-1.5 text-xs font-bold text-neutral-600">
                     {t("editor.settings")}
@@ -1343,7 +1343,7 @@ export default function BookPanelSequenceEditorPage() {
              ) : null}
 
            {!modernBookUi&&<WorkLimitsNotice source={ssot} />}
-           <DraftRecovery workId={String(row?.id ?? "")} source="" />
+           <DraftRecovery workId={String(row?.id ?? "")} source={inlineBook&&autoSaveFailed?ssot:""} />
            {epubMessage ? (
              <div className="mb-5 whitespace-pre-wrap rounded-3xl border border-violet-200 bg-violet-50 p-4 text-sm text-violet-900">
                {epubMessage}
@@ -1362,7 +1362,7 @@ export default function BookPanelSequenceEditorPage() {
                </div>
              ) : null}
 
-             {!modernBookUi&&ssotControl}
+             {(!modernBookUi||!canEdit)&&ssotControl}
 
            {webWarnings.length > 0 ? (
              <div className="mb-5 rounded-3xl border border-amber-300 bg-amber-50 p-5">
@@ -1414,7 +1414,7 @@ export default function BookPanelSequenceEditorPage() {
                     key={modernBookUi?"inline-book-modern":"classic"}
                     focusWriting={modernBookUi}
                     focusToolbar={modernBookUi&&canEdit&&canSetWorkPalette(ssot)?<WorkPalettePicker value={readWorkPalette(ssot)} locale={locale} align="left" onChange={palette=>handleSsotChange(writeWorkPalette(latestSsotRef.current,palette))}/>:undefined}
-                    focusPrefix={modernBookUi?<><WorkLimitsNotice source={ssot} compact/>{ssotControl}</>:undefined}
+                    focusPrefix={modernBookUi?<><WorkLimitsNotice source={ssot} compact/>{canEdit&&ssotControl}</>:undefined}
                     value={ssot}
                     onChange={handleSsotChange}
                  textPlaceholder={t("editor.body")}
