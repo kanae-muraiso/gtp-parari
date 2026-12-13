@@ -10,7 +10,7 @@
 import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
 
 
-import { BookSsotInspector } from "@/components/parari/BookSsotInspector";
+import CanonicalSsotInspector from "@/components/parari/writing/CanonicalSsotInspector";
 import { isLegacyBookSsot } from "@/lib/parari/book/pageRefs";
 import {usesStandardPageEditor} from "@/lib/parari/authoring/pageEditorMode";
 import { WorkLimitsNotice, DraftRecovery } from "@/components/parari/WorkLimitsNotice";
@@ -21,6 +21,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type MouseEvent,
 } from "react";
 import { useParams } from "next/navigation";
 import { useParticipationLeaveGuard } from "@/components/parari/navigation/ParticipationProvider";
@@ -189,6 +190,9 @@ export default function BookPanelSequenceEditorPage() {
     const [initialSsot, setInitialSsot] = useState("");
 
     const latestSsotRef = useRef("");
+    const savedRowRef=useRef<BookWorkRow|null>(null);
+    const autoSavePromiseRef=useRef<Promise<boolean>|null>(null);
+    const navigationLockRef=useRef(false);
 
     const handleSsotChange = useCallback(
       (nextSsot: string) => {
@@ -219,6 +223,10 @@ export default function BookPanelSequenceEditorPage() {
     const [copyMessage, setCopyMessage] = useState("");
     
   const [showInternalSsotUi, setShowInternalSsotUi] = useState(false);
+  const [classicBookUi,setClassicBookUi]=useState(false);
+  const [inlineBook,setInlineBook]=useState(false);
+  const [leaving,setLeaving]=useState(false);
+  const [autoSaveFailed,setAutoSaveFailed]=useState(false);
     
   const [status, setStatus] = useState<LoadStatus>({
     type: "loading",
@@ -253,6 +261,10 @@ export default function BookPanelSequenceEditorPage() {
     const canEdit =
       editLockState === "held" ||
       editLockState === "solo";
+    const editLockStateRef=useRef(editLockState);
+    editLockStateRef.current=editLockState;
+    const modernBookUi=inlineBook&&!classicBookUi;
+    const canInspectSsot=!!row&&(showInternalSsotUi||(inlineBook&&accessRole==="owner"));
     
   const publicPath =
     isWebWork &&
@@ -519,6 +531,8 @@ export default function BookPanelSequenceEditorPage() {
       
       const content = data.content ?? "";
 
+      savedRowRef.current=data;
+      setInlineBook(isLegacyBookSsot(content)&&!isWebLikeSsot(content));
       setRow(data);
       latestSsotRef.current = content;
       setSsot(content);
@@ -1005,7 +1019,7 @@ export default function BookPanelSequenceEditorPage() {
       setInitialSsot(saveSsot);
       setStableSlugDraft(savedStableSlug);
 
-      setRow({
+      const savedRow:BookWorkRow={
         ...row,
         title: nextTitle,
         content: saveSsot,
@@ -1013,7 +1027,9 @@ export default function BookPanelSequenceEditorPage() {
         updated_at: updatedAt,
         revision: result.revision ?? row.revision,
         updated_by: result.updatedBy ?? user.id,
-      });
+      };
+      savedRowRef.current=savedRow;
+      setRow(savedRow);
 
       let lockReleased = false;
 
@@ -1076,7 +1092,101 @@ export default function BookPanelSequenceEditorPage() {
       return latestSsotRef.current === saveSsot;
   };
 
+  // Inline BOOK uses the same debounced save model as the PAGE editor.
+  // Save against the last acknowledged revision, never release the lock here.
+  const flushBookAutoSave=useCallback(async ():Promise<boolean>=>{
+    if(autoSavePromiseRef.current)return autoSavePromiseRef.current;
+    const task=(async():Promise<boolean>=>{
+      while(true){
+        const current=savedRowRef.current;
+        if(!current||current.id!==workId)return false;
+        const content=latestSsotRef.current;
+        if(content===current.content)return true;
+        if(!supabase||!["held","solo"].includes(editLockStateRef.current))return false;
+        setAutoSaveFailed(false);
+        setStatus({type:"saving",message:"保存中です..."});
+        try{
+          // Do not serialize a half-typed SSOT as an empty or different work type.
+          if(!isLegacyBookSsot(content)||isWebLikeSsot(content))throw Error("BOOKのSSOT形式を確認してください。入力内容は保持されています。");
+          const {data:{session}}=await supabase.auth.getSession();
+          if(!session?.access_token)throw Error("ログインセッションを確認できませんでした。");
+          const title=extractWorkTitle(content)||current.title||"Untitled";
+          const response=await fetch("/api/works/update",{method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${session.access_token}`},body:JSON.stringify({workId:current.id,title,content,expectedRevision:current.revision})});
+          const result=await response.json().catch(()=>null) as UpdateWorkResponse|null;
+          if(response.status===409&&result?.code==="REVISION_CONFLICT"){
+            editLockStateRef.current="lost";setEditLockState("lost");
+            throw Error("別の保存で作品が更新されています。入力内容は保持されています。");
+          }
+          if(!response.ok||!result?.ok||typeof result.revision!=="number")throw Error(result?.message??"作品を保存できませんでした。");
+          const saved:BookWorkRow={...current,title,content,revision:result.revision,updated_at:result.updatedAt??current.updated_at,updated_by:result.updatedBy??current.updated_by};
+          savedRowRef.current=saved;setRow(saved);setInitialSsot(content);setLimitMessage("");
+          if(latestSsotRef.current===content){setStatus({type:"success",message:"BOOK作品を保存しました。"});return true;}
+        }catch(error){
+          setAutoSaveFailed(true);
+          setStatus({type:"ready",message:"保存できませんでした。"});
+          setLimitMessage(error instanceof Error?error.message:"作品を保存できませんでした。");
+          return false;
+        }
+      }
+    })();
+    autoSavePromiseRef.current=task;
+    try{return await task;}finally{if(autoSavePromiseRef.current===task)autoSavePromiseRef.current=null;}
+  },[supabase,workId]);
+
+  useEffect(()=>{
+    if(!inlineBook||!canEdit||!isDirty||leaving)return;
+    const timer=window.setTimeout(()=>void flushBookAutoSave(),900);
+    return()=>window.clearTimeout(timer);
+  },[inlineBook,canEdit,isDirty,ssot,leaving,flushBookAutoSave]);
+
+  useEffect(()=>{
+    if(!inlineBook)return;
+    const beforeUnload=(event:BeforeUnloadEvent)=>{
+      if(savedRowRef.current?.content===latestSsotRef.current&&!autoSavePromiseRef.current)return;
+      event.preventDefault();event.returnValue="";
+    };
+    window.addEventListener("beforeunload",beforeUnload);
+    return()=>window.removeEventListener("beforeunload",beforeUnload);
+  },[inlineBook]);
+
+  // Flush the last input before ordinary or participation navigation, then
+  // release only a collaborative lock that this editor still holds.
+  async function finishBookEditing():Promise<boolean>{
+    if(document.activeElement instanceof HTMLElement)document.activeElement.blur();
+    await new Promise<void>(resolve=>window.requestAnimationFrame(()=>resolve()));
+    setLeaving(true);
+    try{
+      if(!await flushBookAutoSave()||savedRowRef.current?.content!==latestSsotRef.current)return false;
+      if(editLockStateRef.current!=="held")return true;
+      if(!supabase)return false;
+      const {data:{session}}=await supabase.auth.getSession();
+      if(!session?.access_token)return false;
+      const response=await fetch("/api/collaboration/lock/release",{method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${session.access_token}`},body:JSON.stringify({workId})});
+      const result=await response.json().catch(()=>null);
+      if(!response.ok||!result?.ok){setLimitMessage("編集権を解放できませんでした。もう一度お試しください。");return false;}
+      editLockStateRef.current="idle";setEditLockState("idle");setEditLockHolder(null);
+      return savedRowRef.current?.content===latestSsotRef.current;
+    }catch{setLimitMessage("保存または編集権の解放を確認できませんでした。");return false;}
+    finally{setLeaving(false);}
+  }
+
+  async function handleNavigationClick(event:MouseEvent<HTMLElement>){
+    if(!inlineBook||event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+    const target=event.target;
+    if(!(target instanceof Element))return;
+    const link=target.closest("a[href]");
+    if(!(link instanceof HTMLAnchorElement)||link.target==="_blank"||link.hasAttribute("download"))return;
+    const destination=new URL(link.href,window.location.href);
+    if(destination.origin!==window.location.origin||(destination.pathname===window.location.pathname&&destination.search===window.location.search&&destination.hash))return;
+    event.preventDefault();
+    if(navigationLockRef.current)return;
+    navigationLockRef.current=true;
+    try{if(await finishBookEditing())window.location.assign(destination.href);}
+    finally{navigationLockRef.current=false;}
+  }
+
   useParticipationLeaveGuard(async () => {
+    if(inlineBook){if(navigationLockRef.current)return false;navigationLockRef.current=true;try{return await finishBookEditing();}finally{navigationLockRef.current=false;}}
     if (status.type === "loading" || status.type === "saving") return false;
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     await new Promise<void>(resolve => window.requestAnimationFrame(() => resolve()));
@@ -1085,24 +1195,30 @@ export default function BookPanelSequenceEditorPage() {
   });
 
  const webWarnings = getWebStructureWarnings(ssot);
+ const ssotControl=row&&canInspectSsot?<CanonicalSsotInspector workId={row.id} ownerId={row.owner} revision={row.revision} source={showInternalSsotUi?ssot:row.content??""} onChangeSource={handleSsotChange} locale={locale} compact={modernBookUi&&canEdit} readOnly={!showInternalSsotUi||!canEdit||leaving||(!inlineBook&&status.type==="saving")} allowCanonicalCopy={false} autoSave={inlineBook}/>:null;
     
   return (
           
           <EnglishAuthoringProvider>
+          <div onClickCapture={handleNavigationClick}>
             <ParariOwnerTopBar
-  title={t("editor.editingTitle")}
+  title={modernBookUi ? (row?.title || t("editor.editingTitle")) : t("editor.editingTitle")}
+              quiet={modernBookUi}
               leftHref="/my/works"
-              leftLabel={t("editor.backWorks")}
+              leftLabel={modernBookUi?t("studio.myWorks"):t("editor.backWorks")}
               actions={
                 <div className="flex items-center gap-2">
-                  <a href="/my/settings#english-authoring" target="_blank" rel="noopener noreferrer" className="rounded-full border border-neutral-300 bg-white px-3 py-1.5 text-xs font-bold text-neutral-600">
+                  {inlineBook&&<span className="text-xs text-neutral-400" aria-live="polite">{autoSaveFailed?t("studio.saveFailed"):status.type==="saving"?t("studio.saveInProgress"):isDirty?t("studio.saveInProgress"):status.type==="success"?t("studio.saved"):""}</span>}
+                  {inlineBook&&autoSaveFailed&&canEdit&&<button type="button" className="text-xs text-neutral-500 underline" onClick={()=>void flushBookAutoSave()}>{t("editor.retry")}</button>}
+                  {!modernBookUi&&inlineBook&&<button type="button" className={modernBookUi?"px-2 py-1 text-xs text-neutral-500 hover:text-neutral-800":"px-2 py-1 text-xs text-white/80"} onClick={()=>setClassicBookUi(v=>!v)}>{modernBookUi?(locale==="ja"?"従来の編集表示":"Classic editor"):(locale==="ja"?"標準エディタ":"Standard editor")}</button>}
+                  {!modernBookUi&&<a href="/my/settings#english-authoring" target="_blank" rel="noopener noreferrer" className="rounded-full border border-neutral-300 bg-white px-3 py-1.5 text-xs font-bold text-neutral-600">
                     {t("editor.settings")}
-                  </a>
-                  <ParariTopBarButton href={publicPath}>
-                    {t("studio.view")}
+                  </a>}
+                  <ParariTopBarButton quiet={modernBookUi} href={publicPath}>
+                    {modernBookUi&&<span aria-hidden="true">◉ </span>}{t("studio.view")}
                   </ParariTopBarButton>
 
-                  {entitlements.canExportEpub ? (
+                  {!modernBookUi&&entitlements.canExportEpub ? (
                     <button
                       type="button"
                       onClick={handleExportEpub}
@@ -1133,18 +1249,18 @@ export default function BookPanelSequenceEditorPage() {
                     </button>
                   ) : null}
                   
-                  <EditorSaveButton
+                  {!inlineBook&&<EditorSaveButton
                     status={status}
                     isDirty={isDirty}
                   canSave={!!row && canEdit}
                     onSave={handleSave}
-                  />
+                  />}
                 </div>
               }
             />
 
           
-    <main lang={locale} className="min-h-screen bg-neutral-100">
+    <main lang={locale} className={modernBookUi?"min-h-screen bg-white":"min-h-screen bg-neutral-100"}>
       {status.type === "error" ? (
         <div className="mx-auto max-w-6xl px-4 py-6">
           <div className="rounded-3xl border border-rose-200 bg-rose-50 p-5 text-sm leading-6 text-rose-800">
@@ -1164,7 +1280,7 @@ export default function BookPanelSequenceEditorPage() {
       ) : (
         <>
            
-           <div className="mx-auto max-w-6xl px-4 py-6">
+           <div className={modernBookUi?"mx-auto w-full max-w-[760px] px-5 pb-24 sm:px-8":"mx-auto max-w-6xl px-4 py-6"}>
 
            {status.type !== "loading" && !canEdit ? (
              <div className="mb-5 rounded-3xl border border-amber-200 bg-amber-50 p-5 text-sm leading-7 text-amber-900">
@@ -1189,7 +1305,7 @@ export default function BookPanelSequenceEditorPage() {
              </div>
            ) : null}
 
-             {publicPath ? (
+             {publicPath && !modernBookUi ? (
                <div className="mb-5 rounded-3xl border border-neutral-200 bg-white p-5 shadow-sm">
                  <div className="text-xs font-bold tracking-[0.15em] text-neutral-400">
                    PUBLIC URL
@@ -1226,8 +1342,8 @@ export default function BookPanelSequenceEditorPage() {
                </div>
              ) : null}
 
-           <WorkLimitsNotice source={ssot} />
-           <DraftRecovery workId={String(row?.id ?? "")} source="" />
+           {!modernBookUi&&<WorkLimitsNotice source={ssot} />}
+           <DraftRecovery workId={String(row?.id ?? "")} source={inlineBook&&autoSaveFailed?ssot:""} />
            {epubMessage ? (
              <div className="mb-5 whitespace-pre-wrap rounded-3xl border border-violet-200 bg-violet-50 p-4 text-sm text-violet-900">
                {epubMessage}
@@ -1246,53 +1362,7 @@ export default function BookPanelSequenceEditorPage() {
                </div>
              ) : null}
 
-             {accessRole === "owner" && row?.id === workId && isLegacyBookSsot(row.content ?? "") ? (
-               <BookSsotInspector key={workId} source={row.content ?? ""} />
-             ) : null}
-
-             {showInternalSsotUi ? (
-               <details className="mb-6 rounded-3xl border border-neutral-200 bg-white p-4 shadow-sm">
-                 <summary className="cursor-pointer text-sm font-bold text-neutral-700">
-                   {t("studio.adminSsot")}
-                 </summary>
-
-                 <p className="mt-2 text-xs leading-5 text-neutral-400">
-                   この欄は管理者用です。変更内容は下のパネル表示にも反映されます。編集権を取得している間に変更できます。
-                 </p>
-
-                 {!canEdit ? (
-                   <div className="mt-3 rounded-2xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900">
-                     <div>
-                       {editLockState === "claiming"
-                         ? t("editor.checkEdit")
-                         : editLockState === "blocked"
-                           ? `現在 ${editLockHolderName} さんが編集中です。編集権が空いてから変更できます。`
-                           : editLockMessage || "SSOTを変更するには編集権が必要です。"}
-                     </div>
-                     {editLockState === "idle" || editLockState === "lost" ? (
-                       <button
-                         type="button"
-                         onClick={handleResumeEditing}
-                         className="mt-2 rounded-full bg-amber-900 px-3 py-1.5 font-bold text-white transition hover:bg-amber-800"
-                       >
-                         {t("editor.reacquire")}
-                       </button>
-                     ) : null}
-                   </div>
-                 ) : null}
-
-                 <textarea
-                   value={ssot}
-                                    onChange={(event) =>
-                                      handleSsotChange(event.target.value)
-                                    }
-                                    disabled={!canEdit || status.type === "saving"}
-                   spellCheck={false}
-                   className="mt-4 min-h-[420px] w-full resize-y rounded-2xl border border-neutral-200 bg-neutral-50 p-4 font-mono text-xs leading-6 text-neutral-800 outline-none focus:border-neutral-400"
-                 />
-               </details>
-             ) : null}
-           
+             {(!modernBookUi||!canEdit)&&ssotControl}
 
            {webWarnings.length > 0 ? (
              <div className="mb-5 rounded-3xl border border-amber-300 bg-amber-50 p-5">
@@ -1315,18 +1385,19 @@ export default function BookPanelSequenceEditorPage() {
                       
            <div
            className={
-             canEdit && status.type !== "saving"
+             canEdit && !leaving && (inlineBook || status.type !== "saving")
                ? ""
                : "pointer-events-none select-none opacity-60"
            }
            aria-disabled={
-             !canEdit || status.type === "saving"
+             !canEdit || leaving || (!inlineBook && status.type === "saving")
            }
+           inert={inlineBook&&leaving}
            data-parari-work-palette={readWorkPalette(ssot)}
            style={workPaletteStyle(readWorkPalette(ssot))}
            >
-             {canEdit&&canSetWorkPalette(ssot)&&<div className="mb-3 flex justify-end"><WorkPalettePicker value={readWorkPalette(ssot)} onChange={palette=>handleSsotChange(writeWorkPalette(latestSsotRef.current,palette))}/></div>}
-             {isWebLikeSsot(ssot) ? (
+             {!modernBookUi&&canEdit&&canSetWorkPalette(ssot)&&<div className="mb-3 flex justify-end"><WorkPalettePicker value={readWorkPalette(ssot)} onChange={palette=>handleSsotChange(writeWorkPalette(latestSsotRef.current,palette))}/></div>}
+             {!inlineBook&&isWebLikeSsot(ssot) ? (
                                      <WebPageComposer
                                        value={ssot}
                                        onChange={handleSsotChange}
@@ -1340,6 +1411,10 @@ export default function BookPanelSequenceEditorPage() {
                />
              ) : (
                   <PagePanelComposer
+                    key={modernBookUi?"inline-book-modern":"classic"}
+                    focusWriting={modernBookUi}
+                    focusToolbar={modernBookUi&&canEdit&&canSetWorkPalette(ssot)?<WorkPalettePicker value={readWorkPalette(ssot)} locale={locale} align="left" onChange={palette=>handleSsotChange(writeWorkPalette(latestSsotRef.current,palette))}/>:undefined}
+                    focusPrefix={modernBookUi?<><WorkLimitsNotice source={ssot} compact/>{canEdit&&ssotControl}</>:undefined}
                     value={ssot}
                     onChange={handleSsotChange}
                  textPlaceholder={t("editor.body")}
@@ -1350,12 +1425,14 @@ export default function BookPanelSequenceEditorPage() {
                />
              )}
            </div>
+           {modernBookUi&&<details className="mt-8 border-t border-neutral-100 pt-2 text-xs text-neutral-500"><summary className="cursor-pointer">{t("editor.options")}</summary><div className="flex flex-wrap gap-3 py-2"><button type="button" onClick={()=>setClassicBookUi(true)}>{locale==="ja"?"従来の編集表示":"Classic editor"}</button><a href="/my/settings#english-authoring" target="_blank" rel="noopener noreferrer">{t("editor.settings")}</a><button type="button" onClick={handleCopyPublicUrl}>{copyMessage||t("works.copyURL")}</button>{entitlements.canExportEpub&&<button type="button" disabled={isDirty||isExportingEpub} onClick={handleExportEpub}>{t("editor.epubExport")}</button>}</div></details>}
            
            </div>
            
         </>
       )}
     </main>
+          </div>
           </EnglishAuthoringProvider>
   );
 }

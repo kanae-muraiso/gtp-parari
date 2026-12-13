@@ -358,3 +358,87 @@ assert.match(olderEditor,/isOwner&&usesStandardPageEditor\(data.content\?\?"",re
 const styleControl=fs.readFileSync("src/components/parari/panels/shared/PanelStyleControls.tsx","utf8");
 assert.match(styleControl,/text-xs font-normal text-neutral-500 hover:text-neutral-800/);
 console.log("PASS: a single localized edit entry, ordinary PAGE owner redirects, explicit recovery only and quiet style controls.");
+
+
+// Inline BOOKs keep the same editor, single SSOT and quiet autosave UI.
+assert.match(olderEditor,/setInlineBook\(isLegacyBookSsot\(content\)&&!isWebLikeSsot\(content\)\)/);
+assert.match(olderEditor,/const modernBookUi=inlineBook&&!classicBookUi/);
+assert.match(olderEditor,/focusWriting=\{modernBookUi\}/);
+assert.match(olderEditor,/quiet=\{modernBookUi\}/);
+assert.match(olderEditor,/const canInspectSsot=!!row&&\(showInternalSsotUi\|\|\(inlineBook&&accessRole==="owner"\)\)/);
+assert.match(olderEditor,/source=\{showInternalSsotUi\?ssot:row\.content\?\?""\} onChangeSource=\{handleSsotChange\}/);
+assert.match(olderEditor,/readOnly=\{!showInternalSsotUi\|\|!canEdit\|\|leaving/);
+assert.match(olderEditor,/allowCanonicalCopy=\{false\} autoSave=\{inlineBook\}/);
+assert.equal((olderEditor.match(/<CanonicalSsotInspector\b/g)||[]).length,1);
+assert.doesNotMatch(olderEditor,/<BookSsotInspector\b/);
+assert.match(olderEditor,/\{!inlineBook&&<EditorSaveButton/);
+assert.match(olderEditor,/window\.setTimeout\(\(\)=>void flushBookAutoSave\(\),900\)/);
+assert.match(olderEditor,/onChange=\{handleSsotChange\}/);
+assert.match(olderEditor,/setClassicBookUi\(v=>!v\)/);
+const autoCode=olderEditor.slice(olderEditor.indexOf("const flushBookAutoSave="),olderEditor.indexOf("  useParticipationLeaveGuard("));
+const saveCode=autoCode.slice(0,autoCode.indexOf("  useEffect("));
+const finishCode=autoCode.slice(autoCode.indexOf("async function finishBookEditing"));
+assert.match(saveCode,/autoSavePromiseRef\.current/);
+assert.match(saveCode,/expectedRevision:current\.revision/);
+assert.match(saveCode,/savedRowRef\.current=saved/);
+assert.match(saveCode,/while\(true\)/);
+assert.match(saveCode,/latestSsotRef\.current===content/);
+assert.match(saveCode,/editLockStateRef\.current="lost"/);
+assert.doesNotMatch(saveCode,/\/api\/collaboration\/lock\/release|\.blur\(\)/);
+assert.match(finishCode,/if\(!await flushBookAutoSave\(\)\|\|savedRowRef\.current\?\.content!==latestSsotRef\.current\)return false/);
+assert.ok(finishCode.indexOf("await flushBookAutoSave()")<finishCode.indexOf("/api/collaboration/lock/release"));
+assert.match(autoCode,/beforeunload/);
+assert.match(olderEditor,/source=\{inlineBook&&autoSaveFailed\?ssot:""\}/);
+console.log("PASS: inline BOOK shares quiet editor and single SSOT; debounced revision-aware autosave retains edit lock until departure.");
+
+
+// Exercise the actual autosave closure with controlled requests, not just its wiring.
+async function checkInlineBookAutosave(){
+ const source=n=>"[BOOK]\ntitle: Test\n\n[PAGE]\ntitle: "+n;
+ const savedRowRef={current:{id:"book",title:"Test",content:source("0"),revision:1,updated_at:null,updated_by:null}};
+ const latestSsotRef={current:source("1")};
+ const autoSavePromiseRef={current:null};
+ const editLockStateRef={current:"held"};
+ const calls=[],statuses=[],warnings=[];
+ let failed=false,respond;
+ const gate=new Promise(resolve=>{respond=resolve;});
+ const fetch=async(url,opts)=>{
+  const body=JSON.parse(opts.body);calls.push({url,body});
+  if(calls.length===1)await gate;
+  return {ok:true,status:200,json:async()=>({ok:true,revision:body.expectedRevision+1})};
+ };
+ const names=["useCallback","savedRowRef","latestSsotRef","autoSavePromiseRef","editLockStateRef","workId","supabase","setAutoSaveFailed","setStatus","isLegacyBookSsot","isWebLikeSsot","extractWorkTitle","fetch","setEditLockState","setRow","setInitialSsot","setLimitMessage"];
+ const args=[fn=>fn,savedRowRef,latestSsotRef,autoSavePromiseRef,editLockStateRef,"book",{auth:{getSession:async()=>({data:{session:{access_token:"test"}}})}},value=>{failed=value;},s=>statuses.push(s),s=>s.startsWith("[BOOK]"),()=>false,()=>"Test",fetch,state=>{editLockStateRef.current=state;},()=>{},()=>{},msg=>warnings.push(msg)];
+ const js=ts.transpileModule(saveCode,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText;
+ const flush=new Function(...names,js+"\nreturn flushBookAutoSave;")(...args);
+ const first=flush();
+ const joined=flush();
+ await Promise.resolve();
+ await Promise.resolve();
+ assert.equal(calls.length,1);
+ latestSsotRef.current=source("2");
+ respond();
+ assert.equal(await first,true);
+ assert.equal(await joined,true);
+ assert.deepEqual(calls.map(c=>c.body.expectedRevision),[1,2]);
+ assert.deepEqual(calls.map(c=>c.body.content),[source("1"),source("2")]);
+ assert.ok(calls.every(c=>c.url==="/api/works/update"));
+ assert.equal(savedRowRef.current.revision,3);
+ assert.equal(editLockStateRef.current,"held");
+ assert.equal(autoSavePromiseRef.current,null);
+ latestSsotRef.current="";
+ assert.equal(await flush(),false);
+ assert.equal(calls.length,2);
+ assert.equal(failed,true);
+ assert.equal(savedRowRef.current.content,source("2"));
+ latestSsotRef.current=source("3");
+ const conflict=async()=>({ok:false,status:409,json:async()=>({ok:false,code:"REVISION_CONFLICT"})});
+ const conflictArgs=args.slice();conflictArgs[names.indexOf("fetch")]=conflict;
+ const flushConflict=new Function(...names,js+"\nreturn flushBookAutoSave;")(...conflictArgs);
+ assert.equal(await flushConflict(),false);
+ assert.equal(editLockStateRef.current,"lost");
+ assert.equal(savedRowRef.current.revision,3);
+ assert.equal(latestSsotRef.current,source("3"));
+ console.log("PASS: actual inline BOOK save closure serializes concurrent changes, retains lock, rejects invalid SSOT, and protects conflicting drafts.");
+}
+checkInlineBookAutosave().catch(error=>{console.error(error);process.exitCode=1;});
