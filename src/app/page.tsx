@@ -4,6 +4,8 @@
 "use client";
 
 import React from "react";
+import PublicAnalytics from "@/components/parari/analytics/PublicAnalytics";
+
 import Link from "next/link";
 import {useUiLanguage} from "@/components/parari/settings/UiLanguage";
 import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
@@ -190,6 +192,7 @@ export default function HomePage() {
         </a>
       </section>
       <ParariManifesto locale={locale} />
+      <PublicAnalytics expectedPath="/" />
     </main>
   );
 }
