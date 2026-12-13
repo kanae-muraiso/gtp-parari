@@ -7,6 +7,7 @@ import {
 } from "@/components/parari/newsletter/WritingDesk";
 import { photo } from "@/components/parari/newsletter/photo";
 import type { Setup } from "@/components/parari/newsletter/localDraft";
+import { ShareImage } from "@/components/parari/newsletter/ShareImage";
 import MyAreaHeader from "@/components/parari/navigation/MyAreaHeader";
 import { supabase } from "@/lib/supabaseClient";
 import {
@@ -653,6 +654,12 @@ export default function NewsletterStudio() {
                     更新
                   </button>
                 </div>
+                {!current.customer && (
+                  <ShareImage
+                    key={current.id + current.last_number}
+                    book={current.id}
+                  />
+                )}
               </section>
               <section className={card}>
                 <h2 className="text-lg font-bold">発行履歴と閲覧状況</h2>
@@ -694,6 +701,9 @@ export default function NewsletterStudio() {
                         号別URLをコピー
                       </button>
                     </div>
+                    {!current.customer && (
+                      <ShareImage book={current.id} issue={i.id} />
+                    )}
                     {report === i.id && (
                       <Report book={current.id} issue={i.id} ack={i.ack} />
                     )}

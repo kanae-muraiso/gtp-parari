@@ -1,0 +1,111 @@
+const fs = require("node:fs"),
+  path = require("node:path"),
+  assert = require("node:assert/strict"),
+  ts = require("typescript"),
+  Module = require("node:module");
+const resolve = Module._resolveFilename,
+  load = Module._load;
+const book = "11111111-1111-4111-8111-111111111111",
+  id = "22222222-2222-4222-8222-222222222222",
+  old = "33333333-3333-4333-8333-333333333333";
+let data;
+Module._resolveFilename = function (name, ...args) {
+  return resolve.call(
+    this,
+    name.startsWith("@/")
+      ? path.join(process.cwd(), "src", name.slice(2))
+      : name,
+    ...args,
+  );
+};
+Module._load = function (name, ...args) {
+  if (name === "@/lib/billing/supabaseAdmin")
+    return {
+      supabaseAdmin: {
+        rpc: async (name, q) => {
+          assert.equal(name, "newsletter_action");
+          assert.equal(q.p_actor, null);
+          assert.equal(q.p_action, "read");
+          return { data };
+        },
+      },
+    };
+  if (name === "./Read") return () => null;
+  return load.call(this, name, ...args);
+};
+for (const ext of [".ts", ".tsx"])
+  require.extensions[ext] = (m, f) =>
+    m._compile(
+      ts.transpileModule(fs.readFileSync(f, "utf8"), {
+        compilerOptions: {
+          module: ts.ModuleKind.CommonJS,
+          target: ts.ScriptTarget.ES2022,
+          jsx: ts.JsxEmit.ReactJSX,
+          esModuleInterop: true,
+        },
+      }).outputText,
+      f,
+    );
+const { GET } = require("../src/app/api/og/newsletter/[book]/route.ts");
+const { generateMetadata } = require("../src/app/letters/[book]/page.tsx");
+const { issueData } = require("../src/lib/parari/newsletter/edition");
+const { skeleton } = require("../src/components/parari/newsletter/paper");
+const params = Promise.resolve({ book });
+const metadata = (issue) =>
+  generateMetadata({ params, searchParams: Promise.resolve({ issue }) });
+const get = (q = "") =>
+  GET(new Request("https://example.org/?" + q), { params });
+async function test() {
+  data = {
+    book: {
+      id: book,
+      title: "湖畔の教室だより",
+      publisher: "湖畔英語教室",
+      design: 0,
+      customer: false,
+      last_number: 0,
+    },
+    issue: null,
+  };
+  assert.match((await metadata()).title, /創刊準備中/);
+  assert.equal((await get()).status, 200);
+  data.book.last_number = 2;
+  data.issue = {
+    id,
+    number: 2,
+    published_at: "2026-12-12T16:00:00Z",
+    title: "冬の朝、英語で話す時間",
+  };
+  const draft = skeleton(1);
+  draft.panels[0].children[0].text = "PRIVATE BODY";
+  data.source = issueData(draft, 0, false).source;
+  const latest = await metadata();
+  assert.ok(!JSON.stringify(latest).includes("PRIVATE BODY"));
+  assert.ok(latest.openGraph.images[0].url.endsWith("issue=" + id));
+  assert.match(latest.title, /2026年12月13日/);
+  assert.equal((await get("issue=" + old)).status, 404);
+  for (const [format, w, h] of [
+    ["og", 1200, 630],
+    ["square", 1080, 1080],
+    ["portrait", 1080, 1350],
+  ]) {
+    const r = await get("format=" + format + "&issue=" + id);
+    assert.equal(r.status, 200);
+    const png = Buffer.from(await r.arrayBuffer());
+    assert.equal(png.readUInt32BE(16), w);
+    assert.equal(png.readUInt32BE(20), h);
+  }
+  data.issue = { ...data.issue, id: old, number: 1 };
+  assert.ok((await metadata(old)).twitter.images[0].endsWith("issue=" + old));
+  data.book.customer = true;
+  assert.equal((await metadata()).openGraph, undefined);
+  assert.equal((await get()).status, 404);
+  assert.equal((await get("issue=" + old)).status, 404);
+  console.log(
+    "PASS newsletter metadata, public cover PNGs, issue isolation and invite-only exclusions",
+  );
+}
+test().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});

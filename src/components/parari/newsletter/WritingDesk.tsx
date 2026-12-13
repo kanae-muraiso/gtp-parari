@@ -12,6 +12,8 @@ import {
   type Leaf,
   type Destination,
 } from "@/lib/parari/newsletter/edition";
+import { ShareImage } from "./ShareImage";
+import { issueLabel } from "./coverStyle";
 import { Cover, CoverSettings } from "./Cover";
 import { EditionBody, ArticleBody, isOpening } from "./EditionBody";
 import { PanelEditor } from "./PanelEditor";
@@ -553,6 +555,18 @@ export function WritingDesk({
       )}
       {viewing && (
         <div className={css.pad}>
+          {!customer && audience !== "customer" && (
+            <ShareImage
+              draft={{
+                title: book.title,
+                publisher: book.publisher,
+                issue: issueLabel(book.last_number + 1),
+                feature: draft.title,
+                src: draft.cover,
+                design,
+              }}
+            />
+          )}
           {(partner ||
             audience === "both" ||
             panels.some((p) => "target" in p && p.target === "customer")) && (
