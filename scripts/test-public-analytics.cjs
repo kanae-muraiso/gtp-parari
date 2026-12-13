@@ -8,16 +8,16 @@ const root = path.resolve(__dirname, "..");
 const read = p => fs.readFileSync(path.join(root, p), "utf8");
 const code = read("public/parari-analytics-frame.js");
 
-function harness({ host = "www.parari.app", direct = false } = {}) {
-  const scripts = [], listeners = {};
-  const parent = {};
+function harness({ host = "www.parari.app", direct = false, search = "" } = {}) {
+  const scripts = [], listeners = {}, mockEvents = [];
+  const parent = { postMessage: (data) => mockEvents.push(data) };
   const origin = "https://" + host;
   const window = { parent, addEventListener(name, fn) { listeners[name] = fn; } };
   if (direct) window.parent = window;
   const document = { createElement() { return {}; }, head: { appendChild(el) { scripts.push(el); } } };
-  vm.runInNewContext(code, { window, location: { hostname: host, origin }, document, URL });
+  vm.runInNewContext(code, { window, location: { hostname: host, origin, search }, document, URL });
   return {
-    scripts,
+    scripts, mockEvents,
     send(data, overrides = {}) { listeners.message?.({ origin, source: parent, data, ...overrides }); },
     events() { return Array.from(window.dataLayer || [], a => Array.from(a)); },
   };
@@ -63,6 +63,22 @@ for (const host of ["preview.parari.app","author.parari.app","localhost","gtp-pa
 const d = harness({ direct: true });
 d.send(message("/packages"));
 assert.equal(d.scripts.length, 0, "direct frame access excluded");
+const previewHost = "gtp-parari-test-kanae-muraisos-projects.vercel.app";
+const dryRun = harness({host: previewHost, search: "?mode=test"});
+const previewPage = {type:"parari.analytics.page",location:"https://"+previewHost+"/packages",referrer:""};
+dryRun.send(previewPage);
+dryRun.send(previewPage);
+assert.equal(dryRun.scripts.length, 0);
+assert.equal(dryRun.events().length, 0);
+assert.equal(dryRun.mockEvents.length, 1);
+assert.equal(dryRun.mockEvents[0].name, "page_view");
+const normalPreview = harness({host: previewHost});
+normalPreview.send(previewPage);
+assert.equal(normalPreview.mockEvents.length, 0);
+assert.equal(normalPreview.scripts.length, 0);
+const productionTest = harness({search:"?mode=test"});
+productionTest.send(message("/packages"));
+assert.equal(productionTest.scripts.length, 0);
 const component = read("src/components/parari/analytics/PublicAnalytics.tsx");
 assert.ok(component.includes('NEXT_PUBLIC_PARARI_ANALYTICS_ENABLED === "true"'));
 assert.ok(component.includes('consent === "granted" && <iframe'));

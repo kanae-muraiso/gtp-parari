@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 
 const CONSENT_KEY = "parari.analytics.consent.v1";
+const PREVIEW_HOST = /^gtp-parari-[a-z0-9-]+-kanae-muraisos-projects\.vercel\.app$/;
 const HOSTS = new Set(["parari.app", "www.parari.app"]);
 const STATIC_PATHS = new Set(["/packages", "/extension", "/newsletter", "/video-mixer", "/lecture", "/lecture-extractor", "/calendar-panel", "/collaboration", "/exchange-diary", "/fortune", "/game", "/multilingual", "/research/2026"]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -44,6 +45,8 @@ export default function PublicAnalytics({ expectedPath, workId, chapter }: Props
   const [consent, setConsent] = useState<"pending" | "granted" | "denied">("pending");
   const [ready, setReady] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [testMode, setTestMode] = useState(false);
+  const [testCount, setTestCount] = useState(0);
   const frame = useRef<HTMLIFrameElement>(null);
   const enabled = process.env.NEXT_PUBLIC_PARARI_ANALYTICS_ENABLED === "true";
   const eligible = expectedPath
@@ -51,10 +54,13 @@ export default function PublicAnalytics({ expectedPath, workId, chapter }: Props
     : STATIC_PATHS.has(pathname ?? "");
   const pagePath = workId ? "/public-work/" + workId + (chapter ? "/chapter" : "") : pathname ?? "/";
   useEffect(() => {
-    if (!enabled || !HOSTS.has(window.location.hostname)) return;
+    const mock = PREVIEW_HOST.test(window.location.hostname) && new URLSearchParams(window.location.search).get("analytics_test") === "1";
+    if (!mock && (!enabled || !HOSTS.has(window.location.hostname))) return;
+    setTestMode(mock);
+    const key = mock ? CONSENT_KEY + ".test" : CONSENT_KEY;
     const sync = () => {
       try {
-        const value = localStorage.getItem(CONSENT_KEY);
+        const value = localStorage.getItem(key);
         setConsent(value === "granted" || value === "denied" ? value : "pending");
       } catch { setConsent("denied"); }
     };
@@ -64,9 +70,10 @@ export default function PublicAnalytics({ expectedPath, workId, chapter }: Props
     return () => { window.removeEventListener("storage", sync); window.removeEventListener("parari-analytics-consent", sync); };
   }, [enabled]);
   const choose = (value: "granted" | "denied") => {
-    try { localStorage.setItem(CONSENT_KEY, value); setConsent(value); window.dispatchEvent(new Event("parari-analytics-consent")); }
+    try { localStorage.setItem(testMode ? CONSENT_KEY + ".test" : CONSENT_KEY, value); setConsent(value); window.dispatchEvent(new Event("parari-analytics-consent")); }
     catch { setConsent("denied"); }
     setShowSettings(false);
+    if (value === "denied") setTestCount(0);
   };
   useEffect(() => {
     if (!ready || !eligible || consent !== "granted") return;
@@ -87,6 +94,17 @@ export default function PublicAnalytics({ expectedPath, workId, chapter }: Props
     };
   }, [ready, eligible, consent, pathname]);
 
+  useEffect(() => {
+    setTestCount(0);
+    if (!testMode || !eligible || consent !== "granted") return;
+    const receive = (event: MessageEvent) => {
+      if (event.origin !== window.location.origin || event.source !== frame.current?.contentWindow) return;
+      if (event.data?.type === "parari.analytics.test-event" && event.data?.name === "page_view") setTestCount(n => n + 1);
+    };
+    window.addEventListener("message", receive);
+    return () => window.removeEventListener("message", receive);
+  }, [testMode, eligible, consent, pathname]);
+
   if (!ready || !eligible) return null;
   const prompt = consent === "pending" || showSettings;
   return <>
@@ -94,7 +112,7 @@ export default function PublicAnalytics({ expectedPath, workId, chapter }: Props
       key={pathname}
       ref={frame}
       title="PARARI analytics"
-      src="/parari-analytics-frame.html"
+      src={testMode ? "/parari-analytics-frame.html?mode=test" : "/parari-analytics-frame.html"}
       sandbox="allow-scripts allow-same-origin"
       referrerPolicy="no-referrer"
       aria-hidden="true"
@@ -107,6 +125,7 @@ export default function PublicAnalytics({ expectedPath, workId, chapter }: Props
       }, window.location.origin)}
     />}
     <aside className="fixed bottom-3 right-3 z-40 max-w-[min(24rem,calc(100vw-1.5rem))] rounded-lg border border-neutral-200 bg-white p-3 text-xs text-neutral-700 shadow-sm">
+      {testMode && <p className="mb-2 font-semibold" role="status">計測テスト（Googleへ送信しません） / Mock analytics: page_view {testCount}</p>}
       {prompt ? <>
         <p>公開ページの利用状況を把握するため、任意でGoogle Analyticsを利用します。 / Optional Google Analytics for public pages.</p>
         <div className="mt-2 flex flex-wrap items-center gap-2">

@@ -5,10 +5,14 @@
   const id = "G-4VMKNHZ094";
   const hosts = new Set(["parari.app", "www.parari.app"]);
   const paths = new Set(["/","/packages","/extension","/newsletter","/video-mixer","/lecture","/lecture-extractor","/calendar-panel","/collaboration","/exchange-diary","/fortune","/game","/multilingual","/research/2026"]);
-  if (window.parent === window || !hosts.has(location.hostname)) return;
+  const mock = /^gtp-parari-[a-z0-9-]+-kanae-muraisos-projects\.vercel\.app$/.test(location.hostname) && location.search === "?mode=test";
+  if (window.parent === window || (!mock && !hosts.has(location.hostname))) return;
+  // Test mode is deliberately incapable of loading the Google tag.
+  if (hosts.has(location.hostname) && location.search === "?mode=test") return;
   let page = null;
   function send(name, fields) {
     if (!page) return;
+    if (mock) { window.parent.postMessage({ type: "parari.analytics.test-event", name }, location.origin); return; }
     window.gtag("event", name, { send_to: id, page_location: page.location, page_referrer: page.referrer, page_title: "PARARI", ...fields });
   }
   window.addEventListener("message", (event) => {
@@ -29,6 +33,7 @@
         let referrer = "";
         try { const ref = new URL(data.referrer); if (["https:","http:"].includes(ref.protocol)) referrer = ref.origin + "/"; } catch {}
         page = { location: url.href, referrer };
+        if (mock) { send("page_view", {}); return; }
         window.dataLayer = window.dataLayer || [];
         window.gtag = function () { window.dataLayer.push(arguments); };
         window.gtag("consent", "default", { analytics_storage: "granted", ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied" });
