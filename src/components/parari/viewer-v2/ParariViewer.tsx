@@ -693,7 +693,7 @@ export function ParariViewer(props: ViewerDocumentInput & { endActions?: React.R
         style={workPaletteStyle(documentModel.palette??"classic")}
         className={[
           "min-h-screen text-neutral-950",
-          documentModel.format === "web" ? "bg-white" : "bg-neutral-50",
+          "bg-white",
           readingMode === "paged" ? "pb-24" : "pb-10",
         ].join(" ")}
       >
