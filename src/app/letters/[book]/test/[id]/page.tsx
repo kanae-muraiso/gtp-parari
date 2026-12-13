@@ -90,6 +90,7 @@ export default function Proof() {
             </>
           )}
           <EditionBody
+            design={v.design}
             style={v.design?.article}
             text={v.body}
             blocks={v.blocks}

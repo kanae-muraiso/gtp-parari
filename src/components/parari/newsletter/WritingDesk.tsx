@@ -1,4 +1,5 @@
 "use client";
+import { Contents, ContentsSettings } from "./Contents";
 import { galleries, galleryOf } from "./coverArt";
 import { photoAccept } from "./photo";
 import {
@@ -275,11 +276,13 @@ function Text({ text, change }: { text: string; change: (s: string) => void }) {
   );
 }
 function Pages({
+  design,
   list,
   update,
   style,
   photo,
 }: {
+  design: Draft["design"];
   list: Panel[];
   update: (p: Panel[]) => void;
   style: NonNullable<Draft["design"]>["article"];
@@ -347,7 +350,7 @@ function Pages({
       </div>
     );
   }
-  const { toc } = layout(list);
+  const { toc, blocks } = layout(list);
   let anchor = 0;
   const entries = list.map((p, i) => {
     const patch = (next: Panel) =>
@@ -448,24 +451,16 @@ function Pages({
   return (
     <div ref={root}>
       {opening && entries[0]}
-      {!!toc.length && (
-        <nav className={css.contents}>
-          今号の目次
-          {toc.map((h, i) => (
-            <button
-              key={i}
-              onClick={() =>
-                root.current
-                  ?.querySelectorAll<HTMLElement>("[data-index]")
-                  [i]?.scrollIntoView({ block: "start" })
-              }
-            >
-              <em>{String(i + 1).padStart(2, "0")}</em>
-              {h.title || "見出しを入力"}
-            </button>
-          ))}
-        </nav>
-      )}
+      <Contents
+        design={design}
+        toc={toc}
+        blocks={blocks}
+        jump={(i) =>
+          root.current
+            ?.querySelector<HTMLElement>('[data-index="' + i + '"]')
+            ?.scrollIntoView({ block: "start" })
+        }
+      />
       {opening ? entries.slice(1) : entries}
       <button className={css.add} onClick={() => setMenu(!menu)}>
         ＋ 次の記事を書く
@@ -525,9 +520,15 @@ export function WritingDesk({
     [fold, setFold] = useState(false);
   const canvas = useRef<HTMLDivElement>(null),
     pane = useRef<HTMLDivElement>(null);
-  const tools = ["表紙画", "レイアウト", "配色・書体", "誌面構成"];
+  const tools = ["表紙画", "レイアウト", "配色・書体", "目次", "誌面構成"];
   function choose(i: number) {
     setTab(i);
+    if (i === 3)
+      requestAnimationFrame(() =>
+        canvas.current
+          ?.querySelector('[aria-label="目次"]')
+          ?.scrollIntoView({ block: "start" }),
+      );
     setFold(false);
     if (pane.current) pane.current.scrollTop = 0;
     if (i < 2 && canvas.current) canvas.current.scrollTop = 0;
@@ -736,6 +737,7 @@ export function WritingDesk({
                     <div className={css.body}>
                       {editing ? (
                         <Pages
+                          design={design}
                           list={panels}
                           style={design.article}
                           update={(panels) => update({ panels })}
@@ -743,6 +745,7 @@ export function WritingDesk({
                         />
                       ) : (
                         <EditionBody
+                          design={design}
                           style={design.article}
                           toc={view.toc}
                           blocks={
@@ -845,6 +848,7 @@ export function WritingDesk({
                               "M3 3h18v18H3z M3 17l6-6 4 4 3-3 5 5 M16 7h.6",
                               "M3 3h18v18H3z M3 10h18 M11 10v11",
                               "M13 21a9 9 0 1 1 8-9c0 5-7 1-7 5 0 2 3 4-1 4 M7 11h.5M10 7h.5M15 7h.5M17 11h.5",
+                              "M3 5h18M3 10h14M3 15h18M3 20h12",
                               "M8 5h13M8 12h13M8 19h13M3 5h.5M3 12h.5M3 19h.5",
                             ][i]
                           }
@@ -930,6 +934,14 @@ export function WritingDesk({
                     </>
                   )}
                   {tab === 3 && (
+                    <ContentsSettings
+                      design={design}
+                      hasEntries={layout(panels).toc.length > 0}
+                      change={(design) => update({ design })}
+                      structure={() => choose(4)}
+                    />
+                  )}
+                  {tab === 4 && (
                     <>
                       <h2>誌面構成</h2>
                       <details>
@@ -1028,7 +1040,7 @@ export function WritingDesk({
                       全{galleries.reduce((n, g) => n + g.titles.length, 0)}枚
                     </span>
                   )}
-                  {tab < 3 ? (
+                  {tab < tools.length - 1 ? (
                     <button
                       className={css.publish}
                       onClick={() => choose(tab + 1)}

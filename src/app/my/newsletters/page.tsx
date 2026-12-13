@@ -479,6 +479,7 @@ export default function NewsletterStudio() {
                     author={draft.author}
                   />
                   <EditionBody
+                    design={draft.design}
                     style={draft.design.article}
                     blocks={view.blocks}
                     toc={view.toc}

@@ -50,6 +50,8 @@ const { GET } = require("../src/app/api/og/newsletter/[book]/route.ts");
 const { generateMetadata } = require("../src/app/letters/[book]/page.tsx");
 const {
   issueData,
+  tocStyles,
+  projectRead,
   unpack,
   retro,
 } = require("../src/lib/parari/newsletter/edition");
@@ -87,6 +89,29 @@ async function test() {
   };
   const draft = skeleton(1);
   assert.equal(draft.cover, retro(0));
+  assert.equal(tocStyles.length, 6);
+  for (const tocStyle of tocStyles) {
+    const design = { ...draft.design, tocStyle, tocTitle: "今月の読みもの" };
+    const { source } = issueData({ ...draft, design }, 0, false);
+    assert.deepEqual(unpack(source).design, design);
+    const guest = projectRead({ source, allowed: false });
+    assert.deepEqual(guest.design, design);
+    assert.equal(guest.blocks, undefined);
+    assert.ok(guest.toc.every((row) => !Object.hasOwn(row, "src")));
+  }
+  for (const invalid of [
+    { tocStyle: "unknown" },
+    { tocTitle: "a".repeat(61) },
+    { tocTitle: "改行\n不可" },
+  ]) {
+    assert.throws(() =>
+      issueData(
+        { ...draft, design: { ...draft.design, ...invalid } },
+        0,
+        false,
+      ),
+    );
+  }
   const assets = new Set();
   for (let i = 0; i < 20; i++) {
     for (const [style, gallery] of galleries.entries()) {

@@ -8,6 +8,7 @@ import {
 import { ButtonPanelRenderer } from "@/components/parari/panels/button/ButtonPanelRenderer";
 import { ViewerTextBlock } from "@/components/parari/viewer-v2/ViewerTextBlock";
 import { extractTextBlockHeadings } from "@/lib/parari/reader/readerToc";
+import { Contents } from "./Contents";
 export function isOpening(panel?: {
   kind: string;
   title?: string;
@@ -16,11 +17,13 @@ export function isOpening(panel?: {
   return panel?.kind === "article" && !panel.toc && panel.title === "巻頭言";
 }
 export function EditionBody({
+  design,
   style = "after",
   text,
   blocks,
   toc = extractTextBlockHeadings(text ?? ""),
 }: {
+  design?: CoverDesign;
   style?: CoverDesign["article"];
   text?: string;
   blocks?: ReaderBlock[];
@@ -31,25 +34,12 @@ export function EditionBody({
   return (
     <>
       {opening && <ArticleBody article={opening} style={style} />}
-      {toc.length > 0 && (
-        <nav aria-label="目次" className="my-7 border-y border-slate-200 py-5">
-          <h3 className="mb-3 text-xs font-bold tracking-[.2em] text-blue-900">
-            CONTENTS　目次
-          </h3>
-          {toc.map((h, index) => (
-            <a
-              key={index}
-              className={
-                "block break-words py-1 hover:underline " +
-                (h.level === 3 ? "ml-6 text-sm" : "font-semibold")
-              }
-              href={text || blocks ? "#issue-heading-" + index : "#subscribe"}
-            >
-              {h.title}
-            </a>
-          ))}
-        </nav>
-      )}
+      <Contents
+        design={design}
+        toc={toc}
+        blocks={blocks}
+        locked={!text && !blocks}
+      />
       {(opening ? blocks.slice(1) : blocks)?.map((p, i) => (
         <div key={i} className="my-4 min-w-0 break-words">
           {p.kind === "article" ? (

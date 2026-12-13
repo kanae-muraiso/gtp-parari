@@ -76,6 +76,8 @@ function firstIssue(): Setup {
       title: "旅先で、本を開く。",
       design: {
         ...draft.design,
+        tocStyle: "gray",
+        tocTitle: "今号の目次",
         issue: "above",
         lettering: {
           title: sampleTitleStyle,

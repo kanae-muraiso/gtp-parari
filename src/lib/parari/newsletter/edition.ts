@@ -30,7 +30,18 @@ export type LetterStyle = {
   paper: string;
   opacity: number;
 };
+export const tocStyles = [
+  "simple",
+  "gray",
+  "ruled",
+  "number",
+  "color",
+  "thumbnail",
+] as const;
+export type TocStyle = (typeof tocStyles)[number];
 export type CoverDesign = Record<(typeof placements)[number], Zone> & {
+  tocStyle?: TocStyle;
+  tocTitle?: string;
   theme?: number;
   article: (typeof articleStyles)[number];
   order?: CoverKey[];
@@ -52,6 +63,19 @@ function designOf(value: CoverDesign): CoverDesign {
     throw new Invalid();
   const { title, issue, feature, publisher, article } = value;
   const design: CoverDesign = { title, issue, feature, publisher, article };
+  if (value.tocStyle !== undefined) {
+    if (!tocStyles.includes(value.tocStyle)) throw new Invalid();
+    design.tocStyle = value.tocStyle;
+  }
+  if (value.tocTitle !== undefined) {
+    if (
+      typeof value.tocTitle !== "string" ||
+      value.tocTitle.length > 60 ||
+      /[\r\n]/.test(value.tocTitle)
+    )
+      throw new Invalid();
+    design.tocTitle = value.tocTitle;
+  }
   if (value.theme !== undefined) {
     if (!Number.isInteger(value.theme) || value.theme < 0 || value.theme > 7)
       throw new Invalid();
@@ -129,7 +153,9 @@ export const themes = [
 ];
 export const retro = (n: number) => "/newsletter/retro/" + n + ".webp";
 export const isStockCover = (src: string) =>
-  /^\/newsletter\/(?:(?:lake|retro|editorial|pop|classic|sketch)\/[0-7]|travel\/(?:[0-9]|1[0-9]))\.webp$/.test(src);
+  /^\/newsletter\/(?:(?:lake|retro|editorial|pop|classic|sketch)\/[0-7]|travel\/(?:[0-9]|1[0-9]))\.webp$/.test(
+    src,
+  );
 export const lake = (n: number) => "/newsletter/lake/" + n + ".webp";
 export function coverSrc(
   book: string,

@@ -154,6 +154,7 @@ export default function Read({
           <div className="p-6 md:p-10">
             {i ? (
               <EditionBody
+                design={value.design}
                 style={value.design?.article}
                 blocks={value.blocks}
                 text={value.body}
