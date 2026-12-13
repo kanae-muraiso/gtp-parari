@@ -197,6 +197,7 @@ export async function POST(req: NextRequest) {
     if (action === "proof")
       return json({ ...projectRead(data), cover: unpack(data.source).cover });
     if (action === "read") return json(projectRead(data));
+    if (action === "studio") data.owner = user.id;
     if (action === "studio" && data.book?.draft)
       data.book.draft = unpack(data.book.draft, data.book.draft_ack);
     if (

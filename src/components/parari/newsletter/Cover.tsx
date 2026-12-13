@@ -1,3 +1,4 @@
+import { looks } from "./paper";
 import {
   type CoverDesign,
   type CoverKey,
@@ -39,6 +40,18 @@ const zoneNames = [
 function fontFor(d: CoverDesign, k: CoverKey): LetterStyle {
   const onPhoto = ["top", "middle", "bottom"].includes(d[k]);
   const large = k === "title" || k === "feature";
+  const theme = looks[d.theme];
+  if (theme && !d.lettering?.[k])
+    return {
+      align: "center",
+      size: k === "title" ? 26 : k === "feature" ? 22 : 12,
+      serif: large && theme[3],
+      bold: large,
+      shadow: false,
+      ink: theme[1],
+      paper: theme[2],
+      opacity: onPhoto ? 87 : 0,
+    };
   return (
     d.lettering?.[k] ?? {
       align: "center",
@@ -274,6 +287,7 @@ export function Cover({
   published,
   author,
   proof = false,
+  edit,
 }: {
   design: CoverDesign;
   book: Pick<Book, "title" | "publisher">;
@@ -283,7 +297,9 @@ export function Cover({
   published?: string;
   author?: string;
   proof?: boolean;
+  edit?: (key: CoverKey, text: string) => React.ReactNode;
 }) {
+  const theme = looks[design.theme];
   const date = new Intl.DateTimeFormat("ja-JP", {
     dateStyle: "long",
     timeZone: "Asia/Tokyo",
@@ -324,7 +340,7 @@ export function Cover({
                     .padStart(2, "0"),
               }}
             >
-              {values[k]}
+              {edit?.(k, values[k]) ?? values[k]}
             </Tag>
           );
         })}
@@ -335,7 +351,10 @@ export function Cover({
     (k) => ["top", "middle", "bottom"].includes(design[k]) && values[k],
   );
   return (
-    <div className="mx-auto w-full min-w-0 overflow-hidden bg-white text-center text-slate-900 [overflow-wrap:anywhere]">
+    <div
+      style={{ backgroundColor: theme?.[2] }}
+      className="mx-auto w-full min-w-0 overflow-hidden bg-white text-center text-slate-900 [overflow-wrap:anywhere]"
+    >
       {zone("above")}
       <div
         className={
@@ -343,7 +362,13 @@ export function Cover({
             ? "relative isolate grid w-full grid-rows-[1fr_auto_1fr] text-white"
             : ""
         }
-        style={{ minHeight: overlay ? "min(100vw,28rem)" : undefined }}
+        style={{
+          minHeight: overlay
+            ? theme
+              ? "min(50vw,15rem)"
+              : "min(100vw,28rem)"
+            : undefined,
+        }}
       >
         <img
           className={
@@ -354,7 +379,7 @@ export function Cover({
         />
         {overlay && (
           <>
-            <div className="absolute inset-0 -z-10 bg-black/45" />
+            {!theme && <div className="absolute inset-0 -z-10 bg-black/45" />}
             <div>{zone("top")}</div>
             <div>{zone("middle")}</div>
             <div className="self-end">{zone("bottom")}</div>

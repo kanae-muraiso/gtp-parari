@@ -23,6 +23,7 @@ export function proofUrl(book: string, id: string) {
   return "/letters/" + book + "/test/" + id;
 }
 export type Studio = {
+  owner?: string;
   previousDesign?: Draft["design"];
   schedule?: {
     due: string;

@@ -9,6 +9,7 @@ import {
   url,
   Reading,
 } from "@/components/parari/newsletter/client";
+import { looks } from "@/components/parari/newsletter/paper";
 import { Cover } from "@/components/parari/newsletter/Cover";
 import { EditionBody } from "@/components/parari/newsletter/EditionBody";
 import { coverSrc } from "@/lib/parari/newsletter/edition";
@@ -107,7 +108,13 @@ export default function Read({
           </a>
           {owner && <a href="/my/newsletters">発行管理へ →</a>}
         </div>
-        <article className="overflow-hidden rounded-xl bg-white shadow-sm">
+        <article
+          style={{
+            background: looks[value?.design?.theme]?.[2],
+            color: looks[value?.design?.theme]?.[1],
+          }}
+          className="overflow-hidden rounded-xl bg-white shadow-sm"
+        >
           {i && value.design ? (
             <a className="block" href={url(book)} aria-label={b.title}>
               <Cover

@@ -1,0 +1,306 @@
+.desk {
+  max-width: 42rem;
+  margin: auto;
+  background: white;
+  min-height: 95svh;
+  box-shadow: 0 5px 40px #1832500b;
+  overflow-wrap: anywhere;
+  color: #1d3348;
+  font-size: 15px;
+  line-height: 1.7;
+}
+.desk button,
+.desk summary,
+.file {
+  min-height: 44px;
+  cursor: pointer;
+  color: #225582;
+  font-size: 14px;
+}
+.desk button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.desk button:focus-visible,
+.line:focus {
+  outline: 2px solid #84aed2;
+  outline-offset: 2px;
+}
+.row,
+.hint,
+.tabs,
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+}
+.row {
+  padding: 4px 18px;
+  border-bottom: 1px solid #e0e7ed;
+  flex-wrap: wrap;
+}
+.row strong {
+  font: 700 17px Georgia;
+  letter-spacing: 0.12em;
+}
+.row button,
+.tabs button,
+.hint button {
+  font-size: 13px;
+}
+.tabs {
+  background: #fffffff5;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  padding: 0 10px;
+  border-bottom: 1px solid #dce4eb;
+  justify-content: space-around;
+}
+.tabs button[aria-pressed="true"] {
+  border-bottom: 2px solid #285c91;
+  color: #134e87;
+  font-weight: bold;
+}
+.hint {
+  font-size: 12px;
+  background: #f1f6fa;
+  color: #43607d;
+  padding: 0 18px;
+  min-height: 40px;
+}
+.warn {
+  background: #fff4df;
+  color: #7d3813;
+  padding: 12px;
+  font-size: 14px;
+}
+.pad,
+.body {
+  padding: 22px clamp(16px, 5vw, 32px);
+}
+.pad h1,
+.pad h2 {
+  font:
+    700 23px/1.55 "Yu Mincho",
+    "Noto Serif CJK JP",
+    serif;
+  margin: 7px 0;
+}
+.pad > p,
+.desk small {
+  color: #50687d;
+  font-size: 13px;
+  line-height: 1.9;
+  margin: 7px 0 14px;
+}
+.pad > b {
+  font: 700 12px Arial;
+  letter-spacing: 0.15em;
+  color: #386998;
+}
+.options,
+.images {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 12px 0 18px;
+}
+.options button,
+.images button,
+.choice {
+  padding: 8px 10px;
+  border: 1px solid #c9d6e1;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.images {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+}
+.images button {
+  padding: 4px;
+}
+.images img {
+  width: 100%;
+  aspect-ratio: 2/1;
+  object-fit: cover;
+}
+.desk .options button[aria-pressed="true"],
+.desk .images button[aria-pressed="true"],
+.desk .choice[aria-pressed="true"] {
+  border-color: #28639b;
+  box-shadow: inset 0 0 0 1px #28639b;
+  background: #f2f8fe;
+  font-weight: bold;
+}
+.choice {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 14px;
+  margin: 12px 0;
+  padding: 16px;
+  min-height: 88px;
+}
+.choice span {
+  min-width: 0;
+  flex: 1;
+}
+.choice strong {
+  font-size: 16px;
+  color: #193550;
+}
+.choice small {
+  display: block;
+  margin: 4px 0 0;
+  font-weight: 400;
+  font-size: 12px;
+}
+.choice em,
+.contents em {
+  font: italic 18px Georgia;
+  color: #426e9a;
+  margin-right: 6px;
+}
+.actions {
+  padding: 12px 20px;
+  border-top: 1px solid #dbe2e9;
+  background: #fff;
+}
+.desk .primary {
+  color: white;
+  background: #193f68;
+  border-radius: 8px;
+  padding: 9px 16px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.inputs {
+  display: grid;
+  gap: 14px;
+  margin: 16px 0;
+  font-size: 13px;
+}
+.inputs input:not([type="checkbox"]),
+.inputs select,
+.inputs textarea {
+  display: block;
+  border: 1px solid #c2d1de;
+  border-radius: 8px;
+  padding: 9px;
+  width: 100%;
+  font-size: 16px;
+  background: white;
+}
+.inputs > * {
+  min-width: 0;
+}
+.line {
+  display: block;
+  resize: none;
+  font: inherit;
+  line-height: inherit;
+  color: inherit;
+  text-align: inherit;
+  width: 100%;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  overflow: hidden;
+  border-radius: 2px;
+  scroll-margin: 90px;
+}
+.line::placeholder {
+  color: currentColor;
+  opacity: 0.68;
+}
+.body {
+  font-size: 16px;
+  padding-top: 8px;
+  line-height: 2;
+}
+.body h2 {
+  font-size: 21px;
+}
+.body [contenteditable] {
+  scroll-margin: 86px;
+}
+.contents {
+  font-size: 12px;
+  color: #386998;
+  margin: 12px 0 18px;
+}
+.contents button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border-bottom: 1px solid #dfe6ec;
+  padding: 6px 0;
+  color: inherit;
+}
+.contents em {
+  font-size: 15px;
+  margin-right: 12px;
+}
+.insert {
+  margin: 0 0 12px;
+}
+.insert summary {
+  color: #476682;
+  font-size: 13px;
+}
+.add,
+.file {
+  display: block;
+  padding: 10px 0;
+}
+.desk .file:focus-within {
+  outline: 2px solid #4275a9;
+}
+.wire {
+  display: block;
+  flex: none;
+  width: 72px;
+  height: 94px;
+  background: #fff;
+  border: 1px solid #d9dfe2;
+  padding: 6px;
+}
+.wire i {
+  display: block;
+  height: 26px;
+  background: #e3e5e7;
+  margin-bottom: 6px;
+}
+.wire b {
+  display: block;
+  background: repeating-linear-gradient(#d1d5d8 0 2px, transparent 2px 5px);
+  margin: 4px 0;
+  border-top: 3px solid #989fa7;
+}
+@media (max-width: 460px) {
+  .row {
+    padding: 3px 12px;
+  }
+  .desk {
+    min-height: 100svh;
+  }
+  .options button {
+    padding: 7px 9px;
+    font-size: 12px;
+  }
+  .choice {
+    padding: 13px;
+  }
+  .row button,
+  .tabs button {
+    font-size: 12px;
+  }
+}
+
+.body :global(.bg-white):has([contenteditable]) {
+  background-color: transparent;
+}

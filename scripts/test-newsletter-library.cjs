@@ -16,13 +16,32 @@ function load(path) {
       target: ts.ScriptTarget.ES2020,
     }),
   )(exp, (p) =>
-    load(require("node:path").resolve(require("node:path").dirname(path), p)),
+    load(
+      p.startsWith("@/")
+        ? "src/" + p.slice(2)
+        : require("node:path").resolve(require("node:path").dirname(path), p),
+    ),
   );
   return exp;
 }
 const { manuscript, issueData, newBook, unpack, projectRead, standard } = load(
   "src/lib/parari/newsletter/edition",
 );
+const { skeleton } = load("src/components/parari/newsletter/paper");
+const { encodeSetup, decodeSetup } = load(
+  "src/components/parari/newsletter/localDraft",
+);
+for (let sample = 0; sample < 24; sample++) {
+  const draft = skeleton(sample % 3, sample);
+  const saved = encodeSetup({ draft, step: 9, sample }, "one");
+  const restored = decodeSetup(saved).setup;
+  assert.equal(restored.draft.panels.length, [1, 3, 6][sample % 3]);
+  assert.equal(restored.draft.design.theme, Math.floor(sample / 3));
+  assert.equal(encodeSetup(restored, "two").source, saved.source);
+  assert.throws(() =>
+    issueData({ ...draft, design: { ...draft.design, theme: 8 } }, 0, false),
+  );
+}
 const migration = fs
   .readdirSync("supabase/migrations")
   .find((n) => n.endsWith("_newsletter_library.sql"));

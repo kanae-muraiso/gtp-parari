@@ -31,6 +31,7 @@ export type LetterStyle = {
   opacity: number;
 };
 export type CoverDesign = Record<(typeof placements)[number], Zone> & {
+  theme?: number;
   article: (typeof articleStyles)[number];
   order?: CoverKey[];
   lettering?: Partial<Record<CoverKey, LetterStyle>>;
@@ -51,6 +52,11 @@ function designOf(value: CoverDesign): CoverDesign {
     throw new Invalid();
   const { title, issue, feature, publisher, article } = value;
   const design: CoverDesign = { title, issue, feature, publisher, article };
+  if (value.theme !== undefined) {
+    if (!Number.isInteger(value.theme) || value.theme < 0 || value.theme > 7)
+      throw new Invalid();
+    design.theme = value.theme;
+  }
   if (value.order !== undefined) {
     if (
       !Array.isArray(value.order) ||

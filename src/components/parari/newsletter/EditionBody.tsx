@@ -8,6 +8,13 @@ import {
 import { ButtonPanelRenderer } from "@/components/parari/panels/button/ButtonPanelRenderer";
 import { ViewerTextBlock } from "@/components/parari/viewer-v2/ViewerTextBlock";
 import { extractTextBlockHeadings } from "@/lib/parari/reader/readerToc";
+export function isOpening(panel?: {
+  kind: string;
+  title?: string;
+  toc?: boolean;
+}) {
+  return panel?.kind === "article" && !panel.toc && panel.title === "巻頭言";
+}
 export function EditionBody({
   style = "after",
   text,
@@ -19,8 +26,11 @@ export function EditionBody({
   blocks?: ReaderBlock[];
   toc?: { title: string; level: number }[];
 }) {
+  const first = blocks?.[0];
+  const opening = isOpening(first) && first?.kind === "article" ? first : null;
   return (
     <>
+      {opening && <ArticleBody article={opening} style={style} />}
       {toc.length > 0 && (
         <nav aria-label="目次" className="my-7 border-y border-slate-200 py-5">
           <h3 className="mb-3 text-xs font-bold tracking-[.2em] text-blue-900">
@@ -40,7 +50,7 @@ export function EditionBody({
           ))}
         </nav>
       )}
-      {blocks?.map((p, i) => (
+      {(opening ? blocks.slice(1) : blocks)?.map((p, i) => (
         <div key={i} className="my-4 min-w-0 break-words">
           {p.kind === "article" ? (
             <section
@@ -117,7 +127,11 @@ export function EditionBody({
 export function ArticleBody({
   article: p,
   style,
+  editTitle,
+  editBody,
 }: {
+  editTitle?: React.ReactNode;
+  editBody?: React.ReactNode;
   article: Article;
   style: CoverDesign["article"];
 }) {
@@ -130,7 +144,7 @@ export function ArticleBody({
   const heading = p.visible ? (
     <div className="space-y-1">
       {p.category && <p className="text-sm font-semibold">{p.category}</p>}
-      <h2 className="font-serif text-2xl font-bold">{p.title}</h2>
+      <h2 className="font-serif text-2xl font-bold">{editTitle ?? p.title}</h2>
       {p.subtitle && <p className="text-lg">{p.subtitle}</p>}
       {p.author && <p className="text-sm">{p.author}</p>}
     </div>
@@ -155,12 +169,14 @@ export function ArticleBody({
       )}
       {p.lead && <p className="font-semibold leading-7">{p.lead}</p>}
       {style === "lead" && image}
-      <EditionBody
-        toc={[]}
-        blocks={p.children
-          .slice(hero ? 1 : 0)
-          .map((c) => (c.kind === "text" ? { ...c, start: undefined } : c))}
-      />
+      {editBody ?? (
+        <EditionBody
+          toc={[]}
+          blocks={p.children
+            .slice(hero ? 1 : 0)
+            .map((c) => (c.kind === "text" ? { ...c, start: undefined } : c))}
+        />
+      )}
     </div>
   );
 }
