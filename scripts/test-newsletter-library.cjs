@@ -20,7 +20,7 @@ function load(path) {
   );
   return exp;
 }
-const { manuscript, issueData, newBook, unpack, projectRead } = load(
+const { manuscript, issueData, newBook, unpack, projectRead, standard } = load(
   "src/lib/parari/newsletter/edition",
 );
 const migration = fs
@@ -106,6 +106,90 @@ async function test() {
     toc: true,
     author: "編集部",
   };
+  // A real round trip through the same database functions used for release.
+  {
+    const editor = id(103);
+    const { id: journal } = await call(editor, "create", null, null, params);
+    const article = {
+      ...headline,
+      kind: "article",
+      category: "連載",
+      subtitle: "朝",
+      lead: "リード",
+      children: [
+        { kind: "text", text: "本文\n\n次の段落\n" },
+        { kind: "button", label: "応募", url: "https://example.org" },
+      ],
+    };
+    const secret = {
+      ...article,
+      title: "会員限定",
+      target: "customer",
+      children: [
+        {
+          kind: "image",
+          src: "data:image/jpeg;base64,/9j/aaaa",
+          alt: "限定写真",
+        },
+        { kind: "text", text: "限定の宿題" },
+      ],
+    };
+    const input = {
+      ...draft,
+      body: "",
+      design: { ...standard, title: "above", article: "over" },
+      panels: [article, secret, { kind: "text", text: "共通の後記" }],
+    };
+    const saved = issueData(input, 0, false);
+    assert(!saved.source.includes("[/PAGE]"));
+    assert.match(saved.source, /\[COVER\][\s\S]*\[\/COVER\]/);
+    assert.equal(saved.source.match(/\[ARTICLE\]/g).length, 2);
+    await call(editor, "save", journal, null, saved);
+    assert.deepEqual(
+      unpack((await call(editor, "studio", journal)).book.draft, true),
+      input,
+    );
+    const result = issueData(input, 1, true);
+    assert(!/会員限定|宿題|aaaa/.test(result.source));
+    assert.match(result.remaining, /限定の宿題/);
+    await call(editor, "publish", journal, null, result);
+    const source = (await call(null, "cover", journal)).source;
+    assert.deepEqual(unpack(source).design, input.design);
+    const full = await call(null, "read", journal);
+    const guest = projectRead({ ...full, allowed: false });
+    assert(
+      !guest.blocks &&
+        !guest.source &&
+        !JSON.stringify(guest).includes("リード"),
+    );
+    assert.deepEqual(
+      guest.toc.map((h) => h.title),
+      ["共通"],
+    );
+    const member = projectRead(full);
+    assert.equal(member.blocks[0].children[1].url, "https://example.org");
+    assert.equal(member.blocks[1].text, "共通の後記");
+    const paired = manuscript(input, 0, true, "both", id(104), "一般", "顧客");
+    assert(!paired.source.includes("会員限定"));
+    assert(paired.customer.source.includes("会員限定"));
+    for (const children of [
+      [article],
+      [{ kind: "text", text: "本文\n[/ARTICLE]" }],
+      Array(7).fill(secret.children[0]),
+      Array(100).fill(article.children[0]),
+    ]) {
+      assert.throws(() =>
+        issueData({ ...input, panels: [{ ...article, children }] }, 0, false),
+      );
+    }
+    assert.throws(() =>
+      issueData({ ...input, design: { ...standard, title: "bad" } }, 0, false),
+    );
+    assert.throws(() => unpack(saved.source.replace("[/ARTICLE]", "")));
+    console.log(
+      "PASS COVER and ARTICLE roundtrip, audience, caps, scope and archive",
+    );
+  }
   const panels = [
     { kind: "text", text: "まえがき" },
     headline,

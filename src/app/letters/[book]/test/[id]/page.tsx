@@ -8,6 +8,7 @@ import {
   login,
   proofUrl,
 } from "@/components/parari/newsletter/client";
+import { Cover } from "@/components/parari/newsletter/Cover";
 import { EditionBody } from "@/components/parari/newsletter/EditionBody";
 import { supabase } from "@/lib/supabaseClient";
 export default function Proof() {
@@ -65,17 +66,35 @@ export default function Proof() {
         <p>読み込み中…</p>
       ) : (
         <>
-          <p>
-            {v.book.title}　／　{v.book.publisher}
-          </p>
-          <h1 className="font-serif text-3xl font-bold">{v.issue.title}</h1>
-          {v.author && <p>{v.author}</p>}
-          <img
-            className="w-full rounded-lg"
-            src={v.cover}
-            alt="テスト版の表紙"
+          {v.design ? (
+            <Cover
+              design={v.design}
+              book={v.book}
+              feature={v.issue.title}
+              src={v.cover}
+              author={v.author}
+              proof
+            />
+          ) : (
+            <>
+              <p>
+                {v.book.title}　／　{v.book.publisher}
+              </p>
+              <h1 className="font-serif text-3xl font-bold">{v.issue.title}</h1>
+              {v.author && <p>{v.author}</p>}
+              <img
+                className="w-full rounded-lg"
+                src={v.cover}
+                alt="テスト版の表紙"
+              />
+            </>
+          )}
+          <EditionBody
+            style={v.design?.article}
+            text={v.body}
+            blocks={v.blocks}
+            toc={v.toc}
           />
-          <EditionBody text={v.body} blocks={v.blocks} toc={v.toc} />
           {v.issue.requires_ack && (
             <button
               className={primary}

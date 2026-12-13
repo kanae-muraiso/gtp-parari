@@ -9,6 +9,7 @@ import {
   url,
   Reading,
 } from "@/components/parari/newsletter/client";
+import { Cover } from "@/components/parari/newsletter/Cover";
 import { EditionBody } from "@/components/parari/newsletter/EditionBody";
 import { coverSrc } from "@/lib/parari/newsletter/edition";
 import { supabase } from "@/lib/supabaseClient";
@@ -107,26 +108,46 @@ export default function Read({
           {owner && <a href="/my/newsletters">発行管理へ →</a>}
         </div>
         <article className="overflow-hidden rounded-xl bg-white shadow-sm">
-          <div className="space-y-2 p-6">
-            <a href={url(book)} className="text-sm font-semibold text-blue-900">
-              {b.title}
+          {i && value.design ? (
+            <a className="block" href={url(book)} aria-label={b.title}>
+              <Cover
+                design={value.design}
+                book={b}
+                feature={i.title}
+                number={i.number}
+                published={i.published_at}
+                src={coverSrc(book, i.id, b.design)}
+                author={value.author}
+              />
             </a>
-            <h1 className="break-words font-serif text-3xl font-bold">
-              {i?.title || "創刊準備中"}
-            </h1>
-            <p className="break-words text-sm text-slate-600">
-              {i && "第" + i.number + "号　" + date(i.published_at) + "　"}発行{" "}
-              {b.publisher} {value.author && "／ 執筆 " + value.author}
-            </p>
-          </div>
-          <img
-            src={coverSrc(book, i?.id, b.design)}
-            alt=""
-            className="aspect-[2/1] w-full object-cover"
-          />
+          ) : (
+            <>
+              <div className="space-y-2 p-6">
+                <a
+                  href={url(book)}
+                  className="text-sm font-semibold text-blue-900"
+                >
+                  {b.title}
+                </a>
+                <h1 className="break-words font-serif text-3xl font-bold">
+                  {i?.title || "創刊準備中"}
+                </h1>
+                <p className="break-words text-sm text-slate-600">
+                  {i && "第" + i.number + "号　" + date(i.published_at) + "　"}
+                  発行 {b.publisher} {value.author && "／ 執筆 " + value.author}
+                </p>
+              </div>
+              <img
+                src={coverSrc(book, i?.id, b.design)}
+                alt=""
+                className="aspect-[2/1] w-full object-cover"
+              />
+            </>
+          )}
           <div className="p-6 md:p-10">
             {i ? (
               <EditionBody
+                style={value.design?.article}
                 blocks={value.blocks}
                 text={value.body}
                 toc={value.toc}

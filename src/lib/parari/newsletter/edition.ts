@@ -1,6 +1,105 @@
 import { extractTextBlockHeadings } from "../reader/readerToc";
 import { parseBlocks } from "../ssot-v2/parseBlocks";
 
+// 2026-12-13 JST — NEWSLETTER only. PAGE and legacy editions keep their grammar.
+export const zones = [
+  "above",
+  "top",
+  "middle",
+  "bottom",
+  "below",
+  "hidden",
+] as const;
+type Zone = (typeof zones)[number];
+export const placements = ["title", "issue", "feature", "publisher"] as const;
+export const articleStyles = [
+  "plain",
+  "after",
+  "before",
+  "over",
+  "lead",
+] as const;
+export type CoverKey = (typeof placements)[number];
+export type LetterStyle = {
+  align: "left" | "center" | "right";
+  size: number;
+  serif: boolean;
+  bold: boolean;
+  shadow: boolean;
+  ink: string;
+  paper: string;
+  opacity: number;
+};
+export type CoverDesign = Record<(typeof placements)[number], Zone> & {
+  article: (typeof articleStyles)[number];
+  order?: CoverKey[];
+  lettering?: Partial<Record<CoverKey, LetterStyle>>;
+};
+export const standard: CoverDesign = {
+  title: "top",
+  issue: "top",
+  feature: "below",
+  publisher: "below",
+  article: "after",
+};
+function designOf(value: CoverDesign): CoverDesign {
+  if (
+    !value ||
+    !articleStyles.includes(value.article) ||
+    placements.some((k) => !zones.includes(value[k]))
+  )
+    throw new Invalid();
+  const { title, issue, feature, publisher, article } = value;
+  const design: CoverDesign = { title, issue, feature, publisher, article };
+  if (value.order !== undefined) {
+    if (
+      !Array.isArray(value.order) ||
+      value.order.length !== placements.length ||
+      !placements.every((k) => value.order.includes(k))
+    )
+      throw new Invalid();
+    design.order = value.order;
+  }
+  if (value.lettering !== undefined) {
+    if (
+      !value.lettering ||
+      typeof value.lettering !== "object" ||
+      Array.isArray(value.lettering)
+    )
+      throw new Invalid();
+    design.lettering = {};
+    for (const k of placements) {
+      const font = value.lettering[k];
+      if (!font) continue;
+      const { align, size, serif, bold, shadow, ink, paper, opacity } = font;
+      if (
+        !["left", "center", "right"].includes(align) ||
+        !Number.isInteger(size) ||
+        size < 12 ||
+        size > 48 ||
+        !Number.isInteger(opacity) ||
+        opacity < 0 ||
+        opacity > 100 ||
+        ![ink, paper].every(
+          (c) => typeof c === "string" && /^#[0-9a-f]{6}$/i.test(c),
+        ) ||
+        ![serif, bold, shadow].every((b) => typeof b === "boolean")
+      )
+        throw new Invalid();
+      design.lettering[k] = {
+        align,
+        size,
+        serif,
+        bold,
+        shadow,
+        ink,
+        paper,
+        opacity,
+      };
+    }
+  }
+  return design;
+}
 export type Draft = {
   title: string;
   author: string;
@@ -8,6 +107,7 @@ export type Draft = {
   body: string;
   ack: boolean;
   panels?: Panel[];
+  design?: CoverDesign;
   customerTitle?: string;
   customerCover?: string;
 };
@@ -107,20 +207,37 @@ export function issueData(
     "author: " + author,
     "mainImage: " + cover,
     "visibility: private",
+    ...(d.design
+      ? ["[COVER]", JSON.stringify(designOf(d.design)), "[/COVER]"]
+      : []),
   ].join("\n");
   if (d.panels !== undefined) {
     if (body || !Array.isArray(d.panels) || d.panels.length > 100)
       throw new Invalid();
+    if (panelCount(d.panels) > 100) throw new Invalid();
     const panels = d.panels.map(clean);
+    const all = panels.flatMap((p): Panel[] =>
+      p.kind === "article" ? [p, ...p.children] : [p],
+    );
     if (
-      panels.reduce((n, p) => n + (p.kind === "text" ? p.text.length : 0), 0) >
-        20000 ||
-      panels.filter((p) => p.kind === "image").length > 6
+      all.reduce(
+        (n, p) =>
+          n +
+          (p.kind === "text"
+            ? p.text.length
+            : p.kind === "article"
+              ? p.lead.length
+              : 0),
+        0,
+      ) > 20000 ||
+      all.filter((p) => p.kind === "image").length > 6
     )
       throw new Invalid();
     const general = selectPanels(panels, audience);
     if (publish && !publishable(general)) throw new Invalid();
-    const custom = panels.some((p) => p.kind === "headline");
+    const custom = panels.some(
+      (p) => p.kind === "headline" || p.kind === "article",
+    );
     function serialize(list: Panel[]) {
       return [
         header,
@@ -137,7 +254,11 @@ export function issueData(
       version: 2,
       remaining:
         publish &&
-        panels.some((p) => p.kind === "headline" && p.target === "customer")
+        panels.some(
+          (p) =>
+            (p.kind === "headline" || p.kind === "article") &&
+            p.target === "customer",
+        )
           ? serialize(selectPanels(panels, "customer"))
           : null,
     };
@@ -147,8 +268,38 @@ export function issueData(
 }
 
 export type Target = "common" | "general" | "customer";
-export type Panel =
+export type Article = {
+  kind: "article";
+  title: string;
+  subtitle: string;
+  author: string;
+  category: string;
+  lead: string;
+  visible: boolean;
+  toc: boolean;
+  target: Target;
+  children: Leaf[];
+};
+export type Leaf =
   | { kind: "text"; text: string }
+  | { kind: "image"; src: string; alt: string }
+  | { kind: "button"; label: string; url: string };
+export function panelCount(panels: Panel[]) {
+  return panels.reduce(
+    (n, p) =>
+      n +
+      1 +
+      (p?.kind === "article"
+        ? Array.isArray(p.children)
+          ? p.children.length
+          : 101
+        : 0),
+    0,
+  );
+}
+export type Panel =
+  | Article
+  | Leaf
   | {
       kind: "headline";
       title: string;
@@ -156,15 +307,14 @@ export type Panel =
       visible: boolean;
       toc: boolean;
       target: Target;
-    }
-  | { kind: "button"; label: string; url: string }
-  | { kind: "image"; src: string; alt: string };
+    };
 
 function checkText(text: string) {
   const blocks = parseBlocks("[T]\n" + text);
   if (
     blocks.some((b) => b.kind !== "text") ||
     /^\s*\[(?:T|HEADLINE|PAGE|BOOK|TOC|BUTTON|IMAGE)\b/im.test(text) ||
+    /^\s*\[\/?(?:ARTICLE|COVER)\]/im.test(text) ||
     text.includes("\0")
   )
     throw new Invalid();
@@ -172,6 +322,25 @@ function checkText(text: string) {
 function clean(p: Panel): Panel {
   if (!p || typeof p !== "object") throw new Invalid();
   switch (p.kind) {
+    case "article": {
+      if (!Array.isArray(p.children) || p.children.length > 100)
+        throw new Invalid();
+      const children = p.children.map((child) => {
+        if (!["image", "text", "button"].includes(child?.kind))
+          throw new Invalid();
+        return clean(child) as Leaf;
+      });
+      const meta = clean({ ...p, kind: "headline" });
+      if (meta.kind !== "headline") throw new Invalid();
+      return {
+        ...meta,
+        kind: "article",
+        subtitle: line(p.subtitle, 160),
+        category: line(p.category, 60),
+        lead: line(p.lead, 600),
+        children,
+      };
+    }
     case "text": {
       if (typeof p.text !== "string" || p.text.length > 20000)
         throw new Invalid();
@@ -223,28 +392,42 @@ export function publishable(list: Panel[]) {
     list.some((p) =>
       p.kind === "text"
         ? p.text.trim()
-        : p.kind === "button" || p.kind === "image",
+        : p.kind === "button" || p.kind === "image" || p.kind === "article",
     ) &&
     list.every((p) =>
-      p.kind === "headline"
-        ? (!p.visible && !p.toc) || !!p.title.trim()
-        : p.kind === "button"
-          ? !!p.label.trim() && validLink(p.url)
-          : p.kind === "image"
-            ? !!p.src
-            : true,
+      p.kind === "article"
+        ? ((!p.visible && !p.toc) || !!p.title.trim()) &&
+          publishable(p.children)
+        : p.kind === "headline"
+          ? (!p.visible && !p.toc) || !!p.title.trim()
+          : p.kind === "button"
+            ? !!p.label.trim() && validLink(p.url)
+            : p.kind === "image"
+              ? !!p.src
+              : true,
     )
   );
 }
 export function selectPanels(list: Panel[], target: Exclude<Target, "common">) {
   let active = true;
   return list.filter((p) => {
+    if (p.kind === "article")
+      return p.target === "common" || p.target === target;
     if (p.kind === "headline")
       active = p.target === "common" || p.target === target;
     return active;
   });
 }
-function encode(p: Panel) {
+function encode(p: Panel): string {
+  if (p.kind === "article") {
+    const { children, ...meta } = p;
+    return [
+      "[ARTICLE]",
+      JSON.stringify(meta),
+      ...children.map(encode),
+      "[/ARTICLE]",
+    ].join("\n");
+  }
   switch (p.kind) {
     case "text":
       return "[T]\n" + p.text;
@@ -257,6 +440,24 @@ function encode(p: Panel) {
   }
 }
 function decode(raw: string): Panel[] {
+  // A closing marker is structural only inside a new ARTICLE.
+  return raw.split(/\n(?=\[ARTICLE\]\n)/).flatMap((part): Panel[] => {
+    if (!part.startsWith("[ARTICLE]\n")) return decodeLegacy(part);
+    const lines = part.split("\n"),
+      end = lines.indexOf("[/ARTICLE]");
+    if (end < 2) throw new Invalid();
+    const meta = JSON.parse(lines[1]);
+    if (meta?.kind !== "article") throw new Invalid();
+    const children = decodeLegacy(lines.slice(2, end).join("\n"));
+    if (children.some((c) => c.kind === "headline" || c.kind === "article"))
+      throw new Invalid();
+    return [
+      { ...meta, children },
+      ...decodeLegacy(lines.slice(end + 1).join("\n")),
+    ];
+  });
+}
+function decodeLegacy(raw: string): Panel[] {
   if (!raw) return [];
   return raw.split(/\n(?=\[(?:T\]|HEADLINE\]|BUTTON\]|IMAGE\]))/).map((x) => {
     if (x.startsWith("[T]\n")) return { kind: "text", text: x.slice(4) };
@@ -274,11 +475,21 @@ function decode(raw: string): Panel[] {
 }
 export function layout(
   panels: Panel[],
-  custom = panels.some((p) => p.kind === "headline"),
+  custom = panels.some((p) => p.kind === "headline" || p.kind === "article"),
 ) {
   const toc: { level: number; title: string }[] = [];
   const blocks = panels.map((p) => {
     const start = toc.length;
+    if (p.kind === "article") {
+      if (p.toc) toc.push({ level: 2, title: p.title });
+      return {
+        ...p,
+        ...(!p.visible
+          ? { title: "", subtitle: "", category: "", author: "" }
+          : {}),
+        anchor: p.toc ? start : undefined,
+      };
+    }
     if (p.kind === "headline") {
       if (p.toc) toc.push({ level: 2, title: p.title });
       return {
@@ -302,10 +513,16 @@ export function unpack(source: string, ack = false): Draft {
     header = source.slice(0, start).split("\n");
   const field = (name: string) =>
     header.find((s) => s.startsWith(name + ": "))?.slice(name.length + 2) || "";
+  const pos = header.indexOf("[COVER]");
+  const design =
+    pos >= 0 && header[pos + 2] === "[/COVER]"
+      ? designOf(JSON.parse(header[pos + 1]))
+      : undefined;
   const panels = field("newsletterPanels")
     ? decode(start < 0 ? "" : source.slice(start + 5))
     : undefined;
   return {
+    ...(design ? { design } : {}),
     ...(field("customerCover")
       ? {
           customerCover: field("customerCover"),
@@ -324,6 +541,7 @@ export function projectRead(data: any) {
   const { source, ...view } = data;
   if (!source) return { ...view, issue: null, toc: [] };
   const draft = unpack(source);
+  if (draft.design) view.design = draft.design;
   const publisher = source.split("\n")[1];
   if (publisher?.startsWith("publisherName: "))
     view.book = { ...view.book, publisher: JSON.parse(publisher.slice(15)) };
@@ -395,7 +613,10 @@ export function manuscript(
   const other = destination === "customer" ? "general" : "customer";
   const retain =
     destination !== "both" &&
-    (d.panels.some((p) => p.kind === "headline" && p.target === other) ||
+    (d.panels.some(
+      (p) =>
+        (p.kind === "headline" || p.kind === "article") && p.target === other,
+    ) ||
       (destination === "general" ? !!customerTitle : !!d.title.trim()));
   return {
     ...base,

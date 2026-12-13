@@ -1,13 +1,20 @@
 "use client";
-import { type ReaderBlock, validLink } from "@/lib/parari/newsletter/edition";
+import {
+  type CoverDesign,
+  type Article,
+  type ReaderBlock,
+  validLink,
+} from "@/lib/parari/newsletter/edition";
 import { ButtonPanelRenderer } from "@/components/parari/panels/button/ButtonPanelRenderer";
 import { ViewerTextBlock } from "@/components/parari/viewer-v2/ViewerTextBlock";
 import { extractTextBlockHeadings } from "@/lib/parari/reader/readerToc";
 export function EditionBody({
+  style = "after",
   text,
   blocks,
   toc = extractTextBlockHeadings(text ?? ""),
 }: {
+  style?: CoverDesign["article"];
   text?: string;
   blocks?: ReaderBlock[];
   toc?: { title: string; level: number }[];
@@ -35,7 +42,16 @@ export function EditionBody({
       )}
       {blocks?.map((p, i) => (
         <div key={i} className="my-4 min-w-0 break-words">
-          {p.kind === "headline" ? (
+          {p.kind === "article" ? (
+            <section
+              className="scroll-mt-20"
+              id={
+                p.anchor === undefined ? undefined : "issue-heading-" + p.anchor
+              }
+            >
+              <ArticleBody article={p} style={style} />
+            </section>
+          ) : p.kind === "headline" ? (
             <div
               className="scroll-mt-20"
               id={
@@ -95,5 +111,56 @@ export function EditionBody({
         />
       )}
     </>
+  );
+}
+
+export function ArticleBody({
+  article: p,
+  style,
+}: {
+  article: Article;
+  style: CoverDesign["article"];
+}) {
+  const first = p.children[0];
+  const hero =
+    style !== "plain" && first?.kind === "image" && first.src ? first : null;
+  const image = hero ? (
+    <img src={hero.src} alt={hero.alt} className="w-full" />
+  ) : null;
+  const heading = p.visible ? (
+    <div className="space-y-1">
+      {p.category && <p className="text-sm font-semibold">{p.category}</p>}
+      <h2 className="font-serif text-2xl font-bold">{p.title}</h2>
+      {p.subtitle && <p className="text-lg">{p.subtitle}</p>}
+      {p.author && <p className="text-sm">{p.author}</p>}
+    </div>
+  ) : null;
+  return (
+    <div className="my-7 space-y-4 border-t pt-6 [overflow-wrap:anywhere]">
+      {style === "over" && image && heading ? (
+        <div className="relative isolate overflow-hidden bg-slate-800 p-6 text-white">
+          <img
+            className="absolute inset-0 -z-10 size-full object-cover opacity-50"
+            src={hero.src}
+            alt={hero.alt}
+          />
+          {heading}
+        </div>
+      ) : (
+        <>
+          {style === "before" && image}
+          {heading}
+          {(style === "after" || style === "over") && image}
+        </>
+      )}
+      {p.lead && <p className="font-semibold leading-7">{p.lead}</p>}
+      {style === "lead" && image}
+      <EditionBody
+        toc={[]}
+        blocks={p.children
+          .slice(hero ? 1 : 0)
+          .map((c) => (c.kind === "text" ? { ...c, start: undefined } : c))}
+      />
+    </div>
   );
 }

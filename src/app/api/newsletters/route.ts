@@ -199,6 +199,23 @@ export async function POST(req: NextRequest) {
     if (action === "read") return json(projectRead(data));
     if (action === "studio" && data.book?.draft)
       data.book.draft = unpack(data.book.draft, data.book.draft_ack);
+    if (
+      action === "studio" &&
+      data.book &&
+      !data.book.draft &&
+      data.book.last_number > 0
+    ) {
+      // Reuse only published design metadata. Do not copy text or images to the new draft.
+      const latest = await supabaseAdmin.rpc("newsletter_action", {
+        p_actor: user.id,
+        p_action: "cover",
+        p_book: data.book.id,
+        p_issue: null,
+        p_data: {},
+      });
+      if (latest.data?.source)
+        data.previousDesign = unpack(latest.data.source).design;
+    }
     return json(data);
   } catch (e) {
     return e instanceof Invalid ? fail("invalid") : fail("unavailable", 503);

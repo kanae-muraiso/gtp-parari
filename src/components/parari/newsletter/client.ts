@@ -23,6 +23,7 @@ export function proofUrl(book: string, id: string) {
   return "/letters/" + book + "/test/" + id;
 }
 export type Studio = {
+  previousDesign?: Draft["design"];
   schedule?: {
     due: string;
     destination: "general" | "customer" | "both";
@@ -65,6 +66,7 @@ export type Reading = {
   toc: { level: number; title: string }[];
   body?: string;
   blocks?: ReaderBlock[];
+  design?: Draft["design"];
   author?: string;
 };
 export type Receipt = {

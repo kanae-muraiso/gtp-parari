@@ -3,33 +3,83 @@ import { useRef, useState } from "react";
 import { RichTextField } from "@/components/parari/panels/richText/RichTextField";
 import {
   type Panel,
+  type Leaf,
+  type Article,
+  panelCount,
   type Target,
   validLink,
 } from "@/lib/parari/newsletter/edition";
+import { ArticleBody } from "./EditionBody";
 import { secondary } from "./client";
 
 const input = "w-full min-w-0 rounded-lg border bg-white p-2 text-base";
 const names = {
+  article: "記事",
   headline: "見出し",
   text: "本文",
   button: "ボタン",
   image: "画像",
 };
 const labels = { common: "共通", general: "一般用", customer: "顧客用" };
+export function articleTemplate(title = ""): Article {
+  return {
+    kind: "article",
+    title,
+    author: "",
+    category: "",
+    subtitle: "",
+    lead: "",
+    visible: true,
+    toc: true,
+    target: "common",
+    children: [{ kind: "text", text: "" }],
+  };
+}
 export function PanelEditor({
   panels,
   onChange,
   chooseImage,
+  nested = false,
+  style = "after",
+  remaining = 100 - panelCount(panels),
+  imagesLeft = 6 -
+    panels.reduce(
+      (n, p) =>
+        n +
+        (p.kind === "image"
+          ? 1
+          : p.kind === "article"
+            ? p.children.filter((v) => v.kind === "image").length
+            : 0),
+      0,
+    ),
+  inherited = "common",
+  locked = false,
 }: {
   panels: Panel[];
+  nested?: boolean;
+  style?: import("@/lib/parari/newsletter/edition").CoverDesign["article"];
+  remaining?: number;
+  imagesLeft?: number;
+  inherited?: Target;
+  locked?: boolean;
   onChange: (v: Panel[]) => void;
   chooseImage: (file: File, done: (src: string) => void) => void;
 }) {
+  const container = useRef<HTMLDivElement>(null);
   const ids = useRef(panels.map((_, i) => i)),
     serial = useRef(panels.length);
   function add(p: Panel) {
     ids.current.push(serial.current++);
     onChange([...panels, p]);
+    if (p.kind === "article")
+      requestAnimationFrame(() =>
+        container.current
+          ?.querySelector<HTMLInputElement>(
+            '[data-article="' + ids.current.at(-1) + '"]',
+          )
+          ?.focus(),
+      );
   }
   function move(i: number, to: number) {
     const next = [...panels];
@@ -38,36 +88,44 @@ export function PanelEditor({
     onChange(next);
   }
   const [filter, filterBy] = useState<"all" | "general" | "customer">("all");
-  const filtered = filter !== "all";
-  let target: Target = "common";
+  const filtered = locked || filter !== "all";
+  const [fold, setFold] = useState<number[]>([]);
+  let range: Target = inherited;
   return (
-    <div className="space-y-3">
-      <p className="text-sm text-slate-600">
-        最初の見出しまでは共通です。掲載先は次の見出しまで続きます。見出しを移動・削除すると、後続パネルの掲載先が変わります。
-      </p>
-      <div className="flex flex-wrap gap-2">
-        {(["all", "general", "customer"] as const).map((k) => (
-          <button
-            key={k}
-            aria-pressed={filter === k}
-            className={
-              secondary +
-              " aria-pressed:border-blue-700 aria-pressed:text-blue-800"
-            }
-            onClick={() => filterBy(k)}
-          >
-            {k === "all" ? "すべて" : labels[k]}
-          </button>
-        ))}
-      </div>
-      {filtered && (
-        <p className="text-sm">
-          共通部分の編集は両方に反映されます。構成や掲載先を変更するときは「すべて」に戻してください。
-        </p>
+    <div ref={container} className="space-y-3">
+      {!nested && (
+        <>
+          <p className="text-sm text-slate-600">
+            記事の掲載先はその中だけに適用されます。単独の見出しは次の見出しまで記事以外の掲載先を指定します。
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {(["all", "general", "customer"] as const).map((k) => (
+              <button
+                key={k}
+                aria-pressed={filter === k}
+                className={
+                  secondary +
+                  " aria-pressed:border-blue-700 aria-pressed:text-blue-800"
+                }
+                onClick={() => filterBy(k)}
+              >
+                {k === "all" ? "すべて" : labels[k]}
+              </button>
+            ))}
+          </div>
+          {filtered && (
+            <p className="text-sm">
+              共通部分の編集は両方に反映されます。構成や掲載先を変更するときは「すべて」に戻してください。
+            </p>
+          )}
+        </>
       )}
       {panels.map((p, i) => {
-        if (p.kind === "headline") target = p.target;
-        if (filtered && target !== "common" && target !== filter) return null;
+        if (p.kind === "headline") range = p.target;
+        const target = p.kind === "article" ? p.target : range;
+        const id = ids.current[i];
+        if (filter !== "all" && target !== "common" && target !== filter)
+          return null;
         const patch = (change: Partial<Panel>) =>
           onChange(
             panels.map((v, j) =>
@@ -95,6 +153,40 @@ export function PanelEditor({
                   {labels[target]}
                 </span>
               </b>
+              {p.kind === "article" && (
+                <>
+                  <button
+                    className={secondary}
+                    aria-expanded={!fold.includes(id)}
+                    onClick={() =>
+                      setFold(
+                        fold.includes(id)
+                          ? fold.filter((v) => v !== id)
+                          : [...fold, id],
+                      )
+                    }
+                  >
+                    {fold.includes(id) ? "展開" : "折りたたむ"}
+                  </button>
+                  <button
+                    className={secondary}
+                    disabled={
+                      filtered ||
+                      remaining < 1 + p.children.length ||
+                      imagesLeft <
+                        p.children.filter((v) => v.kind === "image").length
+                    }
+                    onClick={() => {
+                      const next = [...panels];
+                      next.splice(i + 1, 0, structuredClone(p));
+                      ids.current.splice(i + 1, 0, serial.current++);
+                      onChange(next);
+                    }}
+                  >
+                    複製
+                  </button>
+                </>
+              )}
               <button
                 className={secondary}
                 aria-label="上へ"
@@ -119,7 +211,9 @@ export function PanelEditor({
                     confirm(
                       p.kind === "headline"
                         ? "見出しを削除すると、次の見出しまで直前の掲載先を引き継ぎます。削除しますか？"
-                        : "パネルを削除しますか？",
+                        : p.kind === "article"
+                          ? "記事とその中のパネルをすべて削除しますか？"
+                          : "パネルを削除しますか？",
                     )
                   ) {
                     ids.current.splice(i, 1);
@@ -130,7 +224,9 @@ export function PanelEditor({
                 削除
               </button>
             </div>
-            {p.kind === "headline" ? (
+            {p.kind === "article" && fold.includes(id) ? (
+              <p className="break-words font-bold">{p.title || "無題の記事"}</p>
+            ) : p.kind === "article" || p.kind === "headline" ? (
               <>
                 <select
                   disabled={filtered}
@@ -148,6 +244,7 @@ export function PanelEditor({
                 <input
                   className={input + " font-bold"}
                   aria-label="見出し"
+                  data-article={p.kind === "article" ? id : undefined}
                   placeholder="見出し"
                   maxLength={120}
                   value={p.title}
@@ -179,6 +276,69 @@ export function PanelEditor({
                     目次に掲載
                   </label>
                 </div>
+                {p.kind === "article" && (
+                  <>
+                    {(["category", "subtitle", "lead"] as const).map((k, j) => (
+                      <input
+                        key={k}
+                        className={input}
+                        placeholder={
+                          [
+                            "カテゴリー（任意）",
+                            "サブタイトル（任意）",
+                            "リード文（任意）",
+                          ][j]
+                        }
+                        maxLength={[60, 160, 600][j]}
+                        value={p[k]}
+                        onChange={(e) => patch({ [k]: e.target.value })}
+                      />
+                    ))}
+                    {style !== "plain" && p.children[0]?.kind !== "image" && (
+                      <label className="block cursor-pointer rounded-lg border border-dashed bg-slate-50 py-7 text-center text-sm">
+                        ＋ 記事の冒頭画像（任意）
+                        <input
+                          className="sr-only"
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          disabled={filtered || imagesLeft < 1 || remaining < 1}
+                          onChange={(e) => {
+                            const f = e.target.files?.[0];
+                            e.target.value = "";
+                            if (f)
+                              chooseImage(f, (src) =>
+                                patch({
+                                  children: [
+                                    { kind: "image", src, alt: "" },
+                                    ...p.children,
+                                  ],
+                                }),
+                              );
+                          }}
+                        />
+                      </label>
+                    )}
+                    <details>
+                      <summary className="cursor-pointer text-sm">
+                        この記事の仕上がり
+                      </summary>
+                      <ArticleBody article={p} style={style} />
+                    </details>
+                    <PanelEditor
+                      key={p.children.length}
+                      nested
+                      locked={filtered}
+                      inherited={target}
+                      remaining={remaining}
+                      imagesLeft={imagesLeft}
+                      panels={p.children}
+                      chooseImage={chooseImage}
+                      onChange={(children) =>
+                        patch({ children: children as Leaf[] })
+                      }
+                    />
+                  </>
+                )}
                 {p.toc && (
                   <small>
                     目次に掲載した見出しは、未購読者にも表示されます。
@@ -245,24 +405,35 @@ export function PanelEditor({
         );
       })}
       <fieldset
-        disabled={filtered || panels.length >= 100}
+        disabled={filtered || remaining < 1}
         className="flex flex-wrap gap-2"
       >
-        <button
-          className={secondary}
-          onClick={() =>
-            add({
-              kind: "headline",
-              visible: true,
-              toc: true,
-              target: "common",
-              author: "",
-              title: "",
-            })
-          }
-        >
-          ＋ 見出し
-        </button>
+        {!nested && (
+          <>
+            <button
+              className={secondary + " font-bold"}
+              disabled={remaining < 2}
+              onClick={() => add(articleTemplate())}
+            >
+              ＋ 記事
+            </button>
+            <button
+              className={secondary}
+              onClick={() =>
+                add({
+                  kind: "headline",
+                  visible: true,
+                  toc: true,
+                  target: "common",
+                  author: "",
+                  title: "",
+                })
+              }
+            >
+              ＋ 見出し
+            </button>
+          </>
+        )}
         <button
           className={secondary}
           onClick={() => add({ kind: "text", text: "" })}
@@ -271,7 +442,7 @@ export function PanelEditor({
         </button>
         <button
           className={secondary}
-          disabled={panels.filter((p) => p.kind === "image").length >= 6}
+          disabled={imagesLeft <= 0}
           onClick={() => add({ kind: "image", src: "", alt: "" })}
         >
           ＋ 画像
@@ -283,9 +454,11 @@ export function PanelEditor({
           ＋ ボタン
         </button>
       </fieldset>
-      <small>
-        本文は合計2万字、画像は6枚まで。専用見出しを使うと、目次には掲載を選んだ見出しだけが入ります。
-      </small>
+      {!nested && (
+        <small>
+          本文は合計2万字、画像は6枚まで。専用見出しを使うと、目次には掲載を選んだ見出しだけが入ります。
+        </small>
+      )}
     </div>
   );
 }

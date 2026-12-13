@@ -12,9 +12,11 @@ import {
   Receipt,
   Studio,
 } from "@/components/parari/newsletter/client";
+import { Cover, CoverSettings } from "@/components/parari/newsletter/Cover";
 import { EditionBody } from "@/components/parari/newsletter/EditionBody";
 import {
   empty,
+  standard,
   manuscript,
   Destination,
   lake,
@@ -30,7 +32,10 @@ import {
   Dispatch,
   DispatchStatus,
 } from "@/components/parari/newsletter/Dispatch";
-import { PanelEditor } from "@/components/parari/newsletter/PanelEditor";
+import {
+  articleTemplate,
+  PanelEditor,
+} from "@/components/parari/newsletter/PanelEditor";
 import {
   selectPanels,
   layout,
@@ -53,7 +58,7 @@ const sample = [
   "今月の予定",
   "ひとこと",
 ];
-async function photo(file: File) {
+async function photo(file: File, cover = false) {
   if (
     !/^image\/(jpeg|png|webp)$/.test(file.type) ||
     file.size > 12 * 1024 * 1024
@@ -62,23 +67,24 @@ async function photo(file: File) {
   const im = await createImageBitmap(file);
   const canvas = document.createElement("canvas"),
     ctx = canvas.getContext("2d");
-  const width = Math.min(im.width, im.height * 2);
+  const ratio = cover ? Math.min(2, Math.max(0.8, im.width / im.height)) : 2;
+  const width = Math.min(im.width, im.height * ratio);
   try {
     for (const size of [1200, 900, 640]) {
       canvas.width = size;
-      canvas.height = size / 2;
+      canvas.height = size / ratio;
       ctx.fillStyle = "#fff";
-      ctx.fillRect(0, 0, size, size / 2);
+      ctx.fillRect(0, 0, size, size / ratio);
       ctx.drawImage(
         im,
         (im.width - width) / 2,
-        (im.height - width / 2) / 2,
+        (im.height - width / ratio) / 2,
         width,
-        width / 2,
+        width / ratio,
         0,
         0,
         size,
-        size / 2,
+        size / ratio,
       );
       const jpeg = canvas.toDataURL("image/jpeg", 0.82);
       if (jpeg.length <= 240000) return jpeg;
@@ -192,12 +198,14 @@ export default function NewsletterStudio() {
     customer && partner ? draft?.customerCover || draft?.cover : draft?.cover;
   const panels = draft?.panels || [];
   const mixed = panels.some(
-    (p) => p.kind === "headline" && p.target === "customer",
+    (p) =>
+      (p.kind === "headline" || p.kind === "article") &&
+      p.target === "customer",
   );
   const selected = selectPanels(panels, target);
   const view = layout(
     selected,
-    panels.some((p) => p.kind === "headline"),
+    panels.some((p) => p.kind === "headline" || p.kind === "article"),
   );
   const [saving, savingNow] = useState(false);
   const edits = useRef(0);
@@ -329,11 +337,12 @@ export default function NewsletterStudio() {
   function start() {
     const d = book.draft || {
       ...empty(book.design),
-      body: "## " + sample[book.design] + "\n\n",
+      panels: [articleTemplate(sample[book.design])],
     };
     changeTarget(customerTab && partner ? "customer" : "general");
     write({
       ...d,
+      design: d.design ?? data.previousDesign ?? standard,
       customerCover: d.customerCover || lake(partner?.design ?? book.design),
       body: "",
       panels: d.panels ?? [{ kind: "text", text: d.body }],
@@ -518,10 +527,24 @@ export default function NewsletterStudio() {
                   </button>
                 ))}
               </div>
-              <div className="border-b pb-3 text-sm font-semibold text-blue-900">
-                {display.title}　／　第{display.last_number + 1}号　 ·　
-                {display.publisher}
-              </div>
+              {preview === "edit" && (
+                <div className="space-y-3">
+                  <h2 className="font-bold">表紙</h2>
+                  <div className="mx-auto max-w-md">
+                    <Cover
+                      design={draft.design}
+                      book={book}
+                      src={draft.cover}
+                      number={book.last_number + 1}
+                      feature={draft.title || "今号の特集タイトル"}
+                    />
+                  </div>
+                  <CoverSettings
+                    value={draft.design}
+                    change={(design) => update({ design })}
+                  />
+                </div>
+              )}
               {preview === "edit" ? (
                 <>
                   {partner && (
@@ -536,13 +559,8 @@ export default function NewsletterStudio() {
                     placeholder="今号のタイトル"
                   />
                   <label className="block cursor-pointer">
-                    <img
-                      alt="トップ画像"
-                      className="aspect-[2/1] w-full rounded-xl object-cover"
-                      src={draft.cover}
-                    />
                     <span className="mt-2 block text-sm text-blue-900">
-                      写真に替える（中央を横長に切り抜き）
+                      表紙の写真を選ぶ
                     </span>
                     <input
                       disabled={saving}
@@ -554,7 +572,7 @@ export default function NewsletterStudio() {
                         e.target.value = "";
                         if (f)
                           void run(async () =>
-                            update({ cover: await photo(f) }),
+                            update({ cover: await photo(f, true) }),
                           );
                       }}
                     />
@@ -597,7 +615,7 @@ export default function NewsletterStudio() {
                             e.target.value = "";
                             if (f)
                               void run(async () =>
-                                update({ customerCover: await photo(f) }),
+                                update({ customerCover: await photo(f, true) }),
                               );
                           }}
                         />
@@ -619,6 +637,7 @@ export default function NewsletterStudio() {
                     maxLength={100}
                   />
                   <PanelEditor
+                    style={draft.design.article}
                     panels={panels}
                     onChange={(v) => update({ panels: v })}
                     chooseImage={(file, done) => {
@@ -669,13 +688,16 @@ export default function NewsletterStudio() {
                       顧客用の見本です。発行するには発行管理で顧客誌を追加してください。
                     </p>
                   )}
-                  <h2 className={title}>{issueTitle || "無題"}</h2>
-                  <img
+                  <Cover
+                    design={draft.design}
+                    book={display}
                     src={issueCover}
-                    alt="トップ画像"
-                    className="w-full rounded-xl"
+                    feature={issueTitle || "無題"}
+                    number={display.last_number + 1}
+                    author={preview === "member" ? draft.author : undefined}
                   />
                   <EditionBody
+                    style={draft.design.article}
                     blocks={
                       preview === "member" ||
                       (target === "general" && book.open_latest)
