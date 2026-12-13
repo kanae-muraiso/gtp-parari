@@ -706,3 +706,34 @@
     font-size: clamp(10px, 3vw, 12px);
   }
 }
+.layouts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 12px 0 16px;
+}
+.layouts button {
+  background: #f3f4f2;
+  border: 1px solid #dce2df;
+  border-radius: 8px;
+  padding: 5px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  min-width: 0;
+}
+.layouts button > div {
+  width: 100%;
+  pointer-events: none;
+  margin: auto;
+}
+.layouts button span {
+  font-size: 12px;
+  margin: 7px 0 3px;
+}
+.layouts button[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px #13675a;
+  background: #e3f0eb;
+  font-weight: bold;
+}

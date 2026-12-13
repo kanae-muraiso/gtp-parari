@@ -39,7 +39,24 @@ export const tocStyles = [
   "thumbnail",
 ] as const;
 export type TocStyle = (typeof tocStyles)[number];
+export const coverIds = [
+  "01",
+  "02",
+  "03",
+  "04",
+  "05",
+  "06",
+  "07",
+  "09",
+  "10",
+  "12",
+] as const;
+export const frames = ["wide", "inset", "square", "arch"] as const;
+export type CoverId = (typeof coverIds)[number];
+export type Frame = (typeof frames)[number];
 export type CoverDesign = Record<(typeof placements)[number], Zone> & {
+  preset?: CoverId;
+  frame?: Frame;
   tocStyle?: TocStyle;
   tocTitle?: string;
   theme?: number;
@@ -63,6 +80,12 @@ function designOf(value: CoverDesign): CoverDesign {
     throw new Invalid();
   const { title, issue, feature, publisher, article } = value;
   const design: CoverDesign = { title, issue, feature, publisher, article };
+  if (value.preset !== undefined) {
+    if (!coverIds.includes(value.preset) || !frames.includes(value.frame))
+      throw new Invalid();
+    design.preset = value.preset;
+    design.frame = value.frame;
+  } else if (value.frame !== undefined) throw new Invalid();
   if (value.tocStyle !== undefined) {
     if (!tocStyles.includes(value.tocStyle)) throw new Invalid();
     design.tocStyle = value.tocStyle;

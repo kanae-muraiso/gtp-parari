@@ -1,6 +1,9 @@
 import {
   standard,
   type CoverDesign,
+  type CoverId,
+  type Frame,
+  type CoverKey,
   type Panel,
   type Article,
   retro,
@@ -18,36 +21,114 @@ export const looks = [
   ["BOLD", "#202122", "#fff9de", false],
 ] as const;
 export const shapes = ["SIMPLE", "STANDARD", "MAGAZINE"];
-export const covers: CoverDesign[] = [
-  {
-    ...standard,
-    title: "top",
-    issue: "middle",
-    feature: "bottom",
-    publisher: "bottom",
-  },
-  {
-    ...standard,
-    title: "middle",
-    issue: "below",
-    publisher: "below",
-    feature: "below",
-    order: ["title", "publisher", "feature", "issue"],
-  },
-  { ...standard, title: "middle", issue: "above", feature: "bottom" },
-  { ...standard, title: "above", issue: "above" },
-  {
-    ...standard,
-    title: "above",
-    publisher: "above",
-    issue: "below",
-    feature: "middle",
-  },
-];
-export const designFor = (shape = 1, theme = 1): CoverDesign => ({
-  ...covers[shape],
+// The pre-launch public image still uses its original cover.
+export const designFor = (_shape = 3, theme = 1): CoverDesign => ({
+  ...standard,
+  title: "above",
+  issue: "above",
   theme,
 });
+type Arrangement = { name: string; frame: Frame; order: CoverKey[] } & Pick<
+  CoverDesign,
+  CoverKey
+>;
+export const arrangements: Record<CoverId, Arrangement> = {
+  "01": {
+    name: "誌名を中央に",
+    frame: "wide",
+    title: "middle",
+    feature: "below",
+    issue: "below",
+    publisher: "below",
+    order: ["title", "feature", "issue", "publisher"],
+  },
+  "02": {
+    name: "誌名を上に",
+    frame: "wide",
+    title: "above",
+    feature: "bottom",
+    issue: "above",
+    publisher: "above",
+    order: ["issue", "publisher", "title", "feature"],
+  },
+  "03": {
+    name: "すべて絵の中に",
+    frame: "wide",
+    title: "top",
+    feature: "bottom",
+    issue: "bottom",
+    publisher: "bottom",
+    order: ["title", "feature", "issue", "publisher"],
+  },
+  "04": {
+    name: "絵から始まる一枚",
+    frame: "wide",
+    title: "below",
+    feature: "below",
+    issue: "below",
+    publisher: "below",
+    order: ["issue", "publisher", "title", "feature"],
+  },
+  "05": {
+    name: "特集を主役に",
+    frame: "wide",
+    title: "above",
+    feature: "middle",
+    issue: "above",
+    publisher: "below",
+    order: ["title", "issue", "feature", "publisher"],
+  },
+  "06": {
+    name: "上下に分ける",
+    frame: "wide",
+    title: "above",
+    feature: "below",
+    issue: "below",
+    publisher: "below",
+    order: ["title", "feature", "issue", "publisher"],
+  },
+  "07": {
+    name: "左上と右下",
+    frame: "wide",
+    title: "top",
+    feature: "bottom",
+    issue: "below",
+    publisher: "below",
+    order: ["title", "feature", "publisher", "issue"],
+  },
+  "09": {
+    name: "余白で囲む",
+    frame: "inset",
+    title: "above",
+    feature: "below",
+    issue: "above",
+    publisher: "below",
+    order: ["issue", "title", "feature", "publisher"],
+  },
+  "10": {
+    name: "正方形の窓",
+    frame: "square",
+    title: "above",
+    feature: "below",
+    issue: "below",
+    publisher: "below",
+    order: ["title", "feature", "issue", "publisher"],
+  },
+  "12": {
+    name: "アーチの小窓",
+    frame: "arch",
+    title: "below",
+    feature: "below",
+    issue: "below",
+    publisher: "below",
+    order: ["title", "feature", "issue", "publisher"],
+  },
+};
+export function applyCover(current: CoverDesign, preset: CoverId): CoverDesign {
+  const { name, ...layout } = arrangements[preset];
+  const { lettering, ...rest } = current;
+  return { ...rest, ...layout, preset };
+}
 export function article(title = "", text = "", toc = true): Article {
   return {
     kind: "article",
@@ -88,9 +169,6 @@ export function skeleton(shape: number, example = -1): Draft {
     cover: retro(kind),
     title: feature,
     panels,
-    design: designFor(
-      example < 0 ? 1 : [1, 3, 4][shape],
-      example < 0 ? 1 : kind,
-    ),
+    design: applyCover({ ...standard, theme: example < 0 ? 1 : kind }, "01"),
   };
 }

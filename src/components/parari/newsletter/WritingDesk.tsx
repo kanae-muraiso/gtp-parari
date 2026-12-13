@@ -17,7 +17,8 @@ import {
   selectPanels,
   panelCount,
   type Draft,
-  type LetterStyle,
+  coverIds,
+  frames,
   type Panel,
   type Leaf,
   type Destination,
@@ -27,19 +28,9 @@ import { issueLabel, fontFor } from "./coverStyle";
 import { Cover, CoverSettings } from "./Cover";
 import { EditionBody, ArticleBody, isOpening } from "./EditionBody";
 import { PanelEditor } from "./PanelEditor";
-import { article, covers, looks } from "./paper";
+import { article, applyCover, arrangements, looks } from "./paper";
 import css from "./desk.module.css";
 
-export const sampleTitleStyle: LetterStyle = {
-  align: "center",
-  size: 36,
-  serif: true,
-  bold: true,
-  shadow: true,
-  ink: "#ffffff",
-  paper: "#181813",
-  opacity: 22,
-};
 export type Update = (v: Partial<Draft>) => void;
 export type PickPhoto = (
   f: File,
@@ -52,11 +43,13 @@ function Line({
   label,
   change,
   max = 120,
+  design,
 }: {
   text: string;
   label: string;
   change: (s: string) => void;
   max?: number;
+  design?: Draft["design"];
 }) {
   const ref = useRef<HTMLTextAreaElement>(null);
   useLayoutEffect(() => {
@@ -66,12 +59,16 @@ function Line({
       node.style.height = node.scrollHeight + "px";
     }
     size();
+    let width = node.clientWidth;
     const obs = new ResizeObserver(() => {
-      if (node.scrollHeight > node.clientHeight) size();
+      if (node.clientWidth !== width || node.scrollHeight > node.clientHeight) {
+        width = node.clientWidth;
+        size();
+      }
     });
     obs.observe(node);
     return () => obs.disconnect();
-  }, [text]);
+  }, [text, design]);
   return (
     <textarea
       className={css.line}
@@ -89,6 +86,7 @@ function Line({
   );
 }
 export function CoverChoices({
+  book,
   draft,
   update,
   photo,
@@ -98,6 +96,7 @@ export function CoverChoices({
   draft: Draft;
   update: Update;
   photo: PickPhoto;
+  book?: Identity;
   styles?: boolean;
   part?: "art" | "layout" | "both";
 }) {
@@ -134,49 +133,50 @@ export function CoverChoices({
     );
   return (
     <>
-      {part !== "art" && (
-        <div className={css.options}>
-          {covers.map((d, i) => (
-            <button
-              type="button"
-              key={i}
-              aria-pressed={(
-                ["title", "issue", "feature", "publisher"] as const
-              ).every((k) => d[k] === design[k])}
-              onClick={() =>
-                update({
-                  design: {
-                    ...design,
-                    ...d,
-                    article: design.article,
-                    order: d.order,
-                    lettering:
-                      Object.entries(sampleTitleStyle).every(
-                        ([key, value]) =>
-                          design.lettering?.title?.[
-                            key as keyof LetterStyle
-                          ] === value,
-                      ) &&
-                      (d.title === "above" || d.title === "below")
-                        ? { ...design.lettering, title: undefined }
-                        : design.lettering,
-                    theme: design.theme ?? 1,
-                  },
-                })
-              }
-            >
-              {
-                [
-                  "A 全て重ねる",
-                  "B 特集は下",
-                  "C 号数は上",
-                  "D 全て外",
-                  "E 特集を中央",
-                ][i]
-              }
-            </button>
-          ))}
-        </div>
+      {part !== "art" && book && (
+        <>
+          {design.preset && (
+            <div className={css.options}>
+              {frames.map((frame, i) => (
+                <button
+                  type="button"
+                  key={frame}
+                  aria-pressed={design.frame === frame}
+                  onClick={() => update({ design: { ...design, frame } })}
+                >
+                  {["横幅いっぱい", "余白付き", "正方形", "アーチ"][i]}
+                </button>
+              ))}
+            </div>
+          )}
+          <div className={css.layouts}>
+            {coverIds.map((id) => {
+              const candidate = applyCover(design, id);
+              return (
+                <button
+                  type="button"
+                  key={id}
+                  aria-pressed={design.preset === id}
+                  aria-label={id + " " + arrangements[id].name}
+                  onClick={() => update({ design: candidate })}
+                >
+                  <div aria-hidden="true">
+                    <Cover
+                      book={{ ...book, title: book.title || "誌名" }}
+                      design={candidate}
+                      src={draft.cover}
+                      number={book.last_number + 1}
+                      feature={draft.title || "特集タイトル"}
+                    />
+                  </div>
+                  <span>
+                    {id}　{arrangements[id].name}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </>
       )}
       {part !== "layout" && (
         <>
@@ -581,7 +581,11 @@ export function WritingDesk({
   const cover = (
     <Cover
       design={design}
-      book={identity}
+      book={
+        editing && rename && !identity.title
+          ? { ...identity, title: "誌名" }
+          : identity
+      }
       src={
         viewing && customer && partner
           ? draft.customerCover || draft.cover
@@ -599,12 +603,14 @@ export function WritingDesk({
           ? (k) =>
               k === "feature" ? (
                 <Line
+                  design={design}
                   label="特集タイトル"
                   text={draft.title}
                   change={(title) => update({ title })}
                 />
               ) : k === "title" && rename ? (
                 <Line
+                  design={design}
                   label="誌名"
                   max={100}
                   text={book.title}
@@ -876,6 +882,7 @@ export function WritingDesk({
                       <h2>表紙のレイアウト</h2>
                       <CoverChoices
                         part="layout"
+                        book={book}
                         draft={draft}
                         update={update}
                         photo={photo}

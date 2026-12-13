@@ -5,24 +5,10 @@ import {
   type LetterStyle,
   zones,
   placements,
-  standard,
   articleStyles,
 } from "@/lib/parari/newsletter/edition";
 import type { Book } from "./client";
 
-const presets: CoverDesign[] = [
-  { ...standard, feature: "bottom", publisher: "bottom" },
-  standard,
-  { ...standard, issue: "above", feature: "bottom" },
-  { ...standard, title: "above", issue: "above" },
-  {
-    ...standard,
-    title: "above",
-    issue: "below",
-    feature: "middle",
-    publisher: "above",
-  },
-];
 const names = {
   title: "誌名",
   issue: "発行日・号数",
@@ -37,7 +23,7 @@ const zoneNames = [
   "写真の下",
   "非表示",
 ];
-import { fontFor, issueLabel } from "./coverStyle";
+import { fontFor, issueLabel, rowsOf, frameOf } from "./coverStyle";
 export function CoverSettings({
   value,
   change,
@@ -53,27 +39,6 @@ export function CoverSettings({
   }
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap gap-2">
-        {presets.map((p, i) => (
-          <button
-            type="button"
-            key={i}
-            className="rounded-lg border px-3 py-2 text-sm aria-pressed:bg-slate-800 aria-pressed:text-white"
-            aria-pressed={placements.every((k) => p[k] === value[k])}
-            onClick={() => change({ ...value, ...p, article: value.article })}
-          >
-            {
-              [
-                "A すべて重ねる",
-                "B 特集は下",
-                "C 号数は上",
-                "D すべて外",
-                "E 特集を中央に",
-              ][i]
-            }
-          </button>
-        ))}
-      </div>
       <details>
         <summary className="cursor-pointer text-sm">
           文字の位置・順番・書式
@@ -138,7 +103,8 @@ export function CoverSettings({
                       <option value="right">右</option>
                     </select>
                     <label>
-                      大きさ {font.size}px{" "}
+                      大きさ {font.size}
+                      {value.preset ? "" : "px"}{" "}
                       <input
                         type="range"
                         min="12"
@@ -279,6 +245,128 @@ export function Cover({
     issue: proof ? "テスト版" : issueLabel(number, published),
     publisher: book.publisher,
   };
+  if (design.preset) {
+    const frame = frameOf(design);
+    const unit = (n: number) => n / 4.8 + "cqw";
+    const render = (where: string) => {
+      const rows = rowsOf(design, values, where);
+      if (!rows.length) return null;
+      const outside = where === "above" || where === "below";
+      return (
+        <div
+          style={{
+            display: "grid",
+            gap: unit(12),
+            padding:
+              unit(outside ? 22 : 16) +
+              " " +
+              unit(frame.width < 300 && !outside ? 12 : 26),
+          }}
+        >
+          {rows.map((row) => (
+            <div
+              key={row.join("-")}
+              style={{ display: "flex", gap: unit(10), alignItems: "center" }}
+            >
+              {row.map((k) => {
+                const f = fontFor(design, k);
+                const Tag = k === "title" ? "h1" : "p";
+                return (
+                  <Tag
+                    key={k}
+                    style={{
+                      minWidth: 0,
+                      flex: 1,
+                      margin: 0,
+                      textAlign: f.align,
+                      fontFamily: f.serif
+                        ? '"Hiragino Mincho ProN","Noto Serif CJK JP",serif'
+                        : '"Hiragino Sans","Noto Sans CJK JP",sans-serif',
+                      fontWeight: f.bold ? 700 : 400,
+                      fontSize: unit(f.size),
+                      lineHeight: 1.4,
+                      color: f.ink,
+                      textShadow: f.shadow ? "0 .3cqw 1cqw #000b" : undefined,
+                      backgroundColor:
+                        f.paper +
+                        Math.round(f.opacity * 2.55)
+                          .toString(16)
+                          .padStart(2, "0"),
+                    }}
+                  >
+                    {edit?.(k, values[k]) ?? values[k]}
+                  </Tag>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+      );
+    };
+    const active = placements.some(
+      (k) => ["top", "middle", "bottom"].includes(design[k]) && values[k],
+    );
+    return (
+      <div
+        style={{
+          containerType: "inline-size",
+          background: theme?.[2] ?? "#ffffff",
+          overflowWrap: "anywhere",
+          width: "100%",
+        }}
+      >
+        {render("above")}
+        <div style={{ paddingBlock: design.frame === "wide" ? 0 : unit(14) }}>
+          <div
+            style={{
+              isolation: "isolate",
+              position: "relative",
+              overflow: "hidden",
+              width: unit(frame.width),
+              minHeight: unit(frame.height),
+              margin: "auto",
+              borderRadius: frame.arch
+                ? unit(134) + " " + unit(134) + " 0 0"
+                : undefined,
+              display: "flex",
+              flexDirection: "column",
+              justifyContent: "space-between",
+              paddingTop: frame.arch && active ? unit(75) : 0,
+            }}
+          >
+            <img
+              src={src}
+              alt=""
+              style={{
+                position: "absolute",
+                inset: 0,
+                width: "100%",
+                height: "100%",
+                objectFit: "cover",
+                objectPosition: frame.focus * 100 + "% center",
+                zIndex: -2,
+              }}
+            />
+            {active && (
+              <div
+                style={{
+                  position: "absolute",
+                  inset: 0,
+                  zIndex: -1,
+                  background: "rgba(0,0,0,.28)",
+                }}
+              />
+            )}
+            {["top", "middle", "bottom"].map((z) => (
+              <div key={z}>{render(z)}</div>
+            ))}
+          </div>
+        </div>
+        {render("below")}
+        {author && <p className="py-2 text-center text-sm">執筆　{author}</p>}
+      </div>
+    );
+  }
   const zone = (where: (typeof zones)[number]) => {
     const items = (design.order ?? placements).filter(
       (k) => design[k] === where && values[k],

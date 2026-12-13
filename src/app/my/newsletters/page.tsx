@@ -39,6 +39,7 @@ import {
   Dispatch,
   DispatchStatus,
 } from "@/components/parari/newsletter/Dispatch";
+import { applyCover } from "@/components/parari/newsletter/paper";
 import { articleTemplate } from "@/components/parari/newsletter/PanelEditor";
 import {
   selectPanels,
@@ -304,7 +305,10 @@ export default function NewsletterStudio() {
     changeTarget(customerTab && partner ? "customer" : "general");
     write({
       ...d,
-      design: d.design ?? data.previousDesign ?? standard,
+      design:
+        d.design ??
+        data.previousDesign ??
+        (book.draft ? standard : applyCover({ ...standard, theme: 1 }, "01")),
       customerCover: d.customerCover || lake(partner?.design ?? book.design),
       body: "",
       panels: d.panels ?? [{ kind: "text", text: d.body }],

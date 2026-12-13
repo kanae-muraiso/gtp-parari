@@ -4,12 +4,7 @@ import { type Destination, type Draft } from "@/lib/parari/newsletter/edition";
 import { galleries, galleryOf, sampleCover } from "./coverArt";
 import { Cover } from "./Cover";
 import { OrganizationSelect } from "./PublicationSettings";
-import {
-  sampleTitleStyle,
-  CoverChoices,
-  WritingDesk,
-  type PickPhoto,
-} from "./WritingDesk";
+import { CoverChoices, WritingDesk, type PickPhoto } from "./WritingDesk";
 import { shapes, skeleton, examples, article } from "./paper";
 import { type Studio } from "./client";
 import { decodeSetup, encodeSetup, localDraft, type Setup } from "./localDraft";
@@ -78,10 +73,6 @@ function firstIssue(): Setup {
         ...draft.design,
         tocStyle: "gray",
         tocTitle: "今号の目次",
-        issue: "above",
-        lettering: {
-          title: sampleTitleStyle,
-        },
       },
       panels: [
         article(
@@ -588,6 +579,7 @@ export function Launch({
         )}
         {(page === 6 || page === 7) && (
           <CoverChoices
+            book={identity}
             draft={draft}
             update={update}
             photo={photo}

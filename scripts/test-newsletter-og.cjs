@@ -50,6 +50,7 @@ const { GET } = require("../src/app/api/og/newsletter/[book]/route.ts");
 const { generateMetadata } = require("../src/app/letters/[book]/page.tsx");
 const {
   issueData,
+  coverIds,
   tocStyles,
   projectRead,
   unpack,
@@ -60,7 +61,10 @@ const {
   galleryOf,
   sampleCover,
 } = require("../src/components/parari/newsletter/coverArt");
-const { skeleton } = require("../src/components/parari/newsletter/paper");
+const {
+  skeleton,
+  applyCover,
+} = require("../src/components/parari/newsletter/paper");
 const params = Promise.resolve({ book });
 const metadata = (issue) =>
   generateMetadata({ params, searchParams: Promise.resolve({ issue }) });
@@ -100,6 +104,9 @@ async function test() {
     assert.ok(guest.toc.every((row) => !Object.hasOwn(row, "src")));
   }
   for (const invalid of [
+    { preset: "08" },
+    { preset: "11" },
+    { frame: "circle" },
     { tocStyle: "unknown" },
     { tocTitle: "a".repeat(61) },
     { tocTitle: "改行\n不可" },
@@ -141,6 +148,33 @@ async function test() {
     assert.throws(() => issueData({ ...draft, cover }, 0, false));
   draft.panels[0].children[0].text = "PRIVATE BODY";
   data.source = issueData(draft, 0, false).source;
+  const original = data.source;
+  assert.equal(draft.design.preset, "01");
+  assert.equal(draft.design.frame, "wide");
+  assert.deepEqual(coverIds, [
+    "01",
+    "02",
+    "03",
+    "04",
+    "05",
+    "06",
+    "07",
+    "09",
+    "10",
+    "12",
+  ]);
+  for (const preset of coverIds) {
+    const design = applyCover(
+      { ...draft.design, article: "plain", tocStyle: "gray" },
+      preset,
+    );
+    assert.equal(design.article, "plain");
+    assert.equal(design.tocStyle, "gray");
+    data.source = issueData({ ...draft, design }, 0, false).source;
+    assert.deepEqual(unpack(data.source).design, design);
+    assert.equal((await get("issue=" + id)).status, 200);
+  }
+  data.source = original;
   const latest = await metadata();
   assert.ok(!JSON.stringify(latest).includes("PRIVATE BODY"));
   assert.ok(latest.openGraph.images[0].url.endsWith("issue=" + id));
