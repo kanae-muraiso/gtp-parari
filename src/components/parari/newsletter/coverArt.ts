@@ -23,11 +23,22 @@ const subjects = [
 // 企業・店舗・教室・団体・個人・専門誌・イベント・シンプル
 const byIndustry = [0, 4, 2, 5, 6, 1, 7, 3];
 export const galleries = [
-  { name: "レトロポスター", src: retro, titles: posters },
+  {
+    name: "レトロポスター",
+    src: (i: number) =>
+      i < 8 ? retro(i) : "/newsletter/classic/" + (i - 8) + ".webp",
+    titles: [...posters, ...subjects],
+  },
   {
     name: "青い線画",
-    src: lake,
-    titles: Array.from({ length: 8 }, (_, i) => "線画 " + (i + 1)),
+    src: (i: number) =>
+      i < 8 ? lake(i) : "/newsletter/sketch/" + (i - 8) + ".webp",
+    titles: [
+      ..."湖畔の読書 木陰の手紙 旅の記憶 カメラと湖 水辺のスケッチ 小さな工房 朝の計画 紙の舟".split(
+        " ",
+      ),
+      ...subjects,
+    ],
   },
   {
     name: "エディトリアル",
@@ -40,6 +51,14 @@ export const galleries = [
     src: (i: number) => "/newsletter/pop/" + i + ".webp",
     titles: subjects,
     byIndustry,
+  },
+  {
+    name: "世界の旅",
+    src: (i: number) => "/newsletter/travel/" + i + ".webp",
+    titles:
+      "京都 台北 シンガポール シドニー ロンドン リスボン ベネチア プラハ イスタンブール ジャイプール マラケシュ ケープタウン サンフランシスコ シカゴ ニューオーリンズ ホノルル メキシコシティ ハバナ リオデジャネイロ ブエノスアイレス".split(
+        " ",
+      ),
   },
 ];
 export function galleryOf(cover: string) {

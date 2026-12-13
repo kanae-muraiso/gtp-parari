@@ -87,12 +87,14 @@ async function test() {
   };
   const draft = skeleton(1);
   assert.equal(draft.cover, retro(0));
-  for (let i = 0; i < 8; i++) {
-    assert.equal(galleries.length, 4);
+  const assets = new Set();
+  for (let i = 0; i < 20; i++) {
     for (const [style, gallery] of galleries.entries()) {
+      if (i >= gallery.titles.length) continue;
       const cover = gallery.src(i);
+      assets.add(cover);
       assert.equal(galleryOf(cover), style);
-      assert.ok(fs.existsSync("public" + sampleCover(style, i)));
+      if (i < 8) assert.ok(fs.existsSync("public" + sampleCover(style, i)));
       assert.ok(fs.existsSync("public" + cover));
       assert.equal(
         unpack(issueData({ ...draft, cover }, 0, false).source).cover,
@@ -100,7 +102,11 @@ async function test() {
       );
     }
   }
+  assert.equal(assets.size, 68);
   for (const cover of [
+    "/newsletter/travel/20.webp",
+    "/newsletter/travel/01.webp",
+    "/newsletter/sketch/8.webp",
     retro(8),
     "/newsletter/pop/8.webp",
     "/newsletter/editorial/../0.webp",

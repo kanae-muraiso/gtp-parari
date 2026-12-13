@@ -380,7 +380,7 @@ export default function NewsletterStudio() {
           : "min-h-screen bg-[#f5f6f7] px-3 py-5 text-slate-900"
       }
     >
-      <div className="mx-auto max-w-4xl space-y-5">
+      <div className={composing ? "w-full" : "mx-auto max-w-4xl space-y-5"}>
         {!composing && (
           <>
             {" "}

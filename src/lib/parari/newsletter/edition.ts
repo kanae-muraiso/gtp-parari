@@ -129,7 +129,7 @@ export const themes = [
 ];
 export const retro = (n: number) => "/newsletter/retro/" + n + ".webp";
 export const isStockCover = (src: string) =>
-  /^\/newsletter\/(?:lake|retro|editorial|pop)\/[0-7]\.webp$/.test(src);
+  /^\/newsletter\/(?:(?:lake|retro|editorial|pop|classic|sketch)\/[0-7]|travel\/(?:[0-9]|1[0-9]))\.webp$/.test(src);
 export const lake = (n: number) => "/newsletter/lake/" + n + ".webp";
 export function coverSrc(
   book: string,

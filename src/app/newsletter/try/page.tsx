@@ -11,7 +11,12 @@ export default function Trial() {
         {message ||
           (busy ? "画像を準備中…" : "試用版　このブラウザにのみ保存・発行なし")}
       </div>
-      <div inert={busy}>
+      <div
+        inert={busy}
+        style={
+          { "--letter-height": "calc(100dvh - 32px)" } as React.CSSProperties
+        }
+      >
         <Launch
           owner="trial"
           data={{

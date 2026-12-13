@@ -4,8 +4,13 @@ import { type Destination, type Draft } from "@/lib/parari/newsletter/edition";
 import { galleries, galleryOf, sampleCover } from "./coverArt";
 import { Cover } from "./Cover";
 import { OrganizationSelect } from "./PublicationSettings";
-import { CoverChoices, WritingDesk, type PickPhoto } from "./WritingDesk";
-import { shapes, skeleton, examples } from "./paper";
+import {
+  sampleTitleStyle,
+  CoverChoices,
+  WritingDesk,
+  type PickPhoto,
+} from "./WritingDesk";
+import { shapes, skeleton, examples, article } from "./paper";
 import { type Studio } from "./client";
 import { decodeSetup, encodeSetup, localDraft, type Setup } from "./localDraft";
 import css from "./desk.module.css";
@@ -48,7 +53,7 @@ const hints = [
   "仮の名前のままでも進めます。",
   "後で決める場合は無料で準備を進めます。",
   "まずは記事の数と順序を選びます。写真や色はあとで変えられます。",
-  "4つの画風から選べます。後から写真にも変更できます。",
+  "4つの画風と世界の旅から選べます。後から写真にも変更できます。",
   "本文はそのまま、書体と配色を試せます。",
   "非公開です。まだ募集や発行は始まっていません。",
   "",
@@ -58,6 +63,46 @@ const hints = [
 const audiences: Destination[] = ["general", "customer", "both"];
 const audienceNames = ["一般の方", "お客さま", "両方に届ける"];
 const blank = "（未設定）";
+// 2026-12-14 JST: open new drafts directly in the desk. Restored SSOT always wins.
+function firstIssue(): Setup {
+  const draft = skeleton(1);
+  return {
+    ...fresh(),
+    step: 9,
+    title: "余白のたより",
+    custom: true,
+    draft: {
+      ...draft,
+      title: "旅先で、本を開く。",
+      design: {
+        ...draft.design,
+        issue: "above",
+        lettering: {
+          title: sampleTitleStyle,
+        },
+      },
+      panels: [
+        article(
+          "巻頭言",
+          "旅に出るとき、鞄に一冊だけ本を入れます。いつでも読めると思って、ずっと机の隅に置いてあった本です。\n\n海の見えるテラスで、ようやく一ページ目を開きました。",
+          false,
+        ),
+        article(
+          "朝のコーヒーと、一冊の本",
+          "波の音を聞きながら、昨日と同じ行をもう一度読む。場所が変わると、同じ言葉も少し違って聞こえます。",
+        ),
+        article(
+          "帰り道に見つけた小さな書店",
+          "窓辺には、この町の人が選んだ十冊が並んでいました。",
+        ),
+        article(
+          "編集後記",
+          "次の号では、京都の路地で出会った景色をお届けします。",
+        ),
+      ],
+    },
+  };
+}
 export function Launch({
   data,
   owner,
@@ -71,7 +116,7 @@ export function Launch({
   activate?: (setup: Setup) => void;
   close?: () => void;
 }) {
-  const [v, set] = useState(fresh),
+  const [v, set] = useState(firstIssue),
     [loaded, ready] = useState(false),
     [resume, select] = useState(false),
     [status, saveStatus] = useState(""),
@@ -96,7 +141,7 @@ export function Launch({
           set(read.setup);
           toggle(galleryOf(read.setup.draft.cover));
           category(Math.max(0, Math.floor(read.setup.sample / 3)));
-          select(true);
+          select(read.setup.step !== 9);
           saveStatus("端末に保存済み");
         }
         ready(true);
@@ -177,7 +222,7 @@ export function Launch({
         : (publisher.trim() || "わたしの") + " NEWSLETTER",
     });
   const identity = {
-    title: v.title || "誌名",
+    title: v.title,
     publisher: v.publisher,
     last_number: 0,
   };
@@ -233,7 +278,7 @@ export function Launch({
     go(n, {
       ...fresh(),
       step: n,
-      ...(n === 11 ? { draft: skeleton(0), shape: 0 } : {}),
+      ...(n === 9 ? { draft: skeleton(0), shape: 0 } : {}),
     });
   }
   if (!loaded) return <p role="status">{problem || "下書きを確認中…"}</p>;
@@ -330,7 +375,7 @@ export function Launch({
     </>
   );
   const details = (
-    <details>
+    <details open>
       <summary>誌名・発行者・購読条件</summary>
       {settings}
       {title}
@@ -366,7 +411,7 @@ export function Launch({
             {v.open ? "発行後は最新号の全文を公開" : "発行後は表紙と目次を公開"}
           </p>
           {!v.publisher.trim() || !v.title.trim() ? (
-            <p>「構成」で誌名と発行者を入力してください。</p>
+            <p>上で誌名と発行者を入力してください。</p>
           ) : (
             <button
               className={css.primary}
@@ -396,7 +441,7 @@ export function Launch({
         rename={rename}
         settings={details}
         exit={back}
-        status={status}
+        status={status || "端末に保存"}
         save={() => change({})}
         dispatch={release}
         audience={v.audience}
@@ -463,17 +508,23 @@ export function Launch({
                 )}
               </div>
             )}
+            {choice("見本から作る", "海辺の読書の創刊号を開く", 3, () => {
+              if (
+                (resume || v.edited) &&
+                !confirm("この端末の創刊準備中の原稿を見本に置き換えますか？")
+              )
+                return;
+              select(false);
+              go(9, firstIssue());
+            })}
             {choice("質問に答えて作る", "読者と誌面を順番に決める", 0, () =>
               start(1),
             )}
             {choice("テンプレートから作る", "8分野から誌面を選ぶ", 1, () =>
               start(10),
             )}
-            {choice(
-              "白紙から作る",
-              "設定を自分で決め、1記事から始める",
-              2,
-              () => start(11),
+            {choice("白紙から作る", "設定は後で、1記事から始める", 2, () =>
+              start(9),
             )}
             <p>
               創刊準備中の原稿は、このブラウザに1件だけ保存します。
@@ -670,9 +721,9 @@ export function Launch({
           <button
             className={css.primary}
             disabled={invalid || (page === 10 && v.sample < 0)}
-            onClick={() => go(page === 11 ? 9 : page + 1)}
+            onClick={() => go(page === 11 || page === 10 ? 9 : page + 1)}
           >
-            {page === 8 || page === 11 ? "書き始める" : "次へ"}
+            {page === 8 || page === 10 || page === 11 ? "書き始める" : "次へ"}
           </button>
         </footer>
       )}
