@@ -1,4 +1,5 @@
 "use client";
+import { photoAccept } from "./photo";
 import { useRef, useState } from "react";
 import { RichTextField } from "@/components/parari/panels/richText/RichTextField";
 import {
@@ -300,7 +301,7 @@ export function PanelEditor({
                         <input
                           className="sr-only"
                           type="file"
-                          accept="image/jpeg,image/png,image/webp"
+                          accept={photoAccept}
                           disabled={filtered || imagesLeft < 1 || remaining < 1}
                           onChange={(e) => {
                             const f = e.target.files?.[0];
@@ -384,7 +385,7 @@ export function PanelEditor({
                   <input
                     className="block w-full"
                     type="file"
-                    accept="image/jpeg,image/png,image/webp"
+                    accept={photoAccept}
                     onChange={(e) => {
                       const f = e.target.files?.[0];
                       e.target.value = "";

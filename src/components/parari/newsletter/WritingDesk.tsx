@@ -1,4 +1,5 @@
 "use client";
+import { photoAccept } from "./photo";
 import { useState, useRef, useLayoutEffect, type ReactNode } from "react";
 import { RichTextField } from "@/components/parari/panels/richText/RichTextField";
 import {
@@ -155,7 +156,7 @@ export function CoverChoices({
           写真を選ぶ
           <input
             type="file"
-            accept="image/jpeg,image/png,image/webp"
+            accept={photoAccept}
             className="sr-only"
             onChange={(e) => {
               const f = e.target.files?.[0];
@@ -251,7 +252,7 @@ function Pages({
           <input
             className="sr-only"
             type="file"
-            accept="image/jpeg,image/png,image/webp"
+            accept={photoAccept}
             onChange={(e) => {
               const f = e.target.files?.[0];
               e.target.value = "";
@@ -635,7 +636,7 @@ export function WritingDesk({
                   />
                   <input
                     type="file"
-                    accept="image/jpeg,image/png,image/webp"
+                    accept={photoAccept}
                     onChange={(e) => {
                       const f = e.target.files?.[0];
                       if (f)
