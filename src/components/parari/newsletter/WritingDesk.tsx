@@ -4,6 +4,7 @@ import { useState, useRef, useLayoutEffect, type ReactNode } from "react";
 import { RichTextField } from "@/components/parari/panels/richText/RichTextField";
 import {
   lake,
+  retro,
   standard,
   layout,
   selectPanels,
@@ -69,6 +70,16 @@ function Line({
     />
   );
 }
+const posters = [
+  "海辺の読書",
+  "春のローカル線",
+  "南の島の朝",
+  "夕暮れの港町",
+  "森の中の小さな書斎",
+  "パリの街角のカフェ",
+  "雪山と暖炉のある山荘",
+  "ニューヨークの朝",
+];
 export function CoverChoices({
   draft,
   update,
@@ -81,6 +92,8 @@ export function CoverChoices({
   styles?: boolean;
 }) {
   const design = draft.design ?? standard;
+  const [blue, setBlue] = useState(draft.cover.startsWith("/newsletter/lake/"));
+  const art = blue ? lake : retro;
   const [undo, previous] = useState("");
   function image(src: string) {
     previous(draft.cover);
@@ -139,15 +152,28 @@ export function CoverChoices({
           </button>
         ))}
       </div>
+      <div className={css.options}>
+        <button
+          type="button"
+          aria-pressed={!blue}
+          onClick={() => setBlue(false)}
+        >
+          レトロポスター
+        </button>
+        <button type="button" aria-pressed={blue} onClick={() => setBlue(true)}>
+          青い線画
+        </button>
+      </div>
       <div className={css.images}>
         {Array.from({ length: 8 }, (_, i) => (
           <button
             key={i}
-            aria-label={"線画 " + (i + 1)}
-            aria-pressed={draft.cover === lake(i)}
-            onClick={() => image(lake(i))}
+            aria-label={blue ? "線画 " + (i + 1) : posters[i]}
+            title={blue ? "線画 " + (i + 1) : posters[i]}
+            aria-pressed={draft.cover === art(i)}
+            onClick={() => image(art(i))}
           >
-            <img src={lake(i)} alt="" />
+            <img src={art(i)} alt="" />
           </button>
         ))}
       </div>
@@ -168,9 +194,9 @@ export function CoverChoices({
         <button
           onClick={() =>
             image(
-              lake(
+              art(
                 Array.from({ length: 8 }, (_, i) => i)
-                  .filter((i) => lake(i) !== draft.cover)
+                  .filter((i) => art(i) !== draft.cover)
                   .sort(() => Math.random() - 0.5)[0],
               ),
             )
@@ -181,6 +207,7 @@ export function CoverChoices({
         {undo && (
           <button
             onClick={() => {
+              setBlue(undo.startsWith("/newsletter/lake/"));
               update({ cover: undo });
               previous("");
             }}

@@ -5,6 +5,7 @@ const nextConfig = {
   outputFileTracingIncludes: {
     '/api/og/newsletter/*': [
       './public/newsletter/lake/*.webp',
+      './public/newsletter/retro/*.webp',
       './node_modules/@expo-google-fonts/noto-*-jp/400Regular/*.ttf',
       './node_modules/@expo-google-fonts/noto-*-jp/700Bold/*.ttf',
       './node_modules/@napi-rs/canvas-linux-x64-gnu/*.node',

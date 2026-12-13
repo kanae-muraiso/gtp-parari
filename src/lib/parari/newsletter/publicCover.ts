@@ -1,6 +1,6 @@
 import { supabaseAdmin } from "@/lib/billing/supabaseAdmin";
 import { isContributionUuid as uuid } from "@/lib/parari/book/contributions";
-import { lake, unpack } from "./edition";
+import { isStockCover, lake, unpack } from "./edition";
 import { issueLabel } from "@/components/parari/newsletter/coverStyle";
 import type { CoverImage } from "@/components/parari/newsletter/coverImage";
 import { designFor } from "@/components/parari/newsletter/paper";
@@ -35,7 +35,7 @@ export async function publicCover(book: string, issue?: string) {
     src: header?.cover || lake(b.design),
   };
   if (
-    !/^\/newsletter\/lake\/[0-7]\.webp$/.test(image.src) &&
+    !isStockCover(image.src) &&
     !/^data:image\/jpeg;base64,\/9j\/[a-zA-Z0-9+/]+=*$/.test(image.src)
   )
     return null;

@@ -3,7 +3,7 @@ import {
   type CoverDesign,
   type Panel,
   type Article,
-  lake,
+  retro,
   empty,
   type Draft,
 } from "@/lib/parari/newsletter/edition";
@@ -85,6 +85,7 @@ export function skeleton(shape: number, example = -1): Draft {
   if (shape === 2) panels.unshift(article("巻頭言", "", false));
   return {
     ...empty(kind),
+    cover: retro(kind),
     title: feature,
     panels,
     design: designFor(

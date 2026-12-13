@@ -127,6 +127,9 @@ export const themes = [
   "SCHEDULE",
   "SIMPLE",
 ];
+export const retro = (n: number) => "/newsletter/retro/" + n + ".webp";
+export const isStockCover = (src: string) =>
+  /^\/newsletter\/(?:lake|retro)\/[0-7]\.webp$/.test(src);
 export const lake = (n: number) => "/newsletter/lake/" + n + ".webp";
 export function coverSrc(
   book: string,
@@ -192,7 +195,7 @@ export function issueData(
     author = line(d.author, 100),
     cover = line(d.cover, 240000);
   if (
-    !/^\/newsletter\/lake\/[0-7]\.webp$/.test(cover) &&
+    !isStockCover(cover) &&
     !/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*$/.test(cover)
   )
     throw new Invalid();

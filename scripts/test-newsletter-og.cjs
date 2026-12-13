@@ -48,7 +48,12 @@ for (const ext of [".ts", ".tsx"])
     );
 const { GET } = require("../src/app/api/og/newsletter/[book]/route.ts");
 const { generateMetadata } = require("../src/app/letters/[book]/page.tsx");
-const { issueData } = require("../src/lib/parari/newsletter/edition");
+const {
+  issueData,
+  unpack,
+  lake,
+  retro,
+} = require("../src/lib/parari/newsletter/edition");
 const { skeleton } = require("../src/components/parari/newsletter/paper");
 const params = Promise.resolve({ book });
 const metadata = (issue) =>
@@ -77,6 +82,22 @@ async function test() {
     title: "冬の朝、英語で話す時間",
   };
   const draft = skeleton(1);
+  assert.equal(draft.cover, retro(0));
+  for (let i = 0; i < 8; i++) {
+    for (const cover of [retro(i), lake(i)]) {
+      assert.ok(fs.existsSync("public" + cover));
+      assert.equal(
+        unpack(issueData({ ...draft, cover }, 0, false).source).cover,
+        cover,
+      );
+    }
+  }
+  for (const cover of [
+    retro(8),
+    "/newsletter/retro/../0.webp",
+    "https://example.org/0.webp",
+  ])
+    assert.throws(() => issueData({ ...draft, cover }, 0, false));
   draft.panels[0].children[0].text = "PRIVATE BODY";
   data.source = issueData(draft, 0, false).source;
   const latest = await metadata();

@@ -4,6 +4,7 @@ import {
   type Destination,
   type Draft,
   lake,
+  retro,
 } from "@/lib/parari/newsletter/edition";
 import { Cover } from "./Cover";
 import { OrganizationSelect } from "./PublicationSettings";
@@ -51,7 +52,7 @@ const hints = [
   "仮の名前のままでも進めます。",
   "後で決める場合は無料で準備を進めます。",
   "まずは記事の数と順序を選びます。写真や色はあとで変えられます。",
-  "線画も写真も後から変更できます。",
+  "レトロポスター、青い線画、写真を後からでも選べます。",
   "本文はそのまま、書体と配色を試せます。",
   "非公開です。まだ募集や発行は始まっていません。",
   "",
@@ -356,7 +357,7 @@ export function Launch({
     <div className={css.pad}>
       <h2>先行募集の準備</h2>
       <p>
-        創刊号はこのブラウザだけに保存しています。募集を開始すると誌名・発行者名・紹介文・選択した線画が公開され、原稿はサーバーの下書きになります。メールは送信しません。
+        募集を開始すると誌名・発行者名・紹介文・青い線画を公開し、この端末の原稿をサーバーに下書き保存します。ポスターや写真は創刊号の発行時に公開します。メールは送信しません。
       </p>
       {activate && v.audience === "general" && v.fee === "free" ? (
         <>
@@ -570,11 +571,25 @@ export function Launch({
               ))}
             </div>
             <div className={css.options}>
-              {["誌面例", "線画", "骨格のみ"].map((s, i) => (
+              {["レトロポスター", "青い線画", "骨格のみ"].map((s, i) => (
                 <button
                   key={s}
                   aria-pressed={format === i}
-                  onClick={() => toggle(i)}
+                  onClick={() => {
+                    toggle(i);
+                    if (
+                      v.sample >= 0 &&
+                      i !== 2 &&
+                      (draft.cover === lake(industry) ||
+                        draft.cover === retro(industry))
+                    )
+                      change({
+                        draft: {
+                          ...draft,
+                          cover: i === 1 ? lake(industry) : retro(industry),
+                        },
+                      });
+                  }}
                 >
                   {s}
                 </button>
@@ -586,16 +601,28 @@ export function Launch({
                 examples[industry][i + 1],
                 s + " ・ " + [1, 3, 5][i] + "記事",
                 i,
-                () => change({ sample: id, shape: i, draft: skeleton(i, id) }),
+                () =>
+                  change({
+                    sample: id,
+                    shape: i,
+                    draft: {
+                      ...skeleton(i, id),
+                      cover: format === 1 ? lake(industry) : retro(industry),
+                    },
+                  }),
                 v.sample === id,
                 format === 2 ? (
                   wire(i)
                 ) : (
-                  <img alt="" className="w-20" src={lake(industry)} />
+                  <img
+                    alt=""
+                    className="w-20"
+                    src={format === 1 ? lake(industry) : retro(industry)}
+                  />
                 ),
               );
             })}
-            {format === 0 && v.sample >= 0 && (
+            {format !== 2 && v.sample >= 0 && (
               <Cover
                 design={draft.design}
                 book={identity}

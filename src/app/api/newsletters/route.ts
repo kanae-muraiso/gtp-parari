@@ -3,6 +3,7 @@ import { getUserPlanAccess } from "@/lib/billing/access";
 import { supabaseAdmin } from "@/lib/billing/supabaseAdmin";
 import { isContributionUuid as uuid } from "@/lib/parari/book/contributions";
 import {
+  isStockCover,
   newBook,
   manuscript,
   inviteList,
@@ -28,7 +29,7 @@ export async function GET(req: NextRequest) {
   });
   if (error || !data?.source) return fail("missing", 404);
   const src = unpack(data.source).cover;
-  if (/^\/newsletter\/lake\/[0-7]\.webp$/.test(src))
+  if (isStockCover(src))
     return new Response(null, {
       status: 302,
       headers: { Location: src, ...headers },
