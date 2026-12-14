@@ -1,6 +1,7 @@
 "use client";
 
-import {useState} from "react";
+import {useRef,useState} from "react";
+import {useOutsideClick} from "@/components/parari/hooks/useOutsideClick";
 import {supabase} from "@/lib/supabaseClient";
 import type {UiLocale} from "@/lib/parari/i18n/locale";
 
@@ -24,6 +25,10 @@ type Props={workId:string;ownerId:string;revision:number;source:string;onChangeS
 export default function CanonicalSsotInspector({workId,ownerId,source,onChangeSource,locale,compact=false,readOnly=false,allowCanonicalCopy=true,autoSave=true}:Props){
  const t=labels[locale];
  const [open,setOpen]=useState(false);
+ const triggerRef=useRef<HTMLButtonElement>(null);
+ const bodyRef=useRef<HTMLDivElement>(null);
+ const detailsRef=useRef<HTMLDetailsElement>(null);
+ useOutsideClick(compact?triggerRef:detailsRef,()=>setOpen(false),compact?bodyRef:undefined,open);
  const [status,setStatus]=useState("");
  const [busy,setBusy]=useState(false);
  async function copySource(){
@@ -42,7 +47,7 @@ export default function CanonicalSsotInspector({workId,ownerId,source,onChangeSo
    await navigator.clipboard.writeText(data.content);setStatus(t[6]);
   }catch{setStatus(t[9]);}finally{setBusy(false);}
  }
- const body=open&&<div className={compact?"order-last max-h-[40vh] w-full basis-full overflow-auto border-b border-neutral-200 pb-2":""}>
+ const body=open&&<div ref={bodyRef} className={compact?"order-last max-h-[40vh] w-full basis-full overflow-auto border-b border-neutral-200 pb-2":""}>
     <div className="mt-2 flex flex-wrap items-center gap-2">
      {!readOnly&&autoSave&&<span className="mr-auto text-xs text-neutral-500">{t[8]}</span>}
      <button type="button" onClick={()=>void copySource()} className="rounded-md border bg-white px-2 py-1 text-xs">{t[2]}</button>
@@ -52,6 +57,6 @@ export default function CanonicalSsotInspector({workId,ownerId,source,onChangeSo
     <textarea value={source} readOnly={readOnly} onChange={e=>{if(!readOnly)onChangeSource(e.target.value);}} spellCheck={false} aria-label="SSOT"
      className="mt-2 h-64 w-full resize-y rounded-lg border border-neutral-200 bg-white p-3 font-mono text-xs text-neutral-800"/>
    </div>;
- if(compact)return <><button type="button" aria-expanded={open} onClick={()=>setOpen(v=>!v)} className="min-h-7 px-1 text-xs text-neutral-500 hover:text-neutral-800">{open?"▾ SSOT":"▸ SSOT"}</button>{body}</>;
- return <details className="mt-4 rounded-xl border border-neutral-300 bg-neutral-50 p-3" open={open} onToggle={e=>setOpen(e.currentTarget.open)}><summary className="cursor-pointer text-sm font-semibold text-neutral-700">SSOT</summary>{body}</details>;
+ if(compact)return <><button ref={triggerRef} type="button" aria-expanded={open} onClick={()=>setOpen(v=>!v)} className="min-h-7 px-1 text-xs text-neutral-500 hover:text-neutral-800">{open?"▾ SSOT":"▸ SSOT"}</button>{body}</>;
+ return <details ref={detailsRef} className="mt-4 rounded-xl border border-neutral-300 bg-neutral-50 p-3" open={open} onToggle={e=>setOpen(e.currentTarget.open)}><summary className="cursor-pointer text-sm font-semibold text-neutral-700">SSOT</summary>{body}</details>;
 }
