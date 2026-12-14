@@ -241,8 +241,8 @@ assert.match(composer,/focusPanelMode\(focusStates,stableKey\)/);
 assert.match(composer,/block.kind==="panel"\?\[focusPanelMode/);
 assert.match(writingPage,/focusToolbar=\{focusActive/);
 const bulkControls=fs.readFileSync("src/components/parari/mvp/FocusPanelControls.tsx","utf8");
-assert.match(bulkControls,/\{mode:"view",boundaries:false\},\{mode:"view",boundaries:true\},\{mode:null,boundaries:false\}/);
-assert.match(bulkControls,/onClick=\{\(\)=>onChange\(mode,boundaries\)\}/);
+assert.match(bulkControls,/\["view","edit",null\]/);
+assert.match(bulkControls,/onClick=\{\(\)=>onChange\(mode\)\}/);
 assert.doesNotMatch(bulkControls,/onChangeRaw|serializeBlocks|scheduleSave/);
 const colorControl=fs.readFileSync("src/components/parari/panels/shared/WorkPalettePicker.tsx","utf8");
 assert.match(colorControl,/<span>color<\/span>/);
@@ -344,7 +344,7 @@ assert.equal(usesStandardPageEditor("[WEB]\ntitle: Test",null,false),false);
 assert.equal(usesStandardPageEditor("[PAGE]\ntitle: Test\n\n[VIDEO_MIXER]",null,false),false);
 assert.doesNotMatch(writingPage,/新エディタ（試作）|Focus \(lab\)/);
 assert.match(composer,/settings=\{<>/);
-assert.match(bulkControls,/onClick=\{\(\)=>onChange\("edit",false\)\}/);
+assert.match(bulkControls,/\{settings&&<details/);
 console.log("PASS: no structural trailing blank lines in focus TEXT, active-only writing runway, default PAGE editor, legacy escape hatch and retained authoring options.");
 
 assert.equal(usesStandardPageEditor("[BOOK]\nworkType: page\n\n[PAGE]\ntitle: P",null,false),true);
@@ -444,16 +444,12 @@ async function checkInlineBookAutosave(){
 checkInlineBookAutosave().catch(error=>{console.error(error);process.exitCode=1;});
 
 
-// Explicit PANEL choices have deterministic results, including repeated clicks.
+// The original three presentation modes remain available; default to WYSWYG.
 assert.match(composer,/useState\(\(\)=>allFocusPanelModes\("view"\)\)/);
-assert.match(bulkControls,/"ja":\["展開","枠あり展開","折りたたみ","設計表示"\]/);
-let displayState=allFocusPanelModes("view");
-assert.equal(displayState.showBoundaries,false);
-assert.equal(focusPanelMode(displayState,a),"view");
-for(const [mode,borders] of [["view",true],["view",true],["view",false],["view",false],[null,false],["view",false],["edit",false]]){
- displayState=selectAllFocusPanelMode(displayState,mode,[a,b],borders);
- assert.equal(displayState.showBoundaries,borders);
- assert.equal(focusPanelMode(displayState,a),mode);
- assert.equal(focusPanelMode(displayState,b),mode);
-}
-console.log("PASS: default expanded PANELs and explicit border choices are deterministic.");
+assert.match(bulkControls,/ja:\["WYSWYG表示","設計表示","折りたたみ"\]/);
+const initialExpanded=allFocusPanelModes("view");
+assert.equal(initialExpanded.showBoundaries,false);
+assert.equal(focusPanelMode(initialExpanded,a),"view");
+assert.equal(focusPanelMode(selectAllFocusPanelMode(initialExpanded,"edit",[a,b]),a),"edit");
+assert.equal(focusPanelMode(selectAllFocusPanelMode(initialExpanded,null,[a,b]),a),null);
+console.log("PASS: WYSWYG default with original design and collapse choices.");
