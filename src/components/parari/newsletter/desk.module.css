@@ -875,3 +875,22 @@
     margin: 0 2px 4px auto;
   }
 }
+/* Keep both navigation rows outside the scrolling gallery. */
+.side .subtabs {
+  flex: none;
+  margin: 0;
+  padding: 8px 14px 0;
+}
+.toggleTools {
+  display: none;
+}
+@media (max-width: 760px) {
+  .bar > span:has(+ .toggleTools),
+  .side[data-fold="true"] .subtabs {
+    display: none;
+  }
+  .studio .toggleTools {
+    display: block;
+    font-size: 12px;
+  }
+}

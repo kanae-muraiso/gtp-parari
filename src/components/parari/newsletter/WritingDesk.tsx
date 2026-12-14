@@ -562,6 +562,12 @@ export function WritingDesk({
     [fold, setFold] = useState(false);
   const canvas = useRef<HTMLDivElement>(null),
     pane = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const mobile = window.matchMedia("(max-width:760px)");
+    const expand = () => setFold(false);
+    mobile.addEventListener("change", expand);
+    return () => mobile.removeEventListener("change", expand);
+  }, []);
   const tools = tabs;
   const [coverPart, setCoverPart] = useState(0);
   function jump(i: number) {
@@ -805,6 +811,15 @@ export function WritingDesk({
               ) : (
                 <span>{editing ? "誌面をクリックして編集" : "読者の表示"}</span>
               )}
+              {mode === "デザイン" && (
+                <button
+                  className={css.toggleTools}
+                  aria-expanded={!fold}
+                  onClick={() => setFold(!fold)}
+                >
+                  {fold ? "設定を開く" : "設定をたたむ"}
+                </button>
+              )}
               <div className={css.switcher}>
                 <button aria-pressed={!phone} onClick={() => setPhone(false)}>
                   PC
@@ -977,36 +992,30 @@ export function WritingDesk({
                       <button
                         key={name}
                         aria-pressed={tab === i && !fold}
-                        onClick={() => {
-                          if (
-                            tab === i &&
-                            window.matchMedia("(max-width:760px)").matches
-                          )
-                            setFold(!fold);
-                          else choose(i);
-                        }}
+                        onClick={() => choose(i)}
                       >
                         {name}
                       </button>
                     ))}
                   </nav>
+                  {tab === 0 && (
+                    <div className={css.subtabs}>
+                      {["表紙画", "レイアウト", "配色・書体"].map((v, i) => (
+                        <button
+                          key={v}
+                          aria-pressed={coverPart === i}
+                          onClick={() => {
+                            setCoverPart(i);
+                            if (pane.current) pane.current.scrollTop = 0;
+                            jump(0);
+                          }}
+                        >
+                          {v}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                   <div className={css.panel} ref={pane}>
-                    {tab === 0 && (
-                      <div className={css.subtabs}>
-                        {["表紙画", "レイアウト", "配色・書体"].map((v, i) => (
-                          <button
-                            key={v}
-                            aria-pressed={coverPart === i}
-                            onClick={() => {
-                              setCoverPart(i);
-                              jump(0);
-                            }}
-                          >
-                            {v}
-                          </button>
-                        ))}
-                      </div>
-                    )}
                     {tab === 0 && coverPart === 0 && (
                       <>
                         <h2>表紙のイラスト</h2>
