@@ -480,3 +480,8 @@ assert.match(quietMemo,/useOutsideClick\(triggerRef,\(\)=>setOpen\(false\),bodyR
 assert.match(quietMemo,/hasIssues\?"font-bold text-amber-800"/);
 assert.match(quietInspector,/useOutsideClick\(compact\?triggerRef:detailsRef,\(\)=>setOpen\(false\),compact\?bodyRef:undefined,open\)/);
 console.log("PASS: outside click dismisses toolbar menus without consuming clicks or discarding input.");
+
+
+// Individual collapsed panel labels are visually distinct from manuscript text.
+assert.match(composer,/data-folded-panel-trigger className="[^"]*text-\[#526f91\][^"]*"/);
+assert.match(composer,/data-folded-panel-trigger[^>]*onClick=\{\(\)=>setFocusState\(stableKey,"view"\)\}/);
