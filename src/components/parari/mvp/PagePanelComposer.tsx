@@ -363,7 +363,7 @@ const waitForNextPaint = () =>
       return true;
     };
     const focusPanelKeys=renderBlocks.flatMap((block,index)=>block.kind==="panel"?[`${structureVersion}-${block.kind}-${index}`]:[]);
-    const setAllFocusStates=(next:FocusPanelMode,boundaries:boolean)=>setFocusStates(prev=>selectAllFocusPanelMode(prev,next,focusPanelKeys,boundaries));
+    const setAllFocusStates=(next:FocusPanelMode)=>setFocusStates(prev=>selectAllFocusPanelMode(prev,next,focusPanelKeys));
     const focusModesInUse=renderBlocks.flatMap((block,index)=>block.kind==="panel"?[focusPanelMode(focusStates,`${structureVersion}-${block.kind}-${index}`)]:[]);
 
     const replaceBlockRaw = (blockId: string, nextRaw: string) => {
