@@ -490,4 +490,4 @@ assert.match(composer,/data-folded-panel-trigger[^>]*onClick=\{\(\)=>setFocusSta
 // Design-only editor boundaries use the folded PANEL label accent, not SSOT styles.
 assert.match(composer,/const designBoundary=focusWriting&&\(block.kind==="panel"\?focusState==="edit":focusStates.defaultMode==="edit"\)/);
 assert.match(composer,/data-design-panel-boundary=\{designBoundary\?true:undefined\}/);
-assert.match(composer,/designBoundary\?" rounded-md border border-\[#526f91\] p-2 mb-2":""/);
+assert.match(composer,/designBoundary\?" rounded-md border border-\[#cbdceb\] p-2 mb-2":""/);
