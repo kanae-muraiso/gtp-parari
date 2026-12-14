@@ -3,6 +3,8 @@
 // PARARI MVP: public PAGE route via viewer-v2 only
 
 import type { Metadata } from "next";
+import PublicAnalytics from "@/components/parari/analytics/PublicAnalytics";
+
 import { redirect } from "next/navigation";
 import { workSaleHrefForAuthor } from "@/lib/parari/sales/server";
 import PublicViewerShell from "@/components/parari/PublicViewerShell";
@@ -138,6 +140,8 @@ export default async function PublicWorkPage(props: PublicWorkPageProps) {
     }
 
     return (
+      <>
+      {indexable && <PublicAnalytics expectedPath={publicBasePath + "/" + encodeURIComponent(pageSlug)} workId={pageWork.id} chapter />}
       <PublicViewerShell
         content=""
         compiledReader={compiledReader}
@@ -150,6 +154,7 @@ export default async function PublicWorkPage(props: PublicWorkPageProps) {
         headerLogoUrl={headerLogoUrl}
         publicReadableText={indexable ? buildPublicReadableText(pageWork.content ?? "", pageWork.id, pageSlug) : null}
       />
+      </>
     );
 }
 

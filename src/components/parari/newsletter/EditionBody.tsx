@@ -13,8 +13,13 @@ export function isOpening(panel?: {
   kind: string;
   title?: string;
   toc?: boolean;
+  role?: Article["role"];
 }) {
-  return panel?.kind === "article" && !panel.toc && panel.title === "巻頭言";
+  return (
+    panel?.kind === "article" &&
+    !panel.toc &&
+    (panel.role ? panel.role === "opening" : panel.title === "巻頭言")
+  );
 }
 export function EditionBody({
   design,

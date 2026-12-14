@@ -16,7 +16,7 @@ export const issueLabel = (number: number, published?: string) =>
 export function fontFor(d: CoverDesign, k: CoverKey): LetterStyle {
   const onPhoto = ["top", "middle", "bottom"].includes(d[k]);
   const large = k === "title" || k === "feature";
-  const theme = looks[d.theme];
+  const theme = looks[d.coverTheme ?? d.theme];
   if (d.preset && !d.lettering?.[k]) {
     const id = d.preset;
     const left = ["03", "04", "07", "09"].includes(id);

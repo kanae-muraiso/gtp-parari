@@ -1,12 +1,12 @@
 "use client";
 
-import {useEffect,useState} from "react";
+import {useRef,useState} from "react";
+import {useOutsideClick} from "@/components/parari/hooks/useOutsideClick";
 import {supabase} from "@/lib/supabaseClient";
 import type {UiLocale} from "@/lib/parari/i18n/locale";
 
-// Mounted only after the existing internal administrator check succeeds.
-// Raw saved SSOT is fetched only while the inspector is open. It is never
-// assigned to editor state, and fetching/copying it cannot trigger a save.
+// One SSOT editor. The full saved PAGE (including translations) can be
+// copied on demand, but is never displayed as a second input or saved back.
 const labels:Record<UiLocale,readonly string[]>={
  ja:["SSOT（正本）","保存済みの完全なSSOT・翻訳を含む／読み取り専用","コピー","再読み込み","読み込み中…","取得できませんでした","コピーしました","原文の直接編集","原文のみ・自動保存","コピーできませんでした"],
  en:["SSOT (canonical)","Complete saved SSOT including translations · read only","Copy","Reload","Loading…","Could not load SSOT","Copied","Edit original source","Original only · autosave","Could not copy"],
@@ -19,52 +19,44 @@ const labels:Record<UiLocale,readonly string[]>={
  fr:["SSOT (canonique)","SSOT enregistré complet avec traductions · lecture seule","Copier","Recharger","Chargement…","Chargement impossible","Copié","Modifier le texte original","Original uniquement · sauvegarde automatique","Copie impossible"],
  it:["SSOT (canonico)","SSOT completo salvato con traduzioni · sola lettura","Copia","Ricarica","Caricamento…","Caricamento non riuscito","Copiato","Modifica originale","Solo originale · salvataggio automatico","Copia non riuscita"]
 };
-type Snapshot={content:string;revision:number};
-type Props={workId:string;ownerId:string;revision:number;source:string;onChangeSource:(source:string)=>void;locale:UiLocale;compact?:boolean};
-export default function CanonicalSsotInspector({workId,ownerId,revision,source,onChangeSource,locale,compact=false}:Props){
+
+const fullCopyLabels:Record<UiLocale,string>={"ja":"翻訳込みでコピー","en":"Copy with translations","ko":"번역 포함 복사","zh-CN":"复制含翻译版本","zh-TW":"複製含翻譯版本","es":"Copiar con traducciones","pt-BR":"Copiar com traduções","de":"Mit Übersetzungen kopieren","fr":"Copier avec traductions","it":"Copia con traduzioni"};
+type Props={workId:string;ownerId:string;revision:number;source:string;onChangeSource:(source:string)=>void;locale:UiLocale;compact?:boolean;readOnly?:boolean;allowCanonicalCopy?:boolean;autoSave?:boolean};
+export default function CanonicalSsotInspector({workId,ownerId,source,onChangeSource,locale,compact=false,readOnly=false,allowCanonicalCopy=true,autoSave=true}:Props){
  const t=labels[locale];
  const [open,setOpen]=useState(false);
- const [reload,setReload]=useState(0);
- const [snapshot,setSnapshot]=useState<Snapshot|null>(null);
- const [status,setStatus]=useState<"idle"|"loading"|"error"|"copied"|"copy_error">("idle");
- useEffect(()=>{
-   if(!open){setSnapshot(null);setStatus("idle");return;}
-   let live=true;
-   setSnapshot(null);setStatus("loading");
-   void (async()=>{
-    try{
-     const {data:{user}}=await supabase.auth.getUser();
-     if(!user||user.id!==ownerId)throw Error("owner_required");
-     const {data,error}=await supabase.from("parari_books").select("content,revision")
-      .eq("id",workId).eq("owner",ownerId).or("is_deleted.is.null,is_deleted.eq.false").maybeSingle();
-     if(error||!data||typeof data.content!=="string"||typeof data.revision!=="number")throw Error("unavailable");
-     if(live){setSnapshot({content:data.content,revision:data.revision});setStatus("idle");}
-    }catch{if(live)setStatus("error");}
-   })();
-   return()=>{live=false;};
- },[open,workId,ownerId,revision,reload]);
- async function copy(){
-  if(!snapshot)return;
-  try{await navigator.clipboard.writeText(snapshot.content);setStatus("copied");}
-  catch{setStatus("copy_error");}
+ const triggerRef=useRef<HTMLButtonElement>(null);
+ const bodyRef=useRef<HTMLDivElement>(null);
+ const detailsRef=useRef<HTMLDetailsElement>(null);
+ useOutsideClick(compact?triggerRef:detailsRef,()=>setOpen(false),compact?bodyRef:undefined,open);
+ const [status,setStatus]=useState("");
+ const [busy,setBusy]=useState(false);
+ async function copySource(){
+  try{await navigator.clipboard.writeText(source);setStatus(t[6]);}
+  catch{setStatus(t[9]);}
  }
- const body=open&&<div className={compact?"order-last max-h-[40vh] w-full basis-full overflow-auto border-b border-neutral-200 pb-2":""}>
-    <p className="mt-2 text-xs text-neutral-500">{t[1]}</p>
-    <div className="mt-2 flex items-center gap-2">
-     <button type="button" disabled={!snapshot} onClick={()=>void copy()} className="rounded-md border bg-white px-3 py-1 text-xs disabled:opacity-40">{t[2]}</button>
-     <button type="button" disabled={status==="loading"} onClick={()=>setReload(n=>n+1)} className="rounded-md border bg-white px-3 py-1 text-xs disabled:opacity-40">{t[3]}</button>
-     {snapshot&&<span className="ml-auto text-xs text-neutral-500">Rev. {snapshot.revision}</span>}
+ async function copyCanonical(){
+  if(!allowCanonicalCopy||busy)return;
+  setBusy(true);setStatus(t[4]);
+  try{
+   const {data:{user}}=await supabase.auth.getUser();
+   if(!user||user.id!==ownerId)throw Error("owner_required");
+   const {data,error}=await supabase.from("parari_books").select("content,revision")
+    .eq("id",workId).eq("owner",ownerId).or("is_deleted.is.null,is_deleted.eq.false").maybeSingle();
+   if(error||!data||typeof data.content!=="string")throw Error("unavailable");
+   await navigator.clipboard.writeText(data.content);setStatus(t[6]);
+  }catch{setStatus(t[9]);}finally{setBusy(false);}
+ }
+ const body=open&&<div ref={bodyRef} className={compact?"order-last max-h-[40vh] w-full basis-full overflow-auto border-b border-neutral-200 pb-2":""}>
+    <div className="mt-2 flex flex-wrap items-center gap-2">
+     {!readOnly&&autoSave&&<span className="mr-auto text-xs text-neutral-500">{t[8]}</span>}
+     <button type="button" onClick={()=>void copySource()} className="rounded-md border bg-white px-2 py-1 text-xs">{t[2]}</button>
+     {allowCanonicalCopy&&<button type="button" disabled={busy} onClick={()=>void copyCanonical()} className="px-1 py-1 text-xs text-neutral-500 hover:text-neutral-800 disabled:opacity-40">{fullCopyLabels[locale]}</button>}
     </div>
-    {status!=="idle"&&<p role="status" className="mt-2 text-xs text-neutral-600">{t[status==="loading"?4:status==="error"?5:status==="copied"?6:9]}</p>}
-    {snapshot&&<textarea value={snapshot.content} readOnly spellCheck={false} aria-label={t[0]}
-      className="mt-3 h-80 w-full resize-y rounded-lg border border-neutral-200 bg-white p-3 font-mono text-xs text-neutral-800"/>}
-    <details className="mt-3 border-t border-neutral-200 pt-2">
-     <summary className="cursor-pointer text-xs font-semibold text-neutral-600">{t[7]}</summary>
-     <p className="mt-2 text-xs text-neutral-500">{t[8]}</p>
-     <textarea value={source} onChange={e=>onChangeSource(e.target.value)} spellCheck={false} aria-label={t[7]}
-      className="mt-3 h-64 w-full resize-y rounded-lg border border-neutral-200 bg-white p-3 font-mono text-xs text-neutral-800"/>
-    </details>
+    {status&&<p role="status" className="mt-1 text-xs text-neutral-500">{status}</p>}
+    <textarea value={source} readOnly={readOnly} onChange={e=>{if(!readOnly)onChangeSource(e.target.value);}} spellCheck={false} aria-label="SSOT"
+     className="mt-2 h-64 w-full resize-y rounded-lg border border-neutral-200 bg-white p-3 font-mono text-xs text-neutral-800"/>
    </div>;
- if(compact)return <><button type="button" aria-expanded={open} onClick={()=>setOpen(v=>!v)} className="min-h-7 px-1 text-xs text-neutral-500 hover:text-neutral-800">{open?"▾ SSOT":"▸ SSOT"}</button>{body}</>;
- return <details className="mt-4 rounded-xl border border-neutral-300 bg-neutral-50 p-3" open={open} onToggle={e=>setOpen(e.currentTarget.open)}><summary className="cursor-pointer text-sm font-semibold text-neutral-700">{t[0]}</summary>{body}</details>;
+ if(compact)return <><button ref={triggerRef} type="button" aria-expanded={open} onClick={()=>setOpen(v=>!v)} className="min-h-7 px-1 text-xs text-neutral-500 hover:text-neutral-800">{open?"▾ SSOT":"▸ SSOT"}</button>{body}</>;
+ return <details ref={detailsRef} className="mt-4 rounded-xl border border-neutral-300 bg-neutral-50 p-3" open={open} onToggle={e=>setOpen(e.currentTarget.open)}><summary className="cursor-pointer text-sm font-semibold text-neutral-700">SSOT</summary>{body}</details>;
 }

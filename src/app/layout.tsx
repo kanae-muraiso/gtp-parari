@@ -3,6 +3,8 @@
 // 2026-04-26 JST
 
 import "./globals.css";
+import PublicAnalytics from "@/components/parari/analytics/PublicAnalytics";
+
 import React from "react";
 import type { Metadata } from "next";
 import {UiLanguageDocument} from "@/components/parari/settings/UiLanguage";
@@ -58,7 +60,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="ja">
-      <body><UiLanguageDocument/><ParticipationProvider><StudioRouteBoundary>{children}</StudioRouteBoundary><CppTestBanner /></ParticipationProvider></body>
+      <body><UiLanguageDocument/><ParticipationProvider><StudioRouteBoundary>{children}</StudioRouteBoundary><CppTestBanner /><PublicAnalytics /></ParticipationProvider></body>
     </html>
   );
 }

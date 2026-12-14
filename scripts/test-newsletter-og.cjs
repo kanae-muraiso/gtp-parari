@@ -92,6 +92,43 @@ async function test() {
     title: "冬の朝、英語で話す時間",
   };
   const draft = skeleton(1);
+  const {
+    makeSection,
+    sectionOf,
+    insertSection,
+  } = require("../src/components/parari/newsletter/sections");
+  const mixed = [
+    "profile",
+    "afterword",
+    "promotion",
+    "article",
+    "opening",
+  ].reduce(
+    (list, role) =>
+      insertSection(
+        list,
+        makeSection(role === "promotion" ? "募集案内" : "見本", role, "編集室"),
+      ),
+    [],
+  );
+  const mixedDraft = {
+    ...draft,
+    design: { ...draft.design, coverTheme: 4 },
+    panels: mixed.map((p) => ({ ...p, title: "変更した見出し" })),
+  };
+  const restored = unpack(issueData(mixedDraft, 0, false).source);
+  assert.deepEqual(restored.panels.map(sectionOf), [
+    "opening",
+    "article",
+    "promotion",
+    "afterword",
+    "profile",
+  ]);
+  assert.equal(restored.design.coverTheme, 4);
+  assert.equal(restored.design.theme, draft.design.theme);
+  assert.throws(() =>
+    issueData({ ...draft, panels: [{ ...mixed[0], role: "bad" }] }, 0, false),
+  );
   assert.equal(draft.cover, retro(0));
   assert.equal(tocStyles.length, 6);
   for (const tocStyle of tocStyles) {

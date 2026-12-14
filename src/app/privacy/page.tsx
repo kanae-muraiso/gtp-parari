@@ -2,7 +2,7 @@
 // PARARI プライバシーポリシー簡易ひな形
 // 公開前に [ ] 内の情報を実際の内容へ書き換えてください。
 
-const LAST_UPDATED = "2026年7月12日";
+const LAST_UPDATED = "2026年12月14日";
 
 function Section({
   title,
@@ -76,6 +76,10 @@ export default async function PrivacyPage({searchParams}:{searchParams:Promise<{
             <p>{t("本サービスでは、認証・データ保存、決済、ホスティング等のために、Supabase、Stripe、Vercelその他の外部サービスを利用することがあります。これらの事業者に必要な範囲で情報が送信・保存される場合があります。","The service may use Supabase, Stripe, Vercel and other providers for authentication, data storage, payments and hosting. Information may be transmitted to and stored by these providers as necessary.")}</p>
           </Section>
 
+          <Section title={t("アクセス解析","Analytics")}>
+            <p>{t("公開ページでは、同意した利用者に限りGoogle Analyticsを利用する場合があります。アクセス元、閲覧状況、端末等の利用情報をサービス改善に用います。非公開作品や編集内容を計測対象にせず、広告用の設定は無効にします。公開ページの計測設定から同意を変更できます。","On public pages, we may use Google Analytics only with consent to understand traffic sources, usage and device information. Private works and editing content are excluded, advertising settings are disabled, and consent may be changed in the analytics settings on public pages.")}</p>
+            <p><a className="underline" href="https://policies.google.com/technologies/partner-sites">{t("Googleによるデータの利用について","How Google uses data")}</a></p>
+          </Section>
           <Section title={t("4. 第三者提供","4. Disclosure to third parties")}>
             <p>{t("運営者は、法令に基づく場合、本人の同意がある場合、または本サービスの提供に必要な業務委託先へ提供する場合を除き、個人情報を第三者へ提供しません。","The operator does not disclose personal information to third parties except as required by law, with the user's consent, or to contractors necessary to provide the service.")}</p>
           </Section>
@@ -103,7 +107,7 @@ export default async function PrivacyPage({searchParams}:{searchParams:Promise<{
         </div>
 
         <p className="mt-10 border-t border-neutral-200 pt-5 text-xs text-neutral-500">
-          {ja?"制定・最終更新："+LAST_UPDATED:"Established / last updated: July 12, 2026"}
+          {ja?"制定・最終更新："+LAST_UPDATED:"Established / last updated: December 14, 2026"}
         </p>
       </article>
     </main>

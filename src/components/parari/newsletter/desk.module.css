@@ -737,3 +737,141 @@
   background: #e3f0eb;
   font-weight: bold;
 }
+.workspace[data-writing="true"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.workspace[data-writing="true"] .stage {
+  background: white;
+}
+.workspace[data-writing="true"] .paper {
+  box-shadow: none;
+}
+.workspace[data-writing="true"] .bar {
+  border-bottom: 1px solid var(--rule);
+  position: relative;
+  z-index: 3;
+  justify-content: center;
+  gap: 24px;
+}
+.workspace[data-writing="true"] .bar details {
+  position: relative;
+}
+.workspace[data-writing="true"] .bar details > div {
+  left: 50%;
+  transform: translateX(-50%);
+  background: white;
+}
+.workspace[data-writing="true"] .bar details button {
+  color: #334155;
+  font-size: 12px;
+  min-height: 30px;
+}
+.writingPanel {
+  position: relative;
+  min-width: 0;
+}
+.writingPanel[data-design-panel-boundary] {
+  border: 1px solid #c3def5;
+  border-radius: 7px;
+  margin: 12px 0;
+  padding: 10px;
+}
+.panelHead,
+.subtabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: 13px;
+}
+.panelHead b {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.subtabs button {
+  flex: 1;
+  background: #f0f4f3;
+  border-radius: 7px;
+}
+.subtabs button[aria-pressed="true"] {
+  color: white;
+  background: var(--accent);
+}
+.studio .editPanel {
+  position: absolute;
+  z-index: 2;
+  top: 2px;
+  right: 2px;
+  opacity: 0;
+  background: white;
+  border: 1px solid #c3def5;
+  border-radius: 6px;
+  font-size: 12px;
+  padding: 3px 8px;
+  min-height: 30px;
+}
+.writingPanel:hover .editPanel,
+.editPanel:focus-visible {
+  opacity: 1;
+}
+.studio .folded {
+  display: block;
+  text-align: left;
+  color: #526f91;
+  min-height: 36px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.studio .rail {
+  padding: 0 4px;
+}
+.studio .rail button {
+  font-size: 13px;
+  white-space: nowrap;
+  flex: auto;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+@media (max-width: 900px) {
+  .head strong {
+    display: none;
+  }
+  .studio .rail button {
+    font-size: 12px;
+  }
+}
+@media (max-width: 460px) {
+  .head .save {
+    max-width: 46px;
+  }
+  .head .switcher button {
+    padding-inline: 4px;
+  }
+  .head .switcher {
+    padding: 2px;
+  }
+  .head .publish {
+    padding: 4px;
+  }
+  .head {
+    padding-inline: 5px;
+  }
+  .workspace[data-writing="true"] .bar {
+    gap: 12px;
+    justify-content: space-between;
+  }
+  .workspace[data-writing="true"] .bar details > div {
+    left: auto;
+    right: 0;
+    transform: none;
+  }
+}
+@media (hover: none) {
+  .studio .editPanel {
+    opacity: 1;
+    position: relative;
+    display: block;
+    margin: 0 2px 4px auto;
+  }
+}

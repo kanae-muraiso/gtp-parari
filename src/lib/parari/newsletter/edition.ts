@@ -59,6 +59,7 @@ export type CoverDesign = Record<(typeof placements)[number], Zone> & {
   frame?: Frame;
   tocStyle?: TocStyle;
   tocTitle?: string;
+  coverTheme?: number;
   theme?: number;
   article: (typeof articleStyles)[number];
   order?: CoverKey[];
@@ -98,6 +99,15 @@ function designOf(value: CoverDesign): CoverDesign {
     )
       throw new Invalid();
     design.tocTitle = value.tocTitle;
+  }
+  if (value.coverTheme !== undefined) {
+    if (
+      !Number.isInteger(value.coverTheme) ||
+      value.coverTheme < 0 ||
+      value.coverTheme > 7
+    )
+      throw new Invalid();
+    design.coverTheme = value.coverTheme;
   }
   if (value.theme !== undefined) {
     if (!Number.isInteger(value.theme) || value.theme < 0 || value.theme > 7)
@@ -326,7 +336,17 @@ export function issueData(
 }
 
 export type Target = "common" | "general" | "customer";
+// 2026-12-14 JST: retain existing ARTICLE syntax and optional section identity on rename.
+export const roles = [
+  "opening",
+  "article",
+  "promotion",
+  "afterword",
+  "profile",
+] as const;
+export type Role = (typeof roles)[number];
 export type Article = {
+  role?: Role;
   kind: "article";
   title: string;
   subtitle: string;
@@ -388,10 +408,12 @@ function clean(p: Panel): Panel {
           throw new Invalid();
         return clean(child) as Leaf;
       });
+      if (p.role !== undefined && !roles.includes(p.role)) throw new Invalid();
       const meta = clean({ ...p, kind: "headline" });
       if (meta.kind !== "headline") throw new Invalid();
       return {
         ...meta,
+        ...(p.role ? { role: p.role } : {}),
         kind: "article",
         subtitle: line(p.subtitle, 160),
         category: line(p.category, 60),

@@ -187,6 +187,18 @@ export function CoverSettings({
           非表示は表紙のみです。書棚などには誌名や特集タイトルが表示されます。
         </p>
       </details>
+    </div>
+  );
+}
+export function ArticleSettings({
+  value,
+  change,
+}: {
+  value: CoverDesign;
+  change: (v: CoverDesign) => void;
+}) {
+  return (
+    <div>
       <label className="block text-sm">
         全記事共通のレイアウト
         <select
@@ -238,7 +250,7 @@ export function Cover({
   proof?: boolean;
   edit?: (key: CoverKey, text: string) => React.ReactNode;
 }) {
-  const theme = looks[design.theme];
+  const theme = looks[design.coverTheme ?? design.theme];
   const values = {
     title: book.title,
     feature,

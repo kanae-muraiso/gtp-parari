@@ -41,7 +41,7 @@ export function paint(
 ) {
   const [width, height] = sizes[format],
     d = cover.design,
-    theme = looks[d.theme];
+    theme = looks[d.coverTheme ?? d.theme];
   const font = (f: LetterStyle) =>
     (f.bold ? "700 " : "400 ") +
     f.size +
@@ -250,7 +250,7 @@ function paintTemplate(
   );
   const scale = Math.min(width / 480, height / (other + ph));
   ctx.save();
-  ctx.fillStyle = looks[d.theme]?.[2] ?? "#ffffff";
+  ctx.fillStyle = looks[d.coverTheme ?? d.theme]?.[2] ?? "#ffffff";
   ctx.fillRect(0, 0, width, height);
   ctx.translate((width - 480 * scale) / 2, (height - (other + ph) * scale) / 2);
   ctx.scale(scale, scale);

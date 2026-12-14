@@ -4,13 +4,15 @@
 "use client";
 
 import React from "react";
+import PublicAnalytics from "@/components/parari/analytics/PublicAnalytics";
+
 import Link from "next/link";
 import {useUiLanguage} from "@/components/parari/settings/UiLanguage";
 import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
 import {localizedHref} from "@/lib/parari/i18n/locale";
 import PublicLocaleSelect from "@/components/parari/settings/PublicLocaleSelect";
 
-import ParariManifesto from "@/components/parari/Manifesto";
+import ParariManifesto, { manifestoTitle } from "@/components/parari/Manifesto";
 import { useRouter } from "next/navigation";
 import { useParticipations } from "@/components/parari/navigation/ParticipationProvider";
 import { classRequest } from "@/lib/classRequests";
@@ -186,10 +188,11 @@ export default function HomePage() {
           </Link>
         </div>
         <a href="#manifesto" className="mt-8 w-fit text-sm font-medium text-neutral-700 underline decoration-neutral-400 underline-offset-4">
-          PARARI宣言 / PARARI Manifesto
+          {manifestoTitle(locale)}
         </a>
       </section>
-      <ParariManifesto />
+      <ParariManifesto locale={locale} />
+      <PublicAnalytics expectedPath="/" />
     </main>
   );
 }

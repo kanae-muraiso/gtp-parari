@@ -102,7 +102,7 @@ const quietMenu=fs.readFileSync("src/components/parari/panels/richText/RichTextI
 const quietTop=fs.readFileSync("src/components/parari/ParariTopBars.tsx","utf8");
 assert.match(writingPage,/focusPrefix=\{focusActive/);
 assert.match(writingPage,/showInternalSsotUi&&<CanonicalSsotInspector compact/);
-assert.match(quietMemo,/expanded=open\|\|issues.length>0/);
+assert.match(quietMemo,/expanded=open\?\?hasIssues/);
 assert.match(quietInspector,/user.id!==ownerId/);
 assert.match(quietInspector,/▸ SSOT/);
 assert.match(composer,/focusWriting&&focusPrefix/);
@@ -358,3 +358,136 @@ assert.match(olderEditor,/isOwner&&usesStandardPageEditor\(data.content\?\?"",re
 const styleControl=fs.readFileSync("src/components/parari/panels/shared/PanelStyleControls.tsx","utf8");
 assert.match(styleControl,/text-xs font-normal text-neutral-500 hover:text-neutral-800/);
 console.log("PASS: a single localized edit entry, ordinary PAGE owner redirects, explicit recovery only and quiet style controls.");
+
+
+// Inline BOOKs keep the same editor, single SSOT and quiet autosave UI.
+assert.match(olderEditor,/setInlineBook\(isLegacyBookSsot\(content\)&&!isWebLikeSsot\(content\)\)/);
+assert.match(olderEditor,/const modernBookUi=inlineBook&&!classicBookUi/);
+assert.match(olderEditor,/focusWriting=\{modernBookUi\}/);
+assert.match(olderEditor,/quiet=\{modernBookUi\}/);
+assert.match(olderEditor,/const canInspectSsot=!!row&&\(showInternalSsotUi\|\|\(inlineBook&&accessRole==="owner"\)\)/);
+assert.match(olderEditor,/source=\{showInternalSsotUi\?ssot:row\.content\?\?""\} onChangeSource=\{handleSsotChange\}/);
+assert.match(olderEditor,/readOnly=\{!showInternalSsotUi\|\|!canEdit\|\|leaving/);
+assert.match(olderEditor,/allowCanonicalCopy=\{false\} autoSave=\{inlineBook\}/);
+assert.equal((olderEditor.match(/<CanonicalSsotInspector\b/g)||[]).length,1);
+assert.doesNotMatch(olderEditor,/<BookSsotInspector\b/);
+assert.match(olderEditor,/\{!inlineBook&&<EditorSaveButton/);
+assert.match(olderEditor,/window\.setTimeout\(\(\)=>void flushBookAutoSave\(\),900\)/);
+assert.match(olderEditor,/onChange=\{handleSsotChange\}/);
+assert.match(olderEditor,/setClassicBookUi\(v=>!v\)/);
+const autoCode=olderEditor.slice(olderEditor.indexOf("const flushBookAutoSave="),olderEditor.indexOf("  useParticipationLeaveGuard("));
+const saveCode=autoCode.slice(0,autoCode.indexOf("  useEffect("));
+const finishCode=autoCode.slice(autoCode.indexOf("async function finishBookEditing"));
+assert.match(saveCode,/autoSavePromiseRef\.current/);
+assert.match(saveCode,/expectedRevision:current\.revision/);
+assert.match(saveCode,/savedRowRef\.current=saved/);
+assert.match(saveCode,/while\(true\)/);
+assert.match(saveCode,/latestSsotRef\.current===content/);
+assert.match(saveCode,/editLockStateRef\.current="lost"/);
+assert.doesNotMatch(saveCode,/\/api\/collaboration\/lock\/release|\.blur\(\)/);
+assert.match(finishCode,/if\(!await flushBookAutoSave\(\)\|\|savedRowRef\.current\?\.content!==latestSsotRef\.current\)return false/);
+assert.ok(finishCode.indexOf("await flushBookAutoSave()")<finishCode.indexOf("/api/collaboration/lock/release"));
+assert.match(autoCode,/beforeunload/);
+assert.match(olderEditor,/source=\{inlineBook&&autoSaveFailed\?ssot:""\}/);
+console.log("PASS: inline BOOK shares quiet editor and single SSOT; debounced revision-aware autosave retains edit lock until departure.");
+
+
+// Exercise the actual autosave closure with controlled requests, not just its wiring.
+async function checkInlineBookAutosave(){
+ const source=n=>"[BOOK]\ntitle: Test\n\n[PAGE]\ntitle: "+n;
+ const savedRowRef={current:{id:"book",title:"Test",content:source("0"),revision:1,updated_at:null,updated_by:null}};
+ const latestSsotRef={current:source("1")};
+ const autoSavePromiseRef={current:null};
+ const editLockStateRef={current:"held"};
+ const calls=[],statuses=[],warnings=[];
+ let failed=false,respond;
+ const gate=new Promise(resolve=>{respond=resolve;});
+ const fetch=async(url,opts)=>{
+  const body=JSON.parse(opts.body);calls.push({url,body});
+  if(calls.length===1)await gate;
+  return {ok:true,status:200,json:async()=>({ok:true,revision:body.expectedRevision+1})};
+ };
+ const names=["useCallback","savedRowRef","latestSsotRef","autoSavePromiseRef","editLockStateRef","workId","supabase","setAutoSaveFailed","setStatus","isLegacyBookSsot","isWebLikeSsot","extractWorkTitle","fetch","setEditLockState","setRow","setInitialSsot","setLimitMessage"];
+ const args=[fn=>fn,savedRowRef,latestSsotRef,autoSavePromiseRef,editLockStateRef,"book",{auth:{getSession:async()=>({data:{session:{access_token:"test"}}})}},value=>{failed=value;},s=>statuses.push(s),s=>s.startsWith("[BOOK]"),()=>false,()=>"Test",fetch,state=>{editLockStateRef.current=state;},()=>{},()=>{},msg=>warnings.push(msg)];
+ const js=ts.transpileModule(saveCode,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText;
+ const flush=new Function(...names,js+"\nreturn flushBookAutoSave;")(...args);
+ const first=flush();
+ const joined=flush();
+ await Promise.resolve();
+ await Promise.resolve();
+ assert.equal(calls.length,1);
+ latestSsotRef.current=source("2");
+ respond();
+ assert.equal(await first,true);
+ assert.equal(await joined,true);
+ assert.deepEqual(calls.map(c=>c.body.expectedRevision),[1,2]);
+ assert.deepEqual(calls.map(c=>c.body.content),[source("1"),source("2")]);
+ assert.ok(calls.every(c=>c.url==="/api/works/update"));
+ assert.equal(savedRowRef.current.revision,3);
+ assert.equal(editLockStateRef.current,"held");
+ assert.equal(autoSavePromiseRef.current,null);
+ latestSsotRef.current="";
+ assert.equal(await flush(),false);
+ assert.equal(calls.length,2);
+ assert.equal(failed,true);
+ assert.equal(savedRowRef.current.content,source("2"));
+ latestSsotRef.current=source("3");
+ const conflict=async()=>({ok:false,status:409,json:async()=>({ok:false,code:"REVISION_CONFLICT"})});
+ const conflictArgs=args.slice();conflictArgs[names.indexOf("fetch")]=conflict;
+ const flushConflict=new Function(...names,js+"\nreturn flushBookAutoSave;")(...conflictArgs);
+ assert.equal(await flushConflict(),false);
+ assert.equal(editLockStateRef.current,"lost");
+ assert.equal(savedRowRef.current.revision,3);
+ assert.equal(latestSsotRef.current,source("3"));
+ console.log("PASS: actual inline BOOK save closure serializes concurrent changes, retains lock, rejects invalid SSOT, and protects conflicting drafts.");
+}
+checkInlineBookAutosave().catch(error=>{console.error(error);process.exitCode=1;});
+
+
+// The original three presentation modes remain available; default to WYSWYG.
+assert.match(composer,/useState\(\(\)=>allFocusPanelModes\("view"\)\)/);
+assert.match(bulkControls,/ja:\["WYSWYG表示","設計表示","折りたたみ"\]/);
+const initialExpanded=allFocusPanelModes("view");
+assert.equal(initialExpanded.showBoundaries,false);
+assert.equal(focusPanelMode(initialExpanded,a),"view");
+assert.equal(focusPanelMode(selectAllFocusPanelMode(initialExpanded,"edit",[a,b]),a),"edit");
+assert.equal(focusPanelMode(selectAllFocusPanelMode(initialExpanded,null,[a,b]),a),null);
+console.log("PASS: WYSWYG default with original design and collapse choices.");
+
+
+// Completed outside clicks dismiss each toolbar menu, including split
+// trigger/body controls, without consuming the click or changing the source.
+const {listenForOutsideClick}=require("../src/components/parari/hooks/useOutsideClick.ts");
+const clickDom=new (require("jsdom").JSDOM)('<details open id="palette"><summary>color</summary><button id="swatch">blue</button></details><button id="memo">memo</button><div id="memo-body"><textarea id="draft">draft</textarea></div><button id="outside">write</button>');
+const clickDoc=clickDom.window.document;
+const el=id=>clickDoc.getElementById(id);
+const click=id=>el(id).dispatchEvent(new clickDom.window.MouseEvent("click",{bubbles:true,cancelable:true}));
+let closed=0,clicked=0;
+el("outside").addEventListener("click",()=>clicked++);
+const unlisten=listenForOutsideClick(clickDoc,()=>[el("memo"),el("memo-body")],()=>closed++);
+click("memo");click("draft");assert.equal(closed,0);
+el("outside").dispatchEvent(new clickDom.window.MouseEvent("pointerdown",{bubbles:true}));
+assert.equal(closed,0);
+click("outside");assert.equal(closed,1);assert.equal(clicked,1);
+assert.equal(el("draft").value,"draft");
+unlisten();click("outside");assert.equal(closed,1);
+const closePalette=listenForOutsideClick(clickDoc,()=>[el("palette")],()=>{el("palette").open=false;});
+click("swatch");assert.equal(el("palette").open,true);
+click("memo");assert.equal(el("palette").open,false);
+closePalette();clickDom.window.close();
+for(const ui of [colorControl,bulkControls,quietMemo,quietInspector])assert.match(ui,/useOutsideClick\(/);
+assert.match(quietMemo,/useOutsideClick\(triggerRef,\(\)=>setOpen\(false\),bodyRef,compact&&expanded\)/);
+assert.match(quietMemo,/hasIssues\?"font-bold text-amber-800"/);
+assert.match(quietInspector,/useOutsideClick\(compact\?triggerRef:detailsRef,\(\)=>setOpen\(false\),compact\?bodyRef:undefined,open\)/);
+console.log("PASS: outside click dismisses toolbar menus without consuming clicks or discarding input.");
+
+
+// Individual collapsed panel labels are visually distinct from manuscript text.
+assert.match(composer,/data-folded-panel-trigger className="[^"]*text-\[#526f91\][^"]*"/);
+assert.match(composer,/data-folded-panel-trigger[^>]*onClick=\{\(\)=>setFocusState\(stableKey,"view"\)\}/);
+
+
+// Design-only editor boundaries use the folded PANEL label accent, not SSOT styles.
+assert.match(composer,/const designBoundary=focusWriting&&\(block.kind==="panel"\?focusState==="edit":focusStates.defaultMode==="edit"\)/);
+assert.match(composer,/data-design-panel-boundary=\{designBoundary\?true:undefined\}/);
+assert.match(composer,/designBoundary\?" rounded-md border border-\[#cbdceb\] p-2 mb-2":""/);

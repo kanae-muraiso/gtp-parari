@@ -251,7 +251,7 @@ export function PagePanelComposer({
     (Boolean(authoringSet) || /^\s*\[(BOOK|PAGE)\b/.test(value));
   const [structureVersion, setStructureVersion] = useState(0);
   const [joinCaret,setJoinCaret]=useState<{version:number;index:number;offset:number}|null>(null);
-  const [focusStates,setFocusStates]=useState(()=>allFocusPanelModes(null));
+  const [focusStates,setFocusStates]=useState(()=>allFocusPanelModes("view"));
   const focusToolbarRef=useRef<HTMLDivElement>(null);
   useEffect(()=>{
     if(!focusWriting)return;
@@ -1028,6 +1028,7 @@ const waitForNextPaint = () =>
                          const folded=focusWriting&&block.kind==="panel"&&!focusState;
                          const wysiwygText=focusWriting&&block.kind==="text"&&(focusStates.defaultMode==="view"||focusModesInUse.includes("view"));
                          const boundarySlot=focusWriting&&!folded;
+                         const designBoundary=focusWriting&&(block.kind==="panel"?focusState==="edit":focusStates.defaultMode==="edit");
                          const textPanelStyle =
                            block.kind === "text"
                              ? parsePanelVisualStyle(block.attrs)
@@ -1035,9 +1036,9 @@ const waitForNextPaint = () =>
                          const focusGap=boundarySlot?resolveGapClass(block.kind==="text"?(textPanelStyle?.gap??"default"):resolvePanelVisualStyle(block.tag,block.attrs,block.variant).gap,block.kind==="panel"?resolvePanelGap(block):"default"):"";
 
                        return (
-                         <div key={stableKey} className={focusWriting?(folded?"inline-flex min-h-9 items-center":(block.kind==="text"?"group/focus-text ":"")+"relative flow-root w-full min-w-0 "+focusGap):"contents"}>
+                         <div key={stableKey} data-design-panel-boundary={designBoundary?true:undefined} className={focusWriting?(folded?"inline-flex min-h-9 items-center":(block.kind==="text"?"group/focus-text ":"")+"relative flow-root w-full min-w-0 "+focusGap+(designBoundary?" rounded-md border border-[#cbdceb] p-2 mb-2":"")):"contents"}>
                          {folded&&block.kind==="panel"&&<div className="inline-flex min-h-9 items-center gap-1 text-xs text-neutral-400">
-                           <button type="button" aria-expanded={false} className="min-h-9 px-1 hover:text-neutral-700" onClick={()=>setFocusState(stableKey,"view")}>▸ {isPageInfoBlock(block)?"PAGE":block.tag==="IMAGE"?"PICT":block.tag}</button>
+                           <button type="button" aria-expanded={false} data-folded-panel-trigger className="min-h-9 rounded-sm px-1 text-[#526f91] hover:bg-[#eef3f8] hover:text-[#314d70] focus-visible:outline focus-visible:outline-[#526f91]" onClick={()=>setFocusState(stableKey,"view")}>▸ {isPageInfoBlock(block)?"PAGE":block.tag==="IMAGE"?"PICT":block.tag}</button>
                          </div>}
                          {!folded&&<>
 

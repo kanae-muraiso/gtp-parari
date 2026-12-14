@@ -11,6 +11,7 @@ import {
   validLink,
 } from "@/lib/parari/newsletter/edition";
 import { ArticleBody } from "./EditionBody";
+import { sectionOf } from "./sections";
 import { secondary } from "./client";
 
 const input = "w-full min-w-0 rounded-lg border bg-white p-2 text-base";
@@ -40,6 +41,7 @@ export function PanelEditor({
   panels,
   onChange,
   chooseImage,
+  only,
   nested = false,
   style = "after",
   remaining = 100 - panelCount(panels),
@@ -58,6 +60,7 @@ export function PanelEditor({
   locked = false,
 }: {
   panels: Panel[];
+  only?: (p: Panel, i: number) => boolean;
   nested?: boolean;
   style?: import("@/lib/parari/newsletter/edition").CoverDesign["article"];
   remaining?: number;
@@ -70,6 +73,7 @@ export function PanelEditor({
   const container = useRef<HTMLDivElement>(null);
   const ids = useRef(panels.map((_, i) => i)),
     serial = useRef(panels.length);
+  while (ids.current.length < panels.length) ids.current.push(serial.current++);
   function add(p: Panel) {
     ids.current.push(serial.current++);
     onChange([...panels, p]);
@@ -94,7 +98,7 @@ export function PanelEditor({
   let range: Target = inherited;
   return (
     <div ref={container} className="space-y-3">
-      {!nested && (
+      {!nested && !only && (
         <>
           <p className="text-sm text-slate-600">
             記事の掲載先はその中だけに適用されます。単独の見出しは次の見出しまで記事以外の掲載先を指定します。
@@ -123,6 +127,7 @@ export function PanelEditor({
       )}
       {panels.map((p, i) => {
         if (p.kind === "headline") range = p.target;
+        if (only && !only(p, i)) return null;
         const target = p.kind === "article" ? p.target : range;
         const id = ids.current[i];
         if (filter !== "all" && target !== "common" && target !== filter)
@@ -130,7 +135,13 @@ export function PanelEditor({
         const patch = (change: Partial<Panel>) =>
           onChange(
             panels.map((v, j) =>
-              j === i ? ({ ...v, ...change } as Panel) : v,
+              j === i
+                ? ({
+                    ...v,
+                    ...(v.kind === "article" ? { role: sectionOf(v) } : {}),
+                    ...change,
+                  } as Panel)
+                : v,
             ),
           );
         return (
@@ -405,57 +416,59 @@ export function PanelEditor({
           </div>
         );
       })}
-      <fieldset
-        disabled={filtered || remaining < 1}
-        className="flex flex-wrap gap-2"
-      >
-        {!nested && (
-          <>
-            <button
-              className={secondary + " font-bold"}
-              disabled={remaining < 2}
-              onClick={() => add(articleTemplate())}
-            >
-              ＋ 記事
-            </button>
-            <button
-              className={secondary}
-              onClick={() =>
-                add({
-                  kind: "headline",
-                  visible: true,
-                  toc: true,
-                  target: "common",
-                  author: "",
-                  title: "",
-                })
-              }
-            >
-              ＋ 見出し
-            </button>
-          </>
-        )}
-        <button
-          className={secondary}
-          onClick={() => add({ kind: "text", text: "" })}
+      {!only && (
+        <fieldset
+          disabled={filtered || remaining < 1}
+          className="flex flex-wrap gap-2"
         >
-          ＋ 本文
-        </button>
-        <button
-          className={secondary}
-          disabled={imagesLeft <= 0}
-          onClick={() => add({ kind: "image", src: "", alt: "" })}
-        >
-          ＋ 画像
-        </button>
-        <button
-          className={secondary}
-          onClick={() => add({ kind: "button", url: "", label: "" })}
-        >
-          ＋ ボタン
-        </button>
-      </fieldset>
-      {!nested && (
+          {!nested && !only && (
+            <>
+              <button
+                className={secondary + " font-bold"}
+                disabled={remaining < 2}
+                onClick={() => add(articleTemplate())}
+              >
+                ＋ 記事
+              </button>
+              <button
+                className={secondary}
+                onClick={() =>
+                  add({
+                    kind: "headline",
+                    visible: true,
+                    toc: true,
+                    target: "common",
+                    author: "",
+                    title: "",
+                  })
+                }
+              >
+                ＋ 見出し
+              </button>
+            </>
+          )}
+          <button
+            className={secondary}
+            onClick={() => add({ kind: "text", text: "" })}
+          >
+            ＋ 本文
+          </button>
+          <button
+            className={secondary}
+            disabled={imagesLeft <= 0}
+            onClick={() => add({ kind: "image", src: "", alt: "" })}
+          >
+            ＋ 画像
+          </button>
+          <button
+            className={secondary}
+            onClick={() => add({ kind: "button", url: "", label: "" })}
+          >
+            ＋ ボタン
+          </button>
+        </fieldset>
+      )}
+      {!nested && !only && (
         <small>
           本文は合計2万字、画像は6枚まで。専用見出しを使うと、目次には掲載を選んだ見出しだけが入ります。
         </small>

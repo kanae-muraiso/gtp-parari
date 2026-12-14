@@ -9,7 +9,18 @@ import {
   useLayoutEffect,
   type ReactNode,
 } from "react";
-import { RichTextField } from "@/components/parari/panels/richText/RichTextField";
+import { RichTextPanelEditor } from "../panels/richText/RichTextPanelEditor";
+import { WritingPanel, useWritingPanels } from "./WritingPanel";
+import {
+  sectionOf,
+  sectionTab,
+  tabs,
+  templates,
+  insertSection,
+  makeSection,
+  panelName,
+} from "./sections";
+import { ArticleSettings } from "./Cover";
 import {
   isStockCover,
   standard,
@@ -28,7 +39,7 @@ import { issueLabel, fontFor } from "./coverStyle";
 import { Cover, CoverSettings } from "./Cover";
 import { EditionBody, ArticleBody, isOpening } from "./EditionBody";
 import { PanelEditor } from "./PanelEditor";
-import { article, applyCover, arrangements, looks } from "./paper";
+import { applyCover, arrangements, looks } from "./paper";
 import css from "./desk.module.css";
 
 export type Update = (v: Partial<Draft>) => void;
@@ -118,13 +129,13 @@ export function CoverChoices({
           <button
             type="button"
             key={name}
-            aria-pressed={theme === design.theme}
+            aria-pressed={theme === (design.coverTheme ?? design.theme)}
             style={{
               color: ink,
               background: paper,
               fontFamily: serif ? "serif" : "sans-serif",
             }}
-            onClick={() => update({ design: { ...design, theme } })}
+            onClick={() => update({ design: { ...design, coverTheme: theme } })}
           >
             {name}
           </button>
@@ -264,18 +275,21 @@ export function CoverChoices({
 }
 function Text({ text, change }: { text: string; change: (s: string) => void }) {
   return (
-    <RichTextField
-      quiet
-      quietToolbar
-      writingRunway
-      minHeightClassName="min-h-12"
-      value={text}
+    <RichTextPanelEditor
+      focusWriting
+      compactFocus
+      panelSet="newsletter"
+      panelizeActions={[]}
+      ssotText={text}
       placeholder="ここから本文を書く"
-      onChange={change}
+      onChangeSsotText={change}
     />
   );
 }
 function Pages({
+  focus,
+  tocSettings,
+  publisher,
   design,
   list,
   update,
@@ -283,6 +297,9 @@ function Pages({
   photo,
 }: {
   design: Draft["design"];
+  focus?: ReturnType<typeof useWritingPanels>;
+  tocSettings: ReactNode;
+  publisher: string;
   list: Panel[];
   update: (p: Panel[]) => void;
   style: NonNullable<Draft["design"]>["article"];
@@ -291,20 +308,15 @@ function Pages({
   const [menu, setMenu] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const count = panelCount(list);
-  function add(to: number, kind: string) {
-    const a = article();
-    if (kind === "画像つき")
-      a.children.unshift({ kind: "image", src: "", alt: "" });
-    if (kind === "募集案内") {
-      a.title = "募集のご案内";
-      a.children.push({ kind: "button", url: "", label: "申し込む" });
-    }
-    if (kind === "編集後記") {
-      a.title = kind;
-      a.toc = false;
-    }
-    const next = list.slice();
-    next.splice(to, 0, a);
+  function add(kind: string) {
+    const a = makeSection(
+      kind,
+      templates.find(([t]) => t === kind)![1],
+      publisher,
+    );
+    const next = insertSection(list, a);
+    const to = next.indexOf(a);
+    focus?.change(String(to), "view");
     update(next);
     setMenu(false);
     requestAnimationFrame(() =>
@@ -353,8 +365,13 @@ function Pages({
   const { toc, blocks } = layout(list);
   let anchor = 0;
   const entries = list.map((p, i) => {
+    const role = sectionOf(p);
     const patch = (next: Panel) =>
-      update(list.map((x, j) => (i === j ? next : x)));
+      update(
+        list.map((x, j) =>
+          i === j ? (next.kind === "article" ? { ...next, role } : next) : x,
+        ),
+      );
     const head = p.kind === "article" || p.kind === "headline";
     const edit = head ? (
       <Line
@@ -367,83 +384,104 @@ function Pages({
       <section
         key={i}
         data-entry=""
+        data-section={sectionTab[role]}
         data-index={head && p.toc ? anchor++ : undefined}
         style={{ scrollMarginTop: 90 }}
       >
-        {head && p.target !== "common" && (
-          <small>{p.target === "general" ? "一般用" : "顧客用"}</small>
-        )}
-        {p.kind === "article" ? (
-          <>
-            {!p.visible && (
-              <details>
-                <summary>非表示の見出し</summary>
-                {edit}
-              </details>
-            )}
-            <ArticleBody
-              article={p}
+        <WritingPanel
+          focus={focus}
+          id={String(i)}
+          name={
+            p.kind === "article"
+              ? panelName[role] + "　" + p.title
+              : p.kind.toUpperCase()
+          }
+          settings={
+            <PanelEditor
+              key={list.length}
+              only={(_, j) => j === i}
+              panels={list}
+              onChange={update}
+              chooseImage={photo}
               style={style}
-              editTitle={edit}
-              editBody={
-                <>
-                  {p.children.map((c, j) =>
-                    j === 0 &&
-                    c.kind === "image" &&
-                    c.src &&
-                    style !== "plain" ? null : (
-                      <div key={j}>
-                        {leaf(c, (next) =>
-                          patch({
-                            ...p,
-                            children: p.children.map((v, k) =>
-                              j === k ? next : v,
-                            ),
-                          }),
-                        )}
-                      </div>
-                    ),
-                  )}
-                </>
-              }
             />
-            <details className={css.insert}>
-              <summary>＋ 記事内に追加</summary>
-              <div className={css.options}>
-                {(["text", "image", "button"] as const).map((kind, j) => (
-                  <button
-                    key={kind}
-                    disabled={
-                      count >= 100 ||
-                      (kind === "image" &&
-                        list
-                          .flatMap((x) =>
-                            x.kind === "article" ? x.children : [x],
-                          )
-                          .filter((x) => x.kind === "image").length >= 6)
-                    }
-                    onClick={(e) => {
-                      e.currentTarget.closest("details").open = false;
-                      const item: Leaf =
-                        kind === "text"
-                          ? { kind, text: "" }
-                          : kind === "image"
-                            ? { kind, src: "", alt: "" }
-                            : { kind, label: "", url: "" };
-                      patch({ ...p, children: [...p.children, item] });
-                    }}
-                  >
-                    {["本文", "画像", "ボタン"][j]}
-                  </button>
-                ))}
-              </div>
-            </details>
-          </>
-        ) : p.kind === "headline" ? (
-          <h2>{edit}</h2>
-        ) : (
-          leaf(p, patch)
-        )}
+          }
+        >
+          {head && p.target !== "common" && (
+            <small>{p.target === "general" ? "一般用" : "顧客用"}</small>
+          )}
+          {p.kind === "article" ? (
+            <>
+              {!p.visible && (
+                <details>
+                  <summary>非表示の見出し</summary>
+                  {edit}
+                </details>
+              )}
+              <ArticleBody
+                article={p}
+                style={style}
+                editTitle={edit}
+                editBody={
+                  <>
+                    {p.children.map((c, j) =>
+                      j === 0 &&
+                      c.kind === "image" &&
+                      c.src &&
+                      style !== "plain" ? null : (
+                        <div key={j}>
+                          {leaf(c, (next) =>
+                            patch({
+                              ...p,
+                              children: p.children.map((v, k) =>
+                                j === k ? next : v,
+                              ),
+                            }),
+                          )}
+                        </div>
+                      ),
+                    )}
+                  </>
+                }
+              />
+              <details className={css.insert}>
+                <summary>＋ 記事内に追加</summary>
+                <div className={css.options}>
+                  {(["text", "image", "button"] as const).map((kind, j) => (
+                    <button
+                      key={kind}
+                      disabled={
+                        count >= 100 ||
+                        (kind === "image" &&
+                          list
+                            .flatMap((x) =>
+                              x.kind === "article" ? x.children : [x],
+                            )
+                            .filter((x) => x.kind === "image").length >= 6)
+                      }
+                      onClick={(e) => {
+                        e.currentTarget.closest("details").open = false;
+                        const item: Leaf =
+                          kind === "text"
+                            ? { kind, text: "" }
+                            : kind === "image"
+                              ? { kind, src: "", alt: "" }
+                              : { kind, label: "", url: "" };
+                        patch({ ...p, children: [...p.children, item] });
+                      }}
+                    >
+                      {["本文", "画像", "ボタン"][j]}
+                    </button>
+                  ))}
+                </div>
+              </details>
+            </>
+          ) : p.kind === "headline" ? (
+            <h2>{edit}</h2>
+          ) : (
+            leaf(p, patch)
+          )}
+        </WritingPanel>
       </section>
     );
   });
@@ -451,16 +489,20 @@ function Pages({
   return (
     <div ref={root}>
       {opening && entries[0]}
-      <Contents
-        design={design}
-        toc={toc}
-        blocks={blocks}
-        jump={(i) =>
-          root.current
-            ?.querySelector<HTMLElement>('[data-index="' + i + '"]')
-            ?.scrollIntoView({ block: "start" })
-        }
-      />
+      {!!toc.length && (
+        <WritingPanel focus={focus} id="toc" name="TOC" settings={tocSettings}>
+          <Contents
+            design={design}
+            toc={toc}
+            blocks={blocks}
+            jump={(i) =>
+              root.current
+                ?.querySelector<HTMLElement>('[data-index="' + i + '"]')
+                ?.scrollIntoView({ block: "start" })
+            }
+          />
+        </WritingPanel>
+      )}
       {opening ? entries.slice(1) : entries}
       <button className={css.add} onClick={() => setMenu(!menu)}>
         ＋ 次の記事を書く
@@ -473,7 +515,7 @@ function Pages({
               disabled={
                 count + (t === "本文のみ" || t === "編集後記" ? 2 : 3) > 100
               }
-              onClick={() => add(list.length, t)}
+              onClick={() => add(t)}
             >
               {t}
             </button>
@@ -520,18 +562,27 @@ export function WritingDesk({
     [fold, setFold] = useState(false);
   const canvas = useRef<HTMLDivElement>(null),
     pane = useRef<HTMLDivElement>(null);
-  const tools = ["表紙画", "レイアウト", "配色・書体", "目次", "誌面構成"];
+  const tools = tabs;
+  const [coverPart, setCoverPart] = useState(0);
+  function jump(i: number) {
+    requestAnimationFrame(() => {
+      if (!canvas.current) return;
+      if (!i) {
+        canvas.current.scrollTop = 0;
+        return;
+      }
+      const node = canvas.current.querySelector(
+        i === 1 ? '[aria-label="目次"]' : '[data-section="' + i + '"]',
+      );
+      if (node) node.scrollIntoView({ block: "start" });
+      else canvas.current.scrollTop = canvas.current.scrollHeight;
+    });
+  }
   function choose(i: number) {
     setTab(i);
-    if (i === 3)
-      requestAnimationFrame(() =>
-        canvas.current
-          ?.querySelector('[aria-label="目次"]')
-          ?.scrollIntoView({ block: "start" }),
-      );
+    jump(i);
     setFold(false);
     if (pane.current) pane.current.scrollTop = 0;
-    if (i < 2 && canvas.current) canvas.current.scrollTop = 0;
   }
   // Keep only author edits in memory. All persistence still flows through the parent.
   type Snapshot = { draft: Draft; title: string };
@@ -565,13 +616,48 @@ export function WritingDesk({
       customerCover: item.draft.customerCover,
     });
   }
-  const [mode, switchMode] = useState("書く"),
+  const [mode, switchMode] = useState("デザイン"),
     [customer, setCustomer] = useState(audience === "customer"),
     [guest, setGuest] = useState(false);
   const design = draft.design ?? standard;
   const panels = draft.panels || [];
   const viewing = mode === "プレビュー";
-  const editing = mode === "書く";
+  const writing = mode === "執筆";
+  const editing = writing || mode === "デザイン";
+  const hasToc = layout(panels).toc.length > 0;
+  const focus = useWritingPanels([
+    "cover",
+    ...(hasToc ? ["toc"] : []),
+    ...panels.map((_, i) => String(i)),
+  ]);
+  const tocSettings = (
+    <ContentsSettings
+      design={design}
+      hasEntries={hasToc}
+      change={(design) => update({ design })}
+      structure={() => {
+        switchMode("デザイン");
+        choose(2);
+      }}
+    />
+  );
+  const coverSettings = (
+    <CoverSettings value={design} change={(design) => update({ design })} />
+  );
+  const [all, setAll] = useState(false);
+  const sectionPanels = (
+    <PanelEditor
+      key={tab + "-" + panels.length + "-" + all}
+      style={design.article}
+      panels={panels}
+      only={
+        tab === 2 && all ? undefined : (p) => sectionTab[sectionOf(p)] === tab
+      }
+      onChange={(panels) => update({ panels })}
+      chooseImage={photo}
+    />
+  );
+
   const identity = viewing && customer && partner ? partner : book;
   const selected = selectPanels(panels, customer ? "customer" : "general");
   const view = layout(
@@ -623,9 +709,28 @@ export function WritingDesk({
   );
   const publishLabel = rename ? "創刊の準備" : "発行";
   function show(m: string) {
+    if (mode === m) return;
+    const stage = canvas.current;
+    const keep = editing && (m === "執筆" || m === "デザイン");
+    const top = stage?.getBoundingClientRect().top ?? 0;
+    const index =
+      keep && stage
+        ? Array.from(stage.querySelectorAll("[data-entry]")).findIndex(
+            (node) => {
+              const box = node.getBoundingClientRect();
+              return box.top <= top + 100 && box.bottom > top;
+            },
+          )
+        : -1;
     switchMode(m);
     setFold(false);
-    if (canvas.current) canvas.current.scrollTop = 0;
+    if (stage && !keep) stage.scrollTop = 0;
+    if (index >= 0)
+      requestAnimationFrame(() => {
+        canvas.current
+          ?.querySelectorAll("[data-entry]")
+          [index]?.scrollIntoView({ block: "start" });
+      });
   }
   return (
     <div className={css.desk + " " + css.studio}>
@@ -636,8 +741,14 @@ export function WritingDesk({
           <small>NEWSLETTER</small>
         </div>
         <div className={css.switcher}>
-          <button aria-pressed={editing} onClick={() => show("書く")}>
-            制作
+          <button aria-pressed={writing} onClick={() => show("執筆")}>
+            執筆
+          </button>
+          <button
+            aria-pressed={mode === "デザイン"}
+            onClick={() => show("デザイン")}
+          >
+            デザイン
           </button>
           <button aria-pressed={viewing} onClick={() => show("プレビュー")}>
             プレビュー
@@ -661,12 +772,12 @@ export function WritingDesk({
       )}
       {mode === "発行" ? (
         <div className={css.publishPane}>
-          <button onClick={() => show("書く")}>‹ 制作に戻る</button>
+          <button onClick={() => show("デザイン")}>‹ デザインに戻る</button>
           {settings}
           {dispatch}
         </div>
       ) : (
-        <div className={css.workspace}>
+        <div className={css.workspace} data-writing={writing}>
           <div className={css.stage}>
             <div className={css.bar}>
               {editing && (
@@ -689,7 +800,11 @@ export function WritingDesk({
                   </button>
                 </div>
               )}
-              <span>{editing ? "誌面をクリックして編集" : "読者の表示"}</span>
+              {writing ? (
+                focus.menu
+              ) : (
+                <span>{editing ? "誌面をクリックして編集" : "読者の表示"}</span>
+              )}
               <div className={css.switcher}>
                 <button aria-pressed={!phone} onClick={() => setPhone(false)}>
                   PC
@@ -738,11 +853,34 @@ export function WritingDesk({
                           );
                       }}
                     >
-                      {cover}
+                      <WritingPanel
+                        id="cover"
+                        name="COVER"
+                        focus={writing ? focus : undefined}
+                        settings={
+                          <>
+                            {cover}
+                            {coverSettings}
+                            <button
+                              onClick={() => {
+                                show("デザイン");
+                                choose(0);
+                              }}
+                            >
+                              表紙のデザインを開く
+                            </button>
+                          </>
+                        }
+                      >
+                        {cover}
+                      </WritingPanel>
                     </div>
                     <div className={css.body}>
                       {editing ? (
                         <Pages
+                          focus={writing ? focus : undefined}
+                          publisher={book.publisher}
+                          tocSettings={tocSettings}
                           design={design}
                           list={panels}
                           style={design.article}
@@ -775,297 +913,353 @@ export function WritingDesk({
               </div>
             </div>
           </div>
-          <aside className={css.side} data-fold={fold}>
-            {viewing ? (
-              <>
-                <button
-                  className={css.previewTab}
-                  onClick={() => setFold(!fold)}
-                >
-                  プレビュー設定・SNS画像
-                </button>
-                <div className={css.panel}>
-                  {viewing && (
-                    <div className={css.pad}>
-                      {!customer && audience !== "customer" && (
-                        <ShareImage
-                          draft={{
-                            title: book.title,
-                            publisher: book.publisher,
-                            issue: issueLabel(book.last_number + 1),
-                            feature: draft.title,
-                            src: draft.cover,
-                            design,
-                          }}
-                        />
-                      )}
-                      {(partner ||
-                        audience === "both" ||
-                        panels.some(
-                          (p) => "target" in p && p.target === "customer",
-                        )) && (
+          {!writing && (
+            <aside className={css.side} data-fold={fold}>
+              {viewing ? (
+                <>
+                  <button
+                    className={css.previewTab}
+                    onClick={() => setFold(!fold)}
+                  >
+                    プレビュー設定・SNS画像
+                  </button>
+                  <div className={css.panel}>
+                    {viewing && (
+                      <div className={css.pad}>
+                        {!customer && audience !== "customer" && (
+                          <ShareImage
+                            draft={{
+                              title: book.title,
+                              publisher: book.publisher,
+                              issue: issueLabel(book.last_number + 1),
+                              feature: draft.title,
+                              src: draft.cover,
+                              design,
+                            }}
+                          />
+                        )}
+                        {(partner ||
+                          audience === "both" ||
+                          panels.some(
+                            (p) => "target" in p && p.target === "customer",
+                          )) && (
+                          <div className={css.options}>
+                            {["一般用", "顧客用"].map((l, i) => (
+                              <button
+                                key={l}
+                                aria-pressed={!!i === customer}
+                                onClick={() => setCustomer(!!i)}
+                              >
+                                {l}
+                              </button>
+                            ))}
+                          </div>
+                        )}
                         <div className={css.options}>
-                          {["一般用", "顧客用"].map((l, i) => (
+                          {["未購読者", "購読者"].map((l, i) => (
                             <button
                               key={l}
-                              aria-pressed={!!i === customer}
-                              onClick={() => setCustomer(!!i)}
+                              aria-pressed={!i === guest}
+                              onClick={() => setGuest(!i)}
                             >
                               {l}
                             </button>
                           ))}
                         </div>
-                      )}
-                      <div className={css.options}>
-                        {["未購読者", "購読者"].map((l, i) => (
+                      </div>
+                    )}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <nav className={css.rail}>
+                    {tools.map((name, i) => (
+                      <button
+                        key={name}
+                        aria-pressed={tab === i && !fold}
+                        onClick={() => {
+                          if (
+                            tab === i &&
+                            window.matchMedia("(max-width:760px)").matches
+                          )
+                            setFold(!fold);
+                          else choose(i);
+                        }}
+                      >
+                        {name}
+                      </button>
+                    ))}
+                  </nav>
+                  <div className={css.panel} ref={pane}>
+                    {tab === 0 && (
+                      <div className={css.subtabs}>
+                        {["表紙画", "レイアウト", "配色・書体"].map((v, i) => (
                           <button
-                            key={l}
-                            aria-pressed={!i === guest}
-                            onClick={() => setGuest(!i)}
+                            key={v}
+                            aria-pressed={coverPart === i}
+                            onClick={() => {
+                              setCoverPart(i);
+                              jump(0);
+                            }}
                           >
-                            {l}
+                            {v}
                           </button>
                         ))}
                       </div>
-                    </div>
-                  )}
-                </div>
-              </>
-            ) : (
-              <>
-                <nav className={css.rail}>
-                  {tools.map((name, i) => (
-                    <button
-                      key={name}
-                      aria-pressed={tab === i && !fold}
-                      onClick={() => {
-                        if (
-                          tab === i &&
-                          window.matchMedia("(max-width:760px)").matches
-                        )
-                          setFold(!fold);
-                        else choose(i);
-                      }}
-                    >
-                      <svg viewBox="0 0 24 24" aria-hidden="true">
-                        <path
-                          d={
-                            [
-                              "M3 3h18v18H3z M3 17l6-6 4 4 3-3 5 5 M16 7h.6",
-                              "M3 3h18v18H3z M3 10h18 M11 10v11",
-                              "M13 21a9 9 0 1 1 8-9c0 5-7 1-7 5 0 2 3 4-1 4 M7 11h.5M10 7h.5M15 7h.5M17 11h.5",
-                              "M3 5h18M3 10h14M3 15h18M3 20h12",
-                              "M8 5h13M8 12h13M8 19h13M3 5h.5M3 12h.5M3 19h.5",
-                            ][i]
-                          }
+                    )}
+                    {tab === 0 && coverPart === 0 && (
+                      <>
+                        <h2>表紙のイラスト</h2>
+                        <p>画像を選ぶか、表紙にドラッグ</p>
+                        <CoverChoices
+                          part="art"
+                          draft={draft}
+                          update={update}
+                          photo={photo}
                         />
-                      </svg>
-                      {name}
-                    </button>
-                  ))}
-                </nav>
-                <div className={css.panel} ref={pane}>
-                  {tab === 0 && (
-                    <>
-                      <h2>表紙のイラスト</h2>
-                      <p>画像を選ぶか、表紙にドラッグ</p>
-                      <CoverChoices
-                        part="art"
-                        draft={draft}
-                        update={update}
-                        photo={photo}
-                      />
-                    </>
-                  )}
-                  {tab === 1 && (
-                    <>
-                      <h2>表紙のレイアウト</h2>
-                      <CoverChoices
-                        part="layout"
-                        book={book}
-                        draft={draft}
-                        update={update}
-                        photo={photo}
-                      />
-                      <details>
-                        <summary>文字の位置・書式・記事レイアウト</summary>
-                        <CoverSettings
-                          value={design}
-                          change={(design) => update({ design })}
+                      </>
+                    )}
+                    {tab === 0 && coverPart === 1 && (
+                      <>
+                        <h2>表紙のレイアウト</h2>
+                        <CoverChoices
+                          part="layout"
+                          book={book}
+                          draft={draft}
+                          update={update}
+                          photo={photo}
                         />
-                      </details>
-                    </>
-                  )}
-                  {tab === 2 && (
-                    <>
-                      <h2>配色・書体</h2>
-                      <CoverChoices
-                        styles
-                        draft={draft}
-                        update={update}
-                        photo={photo}
-                      />
-                      <h2>誌名と特集の書体</h2>
-                      <div className={css.options}>
-                        {[true, false].map((serif) => (
-                          <button
-                            key={String(serif)}
-                            aria-pressed={["title", "feature"].every(
-                              (k) =>
-                                fontFor(design, k as "title" | "feature")
-                                  .serif === serif,
-                            )}
-                            onClick={() =>
-                              update({
-                                design: {
-                                  ...design,
-                                  lettering: {
-                                    ...design.lettering,
-                                    title: {
-                                      ...fontFor(design, "title"),
-                                      serif,
-                                    },
-                                    feature: {
-                                      ...fontFor(design, "feature"),
-                                      serif,
+                        {coverSettings}
+                      </>
+                    )}
+                    {tab === 0 && coverPart === 2 && (
+                      <>
+                        <h2>配色・書体</h2>
+                        <CoverChoices
+                          styles
+                          draft={draft}
+                          update={update}
+                          photo={photo}
+                        />
+                        <h2>誌名と特集の書体</h2>
+                        <div className={css.options}>
+                          {[true, false].map((serif) => (
+                            <button
+                              key={String(serif)}
+                              aria-pressed={["title", "feature"].every(
+                                (k) =>
+                                  fontFor(design, k as "title" | "feature")
+                                    .serif === serif,
+                              )}
+                              onClick={() =>
+                                update({
+                                  design: {
+                                    ...design,
+                                    lettering: {
+                                      ...design.lettering,
+                                      title: {
+                                        ...fontFor(design, "title"),
+                                        serif,
+                                      },
+                                      feature: {
+                                        ...fontFor(design, "feature"),
+                                        serif,
+                                      },
                                     },
                                   },
-                                },
-                              })
-                            }
-                          >
-                            {serif ? "明朝体" : "ゴシック体"}
-                          </button>
-                        ))}
-                      </div>
-                    </>
-                  )}
-                  {tab === 3 && (
-                    <ContentsSettings
-                      design={design}
-                      hasEntries={layout(panels).toc.length > 0}
-                      change={(design) => update({ design })}
-                      structure={() => choose(4)}
-                    />
-                  )}
-                  {tab === 4 && (
-                    <>
-                      <h2>誌面構成</h2>
-                      <details>
-                        <summary>特集・執筆者・確認設定</summary>
-                        <div className={css.inputs}>
-                          <label>
-                            特集タイトル
-                            <input
-                              value={draft.title}
-                              onChange={(e) =>
-                                update({ title: e.target.value })
+                                })
                               }
-                              maxLength={120}
-                            />
-                          </label>
-                          <label>
-                            執筆者
-                            <input
-                              value={draft.author}
-                              maxLength={100}
-                              onChange={(e) =>
-                                update({ author: e.target.value })
-                              }
-                            />
-                          </label>
-                          {partner && (
-                            <>
-                              <label>
-                                顧客用タイトル
-                                <input
-                                  value={draft.customerTitle || ""}
-                                  placeholder="一般用と同じ"
-                                  maxLength={120}
-                                  onChange={(e) =>
-                                    update({ customerTitle: e.target.value })
-                                  }
-                                />
-                              </label>
-                              <label>
-                                顧客用の表紙
-                                <img
-                                  width="120"
-                                  src={draft.customerCover || draft.cover}
-                                  alt=""
-                                />
-                                <input
-                                  type="file"
-                                  accept={photoAccept}
-                                  onChange={(e) => {
-                                    const f = e.target.files?.[0];
-                                    if (f)
-                                      photo(
-                                        f,
-                                        (customerCover) =>
-                                          update({ customerCover }),
-                                        true,
-                                      );
-                                  }}
-                                />
-                              </label>
-                              <button
-                                onClick={() =>
-                                  update({ customerCover: draft.cover })
-                                }
-                              >
-                                一般用の表紙をコピー
-                              </button>
-                            </>
-                          )}
-                          <label>
-                            <input
-                              type="checkbox"
-                              checked={draft.ack}
-                              onChange={(e) =>
-                                update({ ack: e.target.checked })
-                              }
-                            />{" "}
-                            読者に確認を求める
-                          </label>
+                            >
+                              {serif ? "明朝体" : "ゴシック体"}
+                            </button>
+                          ))}
                         </div>
-                      </details>
-                      <PanelEditor
-                        style={design.article}
-                        panels={panels}
-                        onChange={(panels) => update({ panels })}
-                        chooseImage={photo}
-                      />
-                    </>
-                  )}
-                </div>
-                <footer className={css.foot}>
-                  {tab > 0 ? (
-                    <button onClick={() => choose(tab - 1)}>戻る</button>
-                  ) : (
-                    <span>
-                      全{galleries.reduce((n, g) => n + g.titles.length, 0)}枚
-                    </span>
-                  )}
-                  {tab < tools.length - 1 ? (
-                    <button
-                      className={css.publish}
-                      onClick={() => choose(tab + 1)}
-                    >
-                      次へ　{tools[tab + 1]}
-                    </button>
-                  ) : (
-                    <button
-                      className={css.publish}
-                      onClick={() => show("プレビュー")}
-                    >
-                      プレビュー
-                    </button>
-                  )}
-                </footer>
-              </>
-            )}
-          </aside>
+                      </>
+                    )}
+                    {tab === 1 && tocSettings}
+                    {tab >= 2 && (
+                      <>
+                        <h2>{tools[tab]}</h2>
+                        {tab === 5 && (
+                          <p>
+                            発行者　
+                            {book.publisher || "創刊の準備で設定できます"}
+                            。誌面に掲載する紹介文や写真を編集できます。
+                          </p>
+                        )}
+                        {tab === 2 && (
+                          <ArticleSettings
+                            value={design}
+                            change={(design) => update({ design })}
+                          />
+                        )}
+                        <div className={css.options}>
+                          {templates
+                            .filter(([, role]) => sectionTab[role] === tab)
+                            .map(([label, role]) => {
+                              const a = makeSection(
+                                label,
+                                role,
+                                book.publisher,
+                              );
+                              const disabled =
+                                panelCount(panels) + panelCount([a]) > 100 ||
+                                (["opening", "afterword", "profile"].includes(
+                                  role,
+                                ) &&
+                                  panels.some((p) => sectionOf(p) === role)) ||
+                                (label === "画像つき" &&
+                                  panels
+                                    .flatMap((p) =>
+                                      p.kind === "article" ? p.children : [p],
+                                    )
+                                    .filter((p) => p.kind === "image").length >=
+                                    6);
+                              return (
+                                <button
+                                  type="button"
+                                  key={label}
+                                  disabled={disabled}
+                                  onClick={() => {
+                                    const next = insertSection(panels, a);
+                                    update({ panels: next });
+                                    requestAnimationFrame(() =>
+                                      canvas.current
+                                        ?.querySelectorAll("[data-entry]")
+                                        [next.indexOf(a)]?.scrollIntoView({
+                                          block: "start",
+                                        }),
+                                    );
+                                  }}
+                                >
+                                  ＋ {label}
+                                </button>
+                              );
+                            })}
+                        </div>
+                        {tab === 2 && (
+                          <>
+                            <details>
+                              <summary>特集・執筆者・確認設定</summary>
+                              <div className={css.inputs}>
+                                <label>
+                                  特集タイトル
+                                  <input
+                                    value={draft.title}
+                                    onChange={(e) =>
+                                      update({ title: e.target.value })
+                                    }
+                                    maxLength={120}
+                                  />
+                                </label>
+                                <label>
+                                  執筆者
+                                  <input
+                                    value={draft.author}
+                                    maxLength={100}
+                                    onChange={(e) =>
+                                      update({ author: e.target.value })
+                                    }
+                                  />
+                                </label>
+                                {partner && (
+                                  <>
+                                    <label>
+                                      顧客用タイトル
+                                      <input
+                                        value={draft.customerTitle || ""}
+                                        placeholder="一般用と同じ"
+                                        maxLength={120}
+                                        onChange={(e) =>
+                                          update({
+                                            customerTitle: e.target.value,
+                                          })
+                                        }
+                                      />
+                                    </label>
+                                    <label>
+                                      顧客用の表紙
+                                      <img
+                                        width="120"
+                                        src={draft.customerCover || draft.cover}
+                                        alt=""
+                                      />
+                                      <input
+                                        type="file"
+                                        accept={photoAccept}
+                                        onChange={(e) => {
+                                          const f = e.target.files?.[0];
+                                          if (f)
+                                            photo(
+                                              f,
+                                              (customerCover) =>
+                                                update({ customerCover }),
+                                              true,
+                                            );
+                                        }}
+                                      />
+                                    </label>
+                                    <button
+                                      onClick={() =>
+                                        update({ customerCover: draft.cover })
+                                      }
+                                    >
+                                      一般用の表紙をコピー
+                                    </button>
+                                  </>
+                                )}
+                                <label>
+                                  <input
+                                    type="checkbox"
+                                    checked={draft.ack}
+                                    onChange={(e) =>
+                                      update({ ack: e.target.checked })
+                                    }
+                                  />{" "}
+                                  読者に確認を求める
+                                </label>
+                              </div>
+                            </details>
+                            <button
+                              aria-pressed={all}
+                              onClick={() => setAll(!all)}
+                            >
+                              {all ? "記事だけ表示" : "全体の並べ替え・掲載先"}
+                            </button>
+                          </>
+                        )}
+                        {sectionPanels}
+                      </>
+                    )}
+                  </div>
+                  <footer className={css.foot}>
+                    {tab > 0 ? (
+                      <button onClick={() => choose(tab - 1)}>戻る</button>
+                    ) : (
+                      <span>
+                        全{galleries.reduce((n, g) => n + g.titles.length, 0)}枚
+                      </span>
+                    )}
+                    {tab < tools.length - 1 ? (
+                      <button
+                        className={css.publish}
+                        onClick={() => choose(tab + 1)}
+                      >
+                        次へ　{tools[tab + 1]}
+                      </button>
+                    ) : (
+                      <button
+                        className={css.publish}
+                        onClick={() => show("プレビュー")}
+                      >
+                        プレビュー
+                      </button>
+                    )}
+                  </footer>
+                </>
+              )}
+            </aside>
+          )}
         </div>
       )}
     </div>
