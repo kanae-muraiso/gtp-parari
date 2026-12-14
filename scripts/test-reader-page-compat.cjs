@@ -343,3 +343,16 @@ for(const props of [{content:whiteBookSource},{content:"",compiledReader:whiteBo
  const canvas=doc.querySelector("[data-parari-viewer]");
  assert.ok(canvas?.classList.contains("bg-white")&&!canvas.classList.contains("bg-neutral-50"),"BOOK reading canvas defaults to white");
 }
+
+ // Cover image letterboxing is white, while image containment is unchanged.
+ const coverWhiteUrl="https://example.com/cover-white.jpg";
+ const coverWhiteSource="[BOOK]\ntitle: Cover background\ncover: true\ncoverImage: "+coverWhiteUrl+"\ncoverTitleOverlay: false\ntitlePage: false\ntoc: false\n\n[PAGE] First\n\n[T]\nBody";
+ const coverWhiteCompiled=compileReaderView(coverWhiteSource,"cover-white");
+ assert.ok(coverWhiteCompiled);
+ for(const props of [{content:coverWhiteSource},{content:"",compiledReader:coverWhiteCompiled}]){
+  const doc=new JSDOM(renderToStaticMarkup(React.createElement(ParariViewer,{...props,workId:"cover-white"}))).window.document;
+  const cover=doc.querySelector('img[src="'+coverWhiteUrl+'"]');
+  assert.ok(cover?.classList.contains("object-contain"),"Cover image retains its original aspect ratio");
+  assert.ok(cover.parentElement.classList.contains("bg-white")&&!cover.parentElement.classList.contains("bg-neutral-50"),"Cover image letterbox defaults to white");
+ }
+ console.log("PASS: white BOOK cover image letterboxing in both reader paths.");
