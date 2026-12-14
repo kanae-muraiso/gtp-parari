@@ -1037,7 +1037,7 @@ const waitForNextPaint = () =>
                        return (
                          <div key={stableKey} className={focusWriting?(folded?"inline-flex min-h-9 items-center":(block.kind==="text"?"group/focus-text ":"")+"relative flow-root w-full min-w-0 "+focusGap):"contents"}>
                          {folded&&block.kind==="panel"&&<div className="inline-flex min-h-9 items-center gap-1 text-xs text-neutral-400">
-                           <button type="button" aria-expanded={false} className="min-h-9 px-1 hover:text-neutral-700" onClick={()=>setFocusState(stableKey,"view")}>▸ {isPageInfoBlock(block)?"PAGE":block.tag==="IMAGE"?"PICT":block.tag}</button>
+                           <button type="button" aria-expanded={false} data-folded-panel-trigger className="min-h-9 rounded-sm px-1 text-[#526f91] hover:bg-[#eef3f8] hover:text-[#314d70] focus-visible:outline focus-visible:outline-[#526f91]" onClick={()=>setFocusState(stableKey,"view")}>▸ {isPageInfoBlock(block)?"PAGE":block.tag==="IMAGE"?"PICT":block.tag}</button>
                          </div>}
                          {!folded&&<>
 
