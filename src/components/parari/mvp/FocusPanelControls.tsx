@@ -1,5 +1,6 @@
 "use client";
-import type {ReactNode} from "react";
+import {useRef,type ReactNode} from "react";
+import {useOutsideClick} from "@/components/parari/hooks/useOutsideClick";
 import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
 import type {FocusPanelMode} from "@/lib/parari/ssot-v2/focusPanelModes";
 
@@ -20,7 +21,9 @@ const modes:readonly FocusPanelMode[]=["view","edit",null];
 export function FocusPanelControls({locale,modesInUse,defaultMode,showBoundaries,onChange,settings}:{locale:string;modesInUse:readonly FocusPanelMode[];defaultMode:FocusPanelMode;showBoundaries:boolean;onChange:(mode:FocusPanelMode)=>void;settings?:ReactNode}) {
   const {t}=usePreferredUiLocale("ja");
   const labels=LABELS[locale]??LABELS.en;
-  return <details className="group/panel relative inline-flex min-w-0 text-xs text-neutral-500" data-focus-panel-controls>
+  const detailsRef=useRef<HTMLDetailsElement>(null);
+  useOutsideClick(detailsRef,()=>{if(detailsRef.current)detailsRef.current.open=false;});
+  return <details ref={detailsRef} className="group/panel relative inline-flex min-w-0 text-xs text-neutral-500" data-focus-panel-controls>
     <summary className="inline-flex min-h-7 cursor-pointer list-none items-center gap-1 px-1 hover:text-neutral-800 [&::-webkit-details-marker]:hidden">
       <span aria-hidden="true" className="group-open/panel:hidden">▸</span><span aria-hidden="true" className="hidden group-open/panel:inline">▾</span><span>PANEL</span>
     </summary>
