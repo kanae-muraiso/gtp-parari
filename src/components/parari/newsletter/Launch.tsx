@@ -8,6 +8,7 @@ import { CoverChoices, WritingDesk, type PickPhoto } from "./WritingDesk";
 import { shapes, skeleton, examples, article } from "./paper";
 import { type Studio } from "./client";
 import { decodeSetup, encodeSetup, localDraft, type Setup } from "./localDraft";
+import { SampleGallery } from "./SampleGallery";
 import css from "./desk.module.css";
 function fresh(): Setup {
   return {
@@ -116,6 +117,7 @@ export function Launch({
     [problem, fail] = useState(""),
     [industry, category] = useState(0),
     [format, toggle] = useState(0);
+  const [gallery, showGallery] = useState(owner === "trial");
   const stamp = useRef<string>(undefined),
     queue = useRef(Promise.resolve()),
     generation = useRef(0),
@@ -224,6 +226,7 @@ export function Launch({
       fail("保存が終わってから戻ってください。");
       return;
     }
+    showGallery(true);
     select(true);
     window.scrollTo(0, 0);
   };
@@ -261,13 +264,16 @@ export function Launch({
       </span>
     );
   }
+  const trialDraft =
+    owner === "trial" && (!!stamp.current || generation.current > 0);
   function start(n: number) {
     if (
-      (resume || v.edited) &&
+      (resume || v.edited || trialDraft) &&
       !confirm("この端末の創刊準備中の原稿を置き換えますか？")
     )
       return;
     select(false);
+    showGallery(false);
     go(n, {
       ...fresh(),
       step: n,
@@ -431,6 +437,42 @@ export function Launch({
       )}
     </div>
   );
+  if (owner === "trial" && (gallery || step === 0))
+    return (
+      <SampleGallery
+        title={v.title}
+        start={start}
+        resume={
+          trialDraft
+            ? () => {
+                showGallery(false);
+                select(false);
+                go(step || 1);
+              }
+            : undefined
+        }
+        pick={(item) => {
+          if (
+            trialDraft &&
+            !confirm(
+              "このブラウザの下書き1件と設定を、この見本で置き換えますか？",
+            )
+          )
+            return;
+          showGallery(false);
+          select(false);
+          toggle(galleryOf(item.draft.cover));
+          go(9, {
+            ...fresh(),
+            title: item.title,
+            publisher: item.publisher,
+            custom: true,
+            edited: true,
+            draft: structuredClone(item.draft),
+          });
+        }}
+      />
+    );
   if (!resume && step === 9)
     return (
       <WritingDesk

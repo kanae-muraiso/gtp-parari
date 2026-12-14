@@ -72,6 +72,32 @@ const metadata = (issue) =>
 const get = (q = "") =>
   GET(new Request("https://example.org/?" + q), { params });
 async function test() {
+  const {
+    samples,
+    genres,
+  } = require("../src/components/parari/newsletter/sampleIssues");
+  const { editionView } = require("../src/lib/parari/newsletter/edition");
+  assert.equal(new Set(samples.map((s) => s.title)).size, 24);
+  for (const g of genres)
+    assert.equal(samples.filter((s) => s.genre === g).length, 3);
+  for (const { draft: issue } of samples) {
+    assert.ok(fs.existsSync("public" + issue.cover), issue.cover);
+    const restoredIssue = unpack(issueData(issue, 0, true).source);
+    assert.deepEqual(restoredIssue.panels, issue.panels);
+    assert.deepEqual(restoredIssue.design, issue.design);
+    for (const [tier, visible] of [
+      ["sample", [0]],
+      ["free", [0, 1, 3]],
+      ["paid", [0, 1, 2, 3]],
+    ]) {
+      const result = editionView(restoredIssue.panels, tier, false, true);
+      assert.deepEqual(
+        result.blocks.map((b) => b.title),
+        visible.map((i) => issue.panels[i].title),
+      );
+      assert.equal(result.toc.length, 3);
+    }
+  }
   data = {
     book: {
       id: book,
