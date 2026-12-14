@@ -100,30 +100,41 @@ function firstIssue(): Setup {
 export function Launch({
   data,
   owner,
+  trial,
   photo,
   activate,
   close,
 }: {
   data: Studio;
   owner: string;
+  trial?: { entry: 0 | 1 | 2 | 3; show: () => void };
   photo: PickPhoto;
   activate?: (setup: Setup) => void;
   close?: () => void;
 }) {
-  const [v, set] = useState(firstIssue),
+  const entry = trial?.entry;
+  const [v, set] = useState<Setup>(() =>
+      entry === 1
+        ? { ...fresh(), step: 10 }
+        : entry === 2
+          ? { ...fresh(), step: 9, draft: skeleton(0), shape: 0 }
+          : entry === 3
+            ? { ...fresh(), step: 1 }
+            : firstIssue(),
+    ),
     [loaded, ready] = useState(false),
     [resume, select] = useState(false),
     [status, saveStatus] = useState(""),
     [problem, fail] = useState(""),
     [industry, category] = useState(0),
     [format, toggle] = useState(0);
-  const [gallery, showGallery] = useState(owner === "trial");
+  const [gallery, showGallery] = useState(entry === 0);
   const stamp = useRef<string>(undefined),
     queue = useRef(Promise.resolve()),
     generation = useRef(0),
     pending = useRef(false);
   const latest = useRef(v);
-  const key = "first:" + owner;
+  const key = "first:" + owner + (entry ? ":" + entry : "");
   useEffect(() => {
     let alive = true;
     localDraft(key)
@@ -136,7 +147,7 @@ export function Launch({
           set(read.setup);
           toggle(galleryOf(read.setup.draft.cover));
           category(Math.max(0, Math.floor(read.setup.sample / 3)));
-          select(read.setup.step !== 9);
+          select(entry === undefined && read.setup.step !== 9);
           saveStatus("端末に保存済み");
         }
         ready(true);
@@ -158,7 +169,7 @@ export function Launch({
       alive = false;
       window.removeEventListener("beforeunload", warn);
     };
-  }, [key]);
+  }, [key, entry]);
   function change(p: Partial<Setup>) {
     const next = { ...latest.current, ...p };
     latest.current = next;
@@ -226,6 +237,7 @@ export function Launch({
       fail("保存が終わってから戻ってください。");
       return;
     }
+    if (entry) return trial?.show();
     showGallery(true);
     select(true);
     window.scrollTo(0, 0);
@@ -268,7 +280,7 @@ export function Launch({
     owner === "trial" && (!!stamp.current || generation.current > 0);
   function start(n: number) {
     if (
-      (resume || v.edited || trialDraft) &&
+      (resume || v.edited) &&
       !confirm("この端末の創刊準備中の原稿を置き換えますか？")
     )
       return;
@@ -437,11 +449,10 @@ export function Launch({
       )}
     </div>
   );
-  if (owner === "trial" && (gallery || step === 0))
+  if (entry === 0 && (gallery || step === 0))
     return (
       <SampleGallery
         title={v.title}
-        start={start}
         resume={
           trialDraft
             ? () => {
@@ -500,7 +511,7 @@ export function Launch({
     <div className={css.desk}>
       <header className={css.row}>
         {page ? (
-          <button onClick={back}>‹ 作り方</button>
+          <button onClick={back}>{entry ? "作り方" : "‹ 作り方"}</button>
         ) : close ? (
           <button onClick={close}>‹ 発行管理</button>
         ) : (
@@ -523,7 +534,7 @@ export function Launch({
         <b>
           {page > 0 && page <= 8 ? "STEP　0" + page + " / 08" : "NEWSLETTER"}
         </b>
-        <h1>{questions[page]}</h1>
+        {!(entry === 1 && page === 10) && <h1>{questions[page]}</h1>}
         <p>{hints[page]}</p>
         {page === 0 && (
           <>
@@ -746,21 +757,25 @@ export function Launch({
       )}
       {!!page && (
         <footer className={css.actions}>
-          <button
-            onClick={() =>
-              go(
-                page === 1 || page === 10
-                  ? 0
-                  : page === 11
-                    ? v.sample >= 0
-                      ? 10
-                      : 0
-                    : page - 1,
-              )
-            }
-          >
-            ‹ 戻る
-          </button>
+          {entry && (page === 1 || page === 10) ? (
+            <button onClick={trial?.show}>作成の流れ</button>
+          ) : (
+            <button
+              onClick={() =>
+                go(
+                  page === 1 || page === 10
+                    ? 0
+                    : page === 11
+                      ? v.sample >= 0
+                        ? 10
+                        : 0
+                      : page - 1,
+                )
+              }
+            >
+              ‹ 戻る
+            </button>
+          )}
           <small>{status}</small>
           <button
             className={css.primary}

@@ -24,12 +24,10 @@ function front(item: (typeof samples)[number]) {
 }
 export function SampleGallery({
   pick,
-  start,
   resume,
   title,
 }: {
   pick: (issue: (typeof samples)[number]) => void;
-  start: (n: number) => void;
   resume?: () => void;
   title: string;
 }) {
@@ -110,8 +108,6 @@ export function SampleGallery({
     <div className={css.gallery}>
       <header>
         <div>
-          <small>PARARI　 /　 NEWSLETTER</small>
-          <h1>見本から作る</h1>
           <p>
             気になる表紙を開いて、まずはひと読み。誌名も記事も、あとから自由に変えられます。
           </p>
@@ -122,25 +118,6 @@ export function SampleGallery({
           </button>
         )}
       </header>
-      <div className={css.routes}>
-        {(
-          [
-            [10, "テンプレートから作る", "業種 → 記事構成 → 表紙画"],
-            [9, "白紙から作る", "自由に記事や画像を追加"],
-            [1, "質問に答えて作る", "読者・発行者・誌名・料金から設定"],
-          ] as const
-        ).map(([n, label, desc]) => (
-          <button key={n} onClick={() => start(n)}>
-            {label.slice(0, -4)}
-            <wbr />
-            {label.slice(-4)}
-            <small>{desc}</small>
-          </button>
-        ))}
-      </div>
-      <p className={css.tip}>
-        見本・テンプレート・白紙から始めると、発行の設定はあとで行えます。
-      </p>
       <div className={css.filters}>
         {["すべて", ...genres].map((g) => (
           <button key={g} aria-pressed={g === filter} onClick={() => choose(g)}>

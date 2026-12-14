@@ -2,11 +2,11 @@
 .reader {
   color: #243747;
   background: #f7f6f2;
-  min-height: calc(100dvh - 32px);
+  min-height: var(--letter-height, 100dvh);
   font-size: 14px;
 }
 .gallery {
-  padding: clamp(18px, 4vw, 54px) max(4vw, calc((100% - 1180px) / 2)) 80px;
+  padding: 18px max(4vw, calc((100% - 1180px) / 2)) 80px;
 }
 .gallery header,
 .bar,
@@ -22,19 +22,7 @@
 .bar {
   justify-content: space-between;
 }
-.gallery header small {
-  font-weight: bold;
-  letter-spacing: 0.14em;
-  color: #8f533a;
-}
-.gallery h1 {
-  font:
-    600 clamp(28px, 4vw, 42px)/1.45 "Yu Mincho",
-    serif;
-  margin: 6px 0;
-}
 .gallery p,
-.routes small,
 .notice {
   color: #55616a;
   line-height: 1.7;
@@ -46,27 +34,12 @@
   cursor: pointer;
   transition: 0.18s;
 }
-.routes,
 .grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
   margin: 24px 0 8px;
 }
-.routes button {
-  border: 1px solid #dfdfd8;
-  padding: 13px 16px;
-  border-radius: 10px;
-  text-align: left;
-  background: white;
-  font-weight: 600;
-}
-.routes small {
-  display: block;
-  font-weight: 400;
-  margin-top: 3px;
-}
-.tip,
 .notice {
   font-size: 12px;
 }
@@ -121,7 +94,6 @@
 .grid button:hover .paper {
   transform: translateY(-4px);
 }
-.routes button:hover,
 .more button {
   border: 1px solid #788892;
 }
@@ -174,20 +146,6 @@
   .grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 20px 14px;
-  }
-  .routes {
-    grid-template-columns: 1.3fr 1fr 1.15fr;
-    gap: 6px;
-    margin-top: 16px;
-  }
-  .routes button {
-    padding: 8px 2px;
-    text-align: center;
-    font-size: 13px;
-    word-break: keep-all;
-  }
-  .routes small {
-    display: none;
   }
   .filters {
     margin-top: 14px;
