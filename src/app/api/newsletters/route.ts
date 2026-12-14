@@ -123,6 +123,11 @@ export async function POST(req: NextRequest) {
         "read",
         "subscribe",
         "unsubscribe",
+        "upgrade",
+        "cancelUpgrade",
+        "upgrades",
+        "approveUpgrade",
+        "removeUpgrade",
         "open",
         "confirm",
         "shelf",
@@ -147,6 +152,32 @@ export async function POST(req: NextRequest) {
     if (action === "subscribe" && input.consent !== true)
       return fail("consent");
     let payload: object = {};
+    if (action === "approveUpgrade" || action === "removeUpgrade") {
+      if (
+        !uuid(input.reader) ||
+        typeof input.requested !== "string" ||
+        !Number.isFinite(Date.parse(input.requested))
+      )
+        return fail("invalid");
+      payload = { reader: input.reader, requested: input.requested };
+    }
+    if (action === "upgrade") {
+      if (input.consent !== true) return fail("consent");
+      const current = await supabaseAdmin.rpc("newsletter_action", {
+        p_actor: user.id,
+        p_action: "readEdition",
+        p_book: book,
+        p_issue: issue,
+        p_data: {},
+      });
+      if (
+        current.error ||
+        !current.data?.member ||
+        current.data.upgrade ||
+        !projectRead(current.data, compileBlocks).offer
+      )
+        return fail("missing", 404);
+    }
     if (["create", "pair", "bind"].includes(action)) {
       if (input.org != null && !uuid(input.org)) throw new Invalid();
       if (action === "bind") {
@@ -235,7 +266,7 @@ export async function POST(req: NextRequest) {
     }
     const { data, error } = await supabaseAdmin.rpc("newsletter_action", {
       p_actor: user?.id ?? null,
-      p_action: action,
+      p_action: action === "read" ? "readEdition" : action,
       p_book: book,
       p_issue: issue,
       p_data: payload,
@@ -253,7 +284,7 @@ export async function POST(req: NextRequest) {
     }
     if (action === "proof")
       return json({
-        ...projectRead(data, compileBlocks),
+        ...projectRead(data, compileBlocks, true),
         cover: unpack(data.source).cover,
       });
     if (action === "read") return json(projectRead(data, compileBlocks));

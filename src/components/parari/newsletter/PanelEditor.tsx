@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 import { RichTextField } from "@/components/parari/panels/richText/RichTextField";
 import {
   type Panel,
+  editions,
   type Leaf,
   type Article,
   panelCount,
@@ -296,6 +297,65 @@ export function PanelEditor({
                 </div>
                 {p.kind === "article" && (
                   <>
+                    <fieldset className="rounded-lg border bg-slate-50 p-3 text-sm">
+                      <legend className="font-semibold">
+                        この記事を載せる版
+                      </legend>
+                      <label className="flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={!!p.editions}
+                          onChange={(e) =>
+                            patch({
+                              editions: e.target.checked
+                                ? ["free", "paid"]
+                                : undefined,
+                            })
+                          }
+                        />
+                        記事ごとに指定
+                      </label>
+                      {p.editions ? (
+                        <>
+                          <div className="my-2 flex flex-wrap gap-3">
+                            {editions.map((edition, i) => {
+                              const checked = p.editions.includes(edition);
+                              return (
+                                <label
+                                  key={edition}
+                                  className="flex items-center gap-1"
+                                >
+                                  <input
+                                    type="checkbox"
+                                    checked={checked}
+                                    disabled={
+                                      checked && p.editions.length === 1
+                                    }
+                                    onChange={() =>
+                                      patch({
+                                        editions: checked
+                                          ? p.editions.filter(
+                                              (e) => e !== edition,
+                                            )
+                                          : [...p.editions, edition],
+                                      })
+                                    }
+                                  />
+                                  {["見本", "無料購読", "有料購読"][i]}
+                                </label>
+                              );
+                            })}
+                          </div>
+                          <small>
+                            複数選択可。見本は一般誌の最新号のみ。目次に掲載すると、本文を読めない方にも購読後に読める記事の見出しを表示します。
+                          </small>
+                        </>
+                      ) : (
+                        <small>
+                          誌の公開設定に従います。無料・有料の購読者が読めます。
+                        </small>
+                      )}
+                    </fieldset>
                     {(["category", "subtitle", "lead"] as const).map((k, j) => (
                       <input
                         key={k}

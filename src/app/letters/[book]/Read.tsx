@@ -64,6 +64,13 @@ export default function Read({
   async function act(action: string) {
     if (busy) return;
     if (
+      action === "upgrade" &&
+      !confirm(
+        "有料購読の申込を発行者に送ります。自動課金はありません。料金と支払い方法は発行者にご確認ください。",
+      )
+    )
+      return;
+    if (
       action === "unsubscribe" &&
       !confirm(
         "購読を解除しますか？ 書棚から外れ、購読者限定の号は読めなくなります。",
@@ -76,7 +83,7 @@ export default function Read({
       await call(action, {
         book,
         issue: value.issue?.id,
-        consent: action === "subscribe",
+        consent: action === "subscribe" || action === "upgrade",
       });
       if (action === "confirm") set({ ...value, confirmed: true });
       else location.reload();
@@ -163,30 +170,74 @@ export default function Read({
             ) : (
               <p>創刊号をお待ちください。</p>
             )}
-            {i && !allowed && (
+            {i && !allowed && !value.blocks?.length && (
               <p className="text-center font-semibold">
-                本文は購読者限定です。
+                本文を読むには購読が必要です。
               </p>
             )}
-            {member && i?.requires_ack && (
-              <button
-                className={primary + " mt-6"}
-                disabled={busy || !opened || value.confirmed}
-                onClick={() => act("confirm")}
-              >
-                {value.confirmed ? "✓ 確認済み" : "確認しました"}
-              </button>
-            )}
+            {member &&
+              (value.body || value.blocks?.length > 0) &&
+              i?.requires_ack && (
+                <button
+                  className={primary + " mt-6"}
+                  disabled={busy || !opened || value.confirmed}
+                  onClick={() => act("confirm")}
+                >
+                  {value.confirmed ? "✓ 確認済み" : "確認しました"}
+                </button>
+              )}
             <section
               id="subscribe"
               className="mt-8 space-y-3 rounded-xl bg-slate-50 p-5"
             >
-              <h2 className="break-words text-lg font-bold">{b.title}</h2>
+              <h2
+                id={!member ? "upgrade" : undefined}
+                className="break-words text-lg font-bold"
+              >
+                {b.title}
+              </h2>
               <p className="break-words">{b.intro}</p>
               {b.customer && (
                 <p className="text-sm font-bold">
                   招待制 ・ ご案内を受けたメールアドレスでログインしてください。
                 </p>
+              )}
+              {member && !owner && (value.offer || value.upgrade) && (
+                <div id="upgrade" className="space-y-2 border-y py-4">
+                  {value.upgrade === "paid" ? (
+                    <p>
+                      有料購読中 ・ 第{value.firstPaid}
+                      号から有料記事を読めます。
+                    </p>
+                  ) : value.upgrade === "pending" ? (
+                    <>
+                      <p>
+                        有料購読を申込済みです。発行者の入金確認後に有料記事を読めます。
+                      </p>
+                      <button
+                        className={secondary}
+                        disabled={busy}
+                        onClick={() => act("cancelUpgrade")}
+                      >
+                        申込を取り消す
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <h3 className="font-bold">有料購読にアップグレード</h3>
+                      <p className="text-sm">
+                        料金・支払い方法は発行者にご確認ください。自動課金はありません。入金確認後、承認時の前号から有料記事が読めます。
+                      </p>
+                      <button
+                        className={primary}
+                        disabled={busy}
+                        onClick={() => act("upgrade")}
+                      >
+                        有料購読に申し込む
+                      </button>
+                    </>
+                  )}
+                </div>
               )}
               {owner ? (
                 <p>発行者として閲覧中</p>
@@ -204,7 +255,11 @@ export default function Read({
               ) : (
                 <>
                   <p className="text-sm">
-                    毎号PARARIの書棚に届き、過去の号も読めます。メール配信はありません。登録メールアドレスと各号の閲覧・確認状況が発行者に共有されます。
+                    毎号PARARIの書棚に届きます。
+                    {value.offer
+                      ? "有料記事は無料購読後にアップグレードをお申し込みください。"
+                      : ""}
+                    メール配信はありません。登録メールアドレスと各号の閲覧・確認状況が発行者に共有されます。
                   </p>
                   <button
                     className={primary}

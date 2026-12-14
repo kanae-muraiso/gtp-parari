@@ -359,7 +359,15 @@ export const roles = [
   "profile",
 ] as const;
 export type Role = (typeof roles)[number];
+export const editions = ["sample", "free", "paid"] as const;
+export type Edition = (typeof editions)[number];
+export type TocEntry = {
+  level: number;
+  title: string;
+  lockedFor?: "free" | "paid";
+};
 export type Article = {
+  editions?: Edition[];
   role?: Role;
   kind: "article";
   title: string;
@@ -439,11 +447,21 @@ function clean(p: Panel): Panel {
           throw new Invalid();
         return clean(child) as Leaf;
       });
+      if (
+        p.editions !== undefined &&
+        (!Array.isArray(p.editions) ||
+          !p.editions.length ||
+          p.editions.length > 3 ||
+          new Set(p.editions).size !== p.editions.length ||
+          !p.editions.every((e) => editions.includes(e)))
+      )
+        throw new Invalid();
       if (p.role !== undefined && !roles.includes(p.role)) throw new Invalid();
       const meta = clean({ ...p, kind: "headline" });
       if (meta.kind !== "headline") throw new Invalid();
       return {
         ...meta,
+        ...(p.editions ? { editions: p.editions } : {}),
         ...(p.role ? { role: p.role } : {}),
         kind: "article",
         subtitle: line(p.subtitle, 160),
@@ -654,6 +672,53 @@ export function layout(
   return { toc, blocks };
 }
 export type ReaderBlock = ReturnType<typeof layout>["blocks"][number];
+// Always filter the destination first. The server and the author preview then
+// use the same edition policy. Locked entries retain only their public title.
+export function editionView(
+  panels: Panel[],
+  edition: Edition | "editor",
+  publicBody: boolean,
+  latest: boolean,
+  custom?: boolean,
+) {
+  const full = layout(panels, custom);
+  const offer = panels.some(
+    (p) =>
+      p.kind === "article" &&
+      p.editions?.includes("paid") &&
+      !p.editions.includes("free"),
+  );
+  if (edition === "editor") return { ...full, offer };
+  const showDefault = edition !== "sample" || publicBody;
+  if (!panels.some((p) => p.kind === "article" && p.editions))
+    return { ...full, blocks: showDefault ? full.blocks : [], offer };
+  const toc: TocEntry[] = [];
+  const blocks: ReaderBlock[] = [];
+  for (const block of full.blocks) {
+    const choices = block.kind === "article" ? block.editions : undefined;
+    const visible = choices
+      ? choices.includes(edition) && (edition !== "sample" || latest)
+      : showDefault;
+    const lockedFor = visible
+      ? undefined
+      : edition === "sample" && (!choices || choices.includes("free"))
+        ? "free"
+        : edition !== "paid" && choices?.includes("paid")
+          ? "paid"
+          : undefined;
+    if (!visible && !lockedFor) continue;
+    if (
+      (block.kind === "headline" || block.kind === "article") &&
+      block.anchor !== undefined
+    ) {
+      const item = full.toc[block.anchor];
+      block.anchor = toc.length;
+      toc.push(lockedFor ? { ...item, lockedFor } : item);
+    }
+    if (visible) blocks.push(block);
+  }
+  return { toc, blocks, offer };
+}
 export function unpack(source: string, ack = false): Draft {
   const start = source.indexOf("\n[T]\n"),
     header = source.slice(0, start).split("\n");
@@ -686,6 +751,7 @@ export function unpack(source: string, ack = false): Draft {
 export function projectRead(
   data: any,
   project?: typeof import("../reader/compileReaderView").compileBlocks,
+  proof = false,
 ) {
   const { source, ...view } = data;
   if (!source) return { ...view, issue: null, toc: [] };
@@ -695,11 +761,26 @@ export function projectRead(
   if (publisher?.startsWith("publisherName: "))
     view.book = { ...view.book, publisher: JSON.parse(publisher.slice(15)) };
   if (draft.panels) {
-    const { toc, blocks } = layout(
+    const editor = data.owner === true || proof;
+    const paid =
+      data.member === true &&
+      data.upgrade === "paid" &&
+      data.issue?.number >= data.firstPaid;
+    const tier = editor
+      ? "editor"
+      : paid
+        ? "paid"
+        : data.member === true
+          ? "free"
+          : "sample";
+    const { toc, blocks, offer } = editionView(
       selectPanels(draft.panels, data.book?.customer ? "customer" : "general"),
+      tier,
+      data.allowed === true,
+      data.issue?.number === data.book?.last_number && !data.book?.customer,
       source.includes("\nnewsletterPanels: headlines\n"),
     );
-    if (data.allowed === true) {
+    if (blocks.length) {
       for (const block of blocks) {
         if (block.kind === "page") throw new Invalid();
         if (block.kind === "article")
@@ -714,7 +795,9 @@ export function projectRead(
     return {
       ...view,
       toc,
-      ...(data.allowed === true ? { blocks, author: draft.author } : {}),
+      ...(offer ? { offer: true } : {}),
+      ...(blocks.length ? { blocks } : {}),
+      ...(data.allowed === true ? { author: draft.author } : {}),
     };
   }
   const toc = extractTextBlockHeadings(draft.body);

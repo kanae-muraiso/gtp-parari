@@ -30,6 +30,8 @@ import {
   isStockCover,
   standard,
   layout,
+  editionView,
+  type Edition,
   selectPanels,
   panelCount,
   type Draft,
@@ -655,7 +657,8 @@ function Desk({
   }
   const [mode, switchMode] = useState("デザイン"),
     [customer, setCustomer] = useState(audience === "customer"),
-    [guest, setGuest] = useState(false);
+    [edition, setEdition] = useState<Edition>("free");
+  const guest = edition === "sample";
   const design = draft.design ?? standard;
   const panels = draft.panels || [];
   const viewing = mode === "プレビュー";
@@ -697,8 +700,11 @@ function Desk({
 
   const identity = viewing && customer && partner ? partner : book;
   const selected = selectPanels(panels, customer ? "customer" : "general");
-  const view = layout(
+  const view = editionView(
     selected,
+    edition,
+    !customer && openLatest,
+    true,
     panels.some((p) => p.kind === "headline" || p.kind === "article"),
   );
   const cover = (
@@ -862,7 +868,7 @@ function Desk({
             </div>
             <div className={css.canvas} ref={canvas}>
               <div className={css.paper} data-phone={phone}>
-                {viewing && guest && customer && !partner ? (
+                {viewing && guest && customer ? (
                   <p className={css.pad}>
                     招待外の方にこの誌は表示されません。
                   </p>
@@ -938,17 +944,22 @@ function Desk({
                           design={design}
                           style={design.article}
                           toc={view.toc}
-                          blocks={
-                            !guest || (!customer && openLatest)
-                              ? view.blocks
-                              : undefined
-                          }
+                          blocks={view.blocks.length ? view.blocks : undefined}
                         />
                       )}
                       {viewing && guest && (
-                        <p id="subscribe" className={css.hint}>
-                          購読のご案内　／　メール配信はありません
-                        </p>
+                        <div id="subscribe" className={css.hint}>
+                          <button id="upgrade" disabled>
+                            無料で購読する
+                          </button>
+                          （見本）
+                        </div>
+                      )}
+                      {viewing && edition === "free" && view.offer && (
+                        <div id="upgrade" className={css.hint}>
+                          <button disabled>有料購読に申し込む</button>
+                          （プレビュー）
+                        </div>
                       )}
                       {viewing && !guest && draft.ack && (
                         <button disabled>確認しました</button>
@@ -1002,13 +1013,16 @@ function Desk({
                           </div>
                         )}
                         <div className={css.options}>
-                          {["未購読者", "購読者"].map((l, i) => (
+                          {(["sample", "free", "paid"] as const).map((l, i) => (
                             <button
                               key={l}
-                              aria-pressed={!i === guest}
-                              onClick={() => setGuest(!i)}
+                              aria-pressed={l === edition}
+                              onClick={() => {
+                                setEdition(l);
+                                jump(0);
+                              }}
                             >
-                              {l}
+                              {["見本", "無料購読", "有料購読"][i]}
                             </button>
                           ))}
                         </div>

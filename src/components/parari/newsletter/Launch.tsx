@@ -326,7 +326,7 @@ export function Launch({
             checked={v.open}
             onChange={(e) => change({ open: e.target.checked })}
           />{" "}
-          最新号の全文を公開する
+          最新号の記事を標準で公開する（記事ごとの指定が優先）
         </label>
       ) : (
         <small>
@@ -348,6 +348,11 @@ export function Launch({
           </button>
         ))}
       </div>
+      {v.fee === "free" && (
+        <small>
+          無料購読からのアップグレードも可能です。「記事」で有料購読限定の記事を指定し、料金や支払い方法を誌の紹介文に記載してください。入金確認と承認は手動です。
+        </small>
+      )}
       {v.fee === "paid" && (
         <div className={css.inputs}>
           <label>
@@ -361,7 +366,7 @@ export function Launch({
             />
           </label>
           <small>
-            定期購読はPLUS以上の予定です。現在は下書きのみ。決済は行いません。
+            自動決済を伴う有料購読は現在下書きのみです。手動承認で運用する場合は「無料」を選び、記事ごとに有料購読を指定してください。
           </small>
         </div>
       )}
@@ -401,7 +406,9 @@ export function Launch({
             <br />
             {v.intro}
             <br />
-            {v.open ? "発行後は最新号の全文を公開" : "発行後は表紙と目次を公開"}
+            {v.open
+              ? "発行後は最新号を公開（記事ごとの指定が優先）"
+              : "発行後は表紙・目次と見本に指定した記事を公開"}
           </p>
           {!v.publisher.trim() || !v.title.trim() ? (
             <p>上で誌名と発行者を入力してください。</p>

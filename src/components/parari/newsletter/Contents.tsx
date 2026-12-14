@@ -27,7 +27,7 @@ export function Contents({
   jump,
 }: {
   design?: CoverDesign;
-  toc: { title: string; level: number }[];
+  toc: import("@/lib/parari/newsletter/edition").TocEntry[];
   blocks?: ReaderBlock[];
   locked?: boolean;
   jump?: (index: number) => void;
@@ -61,7 +61,16 @@ export function Contents({
               ) : (
                 <span className={css.placeholder}>{no}</span>
               ))}
-            <span>{item.title || (jump ? "見出しを入力" : "")}</span>
+            <span>
+              {item.title || (jump ? "見出しを入力" : "")}
+              {item.lockedFor && (
+                <small className="ml-2 inline-block rounded border px-1 text-xs font-medium">
+                  {item.lockedFor === "paid"
+                    ? "有料購読で読む"
+                    : "無料購読で読む"}
+                </small>
+              )}
+            </span>
           </>
         );
         const row = item.level === 3 ? css.sub : undefined;
@@ -73,7 +82,13 @@ export function Contents({
           <a
             key={i}
             className={row}
-            href={locked ? "#subscribe" : "#issue-heading-" + i}
+            href={
+              item.lockedFor === "paid"
+                ? "#upgrade"
+                : item.lockedFor || locked
+                  ? "#subscribe"
+                  : "#issue-heading-" + i
+            }
           >
             {content}
           </a>

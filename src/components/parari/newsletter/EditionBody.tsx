@@ -33,7 +33,7 @@ export function EditionBody({
   style?: CoverDesign["article"];
   text?: string;
   blocks?: ReaderBlock[];
-  toc?: { title: string; level: number }[];
+  toc?: import("@/lib/parari/newsletter/edition").TocEntry[];
 }) {
   const first = blocks?.[0];
   const opening = isOpening(first) && first?.kind === "article" ? first : null;

@@ -76,6 +76,7 @@ async function fixture() {
   );
   await db.exec('create table profiles(user_id uuid,is_monitor boolean); create table user_billing(user_id uuid,plan text,billing_status text)');
   await db.exec(fs.readFileSync("supabase/migrations/20261213050100_free_newsletter_issue_limit.sql", "utf8"));
+  await db.exec(fs.readFileSync("supabase/migrations/20261214070043_newsletter_article_access.sql","utf8"));
   await db.exec("set role service_role");
   const call = async (a, action, b = null, i = null, data = {}) =>
     (
@@ -127,6 +128,64 @@ async function test() {
     toc: true,
     author: "編集部",
   };
+  {
+    const owner = id(95);
+    const { id: journal } = await call(owner, "create", null, null, params);
+    const entry = (name, editions, toc = true) => ({
+      ...headline, kind:"article",title:name, category:"", subtitle:"",lead:"",toc, editions,
+      children:[{kind:"text",text:name+"専用本文"}]
+    });
+    const mixed = {...draft,body:"",panels:[
+        entry("お試し",["sample"]),entry("限定",["paid"]),
+        entry("告知",["free"]),entry("通常",["free","paid"]),
+        entry("非掲載",["paid"],false)
+    ]};
+    assert.throws(()=>issueData({...mixed,panels:[entry("誤り",[])]},0,false));
+    assert.throws(()=>issueData({...mixed,panels:[entry("誤り",["other"])]},0,false));
+    const op=(a,action,p={})=>call(a,action,journal,null,p);
+    const read=async(a,i=null)=>projectRead(await call(a,"readEdition",journal,i));
+    const titles=v=>(v.blocks||[]).map(b=>b.title);
+    let first;
+    for(let n=0;n<3;n++){
+      const release=await op(owner,"publish",issueData(mixed,n,true));
+      if(!n) first=release.id;
+    }
+    assert.deepEqual(titles(await read(null,first)),[]);
+    assert.deepEqual(titles(await read(owner)),mixed.panels.map(a=>a.title));
+    const sample=await read(null);
+    assert.deepEqual(titles(sample),["お試し"]);
+    assert(!/限定専用本文|非掲載|通常専用本文/.test(JSON.stringify(sample)));
+    assert.equal(sample.toc[1].lockedFor,"paid");
+    assert.equal((await op(null,"read")).allowed,false);
+    await assert.rejects(op(reader,"upgrade"),/missing/);
+    await op(reader,"subscribe");
+    await op(reader,"upgrade");
+    await assert.rejects(op(other,"upgrades"),/missing/);
+    const request=(await op(owner,"upgrades")).rows[0];
+    await assert.rejects(op(reader,"approveUpgrade",request),/missing/);
+    const free=await read(reader);
+    assert.equal(free.upgrade,"pending");
+    assert.deepEqual(titles(free),["告知","通常"]);
+    assert.equal(free.blocks[0].anchor,1);
+    assert.equal(free.toc[0].lockedFor,"paid");
+    assert(!JSON.stringify(free).includes("限定専用本文"));
+    await op(owner,"approveUpgrade",request);
+    const paid=await read(reader);
+    assert.deepEqual(titles(paid),["限定","通常","非掲載"]);
+    assert.equal(paid.firstPaid,2);
+    assert.deepEqual(titles(await read(reader,first)),["告知","通常"]);
+    await op(owner,"removeUpgrade",request);
+    assert.deepEqual(titles(await read(reader)),["告知","通常"]);
+    await op(reader,"upgrade");
+    await op(reader,"cancelUpgrade");
+    await op(reader,"upgrade");
+    await op(owner,"approveUpgrade",(await op(owner,"upgrades")).rows[0]);
+    await op(reader,"unsubscribe");
+    await op(reader,"subscribe");
+    assert.deepEqual(titles(await read(reader)),["告知","通常"]);
+    await op(reader,"unsubscribe");
+    console.log("PASS article editions, public titles, access, approval, archives, cancellation and revocation");
+  }
   // A real round trip through the same database functions used for release.
   {
     const editor = id(103);

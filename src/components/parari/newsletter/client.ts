@@ -64,8 +64,11 @@ export type Reading = {
   owner: boolean;
   confirmed: boolean;
   allowed: boolean;
+  offer?: boolean;
+  upgrade?: "paid" | "pending";
+  firstPaid?: number;
   issues: Issue[];
-  toc: { level: number; title: string }[];
+  toc: import("@/lib/parari/newsletter/edition").TocEntry[];
   body?: string;
   blocks?: ReaderBlock[];
   design?: Draft["design"];

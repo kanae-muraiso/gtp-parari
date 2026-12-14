@@ -1,4 +1,5 @@
 "use client";
+import { Upgrades } from "@/components/parari/newsletter/Upgrades";
 import { useState, useEffect, useRef } from "react";
 import { Launch } from "@/components/parari/newsletter/Launch";
 import {
@@ -620,6 +621,7 @@ export default function NewsletterStudio() {
                     <p>{current.publisher}</p>
                   </div>
                 </div>
+                <Upgrades key={current.id} book={current.id} />
                 <PublicationSettings
                   key={current.id + current.revision}
                   data={active}
@@ -628,8 +630,8 @@ export default function NewsletterStudio() {
                 <p className="text-sm">
                   {current.customer ? "招待制 ・ " : null}
                   {current.open_latest
-                    ? "最新号の全文を一般公開"
-                    : "トップ画像と目次を一般公開"}{" "}
+                    ? "最新号を一般公開（記事ごとの指定が優先）"
+                    : "表紙・目次・見本に指定した記事を一般公開"}{" "}
                   ・ メール配信なし
                 </p>
                 <div className="flex flex-wrap gap-2">
