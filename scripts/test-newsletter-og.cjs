@@ -30,6 +30,7 @@ Module._load = function (name, ...args) {
         },
       },
     };
+  if (name === "server-only") return {};
   if (name === "./Read") return () => null;
   return load.call(this, name, ...args);
 };
@@ -111,6 +112,71 @@ async function test() {
       ),
     [],
   );
+  const {
+    compileBlocks,
+  } = require("../src/lib/parari/reader/compileReaderView");
+  const page = (ssot) => ({ kind: "page", ssot });
+  const article = {
+    ...mixed[1],
+    title: "夏の特集",
+    children: [
+      page("[LIST]\n- 夏の旅行"),
+      { kind: "text", text: "写真のこと" },
+      page("[CAROUSEL]\n[CARD]\n[T]\n旅の記録\n[/CARD]\n[/CAROUSEL]"),
+      page("[YOUTUBE] https://www.youtube.com/watch?v=abcdefghijk"),
+      page("[TABLE]\nA | B"),
+      page("[FORM]"),
+      page("[BUTTON] ボタン | javascript:alert(1)"),
+      { kind: "button", url: "https://example.com", label: "詳細" },
+    ],
+  };
+  const full = {
+    ...draft,
+    title: "誌名",
+    panels: [
+      article,
+      {
+        ...article,
+        target: "customer",
+        title: "非公開",
+        children: [page("[NOTICE]\n会員だけの特典")],
+      },
+    ],
+  };
+  const snapshot = issueData(full, 0, false).source;
+  assert.deepEqual(unpack(snapshot).panels, full.panels);
+  const released = issueData(full, 0, true).source;
+  assert(!released.includes("会員だけの特典"));
+  const access = { source: snapshot, book: { customer: false }, allowed: true };
+  const viewed = projectRead(access, compileBlocks);
+  assert.equal(viewed.blocks.length, 1);
+  const children = viewed.blocks[0].children;
+  assert.deepEqual(
+    children.filter((c) => c.kind === "page").map((c) => c.display[0].kind),
+    ["legacyUi", "carousel", "panel", "table", "panel", "button"],
+  );
+  assert(
+    !/ssot|\[CAROUSEL\]|javascript:|会員だけの特典/i.test(
+      JSON.stringify(viewed),
+    ),
+  );
+  assert(!projectRead({ ...access, allowed: false }, compileBlocks).blocks);
+  assert.throws(() => projectRead(access));
+  for (const raw of [
+    "[PAGE]",
+    "[VIDEO_MIXER]",
+    "[ARTICLE]",
+    "[/ARTICLE]",
+    "[BOOK]",
+  ]) {
+    assert.throws(() =>
+      issueData(
+        { ...draft, panels: [{ ...article, children: [page(raw)] }] },
+        0,
+        false,
+      ),
+    );
+  }
   const mixedDraft = {
     ...draft,
     design: { ...draft.design, coverTheme: 4 },

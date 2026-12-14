@@ -427,6 +427,7 @@ export function Launch({
   if (!resume && step === 9)
     return (
       <WritingDesk
+        entitlements={data.entitlements}
         book={identity}
         draft={draft}
         update={update}

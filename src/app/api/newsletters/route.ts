@@ -1,3 +1,7 @@
+import {
+  compileBlocks,
+  type SafeReaderBlock,
+} from "@/lib/parari/reader/compileReaderView";
 import { NextRequest, NextResponse } from "next/server";
 import { getUserPlanAccess } from "@/lib/billing/access";
 import { supabaseAdmin } from "@/lib/billing/supabaseAdmin";
@@ -16,6 +20,43 @@ const headers = { "Cache-Control": "private, no-store" };
 const json = (data: object, status = 200) =>
   NextResponse.json(data, { status, headers });
 const fail = (error: string, status = 400) => json({ error }, status);
+// Check only the edition(s) about to be delivered. Saving an existing draft
+// after a plan change must not discard its content.
+function restrictedPanels(source?: string) {
+  const needs = new Set<
+    "canManageForms" | "canManageMembership" | "canManageCalendar"
+  >();
+  function visit(blocks: SafeReaderBlock[] | null) {
+    if (!blocks) throw new Invalid();
+    for (const block of blocks) {
+      if (block.kind === "carousel")
+        block.cards.forEach((card) => visit(card.blocks));
+      if (block.kind === "unknown" || block.kind === "pageInfo")
+        throw new Invalid();
+      if (block.kind !== "panel") continue;
+      switch (block.tag) {
+        case "FORM":
+          needs.add("canManageForms");
+          break;
+        case "MEMBERSHIP":
+          needs.add("canManageMembership");
+          break;
+        case "CALENDAR":
+          needs.add("canManageCalendar");
+          break;
+        case "VIDEO_MIXER":
+          throw new Invalid();
+      }
+    }
+  }
+  if (source?.includes("\n[PANEL] "))
+    for (const p of unpack(source).panels ?? []) {
+      if (p.kind === "article")
+        for (const child of p.children)
+          if (child.kind === "page") visit(compileBlocks(child.ssot));
+    }
+  return [...needs];
+}
 export async function GET(req: NextRequest) {
   const book = req.nextUrl.searchParams.get("book"),
     issue = req.nextUrl.searchParams.get("issue");
@@ -176,6 +217,21 @@ export async function POST(req: NextRequest) {
           due: action === "schedule" ? due(input.due) : undefined,
         };
       } else payload = compile(action === "publish");
+      if (action !== "save") {
+        const release = ("release" in payload ? payload.release : payload) as {
+          source?: string;
+          customer?: { source?: string };
+        };
+        const needs = [
+          ...restrictedPanels(release.source),
+          ...restrictedPanels(release.customer?.source),
+        ];
+        if (needs.length) {
+          const { entitlements } = await getUserPlanAccess(user.id);
+          if (needs.some((key) => !entitlements[key]))
+            return fail("panel_plan", 403);
+        }
+      }
     }
     const { data, error } = await supabaseAdmin.rpc("newsletter_action", {
       p_actor: user?.id ?? null,
@@ -196,9 +252,15 @@ export async function POST(req: NextRequest) {
       return fail("unavailable", 503);
     }
     if (action === "proof")
-      return json({ ...projectRead(data), cover: unpack(data.source).cover });
-    if (action === "read") return json(projectRead(data));
-    if (action === "studio") data.owner = user.id;
+      return json({
+        ...projectRead(data, compileBlocks),
+        cover: unpack(data.source).cover,
+      });
+    if (action === "read") return json(projectRead(data, compileBlocks));
+    if (action === "studio") {
+      data.owner = user.id;
+      data.entitlements = (await getUserPlanAccess(user.id)).entitlements;
+    }
     if (action === "studio" && data.book?.draft)
       data.book.draft = unpack(data.book.draft, data.book.draft_ack);
     if (

@@ -430,6 +430,7 @@ export default function NewsletterStudio() {
             />
           ) : draft ? (
             <WritingDesk
+              entitlements={data.entitlements}
               book={book}
               partner={partner}
               draft={draft}

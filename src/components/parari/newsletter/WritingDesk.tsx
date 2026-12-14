@@ -1,4 +1,9 @@
 "use client";
+import {
+  ArticlePicker,
+  ArticlePanelEditor,
+  ArticlePlan,
+} from "./ArticlePanels";
 import { Contents, ContentsSettings } from "./Contents";
 import { galleries, galleryOf } from "./coverArt";
 import { photoAccept } from "./photo";
@@ -327,6 +332,14 @@ function Pages({
     );
   }
   function leaf(p: Leaf, patch: (p: Leaf) => void) {
+    if (p.kind === "page")
+      return (
+        <ArticlePanelEditor
+          inline
+          panel={p}
+          change={(ssot) => patch({ kind: "page", ssot })}
+        />
+      );
     if (p.kind === "text")
       return <Text text={p.text} change={(text) => patch({ ...p, text })} />;
     if (p.kind === "image")
@@ -433,9 +446,12 @@ function Pages({
                           {leaf(c, (next) =>
                             patch({
                               ...p,
-                              children: p.children.map((v, k) =>
-                                j === k ? next : v,
-                              ),
+                              children:
+                                next.kind === "page" && !next.ssot?.trim()
+                                  ? p.children.filter((_, k) => k !== j)
+                                  : p.children.map((v, k) =>
+                                      j === k ? next : v,
+                                    ),
                             }),
                           )}
                         </div>
@@ -473,6 +489,13 @@ function Pages({
                       {["本文", "画像", "ボタン"][j]}
                     </button>
                   ))}
+                  {count < 100 && (
+                    <ArticlePicker
+                      add={(item) =>
+                        patch({ ...p, children: [...p.children, item] })
+                      }
+                    />
+                  )}
                 </div>
               </details>
             </>
@@ -526,7 +549,14 @@ function Pages({
   );
 }
 
-export function WritingDesk({
+export function WritingDesk(props: Parameters<typeof Desk>[0]) {
+  return (
+    <ArticlePlan.Provider value={props.entitlements}>
+      <Desk {...props} />
+    </ArticlePlan.Provider>
+  );
+}
+function Desk({
   book,
   partner,
   draft,
@@ -542,6 +572,7 @@ export function WritingDesk({
   openLatest = false,
   warning,
 }: {
+  entitlements?: import("@/lib/billing/plan").PlanEntitlements;
   book: Identity;
   partner?: Identity;
   draft: Draft;

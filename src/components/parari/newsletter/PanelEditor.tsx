@@ -1,4 +1,5 @@
 "use client";
+import { ArticlePicker, ArticlePanelEditor } from "./ArticlePanels";
 import { photoAccept } from "./photo";
 import { useRef, useState } from "react";
 import { RichTextField } from "@/components/parari/panels/richText/RichTextField";
@@ -16,6 +17,7 @@ import { secondary } from "./client";
 
 const input = "w-full min-w-0 rounded-lg border bg-white p-2 text-base";
 const names = {
+  page: "PAGEパネル",
   article: "記事",
   headline: "見出し",
   text: "本文",
@@ -156,7 +158,11 @@ export function PanelEditor({
           >
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <b className="mr-auto">
-                {i + 1}　{names[p.kind]}　
+                {i + 1}　
+                {p.kind === "page"
+                  ? (p.ssot?.match(/^\[([A-Z_]+)/)?.[1] ?? names.page)
+                  : names[p.kind]}
+                　
                 <span
                   className={
                     target === "customer" ? "text-amber-800" : "text-blue-800"
@@ -357,6 +363,15 @@ export function PanelEditor({
                   </small>
                 )}
               </>
+            ) : p.kind === "page" ? (
+              <ArticlePanelEditor
+                panel={p}
+                change={(ssot) =>
+                  ssot.trim()
+                    ? patch({ ssot })
+                    : onChange(panels.filter((_, j) => j !== i))
+                }
+              />
             ) : p.kind === "text" ? (
               <RichTextField
                 quiet
@@ -466,6 +481,7 @@ export function PanelEditor({
           >
             ＋ ボタン
           </button>
+          {nested && <ArticlePicker add={add} />}
         </fieldset>
       )}
       {!nested && !only && (

@@ -282,8 +282,9 @@ export function issueData(
   if (d.panels !== undefined) {
     if (body || !Array.isArray(d.panels) || d.panels.length > 100)
       throw new Invalid();
-    if (panelCount(d.panels) > 100) throw new Invalid();
     const panels = d.panels.map(clean);
+    if (panelCount(panels) > 100) throw new Invalid();
+    if (panels.some((p) => p.kind === "page")) throw new Invalid();
     const all = panels.flatMap((p): Panel[] =>
       p.kind === "article" ? [p, ...p.children] : [p],
     );
@@ -293,12 +294,25 @@ export function issueData(
           n +
           (p.kind === "text"
             ? p.text.length
-            : p.kind === "article"
-              ? p.lead.length
-              : 0),
+            : p.kind === "page"
+              ? p.ssot.length
+              : p.kind === "article"
+                ? p.lead.length
+                : 0),
         0,
       ) > 20000 ||
-      all.filter((p) => p.kind === "image").length > 6
+      all.reduce(
+        (n, p) =>
+          n +
+          (p.kind === "image"
+            ? 1
+            : p.kind === "page"
+              ? parseBlocks(p.ssot).filter(
+                  (b) => b.kind === "panel" && b.tag === "IMAGE",
+                ).length
+              : 0),
+        0,
+      ) > 6
     )
       throw new Invalid();
     const general = selectPanels(panels, audience);
@@ -358,7 +372,16 @@ export type Article = {
   target: Target;
   children: Leaf[];
 };
+// Article content uses the PAGE editor's SSOT. Only projected data leaves the reader API.
+export type PageContent =
+  | { kind: "page"; ssot: string; display?: never }
+  | {
+      kind: "page";
+      display: import("../reader/compileReaderView").SafeReaderBlock[];
+      ssot?: never;
+    };
 export type Leaf =
+  | PageContent
   | { kind: "text"; text: string }
   | { kind: "image"; src: string; alt: string }
   | { kind: "button"; label: string; url: string };
@@ -369,7 +392,14 @@ export function panelCount(panels: Panel[]) {
       1 +
       (p?.kind === "article"
         ? Array.isArray(p.children)
-          ? p.children.length
+          ? p.children.reduce(
+              (total, c) =>
+                total +
+                (c?.kind === "page" && typeof c.ssot === "string"
+                  ? Math.max(1, parseBlocks(c.ssot).length)
+                  : 1),
+              0,
+            )
           : 101
         : 0),
     0,
@@ -392,6 +422,7 @@ function checkText(text: string) {
   if (
     blocks.some((b) => b.kind !== "text") ||
     /^\s*\[(?:T|HEADLINE|PAGE|BOOK|TOC|BUTTON|IMAGE)\b/im.test(text) ||
+    /^\[PANEL\] "/m.test(text) ||
     /^\s*\[\/?(?:ARTICLE|COVER)\]/im.test(text) ||
     text.includes("\0")
   )
@@ -404,7 +435,7 @@ function clean(p: Panel): Panel {
       if (!Array.isArray(p.children) || p.children.length > 100)
         throw new Invalid();
       const children = p.children.map((child) => {
-        if (!["image", "text", "button"].includes(child?.kind))
+        if (!["image", "text", "button", "page"].includes(child?.kind))
           throw new Invalid();
         return clean(child) as Leaf;
       });
@@ -444,6 +475,18 @@ function clean(p: Panel): Panel {
         toc: p.toc,
       };
     }
+    case "page": {
+      if (
+        typeof p.ssot !== "string" ||
+        p.ssot.length > 20000 ||
+        p.ssot.includes("\0") ||
+        /^\s*\[\/?(?:PAGE|BOOK|WEB|CHAPTER|SECTION|ARTICLE|COVER|HEADLINE|VIDEO_MIXER|PAGEREF)(?:INFO)?\b/im.test(
+          p.ssot,
+        )
+      )
+        throw new Invalid();
+      return { kind: "page", ssot: p.ssot };
+    }
     case "button": {
       const url = line(p.url, 1500),
         label = line(p.label, 100);
@@ -472,7 +515,9 @@ export function publishable(list: Panel[]) {
     list.some((p) =>
       p.kind === "text"
         ? p.text.trim()
-        : p.kind === "button" || p.kind === "image" || p.kind === "article",
+        : p.kind === "page"
+          ? !!p.ssot?.replace(/^\[T\]|[\u200B\uFEFF]/gm, "").trim()
+          : p.kind === "button" || p.kind === "image" || p.kind === "article",
     ) &&
     list.every((p) =>
       p.kind === "article"
@@ -503,7 +548,11 @@ function encode(p: Panel): string {
     const { children, ...meta } = p;
     return [
       "[ARTICLE]",
-      JSON.stringify(meta),
+      JSON.stringify(
+        children.some((c) => c.kind === "page")
+          ? { ...meta, pagePanels: true }
+          : meta,
+      ),
       ...children.map(encode),
       "[/ARTICLE]",
     ].join("\n");
@@ -511,6 +560,9 @@ function encode(p: Panel): string {
   switch (p.kind) {
     case "text":
       return "[T]\n" + p.text;
+    case "page":
+      // One escaped line keeps nested [T], [IMAGE] and carousel delimiters local.
+      return "[PANEL] " + JSON.stringify(p.ssot);
     case "button":
       return "[BUTTON]" + p.label + " | " + p.url;
     case "image":
@@ -528,7 +580,21 @@ function decode(raw: string): Panel[] {
     if (end < 2) throw new Invalid();
     const meta = JSON.parse(lines[1]);
     if (meta?.kind !== "article") throw new Invalid();
-    const children = decodeLegacy(lines.slice(2, end).join("\n"));
+    const children = !meta.pagePanels
+      ? decodeLegacy(lines.slice(2, end).join("\n"))
+      : lines
+          .slice(2, end)
+          .join("\n")
+          .split(/\n(?=\[PANEL\] ")/)
+          .flatMap((part): Panel[] => {
+            if (!part.startsWith('[PANEL] "')) return decodeLegacy(part);
+            const [line, ...rest] = part.split("\n");
+            return [
+              clean({ kind: "page", ssot: JSON.parse(line.slice(8)) }),
+              ...decodeLegacy(rest.join("\n")),
+            ];
+          });
+    delete meta.pagePanels;
     if (children.some((c) => c.kind === "headline" || c.kind === "article"))
       throw new Invalid();
     return [
@@ -617,7 +683,10 @@ export function unpack(source: string, ack = false): Draft {
     ack,
   };
 }
-export function projectRead(data: any) {
+export function projectRead(
+  data: any,
+  project?: typeof import("../reader/compileReaderView").compileBlocks,
+) {
   const { source, ...view } = data;
   if (!source) return { ...view, issue: null, toc: [] };
   const draft = unpack(source);
@@ -630,6 +699,18 @@ export function projectRead(data: any) {
       selectPanels(draft.panels, data.book?.customer ? "customer" : "general"),
       source.includes("\nnewsletterPanels: headlines\n"),
     );
+    if (data.allowed === true) {
+      for (const block of blocks) {
+        if (block.kind === "page") throw new Invalid();
+        if (block.kind === "article")
+          block.children = block.children.map((child) => {
+            if (child.kind !== "page") return child;
+            const display = project?.(child.ssot);
+            if (!display) throw new Invalid();
+            return { kind: "page", display };
+          });
+      }
+    }
     return {
       ...view,
       toc,

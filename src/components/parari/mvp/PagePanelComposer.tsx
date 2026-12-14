@@ -49,6 +49,7 @@ import { readPanelSet, writePanelSet, panelInSet, type PanelSet } from "@/lib/pa
 import { PanelSetControls } from "@/components/parari/editor-v2/PanelSetControls";
 
 type PagePanelComposerProps = {
+  articleMode?: "pick" | "edit";
   bookPage?: boolean;
   focusWriting?: boolean;
   focusPrefix?: ReactNode;
@@ -214,6 +215,7 @@ function normalizePageHeadersFromTitle(ssot: string): string {
 
 
 export function PagePanelComposer({
+  articleMode,
   bookPage = false,
   focusWriting = false,
   focusPrefix,
@@ -960,6 +962,14 @@ const waitForNextPaint = () =>
       }
     }
 
+  // Articles share PAGE templates and eligibility. Their parent owns the insertion slots.
+  if(articleMode==="pick")return <div className="grid grid-cols-2 gap-2 py-2 sm:grid-cols-3">
+    {visibleContentInsertItems.map(item=><button type="button" key={item.tag}
+      className="rounded-lg border bg-white px-1 py-2 text-sm hover:bg-emerald-50"
+      onClick={()=>onChange(createInitialPanelSsot(item.tag))}>{item.label}</button>)}
+    <label className="col-span-full flex items-center gap-2 text-xs"><input type="checkbox" checked={codeInsertEnabled} onChange={e=>toggleCodeInsertion(e.target.checked)}/>{t("editor.codeInsert")}</label>
+  </div>;
+
   // A composition is an ordinary PAGE with a compact PAGEINFO presentation.
   // Keep the original PAGE metadata and VIDEO_MIXER SSOT untouched.
   const videoHeader=videoBlocks[0],videoBody=videoBlocks[1];
@@ -990,7 +1000,7 @@ const waitForNextPaint = () =>
                      </div>
                    ) : null}
 <div className={focusWriting ? "flex flex-wrap items-start gap-x-1" : showPanelSetControls ? "mt-5 space-y-0" : "space-y-0"}>
-          {!focusWriting && !hideLeadingInsertSlot &&
+          {!articleMode && !focusWriting && !hideLeadingInsertSlot &&
           mode === "page" &&
           isPageInfoBlock(renderBlocks[0]) &&
           !hasBookInfo && !hasMixer ? (
@@ -1176,7 +1186,7 @@ const waitForNextPaint = () =>
                                     )}
 
                          </>}
-                               <PanelInsertSlot
+                               {!articleMode && <PanelInsertSlot
                                  quiet={focusWriting}
                                  boundary={boundarySlot}
                                  items={
@@ -1199,7 +1209,7 @@ const waitForNextPaint = () =>
                                  onSelect={(tag) => {
                                    void runLockedMutation(() => insertPanelAt(index + 1, tag));
                                  }}
-                               />
+                               />}
                          </div>
                        );
                      })}

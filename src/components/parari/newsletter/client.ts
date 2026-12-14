@@ -23,6 +23,7 @@ export function proofUrl(book: string, id: string) {
   return "/letters/" + book + "/test/" + id;
 }
 export type Studio = {
+  entitlements?: import("@/lib/billing/plan").PlanEntitlements;
   owner?: string;
   previousDesign?: Draft["design"];
   schedule?: {
@@ -86,9 +87,12 @@ export type ShelfItem = Book & {
 };
 const messages: Record<string, string> = {
   past: "日本時間で未来の日時を指定してください。",
-  issue_limit: "FREEでは1誌10号まで発行できます。下書きは引き続き保存できます。",
+  issue_limit:
+    "FREEでは1誌10号まで発行できます。下書きは引き続き保存できます。",
   reserved: "予約中です。発行管理で予約を解除してから編集してください。",
   stale: "別の画面で更新されました。再読み込みしてご確認ください。",
+  panel_plan:
+    "この記事には現在のプランで発行できないパネルがあります。フォーム、カレンダー、メンバーシップの利用条件をご確認ください。",
   plan: "無料プランは1誌までです。2誌目にはPLUS以上が必要です。",
   invitation:
     "招待されたメールアドレスで本人確認を済ませてから購読してください。",

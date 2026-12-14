@@ -1,4 +1,5 @@
 "use client";
+import { ArticlePanelView } from "./ArticlePanelView";
 import {
   type CoverDesign,
   type Article,
@@ -72,6 +73,8 @@ export function EditionBody({
                 <p className="text-right text-sm text-slate-500">{p.author}</p>
               )}
             </div>
+          ) : p.kind === "page" ? (
+            <ArticlePanelView panel={p} />
           ) : p.kind === "text" ? (
             <ViewerTextBlock
               text={p.text}

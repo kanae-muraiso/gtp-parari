@@ -83,7 +83,7 @@ function safeReaderLink(value: string, kind: "link" | "button" | "imageLink" = "
   return safeParariUrl(raw,"link") ?? "";
 }
 
-function compileBlocks(body: string, depth = 0, privateLectureOwnerId?: string): SafeReaderBlock[] | null {
+export function compileBlocks(body: string, depth = 0, privateLectureOwnerId?: string): SafeReaderBlock[] | null {
   if (depth > 5) return null;
   const output: SafeReaderBlock[] = [];
   for (const block of parseBlocks(normalizeReaderTocTags(body))) {
