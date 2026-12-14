@@ -2,13 +2,17 @@
 // 2026-10-31 JST — PART: Explain PAGE limits and preserve rejected drafts.
 "use client";
 import {useUiLanguage} from "@/components/parari/settings/UiLanguage";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import {useOutsideClick} from "@/components/parari/hooks/useOutsideClick";
 import { supabase } from "@/lib/supabaseClient";
 import { contentIssues, pageLengths } from "@/lib/parari/limits/workLimits";
 import type { PlanEntitlements } from "@/lib/billing/plan";
 
 export function WorkLimitsNotice({source,compact=false}:{source:string;compact?:boolean}) {
-  const [open,setOpen]=useState(false);
+  // null follows the automatic limit warning; false is an explicit dismissal.
+  const [open,setOpen]=useState<boolean|null>(null);
+  const triggerRef=useRef<HTMLButtonElement>(null);
+  const bodyRef=useRef<HTMLDivElement>(null);
   const [limits,setLimits] = useState<PlanEntitlements|null>(null);
   useEffect(()=>{
     let cancelled=false;
@@ -21,13 +25,16 @@ export function WorkLimitsNotice({source,compact=false}:{source:string;compact?:
     })().catch(()=>{});
     return ()=>{cancelled=true;};
   },[]);
+  const issues=limits?contentIssues(source,limits):[];
+  const hasIssues=issues.length>0;
+  const expanded=open??hasIssues;
+  useEffect(()=>{if(!hasIssues&&open===false)setOpen(null);},[hasIssues,open]);
+  useOutsideClick(triggerRef,()=>setOpen(false),bodyRef,compact&&expanded);
   if (!limits) return compact?<span className="inline-flex min-h-7 items-center px-1 text-xs text-neutral-500">▸ memo</span>:null;
-  const issues=contentIssues(source,limits);
   const max=Math.max(...pageLengths(source));
-  const expanded=open||issues.length>0;
   return <div className={compact?"contents":"my-3 rounded-xl border border-neutral-200 bg-white p-3 text-xs leading-6 text-neutral-600"}>
-    {compact&&<button type="button" aria-expanded={expanded} onClick={()=>setOpen(v=>!v)} className="min-h-7 px-1 text-xs text-neutral-500 hover:text-neutral-800">{expanded?"▾":"▸"} memo</button>}
-    {(!compact||expanded)&&<div className={compact?"order-last mb-2 max-h-[35vh] w-full basis-full overflow-auto border-y border-neutral-200 py-2 text-xs leading-6 text-neutral-500":""}>
+    {compact&&<button ref={triggerRef} type="button" aria-expanded={expanded} onClick={()=>setOpen(!expanded)} className={"min-h-7 px-1 text-xs hover:text-neutral-800 "+(hasIssues?"font-bold text-amber-800":"text-neutral-500")}>{expanded?"▾":"▸"} memo</button>}
+    {(!compact||expanded)&&<div ref={bodyRef} className={compact?"order-last mb-2 max-h-[35vh] w-full basis-full overflow-auto border-y border-neutral-200 py-2 text-xs leading-6 text-neutral-500":""}>
     <p>1 BOOK：{limits.pageLimitPerWork ?? "無制限"} PAGE ／ 1 PAGE：{limits.charactersPerPage?.toLocaleString() ?? "無制限"}字{limits.charactersPerPage === null ? "" : `（現在最大 ${max.toLocaleString()}字）`}</p>
     <p>PAGEは内容のひとまとまりです。画面の表示枚数とは異なります。空白・改行・構造設定を除いて数えます。</p>
     {issues.length ? <p className="whitespace-pre-wrap font-bold text-amber-800">{issues.join("\n")}<br/>本文を切り詰めずに分割・整理してください。</p>:null}

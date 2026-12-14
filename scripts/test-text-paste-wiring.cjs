@@ -102,7 +102,7 @@ const quietMenu=fs.readFileSync("src/components/parari/panels/richText/RichTextI
 const quietTop=fs.readFileSync("src/components/parari/ParariTopBars.tsx","utf8");
 assert.match(writingPage,/focusPrefix=\{focusActive/);
 assert.match(writingPage,/showInternalSsotUi&&<CanonicalSsotInspector compact/);
-assert.match(quietMemo,/expanded=open\|\|issues.length>0/);
+assert.match(quietMemo,/expanded=open\?\?hasIssues/);
 assert.match(quietInspector,/user.id!==ownerId/);
 assert.match(quietInspector,/▸ SSOT/);
 assert.match(composer,/focusWriting&&focusPrefix/);
@@ -442,3 +442,52 @@ async function checkInlineBookAutosave(){
  console.log("PASS: actual inline BOOK save closure serializes concurrent changes, retains lock, rejects invalid SSOT, and protects conflicting drafts.");
 }
 checkInlineBookAutosave().catch(error=>{console.error(error);process.exitCode=1;});
+
+
+// The original three presentation modes remain available; default to WYSWYG.
+assert.match(composer,/useState\(\(\)=>allFocusPanelModes\("view"\)\)/);
+assert.match(bulkControls,/ja:\["WYSWYG表示","設計表示","折りたたみ"\]/);
+const initialExpanded=allFocusPanelModes("view");
+assert.equal(initialExpanded.showBoundaries,false);
+assert.equal(focusPanelMode(initialExpanded,a),"view");
+assert.equal(focusPanelMode(selectAllFocusPanelMode(initialExpanded,"edit",[a,b]),a),"edit");
+assert.equal(focusPanelMode(selectAllFocusPanelMode(initialExpanded,null,[a,b]),a),null);
+console.log("PASS: WYSWYG default with original design and collapse choices.");
+
+
+// Completed outside clicks dismiss each toolbar menu, including split
+// trigger/body controls, without consuming the click or changing the source.
+const {listenForOutsideClick}=require("../src/components/parari/hooks/useOutsideClick.ts");
+const clickDom=new (require("jsdom").JSDOM)('<details open id="palette"><summary>color</summary><button id="swatch">blue</button></details><button id="memo">memo</button><div id="memo-body"><textarea id="draft">draft</textarea></div><button id="outside">write</button>');
+const clickDoc=clickDom.window.document;
+const el=id=>clickDoc.getElementById(id);
+const click=id=>el(id).dispatchEvent(new clickDom.window.MouseEvent("click",{bubbles:true,cancelable:true}));
+let closed=0,clicked=0;
+el("outside").addEventListener("click",()=>clicked++);
+const unlisten=listenForOutsideClick(clickDoc,()=>[el("memo"),el("memo-body")],()=>closed++);
+click("memo");click("draft");assert.equal(closed,0);
+el("outside").dispatchEvent(new clickDom.window.MouseEvent("pointerdown",{bubbles:true}));
+assert.equal(closed,0);
+click("outside");assert.equal(closed,1);assert.equal(clicked,1);
+assert.equal(el("draft").value,"draft");
+unlisten();click("outside");assert.equal(closed,1);
+const closePalette=listenForOutsideClick(clickDoc,()=>[el("palette")],()=>{el("palette").open=false;});
+click("swatch");assert.equal(el("palette").open,true);
+click("memo");assert.equal(el("palette").open,false);
+closePalette();clickDom.window.close();
+for(const ui of [colorControl,bulkControls,quietMemo,quietInspector])assert.match(ui,/useOutsideClick\(/);
+assert.match(quietMemo,/useOutsideClick\(triggerRef,\(\)=>setOpen\(false\),bodyRef,compact&&expanded\)/);
+assert.match(quietMemo,/hasIssues\?"font-bold text-amber-800"/);
+assert.match(quietInspector,/useOutsideClick\(compact\?triggerRef:detailsRef,\(\)=>setOpen\(false\),compact\?bodyRef:undefined,open\)/);
+console.log("PASS: outside click dismisses toolbar menus without consuming clicks or discarding input.");
+
+
+// Individual collapsed panel labels are visually distinct from manuscript text.
+assert.match(composer,/data-folded-panel-trigger className="[^"]*text-\[#526f91\][^"]*"/);
+assert.match(composer,/data-folded-panel-trigger[^>]*onClick=\{\(\)=>setFocusState\(stableKey,"view"\)\}/);
+
+
+// Design-only editor boundaries use the folded PANEL label accent, not SSOT styles.
+assert.match(composer,/const designBoundary=focusWriting&&\(block.kind==="panel"\?focusState==="edit":focusStates.defaultMode==="edit"\)/);
+assert.match(composer,/data-design-panel-boundary=\{designBoundary\?true:undefined\}/);
+assert.match(composer,/designBoundary\?" rounded-md border border-\[#cbdceb\] p-2 mb-2":""/);
