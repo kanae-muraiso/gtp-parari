@@ -1084,7 +1084,7 @@ function cssEscape(value: string): string {
 function CoverSheet({ sheet }: { sheet: BookSheet; }) {
   if (sheet.mainImage) {
     return (
-      <div className="relative flex h-[calc(100dvh-156px)] w-full items-center justify-center overflow-hidden bg-neutral-50">
+      <div className="relative flex h-[calc(100dvh-156px)] w-full items-center justify-center overflow-hidden bg-white">
         <img
           src={sheet.mainImage}
           alt={sheet.title || ""}
