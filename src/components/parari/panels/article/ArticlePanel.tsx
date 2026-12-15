@@ -47,6 +47,7 @@ export function ArticlePanelEditor({ data, onChangeRaw, renderNestedPanelEditor 
     {renderNestedPanelEditor?.({
       value: data.bodySsot,
       onChange: (bodySsot) => commit(title, bodySsot),
+      inheritFocus: true,
     })}
     {unsupported && <p role="alert" className="text-sm text-neutral-600">{unsupportedMessage}</p>}
   </div>;

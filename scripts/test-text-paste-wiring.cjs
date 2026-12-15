@@ -236,7 +236,7 @@ assert.equal(focusPanelMode(modes,b),"view");
 modes=allFocusPanelModes(null);
 assert.equal(focusPanelMode(modes,a),null);
 assert.equal(focusPanelMode(modes,b),null);
-assert.match(composer,/focusWriting&&<div[^>]*data-focus-toolbar/);
+assert.match(composer,/focusWriting&&!embeddedFocus&&<div[^>]*data-focus-toolbar/);
 assert.match(composer,/focusPanelMode\(focusStates,stableKey\)/);
 assert.match(composer,/block.kind==="panel"\?\[focusPanelMode/);
 assert.match(writingPage,/focusToolbar=\{focusActive/);
@@ -445,7 +445,7 @@ checkInlineBookAutosave().catch(error=>{console.error(error);process.exitCode=1;
 
 
 // The original three presentation modes remain available; default to WYSWYG.
-assert.match(composer,/useState\(\(\)=>allFocusPanelModes\("view"\)\)/);
+assert.match(composer,/useState\(\(\)=>embeddedFocus\s*\?\s*\{\.\.\.allFocusPanelModes\(embeddedFocus.mode\),showBoundaries:embeddedFocus.showBoundaries\}\s*:\s*allFocusPanelModes\("view"\)\)/);
 assert.match(bulkControls,/ja:\["WYSWYG表示","設計表示","折りたたみ"\]/);
 const initialExpanded=allFocusPanelModes("view");
 assert.equal(initialExpanded.showBoundaries,false);
