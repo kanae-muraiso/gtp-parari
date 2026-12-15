@@ -52,14 +52,32 @@ export function patch(source: string, settings: Record<string, string>) {
         ),
     );
   const lines = Object.entries(settings)
-    .filter(([, v]) => v)
-    .map(([k, v]) => k + ": " + v.replace(/[\r\n]/g, " "));
+    .filter(
+      ([k, v]) =>
+        v || (k === "newsletterMode" && settings.mode === "newsletter"),
+    )
+    .map(([k, v]) => (v ? k + ": " + v.replace(/[\r\n]/g, " ") : k + ":"));
   return [
     source.slice(0, start),
+    ...lines.filter((line) => /^(mode|newsletterMode):/.test(line)),
     ...keep,
-    ...lines,
+    ...lines.filter((line) => !/^(mode|newsletterMode):/.test(line)),
     rest.slice(head.length),
   ].join("\n");
+}
+// Only an explicit mode edit replaces old flags. Ordinary saves leave legacy headers intact.
+export function setNewsletterMode(
+  source: string,
+  value: "general" | "customer" | "" | null,
+) {
+  if (split(source).tag !== "BOOK") return source;
+  return patch(source, {
+    mode: value === null ? "" : "newsletter",
+    newsletterMode: value ?? "",
+    newsletter: "",
+    audience: "",
+    diaryMode: "",
+  });
 }
 const offset = 9 * 3600000;
 export function localDate(iso: string) {

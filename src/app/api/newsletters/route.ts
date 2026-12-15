@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { isContributionBook } from "@/lib/parari/book/contributions";
-import { readDiaryMode } from "@/lib/parari/templates/diaryTemplates";
+import { readBookPurpose } from "@/lib/parari/book/mode";
 import { parseBookPageRefs } from "@/lib/parari/book/pageRefs";
 import {
   field,
@@ -179,12 +179,19 @@ export async function POST(req: NextRequest) {
         !w.content ||
         !p.content ||
         split(w.content).tag !== "BOOK" ||
-        field(w.content, "newsletter") !== "true" ||
         isContributionBook(w.content) ||
-        readDiaryMode(w.content) ||
         !parseBookPageRefs(w.content).some((r) => r.id === input.page)
       )
         return fail("missing", 404);
+      const purpose = readBookPurpose(w.content);
+      if (purpose.mode !== "newsletter") return fail("missing", 404);
+      if (purpose.newsletterMode !== "general")
+        return json({
+          message:
+            purpose.newsletterMode === "customer"
+              ? "顧客向け原稿は一般誌に発行できません。顧客誌の発行画面をご利用ください。"
+              : "BOOKの設定で発行対象を選んでください。",
+        });
       if (w.revision !== input.bookRev || p.revision !== input.pageRev)
         return fail("stale", 409);
       const exposed = [w, p].find(
@@ -378,7 +385,10 @@ export async function POST(req: NextRequest) {
             return fail("plan", 403);
         }
         payload = {
-          ...newBook(pair ? { ...input, open: false } : input),
+          ...newBook(
+            pair ? { ...input, open: false } : input,
+            pair ? "customer" : "general",
+          ),
           org: input.org,
           revision: input.revision,
           eligible: pair,

@@ -217,7 +217,7 @@ const line = (s: unknown, max: number, required = false) => {
     throw new Invalid();
   return s.trim();
 };
-export function newBook(input: any) {
+export function newBook(input: any, audience: "general" | "customer" = "general") {
   const title = line(input.title, 100, true),
     publisher = line(input.publisher, 160, true),
     intro = line(input.intro, 300);
@@ -238,7 +238,8 @@ export function newBook(input: any) {
       "title: " + title,
       "author: " + publisher,
       "subtitle: " + intro,
-      "workType: book",
+      "mode: newsletter",
+      "newsletterMode: " + audience,
       "visibility: private",
       "toc: true",
     ].join("\n"),

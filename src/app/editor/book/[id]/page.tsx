@@ -22,7 +22,7 @@ import { parseRichText } from "@/lib/parari/richText/parseRichText";
 import { readPanelSet, writePanelSet } from "@/lib/parari/authoring/panelSets";
 import { PanelInsertSlot } from "@/components/parari/mvp/PanelInsertSlot";
 import { ManualBook, ManualIssue } from "@/components/parari/newsletter/Manual";
-import { field } from "@/lib/parari/newsletter/manual";
+import { readBookPurpose } from "@/lib/parari/book/mode";
 import { PagePanelComposer } from "@/components/parari/mvp/PagePanelComposer";
 import {
   ParariOwnerTopBar,
@@ -63,7 +63,8 @@ export default function ReferenceBookEditorPage() {
   const [pages, setPages] = React.useState<WorkRow[]>([]);
   const [bookHeader, setBookHeader] = React.useState("");
   const diaryMode=readDiaryMode(bookHeader);
-  const newsletter = !diaryMode && field(bookHeader, "newsletter") === "true";
+  const purpose = readBookPurpose(bookHeader);
+  const newsletter = purpose.mode === "newsletter";
   const title = getWorkTitle({ title: book?.title ?? null, content: bookHeader });
   const authoringSet = readPanelSet(bookHeader);
   const bookInfo = React.useMemo(
@@ -1035,7 +1036,7 @@ export default function ReferenceBookEditorPage() {
                     onChangeRaw={(raw) => scheduleSave(outline, raw)}
                     settingsExtra={
                       <>
-                      {!diaryMode && <ManualBook source={bookHeader} change={value => scheduleSave(outline, value)} />}
+                      {(newsletter || purpose.mode === "book") && <ManualBook source={bookHeader} change={value => scheduleSave(outline, value)} />}
                       <BookWritingHint mode={diaryMode==="personal"?"personal":"book"}/>
                       <PanelSetControls
                         value={authoringSet}

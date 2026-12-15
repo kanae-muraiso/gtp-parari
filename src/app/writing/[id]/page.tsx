@@ -1049,7 +1049,6 @@ function createReferenceBookSsotFromPages({
     "cover: true",
     "titlePage: true",
     "toc: true",
-    "workType: book",
     "renderMode: page",
     "defaultReadingMode: paged",
     "physicalPagination: true",

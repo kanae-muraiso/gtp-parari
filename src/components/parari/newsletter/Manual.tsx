@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import {
   days,
+  setNewsletterMode,
   field,
   localDate,
   nextDate,
@@ -9,6 +10,7 @@ import {
   split,
 } from "@/lib/parari/newsletter/manual";
 import { supabase } from "@/lib/supabaseClient";
+import { readBookPurpose } from "@/lib/parari/book/mode";
 import { call, url } from "./client";
 const box =
   "rounded-xl border border-stone-200 bg-white my-3 p-4 space-y-3 text-sm text-stone-800";
@@ -18,7 +20,8 @@ const button =
 type Editor = { source: string; change: (s: string) => void };
 export function ManualBook({ source, change }: Editor) {
   if (split(source).tag !== "BOOK") return null;
-  const enabled = field(source, "newsletter") === "true";
+  const purpose = readBookPurpose(source);
+  const enabled = purpose.mode === "newsletter";
   const set = (s: Record<string, string>) => change(patch(source, s));
   const weekly = field(source, "frequency") === "weekly";
   return (
@@ -27,12 +30,38 @@ export function ManualBook({ source, change }: Editor) {
         <input
           type="checkbox"
           checked={enabled}
-          onChange={(e) => set({ newsletter: e.target.checked ? "true" : "" })}
+          onChange={(e) =>
+            change(setNewsletterMode(source, e.target.checked ? "" : null))
+          }
         />{" "}
         このBOOKをNEWSLETTERとして発行する
       </label>
       {enabled && (
         <>
+          <label className="block">
+            発行対象　
+            <select
+              className={input}
+              value={purpose.newsletterMode}
+              onChange={(e) =>
+                change(
+                  setNewsletterMode(
+                    source,
+                    e.target.value as "" | "general" | "customer",
+                  ),
+                )
+              }
+            >
+              <option value="">未設定（執筆のみ）</option>
+              <option value="general">一般向け</option>
+              <option value="customer">顧客向け</option>
+            </select>
+          </label>
+          {purpose.newsletterMode === "customer" && (
+            <p>
+              顧客向けはここで執筆できます。発行には顧客誌の発行画面をお使いください。一般誌への発行はできません。
+            </p>
+          )}
           <p>
             創刊時はBOOKのタイトルが誌名になります。新しいPAGEを1号分として書き、各PAGEの「今号の発行」で確定します。オフにしても予約は残ります。
           </p>
@@ -162,6 +191,9 @@ export function ManualIssue({
     say("");
     done("");
   }, [source, header, page, bookRev, pageRev]);
+  const purpose = readBookPurpose(header);
+  const canPublish =
+    purpose.mode === "newsletter" && purpose.newsletterMode === "general";
   const mode = field(source, "publishMode") || "inherit";
   const at = field(source, "publishAt");
   let summary = "",
@@ -328,7 +360,14 @@ export function ManualIssue({
         </div>
       )}
       {note && <p role="status">{note}</p>}
-      {protect ? (
+      {!canPublish ? (
+        <p>
+          {purpose.mode === "newsletter" &&
+          purpose.newsletterMode === "customer"
+            ? "顧客向けは専用の発行画面をご利用ください。"
+            : "発行するにはBOOKの設定で発行対象を選んでください。"}
+        </p>
+      ) : protect ? (
         <button
           type="button"
           disabled={pending || busy}

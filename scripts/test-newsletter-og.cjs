@@ -72,6 +72,37 @@ const metadata = (issue) =>
 const get = (q = "") =>
   GET(new Request("https://example.org/?" + q), { params });
 async function test() {
+  const { readBookPurpose } = require("../src/lib/parari/book/mode");
+  const { setNewsletterMode } = require("../src/lib/parari/newsletter/manual");
+  const { newBook } = require("../src/lib/parari/newsletter/edition");
+  const { readDiaryMode,makeDiaryTemplate } = require("../src/lib/parari/templates/diaryTemplates");
+  const purpose = source => readBookPurpose("[BOOK]\n"+source);
+  assert.equal(purpose("workType: book").mode,"book");
+  assert.equal(purpose("newsletterMode: general").mode,"book");
+  assert.equal(purpose("title: 普通\n\n[T]\nmode: newsletter").mode,"book");
+  assert.equal(purpose("newsletter: true").newsletterMode,"general");
+  assert.equal(purpose("newsletter: true\naudience: customer").newsletterMode,"customer");
+  assert.equal(purpose("mode: newsletter\nnewsletter: true\nnewsletterMode:").newsletterMode,"");
+  assert.equal(purpose("mode: newsletter\nnewsletterMode: invalid").newsletterMode,"");
+  assert.equal(purpose("mode: diary\nnewsletter: true\ndiaryMode: personal").mode,"diary");
+  assert.equal(readDiaryMode("[BOOK]\nmode: newsletter\ndiaryMode: exchange"),null);
+  assert.equal(readDiaryMode("[BOOK]\ndiaryMode: personal"),"personal");
+  for(const type of ["personal","exchange"]){
+    const s=makeDiaryTemplate(type,"日記").ssot;
+    assert.ok(s.includes("mode: diary\ndiaryMode: "+type)&&!s.includes("workType: book"));
+  }
+  const pending=setNewsletterMode("[BOOK]\ntitle: 誌名\n\n[PAGE_REF id="+id+"]","");
+  assert.ok(pending.startsWith("[BOOK]\nmode: newsletter\nnewsletterMode:\n"));
+  assert.equal(readBookPurpose(pending).newsletterMode,"");
+  for(const audience of ["general","customer"]){
+    const changed=setNewsletterMode(pending,audience);
+    assert.equal(readBookPurpose(changed).newsletterMode,audience);
+    assert.equal(readBookPurpose(setNewsletterMode(changed,null)).mode,"book");
+    assert.ok(changed.endsWith("[PAGE_REF id="+id+"]"));
+    const made=newBook({title:"test",publisher:"test",intro:"",open:false,design:0},audience).source;
+    assert.ok(!made.includes("workType: book"));
+    assert.equal(readBookPurpose(made).newsletterMode,audience);
+  }
   const {field,patch,nextDate,issueDraft}=require("../src/lib/parari/newsletter/manual")
   const raw="[PAGE] 朝\ntitle: 朝\nvisibility: private\n\n[T]\n本文\npublishMode: manual"
   const weekly=patch("[BOOK] 週報\ntitle: 週報\n\n[PAGE_REF id="+id+"]",{newsletter:"true",frequency:"weekly",publishTime:"08:00",publishDay:"monday"})
