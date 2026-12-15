@@ -21,6 +21,7 @@ import PublicLocaleSelect from "@/components/parari/settings/PublicLocaleSelect"
 import CanonicalSsotInspector from "@/components/parari/writing/CanonicalSsotInspector";
 
 import { isPageLocalizationEligible } from "@/lib/parari/i18n/pageContentLocale";
+import { issueContext, issueParent } from "@/lib/parari/newsletter/issueNavigation";
 import {usesStandardPageEditor} from "@/lib/parari/authoring/pageEditorMode";
 import { PagePanelComposer } from "@/components/parari/mvp/PagePanelComposer";
 import {canSetWorkPalette,readWorkPalette,workPaletteStyle,writeWorkPalette} from "@/lib/parari/ssot-v2/workPalette";
@@ -58,6 +59,8 @@ export default function WritingWorkPage() {
   const [work, setWork] = useState<WorkRow | null>(isInstantNew ? {id:"new",owner:"",title:null,content:instantBlankSsot,revision:0,visibility:"unlisted",created_at:null} : null);
   const [openingLanguage,setOpeningLanguage]=useState<PageOpeningLanguage>("original");
   const openingLanguageRef=useRef<PageOpeningLanguage>("original");
+  const [issue,setIssue] = useState<ReturnType<typeof issueContext>>(null);
+  const currentIssue = issue?.pageId === workId ? issue : null;
   const [contribution,setContribution]=useState<{bookId:string;deliveredAt:string|null}|null>(null);
   const [delivering,setDelivering]=useState(false);
   const deliveryLock=useRef(false);
@@ -157,6 +160,18 @@ export default function WritingWorkPage() {
       // and let ordinary PAGE authors begin typing while the quota request completes.
       const accessPromise=loadVideoAccess().catch(()=>null);
       const loadedSsot = pageTranslationSourceOnly(data.content ?? createBlankPageSsot());
+      // Only a newsletter PAGE needs its owner-verified BOOK metadata.
+      // Do not delay typing on the ordinary PAGE route.
+      const parentId=issueParent(loadedSsot);
+      setIssue(null);
+      if(parentId){
+        void supabase.from("parari_books").select("id,owner,title,content")
+          .eq("id",parentId).eq("owner",user.id).or("is_deleted.is.null,is_deleted.eq.false")
+          .maybeSingle().then(({data:parent,error})=>{
+            if(!cancelled&&!error&&parent?.owner===user.id&&parent.id===parentId)
+              setIssue(issueContext(parent,workId));
+          });
+      }
       const existingMixer=parseBlocks(loadedSsot).some(b=>b.kind==="panel"&&b.tag==="VIDEO_MIXER");
       const applyMixerAccess=(access: Awaited<typeof accessPromise>)=>{
         if(cancelled)return;
@@ -688,6 +703,7 @@ export default function WritingWorkPage() {
             <span className={focusActive?"hidden text-xs text-neutral-400 sm:inline":"hidden text-xs text-white/60 sm:inline"} aria-live="polite">
               {statusText}
             </span>
+            {currentIssue&&<ParariTopBarButton quiet={focusActive} href={currentIssue.manage}>{locale==="ja"?"発行・誌の管理":"Publish & manage"}</ParariTopBarButton>}
             {contribution&&<><ParariTopBarButton quiet={focusActive} href={"/collaboration/book/"+encodeURIComponent(contribution.bookId)}>{t("collaboration.openBook")}</ParariTopBarButton>{contribution.deliveredAt?<span className={focusActive?"text-xs text-neutral-500":"text-xs text-white/80"}>{t("notification.sent")}</span>:<ParariTopBarButton quiet={focusActive} onClick={()=>void deliverContribution()} disabled={delivering}>{t("notification.deliver")}</ParariTopBarButton>}</>}
             {legacyRecovery&&!fromVideo&&!focusActive&&<div className="flex items-center gap-1.5">
               <span className="hidden text-xs font-medium text-white/65 lg:inline">
@@ -769,6 +785,7 @@ export default function WritingWorkPage() {
             <PageOpeningLanguageContext.Provider value={{value:openingLanguage,onChange:changeOpeningLanguage}}>
             <PagePanelComposer
               key={focusActive?"focus":"standard"}
+              issueBook={currentIssue??undefined}
               focusWriting={focusActive}
               focusToolbar={focusActive&&canSetWorkPalette(ssot)?<WorkPalettePicker value={workPalette} locale={locale} align="left" onChange={palette=>scheduleSave(writeWorkPalette(ssotRef.current,palette))}/>:undefined}
               focusPrefix={focusActive?<><WorkLimitsNotice source={ssot} compact/>{showInternalSsotUi&&<CanonicalSsotInspector compact workId={work.id} ownerId={work.owner} revision={work.revision} source={ssot} onChangeSource={scheduleSave} locale={locale}/>}</>:undefined}

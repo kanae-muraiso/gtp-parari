@@ -35,6 +35,7 @@ import {
   type BookOutlineEntry,
 } from "@/lib/parari/book/pageRefs";
 
+import {writingHref} from "@/lib/parari/newsletter/issueNavigation";
 import {structuredIssue,nextIssue} from "@/lib/parari/newsletter/workDraft";
 import {field} from "@/lib/parari/newsletter/manual";
 const BookPaperDesk = dynamic(() => import("@/components/parari/book/BookPaperDesk").then(module => module.BookPaperDesk));
@@ -606,6 +607,7 @@ export default function ReferenceBookEditorPage() {
     };
   };
 
+  const [newIssueId,setNewIssueId]=React.useState("");
   const createBlankPageAndAppend =
     async (prepend = false) => {
       if (creatingPage) {
@@ -631,6 +633,7 @@ export default function ReferenceBookEditorPage() {
         const entry: BookOutlineEntry = { kind: "page", id: page.id };
         scheduleSave(prepend ? [entry, ...outline] : [...outline, entry]);
         setOpenPageId(page.id);
+        if (inherited) setNewIssueId(page.id);
       } catch (error) {
         setState("error");
         setMessage(
@@ -907,6 +910,15 @@ export default function ReferenceBookEditorPage() {
     return "";
   };
 
+  // Do not leave the BOOK until its new PAGE reference has been saved.
+  React.useEffect(()=>{
+    if(!newIssueId)return;
+    if(state==="error"||openPageId!==newIssueId){setNewIssueId("");return;}
+    if(state!=="saved"||getEpubBlockedReason())return;
+    setNewIssueId("");
+    window.location.assign(writingHref(newIssueId));
+  },[newIssueId,state,openPageId,book,pageSaveState,creatingPage]);
+
   const statusText =
     state === "saving"
       ? "保存中…"
@@ -1019,7 +1031,7 @@ export default function ReferenceBookEditorPage() {
                   </button>
                   {diaryMode!=="personal"&&<button
                     type="button"
-                    disabled={creatingPage}
+                    disabled={creatingPage || !!newIssueId}
                     onClick={() =>
                       void createBlankPageAndAppend()
                     }
@@ -1318,10 +1330,11 @@ export default function ReferenceBookEditorPage() {
                                 PAGE EDITING
                               </div>
                               <a
-                                href={`/writing/${work.id}?mode=editing`}
+                                href={newsletter?writingHref(work.id):`/writing/${work.id}?mode=editing`}
+                                onClick={newsletter ? e=>{if(getEpubBlockedReason()){e.preventDefault();window.alert("保存状況を確認してから、もう一度お試しください。")}}:undefined}
                                 className="text-[10px] font-bold text-neutral-400 hover:text-neutral-700"
                               >
-                                PAGE単独で開く
+                                {newsletter?"続きを書く":"PAGE単独で開く"}
                               </a>
                             </div>
 

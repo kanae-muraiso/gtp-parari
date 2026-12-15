@@ -229,6 +229,14 @@ async function test() {
     assert.equal(field(book,"publishTime"),"08:00");
     const src=patch(issuePage({...full,ack:true},"parent"),{publishMode:"manual"});
     assert(structuredIssue(src));
+    const {issueParent,issueContext,writingHref}=require("../src/lib/parari/newsletter/issueNavigation");
+    assert.equal(issueParent(src),"parent");
+    assert.equal(issueParent("[PAGE]\noriginBookId: parent\n[T]\n本文"),"");
+    assert.equal(writingHref("page-two"),"/writing/page-two");
+    const parent={id:"parent",title:"誌名",content:book+"\n[PAGE_REF id=one]\n[BOOK_CHAPTER id=c] 章\n[PAGE_REF id=two]"};
+    assert.deepEqual(issueContext(parent,"two"),{pageId:"two",title:"京都",publisher:"編集室",number:2,manage:"/editor/book/parent?page=two"});
+    assert.equal(issueContext(parent,"other"),null);
+    assert.equal(issueContext({...parent,content:"[BOOK]\n[PAGE_REF id=two]"},"two"),null);
     assert(!structuredIssue("[PAGE]\n[T]\nnewsletterPanels: headlines"));
     const restored=readIssue(src);
     const edited=issuePage({...restored,title:"冬の街歩き",panels:restored.panels.map((p,i)=>i?p:{...p,editions:["paid"],title:"冬の朝"})},"parent",src);

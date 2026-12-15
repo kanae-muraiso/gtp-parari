@@ -4,7 +4,8 @@ import { useState, useRef } from "react";
 import { activateStudioForCurrentUser } from "@/lib/parari/workspace/activateStudio";
 import { supabase } from "@/lib/supabaseClient";
 import { bookSource, issuePage } from "@/lib/parari/newsletter/workDraft";
-import { replaceBookOutline } from "@/lib/parari/book/pageRefs";
+import { writingHref } from "@/lib/parari/newsletter/issueNavigation";
+import { parseBookPageRefs, replaceBookOutline } from "@/lib/parari/book/pageRefs";
 import type { Setup } from "./localDraft";
 import css from "./desk.module.css";
 
@@ -99,11 +100,7 @@ export function ContinueBook({
           template: { privateWork: true, kind, initialTitle, ssot },
         });
       const book = await create("book", title, header);
-      const url = "/editor/book/" + book.id;
-      if (ids.done === book.id) {
-        location.assign(url);
-        return;
-      }
+
       partial = true;
       const { data: row, error } = await supabase
         .from("parari_books")
@@ -113,6 +110,15 @@ export function ContinueBook({
         .single();
       if (error || !row || row.visibility !== "private")
         throw Error("非公開のBOOKを確認できません。");
+      if (ids.done === book.id) {
+        // Older sessions only recorded the BOOK ID. Never overwrite a subsequent edit.
+        const refs = parseBookPageRefs(row.content);
+        const pageId = ids.savedPage ?? refs[0]?.id;
+        if (!pageId || !refs.some(ref => ref.id === pageId))
+          throw Error("この号はBOOKから外れています。作品一覧から確認してください。");
+        location.assign(writingHref(pageId));
+        return;
+      }
       const page = await create(
         "page",
         value.draft.title.trim() || "創刊号",
@@ -132,8 +138,8 @@ export function ContinueBook({
           expectedRevision: row.revision,
         });
       }
-      sessionStorage.setItem(key, JSON.stringify({ ...ids, done: book.id }));
-      location.assign(url + "?page=" + page.id);
+      sessionStorage.setItem(key, JSON.stringify({ ...ids, done: book.id, savedPage: page.id }));
+      location.assign(writingHref(page.id));
     } catch (e) {
       say(
         (e instanceof Error ? e.message : "保存できませんでした。") +
