@@ -15,6 +15,7 @@ import type {
   ImageWidthMode,
 } from "./parseImagePanel";
 import { serializeImagePanel } from "./serializeImagePanel";
+import type { StockImageCategory } from "./stockImageGallery";
 
 const IMAGE_WIDTH_OPTIONS: { value: ImageWidthMode; label: string }[] = [
   { value: "full", label: "全幅 最大720px" },
@@ -78,7 +79,8 @@ export function ImagePanelEditor({
   data,
   onChangeRaw,
   sourceOnly = false,
-}: PanelEditorProps<ImagePanelData> & { sourceOnly?: boolean }) {
+  stockGallery,
+}: PanelEditorProps<ImagePanelData> & { sourceOnly?: boolean; stockGallery?: readonly StockImageCategory[] }) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [draftData, setDraftData] = useState<ImagePanelData>(data);
   const [uploadStatus, setUploadStatus] = useState("");
@@ -93,7 +95,8 @@ export function ImagePanelEditor({
   const [imageLibraryHasMore, setImageLibraryHasMore] = useState(false);
   const [imageLibraryLoading, setImageLibraryLoading] = useState(false);
   const [imageLibraryError, setImageLibraryError] = useState("");
-  const [imagePickerStep, setImagePickerStep] = useState<"choose" | "library">("choose");
+  const [imagePickerStep, setImagePickerStep] = useState<"choose" | "library" | "gallery">("choose");
+  const [galleryCategory, setGalleryCategory] = useState(0);
   const [deletingImagePath, setDeletingImagePath] = useState<string | null>(null);
   const [checkingReferencePath, setCheckingReferencePath] = useState<string | null>(null);
   const [expandedReferencePath, setExpandedReferencePath] = useState<string | null>(null);
@@ -226,6 +229,12 @@ export function ImagePanelEditor({
     setDraftData(nextData);
     commitData(nextData);
     setUploadStatus("マイ画像を反映しました");
+    setImageLibraryOpen(false);
+  };
+
+  const chooseStockImage = (url: string) => {
+    updateAndCommitData({ url, extraLines: clearImageText(draftData.extraLines) });
+    setUploadStatus("ギャラリー画像を反映しました");
     setImageLibraryOpen(false);
   };
 
@@ -442,14 +451,14 @@ export function ImagePanelEditor({
           <section role="dialog" aria-modal="true" aria-labelledby="image-library-title" className="flex max-h-[85vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
             <header className="flex items-center justify-between border-b border-neutral-200 px-5 py-4">
               <div>
-                <h2 id="image-library-title" className="text-base font-bold text-neutral-900">{imagePickerStep === "choose" ? "画像を選ぶ" : "マイ画像"}</h2>
-                <p className="mt-1 text-xs text-neutral-500">{imagePickerStep === "choose" ? "画像の追加方法を選んでください。" : "アップロード済みの画像を選んで作品に挿入できます。"}</p>
+                <h2 id="image-library-title" className="text-base font-bold text-neutral-900">{imagePickerStep === "choose" ? "画像を選ぶ" : imagePickerStep === "gallery" ? "ギャラリー" : "マイ画像"}</h2>
+                <p className="mt-1 text-xs text-neutral-500">{imagePickerStep === "choose" ? "画像の追加方法を選んでください。" : imagePickerStep === "gallery" ? "作品に使うイラストを選んでください。" : "アップロード済みの画像を選んで作品に挿入できます。"}</p>
               </div>
               <button type="button" onClick={() => setImageLibraryOpen(false)} className="rounded-full border border-neutral-200 px-3 py-1.5 text-xs font-bold text-neutral-600">閉じる</button>
             </header>
             <div className="overflow-y-auto p-5">
               {imagePickerStep === "choose" ? (
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className={"grid gap-3 "+(stockGallery?.length?"sm:grid-cols-3":"sm:grid-cols-2")}>
                   <button type="button" onClick={() => { setImageLibraryOpen(false); fileInputRef.current?.click(); }} className="rounded-xl border border-neutral-200 p-5 text-left hover:border-neutral-500 hover:bg-neutral-50">
                     <span className="block font-bold text-neutral-900">新しくアップロード</span>
                     <span className="mt-2 block text-sm text-neutral-500">この端末から画像を選びます。</span>
@@ -458,7 +467,24 @@ export function ImagePanelEditor({
                     <span className="block font-bold text-neutral-900">マイ画像から選ぶ</span>
                     <span className="mt-2 block text-sm text-neutral-500">以前アップロードした画像を使います。</span>
                   </button>
+                  {!!stockGallery?.length && <button type="button" onClick={()=>setImagePickerStep("gallery")} className="rounded-xl border border-neutral-200 p-5 text-left hover:border-neutral-500 hover:bg-neutral-50">
+                    <span className="block font-bold text-neutral-900">ギャラリーから選ぶ</span>
+                    <span className="mt-2 block text-sm text-neutral-500">PARARIのイラストを使います。</span>
+                  </button>}
                 </div>
+              ) : imagePickerStep === "gallery" ? (
+                <>
+                  <button type="button" onClick={()=>setImagePickerStep("choose")} className="mb-4 text-xs font-bold text-neutral-600 hover:underline">← 選択方法に戻る</button>
+                  <div role="group" aria-label="ギャラリーの分類" className="mb-4 flex flex-wrap gap-2">
+                    {stockGallery?.map((category,index)=><button type="button" key={category.name} aria-pressed={galleryCategory===index} onClick={()=>setGalleryCategory(index)} className={"rounded-full border px-3 py-2 text-xs "+(galleryCategory===index?"border-neutral-800 bg-neutral-800 text-white":"border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-100")}>{category.name}</button>)}
+                  </div>
+                  <div data-stock-gallery-grid className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+                    {stockGallery?.[galleryCategory]?.images.map(image=><button type="button" key={image.src} onClick={()=>chooseStockImage(image.src)} className="overflow-hidden rounded-xl border border-neutral-200 bg-white text-left hover:border-neutral-500 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-neutral-400">
+                      <img src={image.src} alt="" loading="lazy" decoding="async" className="aspect-[2/1] w-full bg-neutral-50 object-contain"/>
+                      <span className="block px-2 py-2 text-xs text-neutral-700">{image.title}</span>
+                    </button>)}
+                  </div>
+                </>
               ) : (
                 <>
                   <button type="button" onClick={() => setImagePickerStep("choose")} className="mb-4 text-xs font-bold text-neutral-600 hover:underline">← 選択方法に戻る</button>

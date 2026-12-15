@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { PanelEditorProps, PanelRendererProps } from "../panelDefinitionTypes";
 import { ImagePanelEditor } from "../image/ImagePanelEditor";
+import { PARARI_STOCK_GALLERY } from "../image/stockImageGallery";
 import { parseImagePanel } from "../image/parseImagePanel";
 import { safeParariUrl } from "@/lib/parari/security/safeParariUrl";
 import { applyCoverPreset, COVER_ALIGNS, COVER_FONTS, COVER_KEYS, COVER_LABELS, COVER_LAYOUTS, COVER_POSITIONS, COVER_PRESETS, serializeCoverPanel, type CoverKey, type CoverLettering, type CoverPanelData, type CoverPreset, type CoverPosition } from "./coverSsot";
@@ -85,7 +86,7 @@ export function CoverPanelEditor({block,data,onChangeRaw}:PanelEditorProps<Cover
     <CoverDisplay data={draft}/>
     <details className="rounded-lg border border-neutral-200 p-3">
       <summary className="cursor-pointer text-sm">表紙画像</summary>
-      <div className="mt-2"><ImagePanelEditor block={imageBlock} data={imageData} sourceOnly onChangeRaw={nextRaw=>change({...current.current,coverImage:parseImagePanel(nextRaw,imageBlock).url})}/></div>
+      <div className="mt-2"><ImagePanelEditor block={imageBlock} data={imageData} sourceOnly stockGallery={PARARI_STOCK_GALLERY} onChangeRaw={nextRaw=>change({...current.current,coverImage:parseImagePanel(nextRaw,imageBlock).url})}/></div>
     </details>
     <div className="space-y-3">
       {COVER_KEYS.map(key=>{
