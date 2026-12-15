@@ -21,6 +21,8 @@ import { parseBlocks } from "@/lib/parari/ssot-v2/parseBlocks";
 import { parseRichText } from "@/lib/parari/richText/parseRichText";
 import { readPanelSet, writePanelSet } from "@/lib/parari/authoring/panelSets";
 import { PanelInsertSlot } from "@/components/parari/mvp/PanelInsertSlot";
+import { ManualBook, ManualIssue } from "@/components/parari/newsletter/Manual";
+import { readBookPurpose } from "@/lib/parari/book/mode";
 import { PagePanelComposer } from "@/components/parari/mvp/PagePanelComposer";
 import {
   ParariOwnerTopBar,
@@ -33,6 +35,9 @@ import {
   type BookOutlineEntry,
 } from "@/lib/parari/book/pageRefs";
 
+import {writingHref} from "@/lib/parari/newsletter/issueNavigation";
+import {structuredIssue,nextIssue} from "@/lib/parari/newsletter/workDraft";
+import {field} from "@/lib/parari/newsletter/manual";
 const BookPaperDesk = dynamic(() => import("@/components/parari/book/BookPaperDesk").then(module => module.BookPaperDesk));
 
 type WorkRow = {
@@ -61,6 +66,8 @@ export default function ReferenceBookEditorPage() {
   const [pages, setPages] = React.useState<WorkRow[]>([]);
   const [bookHeader, setBookHeader] = React.useState("");
   const diaryMode=readDiaryMode(bookHeader);
+  const purpose = readBookPurpose(bookHeader);
+  const newsletter = purpose.mode === "newsletter";
   const title = getWorkTitle({ title: book?.title ?? null, content: bookHeader });
   const authoringSet = readPanelSet(bookHeader);
   const bookInfo = React.useMemo(
@@ -210,6 +217,8 @@ export default function ReferenceBookEditorPage() {
       draftBookRef.current = null;
       setBookHeader(replaceBookOutline(content, []));
       setOutline(parseBookOutline(content));
+      const requested=new URLSearchParams(location.search).get("page")
+      if(requested&&parseBookOutline(content).some(e=>e.kind==="page"&&e.id===requested))setOpenPageId(requested)
       setState("idle");
     }
 
@@ -598,6 +607,7 @@ export default function ReferenceBookEditorPage() {
     };
   };
 
+  const [newIssueId,setNewIssueId]=React.useState("");
   const createBlankPageAndAppend =
     async (prepend = false) => {
       if (creatingPage) {
@@ -608,14 +618,14 @@ export default function ReferenceBookEditorPage() {
       setMessage("");
 
       try {
-        const pageTitle =
-          "新しいPAGE";
+        const last=newsletter?outline.slice().reverse().find(e=>e.kind==="page"):undefined
+        const previous=last?pagesRef.current.get(last.id)?.content:null
+        const inherited=previous&&structuredIssue(previous)?nextIssue(previous,workId):null
+        const pageTitle = inherited?"次号":"新しいPAGE";
         const page = await createPageWork({
           title: pageTitle,
-          ssot: createBlankPageSsot(
-            pageTitle,
-            workId,
-          ),
+          privateWork: newsletter,
+          ssot: inherited ?? (newsletter ? createBlankPageSsot(pageTitle, workId).replace("visibility: unlisted","visibility: private") : createBlankPageSsot(pageTitle, workId)),
         });
 
         registerCreatedPage(page);
@@ -623,6 +633,7 @@ export default function ReferenceBookEditorPage() {
         const entry: BookOutlineEntry = { kind: "page", id: page.id };
         scheduleSave(prepend ? [entry, ...outline] : [...outline, entry]);
         setOpenPageId(page.id);
+        if (inherited) setNewIssueId(page.id);
       } catch (error) {
         setState("error");
         setMessage(
@@ -899,6 +910,15 @@ export default function ReferenceBookEditorPage() {
     return "";
   };
 
+  // Do not leave the BOOK until its new PAGE reference has been saved.
+  React.useEffect(()=>{
+    if(!newIssueId)return;
+    if(state==="error"||openPageId!==newIssueId){setNewIssueId("");return;}
+    if(state!=="saved"||getEpubBlockedReason())return;
+    setNewIssueId("");
+    window.location.assign(writingHref(newIssueId));
+  },[newIssueId,state,openPageId,book,pageSaveState,creatingPage]);
+
   const statusText =
     state === "saving"
       ? "保存中…"
@@ -1011,7 +1031,7 @@ export default function ReferenceBookEditorPage() {
                   </button>
                   {diaryMode!=="personal"&&<button
                     type="button"
-                    disabled={creatingPage}
+                    disabled={creatingPage || !!newIssueId}
                     onClick={() =>
                       void createBlankPageAndAppend()
                     }
@@ -1019,7 +1039,7 @@ export default function ReferenceBookEditorPage() {
                   >
                     {creatingPage
                       ? "作成中…"
-                      : "＋ 新しいPAGE"}
+                      : newsletter ? "＋ 次号を書く" : "＋ 新しいPAGE"}
                   </button>}
                   {(calendarExtension.enabled||diaryMode==="personal")&&<button type="button" disabled={creatingPage || !!derivingPageId} onClick={()=>void createCalendarPage()} className="rounded-full border border-neutral-300 px-3 py-2 text-xs font-bold disabled:opacity-50">＋ {diaryMode==="personal"?diaryMsg("diary.addEntry"):calendarLabels.create}</button>}
                 </div>
@@ -1034,6 +1054,7 @@ export default function ReferenceBookEditorPage() {
                     onChangeRaw={(raw) => scheduleSave(outline, raw)}
                     settingsExtra={
                       <>
+                      {(newsletter || purpose.mode === "book") && <ManualBook source={bookHeader} change={value => scheduleSave(outline, value)} />}
                       <BookWritingHint mode={diaryMode==="personal"?"personal":"book"}/>
                       <PanelSetControls
                         value={authoringSet}
@@ -1149,7 +1170,18 @@ export default function ReferenceBookEditorPage() {
                     const isOpen = openPageId === entry.id;
                     const pageState = pageSaveState[entry.id] ?? "idle";
                     const pageComposer = work && (showAllPages || isOpen) ? (
+                      <>
+                      {newsletter && book && <ManualIssue
+                        book={workId} page={work.id} header={bookHeader} source={withPageInfo(work)}
+                        bookRev={book.revision} pageRev={work.revision}
+                        busy={state==="saving" || state==="error" || pageState==="saving" || pageState==="error" ||
+                          (draftBookRef.current !== null && draftBookRef.current !== book.content) ||
+                          savedPageContentsRef.current.get(work.id) !== (work.content ?? "")}
+                        change={value=>schedulePageSave(work.id,value)}
+                      />}
                       <PagePanelComposer
+                        key={work.id}
+                        issueBook={{title, publisher:field(bookHeader,"publisher") || field(bookHeader,"author"), number:pageNumber}}
                         bookPage
                         renderCalendarPageHeader={calendarHeaderFor(work)}
                         hideLeadingInsertSlot={showAllPages}
@@ -1172,6 +1204,7 @@ export default function ReferenceBookEditorPage() {
                           splitBookPage({ sourcePage: work, beforeBodySsot, afterBodySsot })
                         }
                       />
+                      </>
                     ) : null;
 
                     if (showAllPages) {
@@ -1297,10 +1330,11 @@ export default function ReferenceBookEditorPage() {
                                 PAGE EDITING
                               </div>
                               <a
-                                href={`/writing/${work.id}?mode=editing`}
+                                href={newsletter?writingHref(work.id):`/writing/${work.id}?mode=editing`}
+                                onClick={newsletter ? e=>{if(getEpubBlockedReason()){e.preventDefault();window.alert("保存状況を確認してから、もう一度お試しください。")}}:undefined}
                                 className="text-[10px] font-bold text-neutral-400 hover:text-neutral-700"
                               >
-                                PAGE単独で開く
+                                {newsletter?"続きを書く":"PAGE単独で開く"}
                               </a>
                             </div>
 
@@ -1400,6 +1434,7 @@ export default function ReferenceBookEditorPage() {
                 <WorkLimitsNotice source={work.content ?? ""} />
                 <PagePanelComposer
                   key={id}
+                  issueBook={{title, publisher:field(bookHeader,"publisher") || field(bookHeader,"author"), number:outline.filter(e=>e.kind==="page").findIndex(e=>e.id===id)+1}}
                   bookPage
                   renderCalendarPageHeader={calendarHeaderFor(work)}
                   authoringSet={authoringSet}
@@ -1685,7 +1720,7 @@ function withPageInfo(work: WorkRow): string {
 
 function getWorkTitle(work: Pick<WorkRow, "title" | "content">): string {
   const contentTitle =
-    String(work.content ?? "").match(/^title:\s*(.*)$/im)?.[1]?.trim() ?? "";
+    String(work.content ?? "").match(/^title:[ \t]*(.*)$/im)?.[1]?.trim() ?? "";
   const rowTitle = String(work.title ?? "").trim();
 
   if (contentTitle) return contentTitle;

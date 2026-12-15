@@ -24,6 +24,8 @@ import {useCollaborationExtension} from "@/components/parari/settings/LectureExt
 import {isContributionBook} from "@/lib/parari/book/contributions";
 import {readDiaryMode} from "@/lib/parari/templates/diaryTemplates";
 import {readPanelSet} from "@/lib/parari/authoring/panelSets";
+import {readBookPurpose} from "@/lib/parari/book/mode";
+import {writingHref,issueParent} from "@/lib/parari/newsletter/issueNavigation";
 import {newsletterCopy} from "@/lib/parari/extensions/newsletterCopy";
 import { EpubExportButton } from "@/components/parari/EpubExportButton";
 import { KindlePublishingGuide } from "@/components/parari/KindlePublishingGuide";
@@ -1733,6 +1735,11 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
                   : isLegacyBookSsot(work.content ?? "")
                     ? `/editor-v2/${encodeURIComponent(work.id)}`
                     : `/writing/${work.id}${kind === "Web" || videoWork ? "?mode=editing" : ""}${videoOnly?"&from=video":""}`;
+                // The final PAGE follows the same convention as “次号を書く”.
+                const lastIssue = !videoOnly && !contributionBook && readBookPurpose(work.content).mode==="newsletter"
+                  ? bookOutline.slice().reverse().find(e=>e.kind==="page") : undefined;
+                const resumeIssue = lastIssue && issueParent(workById.get(lastIssue.id)?.content??"")===work.id
+                  ? writingHref(lastIssue.id) : null;
                 const detailItem = "block w-full rounded-lg px-3 py-2 text-left text-xs font-semibold text-neutral-700 hover:bg-neutral-100 disabled:opacity-50";
 
                 return (
@@ -1911,8 +1918,9 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
                         <h2 className="break-words text-base font-bold text-neutral-950">{title}</h2>
                         <div className="mt-1 text-xs text-neutral-400">{msg("works.updatedLabel")}{formatDate(work.updated_at)}</div>
                       </div>
-                      <div className="flex shrink-0 gap-2">
-                        <Link href={editHref} className={`rounded-full px-3 py-1.5 text-xs font-bold transition ${WORKSPACE_PALETTE.studio.button}`}>{contributionBook||exchangeDiary?msg("diary.exchangeName"):personalDiary?msg("diary.name"):msg("works.edit")}</Link>
+                      <div className={resumeIssue?"flex flex-wrap justify-end gap-2":"flex shrink-0 gap-2"}>
+                        {resumeIssue && <Link href={resumeIssue} className={`rounded-full px-3 py-1.5 text-xs font-bold transition ${WORKSPACE_PALETTE.studio.button}`}>{locale==="ja"?"続きを書く":"Continue writing"}</Link>}
+                        <Link href={editHref} className={`rounded-full px-3 py-1.5 text-xs font-bold transition ${WORKSPACE_PALETTE.studio.button}`}>{resumeIssue?(locale==="ja"?"発行・誌の管理":"Manage"):contributionBook||exchangeDiary?msg("diary.exchangeName"):personalDiary?msg("diary.name"):msg("works.edit")}</Link>
                         {localMixer?<Link href={"/my/video-mixer?view="+encodeURIComponent(work.id)} className={`rounded-full border px-3 py-1.5 text-xs font-bold transition ${WORKSPACE_PALETTE.library.quietButton}`}>{msg("works.view")}</Link>:<Link href={publicHref} target="_blank" rel="noreferrer" className={`rounded-full border px-3 py-1.5 text-xs font-bold transition ${WORKSPACE_PALETTE.library.quietButton}`}>{msg("works.view")}</Link>}
                       </div>
                     </div>
@@ -2461,18 +2469,21 @@ function resolveWorkTitle(work: WorkRow): string {
         }
       }
       const pageMeta = lines.slice(pageIndex + 1, metaEnd).join("\n");
-      const pageTitle = pageMeta.match(/^title:\s*(.+)$/im)?.[1]?.trim();
+      const pageTitle = pageMeta.match(/^title:[ \t]*(.*)$/im)?.[1]?.trim();
       if (pageTitle) return pageTitle;
     }
   }
 
   const title = String(work.title ?? "").trim();
 
+  if(issueParent(content) && (!title || /^author:/i.test(title))) {
+    return content.match(/^title:[ \t]*(.*)$/im)?.[1]?.trim() || "無題の号";
+  }
   if (title && title.toLowerCase() !== "untitled") {
     return title;
   }
 
-  const contentTitle = String(work.content ?? "").match(/^title:\s*(.+)$/im);
+  const contentTitle = String(work.content ?? "").match(/^title:[ \t]*(.*)$/im);
   const ssotTitle = contentTitle?.[1]?.trim();
 
   if (ssotTitle) {

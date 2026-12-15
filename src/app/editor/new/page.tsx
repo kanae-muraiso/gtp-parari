@@ -313,6 +313,7 @@ export default function EditorNewPage() {
             </p>
           </div>
 
+          {!videoOnly&&<a href="/my/newsletters" className="mb-4 flex items-center gap-4 rounded-2xl border border-blue-200 bg-blue-50/30 p-4 hover:bg-blue-50"><img src="/newsletter/lake/0.webp" className="w-24 rounded-lg" alt=""/><span><b>NEWSLETTER</b><span className="block text-sm">{locale==="ja"?"書棚に届けるニュースレターを作成・管理":"Create and manage bookshelf newsletters"}</span></span></a>}
           {!videoOnly&&<div className="mb-4 rounded-2xl border border-emerald-200 bg-emerald-50/40 p-4">
             <div className="font-bold text-neutral-900">{msg("create.pdfTitle")}</div>
             <p className="mt-1 text-sm leading-6 text-neutral-600">

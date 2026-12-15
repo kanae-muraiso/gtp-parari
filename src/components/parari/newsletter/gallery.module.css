@@ -1,0 +1,165 @@
+.gallery,
+.reader {
+  color: #243747;
+  background: #f7f6f2;
+  min-height: var(--letter-height, 100dvh);
+  font-size: 14px;
+}
+.gallery {
+  padding: 18px max(4vw, calc((100% - 1180px) / 2)) 80px;
+}
+.gallery header,
+.bar,
+.filters,
+.more,
+.bar > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.gallery header,
+.bar {
+  justify-content: space-between;
+}
+.gallery p,
+.notice {
+  color: #55616a;
+  line-height: 1.7;
+}
+.gallery button,
+.bar button,
+.dock button,
+.more button {
+  cursor: pointer;
+  transition: 0.18s;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 24px 0 8px;
+}
+.notice {
+  font-size: 12px;
+}
+.filters {
+  margin: 30px 0 10px;
+  gap: 5px;
+}
+.filters button,
+.bar button,
+.more button {
+  padding: 8px 15px;
+  border-radius: 24px;
+}
+.filters button:hover,
+.bar button:hover,
+.more button:hover {
+  background: #e7e9e6;
+}
+.filters button[aria-pressed="true"],
+.bar button[aria-pressed="true"],
+.primary {
+  background: #213f50;
+  color: white;
+}
+.primary {
+  padding: 12px 22px;
+  border-radius: 24px;
+  font-weight: bold;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 32px 2vw;
+  align-items: start;
+}
+.grid button {
+  text-align: left;
+  min-width: 0;
+}
+.paper,
+.sheet {
+  box-shadow:
+    0 4px 16px #25344214,
+    0 0 0 1px #2534420e;
+  overflow: hidden;
+}
+.paper {
+  pointer-events: none;
+  transition: transform 0.2s;
+}
+.grid button:hover .paper {
+  transform: translateY(-4px);
+}
+.more button {
+  border: 1px solid #788892;
+}
+.label {
+  margin-top: 12px;
+  line-height: 1.6;
+  font-size: 13px;
+}
+.label span {
+  font-size: 11px;
+  color: #90492d;
+  margin-right: 8px;
+}
+.bar,
+.dock {
+  position: sticky;
+  z-index: 5;
+  background: #fffffff5;
+  padding: 9px max(1vw, calc((100% - 700px) / 2));
+  top: 0;
+}
+.notice,
+.dock {
+  text-align: center;
+  padding: 12px;
+}
+.sheet {
+  max-width: 600px;
+  margin: auto;
+  overflow-wrap: anywhere;
+}
+.body {
+  padding: 20px 6%;
+  font-size: 16px;
+  line-height: 1.9;
+}
+.dock {
+  bottom: 0;
+  top: auto;
+  margin-top: 16px;
+}
+.dock button {
+  width: min(92%, 420px);
+}
+.more {
+  justify-content: center;
+  padding: 16px 0;
+}
+@media (max-width: 800px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px 14px;
+  }
+  .filters {
+    margin-top: 14px;
+  }
+  .filters button,
+  .bar button {
+    padding: 8px 9px;
+    font-size: 13px;
+  }
+  .bar,
+  .bar > div {
+    gap: 1px;
+  }
+  .grid {
+    margin-top: 12px;
+  }
+}

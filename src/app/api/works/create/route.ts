@@ -509,7 +509,8 @@ export async function POST(request: NextRequest) {
         if ((body?.parentBookId && !parent) || (body?.sourcePageId && !source)) return NextResponse.json({ok:false,message:"元の作品を確認できませんでした。"},{status:403});
         const internalPage = kind === "page" && !!(parent || source);
         // Finite account-wide PAGE pool also bounds interrupted/unattached split results.
-        const pool = limits.bookLimit === null || limits.pageLimitPerWork === null || workLimit === null ? null : limits.bookLimit * limits.pageLimitPerWork + workLimit;
+        // Preserve the storage allowance for existing 11–20 PAGE manuscripts.
+        const pool = effectivePlan === "free" ? 70 : limits.bookLimit === null || limits.pageLimitPerWork === null || workLimit === null ? null : limits.bookLimit * limits.pageLimitPerWork + workLimit;
         if (kind === "book" && isAtOrOverLimit(usage.bookCount, limits.bookLimit))
           return NextResponse.json({ok:false,code:"BOOK_LIMIT_REACHED",message:`BOOKは${limits.bookLimit}冊まで作成できます。既存のBOOKはそのまま保持されます。`},{status:403});
         if (!(composition&&videoMonitor) && kind !== "book" && !internalPage && isAtOrOverLimit(currentWorkCount, workLimit))

@@ -125,7 +125,6 @@ type BookBlockData = {
   cover: boolean;
   titlePage: boolean;
   toc: boolean;
-  workType: "book";
   renderMode: "page" | "scroll";
   defaultReadingMode: "paged" | "scroll";
   physicalPagination: boolean;
@@ -238,7 +237,6 @@ function createSsotText(
       output.push(
         `toc: ${booleanToSsot(book.toc)}`,
       );
-      output.push(`workType: ${book.workType}`);
       output.push(`renderMode: ${book.renderMode}`);
       output.push(
         `defaultReadingMode: ${book.defaultReadingMode}`,
@@ -447,7 +445,6 @@ function createDefaultBookData(
     cover: true,
     titlePage: true,
     toc: true,
-    workType: "book",
     renderMode: "page",
     defaultReadingMode: "paged",
     physicalPagination: true,
@@ -815,13 +812,6 @@ function BookBlockPanel({
 
           <p>
             <span className="font-bold">
-              workType:
-            </span>{" "}
-            {book.workType}
-          </p>
-
-          <p>
-            <span className="font-bold">
               renderMode:
             </span>{" "}
             {book.renderMode}
@@ -910,16 +900,6 @@ function BookBlockPanel({
             updateBook({ toc: value });
           }}
         />
-      </BookSelectRow>
-
-      <BookSelectRow label="workType">
-        <select
-          value={book.workType}
-          disabled
-          className="rounded-md border border-neutral-300 bg-neutral-100 px-2 py-1 text-sm"
-        >
-          <option value="book">book</option>
-        </select>
       </BookSelectRow>
 
       <BookSelectRow label="renderMode">

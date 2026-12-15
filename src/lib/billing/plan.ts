@@ -78,7 +78,7 @@ export const PLAN_ENTITLEMENTS: Record<EffectivePlan, PlanEntitlements> = {
     monthlyPriceUsd: 0,
     workLimit: 10,
     publishedWorkLimit: 3,
-    pageLimitPerWork: 20,
+    pageLimitPerWork: 10,
     webWorkLimit: 1,
     applicationPanelLimit: 1,
     applicationParticipantLimit: 10,

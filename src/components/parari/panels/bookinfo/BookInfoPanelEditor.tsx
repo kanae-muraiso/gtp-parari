@@ -99,7 +99,7 @@ export function BookInfoPanelEditor({
   const time = getMetaValue(fields, ["time"], "");
   const place = getMetaValue(fields, ["place"], "");
   const topics = getMetaValue(fields, ["topics"], "");
-  const workType = getMetaValue(fields, ["workType", "work_type"], "book");
+  const workType = getMetaValue(fields, ["workType", "work_type"], "");
   const renderMode = getMetaValue(fields, ["renderMode", "render_mode"], "page");
 
   const hasCover = getBooleanMeta(fields, ["cover"], false);
@@ -584,7 +584,7 @@ export function BookInfoPanelEditor({
             </summary>
 
             <div className="mt-3 grid gap-3 md:grid-cols-2">
-              <label className="block">
+              {workType && (<label className="block">
                 <span className="text-[11px] font-bold text-neutral-500">
                   workType
                 </span>
@@ -595,7 +595,7 @@ export function BookInfoPanelEditor({
                   className="mt-1 w-full rounded-xl border border-amber-200 bg-white px-3 py-2 text-sm text-neutral-900 outline-none focus:border-amber-400"
                   placeholder="book"
                 />
-              </label>
+              </label>)}
 
               <label className="block">
                 <span className="text-[11px] font-bold text-neutral-500">

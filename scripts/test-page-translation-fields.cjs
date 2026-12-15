@@ -300,7 +300,17 @@ console.log("PASS: indexed footer, selective lazy decoding, legacy migration and
 // One SSOT input; full saved translations may be copied only on demand.
 const inspectorSource=require("node:fs").readFileSync("src/components/parari/writing/CanonicalSsotInspector.tsx","utf8");
 assert.equal((inspectorSource.match(/<textarea\b/g)||[]).length,1);
-assert.match(inspectorSource,/value=\{source\} readOnly=\{readOnly\} onChange=\{e=>\{if\(!readOnly\)onChangeSource\(e\.target\.value\);\}\}/);
+assert.match(inspectorSource,/value=\{source\} readOnly=\{readOnly\} onChange=\{e=>\{if\(readOnly\)return;[\s\S]*?onChangeSource\(e\.target\.value\);/);
+assert.match(inspectorSource,/bookSource&&.*BOOK\|BOOKINFO.*[\s\S]*?return;[\s\S]*?onChangeSource\(e\.target\.value\)/);
+assert.match(inspectorSource,/<pre aria-label="BOOK SSOT"[^>]*>\{bookSource\}<\/pre>/);
+assert.match(writingSource,/bookSource = currentIssue \? parentBook\?\.content : undefined/);
+const headerCode=writingSource.slice(writingSource.indexOf("function parsePageMeta("),writingSource.indexOf("function updatePageMeta("));
+const readMeta=new Function(headerCode.replace("content: string","content")+"\nreturn parsePageMeta;")();
+for (const nl of ["\n","\r\n"]) {
+  const page=["[PAGE]","title: ","author: ","mainImage: ","visibility: private","[COVER]","[/COVER]","[T]","title: 本文"].join(nl);
+  assert.deepEqual(readMeta(page),{title:"",mainImageUrl:""});
+  assert.deepEqual(readMeta(page.replace("title: ","title: 京都").replace("mainImage: ","mainImage: /newsletter/retro/0.webp")),{title:"京都",mainImageUrl:"/newsletter/retro/0.webp"});
+}
 assert.match(inspectorSource,/async function copyCanonical\(\)/);
 assert.match(inspectorSource,/if\(!allowCanonicalCopy\|\|busy\)return/);
 assert.match(inspectorSource,/user\.id!==ownerId/);

@@ -38,11 +38,16 @@ const make=(content,extra={})=>create(req({stableSlug:'new-work',template:{kind:
 const save=(id,content)=>update(req({workId:id,title:'Test',content,expectedRevision:1}));
 function reset(data=[]){rows=structuredClone(data);plan='free';monitor=false;valid=true;dbError=false;}
 async function main(){
- assert.equal(L.free.bookLimit,3);assert.equal(L.free.pageLimitPerWork,20);assert.equal(L.plus.charactersPerPage,50000);
+ assert.equal(L.free.bookLimit,3);assert.equal(L.free.pageLimitPerWork,10);assert.equal(L.plus.charactersPerPage,50000);
  assert.equal(pageLengths(page('あ😀 b\n文'))[0],4);
  assert.equal(pageLengths(page('a'.repeat(20000)))[0],20000);
  assert.equal(contentIssues(page('a'.repeat(20001)),L.free).length,1);
  assert.equal(characterGrowthIssue(page('a'.repeat(25000)),page('a'.repeat(24000)),L.free),null);
+ const refs=n=>book(Array.from({length:n},(_,i)=>'p'+i));
+ reset();assert.equal((await make(refs(10))).status,200);
+ reset();assert.equal((await make(refs(11))).status,403);
+ reset([row('b',refs(10))]);assert.equal((await save('b',refs(11))).status,403);
+ reset([row('b',refs(20))]);assert.equal((await save('b',refs(19))).status,200);
  const works=[...Array.from({length:20},(_,i)=>row('p'+i,page())),row('b',book(Array.from({length:20},(_,i)=>'p'+i)))];
  assert.deepEqual(workUsage(works),{bookCount:1,standaloneCount:0,pageCount:20,publishedCount:0});
  reset([row('b1',book()),row('b2',book()),row('b3',book())]);

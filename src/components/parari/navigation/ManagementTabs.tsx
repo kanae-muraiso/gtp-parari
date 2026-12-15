@@ -14,6 +14,7 @@ import ParariTabs from "@/components/parari/navigation/ParariTabs";
 export type ManagementTab =
   | "home"
   | "works"
+  | "organizations"
   | "video"
   | "manage"
   | "sales"
@@ -56,15 +57,16 @@ const SALES_ITEM: Item = {
 
 export default function ManagementTabs({ active, embedded = false }: ManagementTabsProps) {
   const { studioEnabled } = useParariExperience();
-  const {t}=usePreferredUiLocale("ja");
+  const {t,locale}=usePreferredUiLocale("ja");
   const items: Item[] = [];
 
   if (studioEnabled || active === "home") {
     items.push(HOME_ITEM);
   }
 
-  if (studioEnabled || active === "works") {
+  if (studioEnabled || active === "works" || active === "organizations") {
     items.push({...WORKS_ITEM,label:t("studio.myWorks")});
+    items.push({key:"organizations",label:locale==="ja"?"事業・団体":"My ORGANIZATIONS",href:"/my/organizations"});
   }
 
   if (studioEnabled || active === "video") items.push({key:"video",label:"My LOCAL",href:"/my/video-mixer"});
