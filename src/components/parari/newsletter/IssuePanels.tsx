@@ -140,65 +140,96 @@ function IssueContent({
           className="flex flex-wrap items-center gap-2 border-b bg-white text-xs text-neutral-500"
           data-focus-toolbar
         >
-          <div ref={controls} className="flex gap-1">
-            {(["BOOK", "PAGE"] as const).map((key) =>
-              key === "BOOK" && !book ? null : (
-                <button
-                  type="button"
-                  key={key}
-                  aria-expanded={info === key}
-                  onClick={() => setInfo(info === key ? null : key)}
-                  className="min-h-7 px-1 hover:text-neutral-800"
-                >
-                  {info === key ? "▾" : "▸"} {key}
-                </button>
-              ),
-            )}
-          </div>
-          {toolbar}
-          {focus.menu}
-          {prefix}
-          {info && (
-            <div ref={infoBody} className="order-last w-full border-t py-3">
-              {info === "BOOK" && book ? (
-                <div className="space-y-2 text-sm">
-                  <b>誌名　{book.title}</b>
-                  <p>発行者　{book.publisher || "未設定"}</p>
-                  <p>
-                    第{book.number}号　{draft.title || "特集タイトル未設定"}
-                  </p>
-                  {book.manage && (
-                    <a className="inline-block underline" href={book.manage}>
-                      BOOK設定・発行管理を開く
-                    </a>
+          {focus.quiet && (
+            <button
+              type="button"
+              aria-label="編集メニュー"
+              aria-expanded={focus.toolsOpen}
+              className="grid size-9 place-items-center"
+              onClick={() => {
+                setInfo(null);
+                focus.showTools(!focus.toolsOpen);
+              }}
+            >
+              <svg
+                aria-hidden="true"
+                width="20"
+                height="20"
+                viewBox="0 0 20 20"
+                fill="currentColor"
+              >
+                <circle cx="4" cy="10" r="1.6" />
+                <circle cx="10" cy="10" r="1.6" />
+                <circle cx="16" cy="10" r="1.6" />
+              </svg>
+            </button>
+          )}
+          {(!focus.quiet || focus.toolsOpen) && (
+            <>
+              <div ref={controls} className="flex gap-1">
+                {(["BOOK", "PAGE"] as const).map((key) =>
+                  key === "BOOK" && !book ? null : (
+                    <button
+                      type="button"
+                      key={key}
+                      aria-expanded={info === key}
+                      onClick={() => setInfo(info === key ? null : key)}
+                      className="min-h-7 px-1 hover:text-neutral-800"
+                    >
+                      {info === key ? "▾" : "▸"} {key}
+                    </button>
+                  ),
+                )}
+              </div>
+              {toolbar}
+              {focus.menu}
+              {prefix}
+              {info && (
+                <div ref={infoBody} className="order-last w-full border-t py-3">
+                  {info === "BOOK" && book ? (
+                    <div className="space-y-2 text-sm">
+                      <b>誌名　{book.title}</b>
+                      <p>発行者　{book.publisher || "未設定"}</p>
+                      <p>
+                        第{book.number}号　{draft.title || "特集タイトル未設定"}
+                      </p>
+                      {book.manage && (
+                        <a
+                          className="inline-block underline"
+                          href={book.manage}
+                        >
+                          BOOK設定・発行管理を開く
+                        </a>
+                      )}
+                    </div>
+                  ) : (
+                    <div className={css.inputs}>
+                      <label>
+                        特集タイトル
+                        <input
+                          maxLength={120}
+                          value={draft.title}
+                          onChange={(e) => update({ title: e.target.value })}
+                        />
+                      </label>
+                      <label>
+                        執筆者
+                        <input
+                          maxLength={100}
+                          value={draft.author}
+                          onChange={(e) => update({ author: e.target.value })}
+                        />
+                      </label>
+                      <ArticleSettings
+                        value={design}
+                        change={(design) => update({ design })}
+                      />
+                      {!hasToc && toc}
+                    </div>
                   )}
                 </div>
-              ) : (
-                <div className={css.inputs}>
-                  <label>
-                    特集タイトル
-                    <input
-                      maxLength={120}
-                      value={draft.title}
-                      onChange={(e) => update({ title: e.target.value })}
-                    />
-                  </label>
-                  <label>
-                    執筆者
-                    <input
-                      maxLength={100}
-                      value={draft.author}
-                      onChange={(e) => update({ author: e.target.value })}
-                    />
-                  </label>
-                  <ArticleSettings
-                    value={design}
-                    change={(design) => update({ design })}
-                  />
-                  {!hasToc && toc}
-                </div>
               )}
-            </div>
+            </>
           )}
         </div>
         {warning && (
@@ -210,6 +241,9 @@ function IssueContent({
           </p>
         )}
         <fieldset
+          onPointerDown={() => {
+            if (focus.toolsOpen) focus.showTools(false);
+          }}
           disabled={busy}
           className={css.paper}
           style={{

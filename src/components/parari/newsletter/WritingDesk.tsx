@@ -317,21 +317,40 @@ export function Pages({
   const [menu, setMenu] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const count = panelCount(list);
-  function add(kind: string) {
+  const quiet = focus?.quiet;
+  useEffect(() => {
+    setMenu(false);
+    root.current
+      ?.querySelectorAll<HTMLDetailsElement>("details[data-insert]")
+      .forEach((node) => {
+        node.open = false;
+      });
+  }, [focus?.viewReset, quiet]);
+  const [entryKeys, setEntryKeys] = useState<number[]>([]);
+  const serial = useRef(0);
+  function add(kind: string, at?: number) {
     const a = makeSection(
       kind,
       templates.find(([t]) => t === kind)![1],
       publisher,
     );
-    const next = insertSection(list, a);
+    if (count + panelCount([a]) > 100) return;
+    const next =
+      at === undefined
+        ? insertSection(list, a)
+        : [...list.slice(0, at), a, ...list.slice(at)];
     const to = next.indexOf(a);
-    focus?.change(String(to), "view");
+    // Keep the existing rich text editors attached to their articles across insertion.
+    const keys = list.map((_, i) => entryKeys[i] ?? i);
+    keys.splice(to, 0, --serial.current);
+    setEntryKeys(keys);
+    focus?.inserted(to);
     update(next);
     setMenu(false);
     requestAnimationFrame(() =>
       root.current
         ?.querySelectorAll<HTMLElement>("[data-entry]")
-        [to]?.querySelector("textarea")
+        [to]?.querySelector<HTMLElement>('[aria-label="見出し"]')
         ?.focus(),
     );
   }
@@ -340,6 +359,7 @@ export function Pages({
       return (
         <ArticlePanelEditor
           inline
+          iconOnly={quiet}
           panel={p}
           change={(ssot) => patch({ kind: "page", ssot })}
         />
@@ -349,7 +369,13 @@ export function Pages({
     if (p.kind === "image")
       return (
         <label className={css.file}>
-          {p.src ? <img src={p.src} alt={p.alt} /> : "＋ 写真を選ぶ"}
+          {p.src ? (
+            <img src={p.src} alt={p.alt} />
+          ) : quiet ? (
+            <span aria-label="写真を選ぶ">＋</span>
+          ) : (
+            "＋ 写真を選ぶ"
+          )}
           <input
             className="sr-only"
             type="file"
@@ -399,12 +425,23 @@ export function Pages({
     ) : null;
     return (
       <section
-        key={i}
+        key={entryKeys[i] ?? i}
         data-entry=""
         data-section={sectionTab[role]}
         data-index={head && p.toc ? anchor++ : undefined}
         style={{ scrollMarginTop: 90 }}
       >
+        {i > 0 && p.kind === "article" && list[i - 1].kind === "article" && (
+          <button
+            type="button"
+            className={css.between}
+            aria-label={i + "番目の記事の後に記事を挿入"}
+            disabled={count + 2 > 100}
+            onClick={() => add("本文のみ", i)}
+          >
+            <span aria-hidden="true">＋</span>
+          </button>
+        )}
         <WritingPanel
           focus={focus}
           id={String(i)}
@@ -424,12 +461,12 @@ export function Pages({
             />
           }
         >
-          {head && p.target !== "common" && (
+          {!quiet && head && p.target !== "common" && (
             <small>{p.target === "general" ? "一般用" : "顧客用"}</small>
           )}
           {p.kind === "article" ? (
             <>
-              {!p.visible && (
+              {!quiet && !p.visible && (
                 <details>
                   <summary>非表示の見出し</summary>
                   {edit}
@@ -464,8 +501,17 @@ export function Pages({
                   </>
                 }
               />
-              <details className={css.insert}>
-                <summary>＋ 記事内に追加</summary>
+              <details data-insert="" className={css.insert}>
+                <summary
+                  aria-label="＋ 記事内に追加"
+                  className={quiet ? css.innerAdd : undefined}
+                >
+                  {quiet ? (
+                    <span aria-hidden="true">⊞</span>
+                  ) : (
+                    "＋ 記事内に追加"
+                  )}
+                </summary>
                 <div className={css.options}>
                   {(["text", "image", "button"] as const).map((kind, j) => (
                     <button
@@ -531,8 +577,14 @@ export function Pages({
         </WritingPanel>
       )}
       {opening ? entries.slice(1) : entries}
-      <button className={css.add} onClick={() => setMenu(!menu)}>
-        ＋ 次の記事を書く
+      <button
+        type="button"
+        aria-label="＋ 次の記事を書く"
+        aria-expanded={menu}
+        className={quiet ? css.between : css.add}
+        onClick={() => setMenu(!menu)}
+      >
+        {quiet ? <span aria-hidden="true">＋</span> : "＋ 次の記事を書く"}
       </button>
       {menu && (
         <div className={css.options}>

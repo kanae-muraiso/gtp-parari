@@ -46,10 +46,12 @@ export function ArticlePanelEditor({
   panel,
   change,
   inline = false,
+  iconOnly = false,
 }: {
   panel: PageContent;
   change: (ssot: string) => void;
   inline?: boolean;
+  iconOnly?: boolean;
 }) {
   const plan = useContext(ArticlePlan);
   const [open, set] = useState(!inline);
@@ -58,10 +60,11 @@ export function ArticlePanelEditor({
       {inline && (
         <button
           type="button"
+          aria-label={open ? "完了" : "パネルを編集"}
           className="rounded-md border px-2 text-xs"
           onClick={() => set(!open)}
         >
-          {open ? "完了" : "パネルを編集"}
+          {iconOnly ? (open ? "✓" : "✎") : open ? "完了" : "パネルを編集"}
         </button>
       )}
       {open ? (
