@@ -22,6 +22,7 @@ import {
   hasTextReadingSupport,
   parseTextReadingSupportAttrs,
 } from "@/lib/parari/richText/textReadingSupport";
+import { createPageTocState, type PageTocEntry } from "@/lib/parari/reader/readerToc";
 import { parseBlocks } from "@/lib/parari/ssot-v2/parseBlocks";
 import {
   resolvePanelVisualStyle,
@@ -45,6 +46,9 @@ export default function PageBodyPanelRenderer({
     return parseBlocks(bodySsot);
   }, [bodySsot]);
 
+  const pageTocEntries = blocks.some(block => block.kind === "panel" && block.tag === "TOC")
+    ? createPageTocState(blocks, "parari-preview-toc").entries : undefined;
+
   if (blocks.length === 0) {
     return <p className="text-sm text-neutral-400">本文はまだありません。</p>;
   }
@@ -52,18 +56,18 @@ export default function PageBodyPanelRenderer({
   return (
     <div>
       {blocks.map((block) => (
-        <BlockView key={block.id} block={block} />
+        <BlockView key={block.id} block={block} pageTocEntries={pageTocEntries} />
       ))}
     </div>
   );
 }
 
-function BlockView({ block }: { block: SsotBlock }) {
+function BlockView({ block, pageTocEntries }: { block: SsotBlock; pageTocEntries?: PageTocEntry[] }) {
   if (block.kind === "text") {
     return <TextBlockView block={block} />;
   }
 
-  return <PanelBlockView block={block} />;
+  return <PanelBlockView block={block} pageTocEntries={block.tag === "TOC" ? pageTocEntries : undefined} />;
 }
 
 function TextBlockView({ block }: { block: TextBlock }) {
@@ -94,7 +98,7 @@ function TextBlockView({ block }: { block: TextBlock }) {
   );
 }
 
-function PanelBlockView({ block }: { block: PanelBlock }) {
+function PanelBlockView({ block, pageTocEntries }: { block: PanelBlock; pageTocEntries?: PageTocEntry[] }) {
   const definition = getPanelDefinition(block.tag);
   const Renderer = definition.Renderer;
   const gap = resolvePanelGap(block);
@@ -124,6 +128,7 @@ function PanelBlockView({ block }: { block: PanelBlock }) {
       <Renderer
         block={contentBlock}
         data={data}
+        pageTocEntries={pageTocEntries}
         renderNestedPanelViewer={(nestedSsot) => (
           <PageBodyPanelRenderer bodySsot={nestedSsot} />
         )}

@@ -233,6 +233,33 @@ assert.deepEqual([...newCar.querySelectorAll("article")].map(x=>x.textContent),[
 assert.equal(newCar.querySelector(".snap-x").closest('[style*="--parari-line-height"]').className,oldCar.querySelector(".snap-x").closest('[style*="--parari-line-height"]').className);
 console.log("PASS: styled VIDEO/AUDIO/YOUTUBE/INSTAGRAM/MENU, feature IDs and shared CAROUSEL display/frame");
 
+// Existing BOOK copies sometimes had originPageId after the PAGE separator.
+const {withDerivedPageOrigin}=require("../src/lib/parari/page/lineage.ts");
+const lineageId="11111111-1111-4111-8111-111111111111";
+const originBook="22222222-2222-4222-8222-222222222222";
+const textId="33333333-3333-4333-8333-333333333333";
+const legacyDerived=["[PAGE] Derived", "title: Derived", "", "originPageId: "+lineageId, "originBookId: "+originBook, "", "[TOC]", "", "[ARTICLE] Article", "", "[T]", "originPageId: "+textId, "", "[/ARTICLE]", "", "[T]", "## Visible heading", "", "originPageId: written as ordinary TEXT"].join("\n");
+const bookHeader=["[BOOK] Book","cover: false","titlePage: false","toc: false","physicalPagination: false","defaultReadingMode: scroll",""].join("\n");
+const legacyBookSource=bookHeader+"\n"+legacyDerived;
+const bookProjection=compileReaderView(legacyBookSource,"legacy-origin-book");
+assert.ok(bookProjection);
+assert.doesNotMatch(JSON.stringify(bookProjection),new RegExp(lineageId+"|"+originBook),"legacy lineage must not enter the public payload");
+for(const props of [{content:legacyBookSource},{content:"",compiledReader:bookProjection}]) {
+  const doc=new JSDOM(renderToStaticMarkup(React.createElement(ParariViewer,{...props,workId:"legacy-origin-book"}))).window.document;
+  assert.doesNotMatch(doc.body.textContent,new RegExp(lineageId+"|"+originBook));
+  assert.ok(doc.body.textContent.includes(textId)&&doc.body.textContent.includes("written as ordinary TEXT"));
+  assert.deepEqual([...doc.querySelectorAll('nav[aria-label="ページ内目次"] a')].map(a=>a.textContent),["Article","Visible heading"]);
+}
+const copied=withDerivedPageOrigin(legacyDerived,"44444444-4444-4444-8444-444444444444");
+assert.match(copied,/title: Derived\noriginBookId: 22222222-2222-4222-8222-222222222222\noriginPageId: 44444444-4444-4444-8444-444444444444\n\n\[TOC\]/);
+assert.doesNotMatch(copied,new RegExp(lineageId));
+assert.match(copied,new RegExp(textId));
+assert.equal(withDerivedPageOrigin("[T]\nBody",lineageId),null,"caller retains fallback for a missing PAGE header");
+const plainLegacy=withDerivedPageOrigin("[PAGE] Legacy\n\nOrdinary legacy text\n\n[IMAGE] https://example.com/photo.jpg",lineageId);
+assert.match(plainLegacy,/originPageId: 11111111-1111-4111-8111-111111111111\n\nOrdinary legacy text/);
+assert.ok(compileReaderView(bookHeader+"\n"+plainLegacy,"legacy-plain"));
+console.log("PASS: legacy BOOK lineage hidden from projection and reader, explicit TEXT retained, new copies write metadata before body");
+
 const tocSource=["[PAGE] TOC legacy","","[TOC]","","## **見出し一**","","本文一","","### [[漢字|かんじ]] 見出し二","","本文二"].join("\n");
 const tocCompiled=compileReaderView(tocSource,"toc-legacy");
 assert.ok(tocCompiled);
@@ -241,6 +268,79 @@ const tocLinks=[...tocDoc.querySelectorAll('nav[aria-label="ページ内目次"]
 assert.deepEqual(tocLinks.map(a=>a.textContent),["見出し一","漢字 見出し二"]);
 for(const link of tocLinks)assert.ok(tocDoc.getElementById(link.getAttribute("href").slice(1)));
 assert.ok(tocDoc.body.textContent.includes("本文一")&&tocDoc.body.textContent.includes("本文二"));
+// Ordinary PAGE: ARTICLE participates in the existing TOC sequence without
+// changing the SSOT, rendering the titles twice, or collecting nested headings.
+const articleTocSource=[
+  "[PAGE] Article TOC", "", "[TOC]", "", "[T]", "## Before", "",
+  "[ARTICLE pstyle.width=75] 同じタイトル", "", "[T]", "### Nested, not page TOC", "", "First article", "", "[/ARTICLE]", "",
+  "[T]", "### Between", "",
+  "[ARTICLE]", "title: 同じタイトル", "", "[T]", "Second article", "", "[/ARTICLE]", "",
+  "[ARTICLE]", "", "[T]", "Untitled article", "", "[/ARTICLE]", "",
+  "[T]", "## After"
+].join("\n");
+const articleTocExpected=["Before","同じタイトル","Between","同じタイトル","After"];
+function assertArticleToc(source,expected) {
+  const compiled=compileReaderView(source,"article-toc");
+  assert.ok(compiled);
+  assert.doesNotMatch(JSON.stringify(compiled),/\[\/?ARTICLE|\[TOC\]/);
+  for(const props of [{content:source},{content:"",compiledReader:compiled}]) {
+    const doc=new JSDOM(renderToStaticMarkup(React.createElement(ParariViewer,{...props,workId:"article-toc"}))).window.document;
+    const links=[...doc.querySelectorAll('nav[aria-label="ページ内目次"] a')];
+    assert.deepEqual(links.map(a=>a.textContent),expected);
+    const ids=links.map(a=>a.getAttribute("href").slice(1));
+    assert.equal(new Set(ids).size,ids.length,"duplicate titles have distinct anchors");
+    for(const [i,id] of ids.entries()) {
+      const target=doc.getElementById(id);
+      assert.ok(target,"TOC target exists for "+expected[i]);
+      assert.equal(target.textContent,expected[i]);
+      assert.equal(target.tagName,expected[i]==="Between"?"H3":"H2");
+      if(expected[i]==="同じタイトル"||expected[i]==="変更後") assert.ok(target.closest("article"));
+    }
+    assert.ok(doc.body.textContent.includes("Untitled article"));
+  }
+}
+assertArticleToc(articleTocSource,articleTocExpected);
+assertArticleToc(articleTocSource.replace("title: 同じタイトル","title: 変更後"),["Before","同じタイトル","Between","変更後","After"]);
+assertArticleToc(articleTocSource.replace(/\[ARTICLE pstyle.width=75\][\s\S]*?\[\/ARTICLE\]\n\n/,""),["Before","Between","同じタイトル","After"]);
+console.log("PASS: existing TOC includes ARTICLE titles in PAGE order; links, duplicate/empty titles, edits and deletions");
+// Six existing design choices are ordinary [TOC:variant] tags. The same
+// reader renderer is used by each design and thumbnails use safe ARTICLE images.
+const {TOC_VARIANTS,resolveTocVariant,withTocVariant}=require("../src/lib/parari/reader/tocVariant.ts");
+const {parseBlocks:parseTocBlocks}=require("../src/lib/parari/ssot-v2/parseBlocks.ts");
+const {createPageTocState:tocState}=require("../src/lib/parari/reader/readerToc.ts");
+const designFixture=["[PAGE] TOC designs","","[TOC pstyle.width=75]","","[T]","## Ordinary heading","","[ARTICLE] Has image","","[T]","Body","","[IMAGE] javascript:alert(1)","","[IMAGE] https://example.com/first.jpg","","[IMAGE] https://example.com/second.jpg","","[/ARTICLE]","","[ARTICLE] No image","","[T]","Body","","[/ARTICLE]"].join("\n");
+assert.equal(resolveTocVariant(undefined),"gray");
+assert.equal(resolveTocVariant("unknown"),"gray");
+for(const {value} of TOC_VARIANTS) {
+  const marker=withTocVariant("[TOC pstyle.width=75]",value);
+  assert.equal(marker,"[TOC:"+value+" pstyle.width=75]");
+  assert.equal(withTocVariant(marker,"gray"),"[TOC:gray pstyle.width=75]");
+  const source=designFixture.replace("[TOC pstyle.width=75]",marker);
+  const compiled=compileReaderView(source,"toc-design");
+  assert.ok(compiled);
+  const toc=compiled.blocksBySheetId["reader-page-1"].find(b=>b.kind==="toc");
+  assert.equal(toc.variant,value);
+  assert.equal(toc.style.width,"75");
+  assert.doesNotMatch(JSON.stringify(compiled),/\[TOC|javascript:alert/);
+  const authorEntries=tocState(parseTocBlocks(source),"author").entries;
+  assert.equal(authorEntries[1].thumbnail,value==="thumbnail"?"https://example.com/first.jpg":undefined);
+  for(const props of [{content:source},{content:"",compiledReader:compiled}]) {
+    const doc=new JSDOM(renderToStaticMarkup(React.createElement(ParariViewer,{...props,workId:"toc-design"}))).window.document;
+    const nav=doc.querySelector('nav[aria-label="ページ内目次"]');
+    assert.equal(nav.getAttribute("data-toc-variant"),value);
+    const links=[...nav.querySelectorAll("a")];
+    assert.equal(links.length,3);
+    for(const [i,link] of links.entries()) {
+      const target=doc.getElementById(link.getAttribute("href").slice(1));
+      assert.equal(target.textContent,["Ordinary heading","Has image","No image"][i]);
+    }
+    const photos=[...nav.querySelectorAll("img")].map(img=>img.getAttribute("src"));
+    assert.deepEqual(photos,value==="thumbnail"?["https://example.com/first.jpg"]:[]);
+    if(value==="number") assert.equal(nav.querySelectorAll('[aria-hidden="true"]').length,3);
+    if(value==="thumbnail") assert.equal(nav.querySelectorAll('[aria-hidden="true"]').length,2);
+  }
+}
+console.log("PASS: all six TOC variant selections render in both paths, safe first ARTICLE image and link targets");
 const learningSource=["[PAGE] Learning","","[ETTEXT pstyle.width=75]","audio: https://example.com/lesson.mp3","","---TEXT---","Hello world","---/TEXT---","","---SYNC---",JSON.stringify([{id:"s1",charStart:0,charEnd:5,audioStart:0,audioEnd:1,selectedText:"Hello"}]),"---/SYNC---","","[MARKDOWN pstyle.width=90]","# Markdown heading","","**Bold words**","- item one","- item two","","[Safe link](https://example.com/guide)","[Bad link](javascript:alert)","[/MARKDOWN]","","[T]","After markdown"].join("\n");
 const learning=compileReaderView(learningSource,"learning");
 assert.ok(learning);

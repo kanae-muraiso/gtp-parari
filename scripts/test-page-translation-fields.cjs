@@ -7,7 +7,7 @@ Module._load=function(name,...args){if(name==="server-only")return {};return loa
 const {compileReaderView}=require("../src/lib/parari/reader/compileReaderView.ts");
 const {getRegisteredPanelTags}=require("../src/components/parari/panels/registry.ts");
 const {collectPageTranslationFields,PAGE_TRANSLATION_PANEL_POLICY}=require("../src/lib/parari/i18n/pageTranslationFields.ts");
-assert.deepEqual(Object.keys(PAGE_TRANSLATION_PANEL_POLICY).sort(),[...getRegisteredPanelTags(),"T","TOC"].sort());
+assert.deepEqual(Object.keys(PAGE_TRANSLATION_PANEL_POLICY).sort(),[...getRegisteredPanelTags(),"T"].sort());
 const ssot=[
  "[PAGE]","title: 日本語タイトル","subtitle: 副題","mainImage: https://example.com/cover.jpg","privateEditorMetadata: NEVER_SEND",
  "",

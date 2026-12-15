@@ -7,16 +7,16 @@ import { usePreferredUiLocale } from "@/components/parari/settings/PreferredUiLo
 import type { PanelEditorProps, PanelRendererProps } from "../panelDefinitionTypes";
 import { isSupportedArticleBody, serializeArticlePanel, type ArticlePanelData } from "./articleSsot";
 
-export function ArticleContent({ title, children }: { title: string; children?: ReactNode }) {
+export function ArticleContent({ title, children, headingId }: { title: string; children?: ReactNode; headingId?: string }) {
   return <article className="min-w-0 break-words">
-    {title && <h2 className="mb-3 text-xl font-semibold leading-snug">{title}</h2>}
+    {title && <h2 id={headingId} className={"mb-3 text-xl font-semibold leading-snug" + (headingId ? " scroll-mt-24" : "")}>{title}</h2>}
     {children}
   </article>;
 }
 
-export function ArticlePanelRenderer({ data, renderNestedPanelViewer }: PanelRendererProps<ArticlePanelData>) {
+export function ArticlePanelRenderer({ data, renderNestedPanelViewer, headingId }: PanelRendererProps<ArticlePanelData>) {
   if (!data.valid) return null;
-  return <ArticleContent title={data.title}>
+  return <ArticleContent title={data.title} headingId={headingId}>
     {data.bodySsot && renderNestedPanelViewer?.(data.bodySsot)}
   </ArticleContent>;
 }

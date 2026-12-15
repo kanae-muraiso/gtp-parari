@@ -5,6 +5,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPageTocState } from "@/lib/parari/reader/readerToc";
 import { parseBlocks } from "@/lib/parari/ssot-v2/parseBlocks";
 import { serializeBlocks } from "@/lib/parari/ssot-v2/serializeBlocks";
 import { deleteEditorPanelSource, joinAdjacentEditorTextPanels, isImplicitEmptyTextPanel, editorRenderBlocks, insertEditorBlocks } from "@/lib/parari/ssot-v2/editorTextPanels";
@@ -127,6 +128,7 @@ const CONTENT_INSERT_ITEMS: PanelInsertItem[] = [
   { tag: "LIST", label: "リスト" },
   { tag: "TABLE", label: "表" },
   { tag: "ARTICLE", label: "ARTICLE" },
+  { tag: "TOC", label: "TOC" },
   { tag: "FORTUNE", label: "FORTUNE" },
   { tag: "GAME", label: "GAME" },
   { tag: "MARKDOWN", label: "コード挿入" },
@@ -304,7 +306,7 @@ export function PagePanelComposer({
       CONTENT_INSERT_ITEMS.filter((item) => {
         if(hasMixer)return false;
         if(item.tag==="VIDEO_MIXER")return canSelectMixer&&panelInSet(item.tag,panelSet);
-        if(item.tag==="ARTICLE")return focusWriting&&!bookPage&&mode==="page"&&panelInSet(item.tag,panelSet);
+        if(item.tag==="ARTICLE"||item.tag==="TOC")return focusWriting&&!bookPage&&mode==="page"&&panelInSet(item.tag,panelSet);
         if(item.tag==="GAME")return gameAvailable&&!bookPage&&mode==="page"&&panelInSet(item.tag,panelSet);
         if(item.tag==="FORTUNE")return !fortuneLoading&&fortuneEnabled&&panelInSet(item.tag,panelSet);
          if(item.tag==="LECTURE")return lectureEnabled&&!bookPage&&mode==="page"&&panelInSet(item.tag,panelSet);
@@ -374,6 +376,8 @@ const waitForNextPaint = () =>
     const isSerializedSame = serialized === value;
 
     const renderBlocks = editorRenderBlocks(meaningfulBlocks, createEmptyTextBlock);
+    const pageTocEntries = meaningfulBlocks.some(block => block.kind === "panel" && block.tag === "TOC")
+      ? createPageTocState(meaningfulBlocks, "parari-editor-toc").entries : undefined;
     const joinPreviousText=(index:number,currentText:string):boolean=>{
       if(!focusWriting||deletionVersion!==deletionVersionRef.current||index<1)return false;
       const previous=renderBlocks[index-1],current=renderBlocks[index];
@@ -951,6 +955,9 @@ const waitForNextPaint = () =>
         case "ARTICLE":
           return createArticlePanel();
 
+        case "TOC":
+          return "[TOC]";
+
         case "TABLE":
           return createTablePanel();
 
@@ -1173,6 +1180,7 @@ const waitForNextPaint = () =>
                                ) : (
                                     <PanelBlockCard
                                       block={block}
+                                      pageTocEntries={block.tag === "TOC" ? pageTocEntries : undefined}
                                       compactSpacing
                                       focusMode={focusWriting?(focusState??"view"):undefined}
                                       focusShowBoundary={focusStates.showBoundaries}

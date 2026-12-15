@@ -6,7 +6,7 @@
 
 import React from "react";
 import { ViewerTextBlock } from "./ViewerTextBlock";
-import { extractTextBlockHeadings } from "@/lib/parari/reader/readerToc";
+import { extractArticleHeading, extractTextBlockHeadings } from "@/lib/parari/reader/readerToc";
 import { PanelFrame } from "@/components/parari/panels/shared/PanelFrame";
 import { PageInfoDisplayView } from "@/components/parari/panels/pageinfo/PageInfoPanelRenderer";
 import { LegacyUiDisplay } from "@/components/parari/reader/SsotBlockRenderer";
@@ -39,10 +39,12 @@ export function SafeReaderBody({
   const headingIdPrefix = "parari-page-heading-" + localId;
   const headings: PageTocEntry[] = [];
   const starts: number[] = [];
+  const includeThumbnails = blocks.some(block => block.kind === "toc" && block.variant === "thumbnail");
   for (const block of blocks) {
     starts.push(headings.length);
-    if (block.kind !== "text") continue;
-    for (const heading of extractTextBlockHeadings(block.text)) {
+    const blockHeadings = block.kind === "text" ? extractTextBlockHeadings(block.text)
+      : block.kind === "article" ? extractArticleHeading(block.title, includeThumbnails ? block.blocks.flatMap(child => child.kind === "image" && child.src ? [child.src] : [])[0] : undefined) : [];
+    for (const heading of blockHeadings) {
       headings.push({id: headingIdPrefix + "-" + headings.length, ...heading});
     }
   }
@@ -92,11 +94,11 @@ export function SafeReaderBody({
         </PanelFrame>;
       case "toc":
         return headings.length ? <PanelFrame key={index} style={block.style} gap={block.gap} defaultWidth="panel">
-          <PageTocPanel entries={headings} />
+          <PageTocPanel entries={headings} variant={block.variant} />
         </PanelFrame> : null;
       case "article":
         return <PanelFrame key={index} style={block.style} gap={block.gap} defaultWidth="panel">
-          <ArticleContent title={block.title}>
+          <ArticleContent title={block.title} headingId={block.title.trim() ? headingIdPrefix + "-" + starts[index] : undefined}>
             <SafeReaderBody blocks={block.blocks} className={className} dictionaryMode={dictionaryMode} rubyMode={rubyMode}/>
           </ArticleContent>
         </PanelFrame>;
