@@ -21,7 +21,7 @@ const headers = {
 export async function GET(request: NextRequest) {
   try {
     const auth = await authenticateInternalAdmin(request);
-    if (!auth.ok) return new Response(null, { status: auth.status, headers });
+    if (auth.ok === false) return new Response(null, { status: auth.status, headers });
     const packed = process.env.PARARI_SSOT_TOOL_BR;
     if (packed) {
       const html = brotliDecompressSync(Buffer.from(packed, "base64"), {
