@@ -1,0 +1,40 @@
+// 2026-12-15 JST | Internal tool delivery. Keep private HTML out of public assets.
+import { createHash } from "node:crypto";
+import { brotliDecompressSync } from "node:zlib";
+import type { NextRequest } from "next/server";
+import { authenticateInternalAdmin } from "@/lib/auth/internalAdmin";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+// Private standalone build d5ff437b. Encode HTML with Brotli, then base64.
+// Pin its digest before rendering the trusted document on the application origin.
+const digest =
+  "84730f17df960ecef26905e80004589d4a0a6c3cafa4820fc41d74e39abd67c8";
+const headers = {
+  "Cache-Control": "private, no-store",
+  "X-Robots-Tag": "noindex, nofollow, noarchive",
+  "X-Content-Type-Options": "nosniff",
+  Vary: "Authorization",
+};
+
+export async function GET(request: NextRequest) {
+  try {
+    const auth = await authenticateInternalAdmin(request);
+    if (!auth.ok) return new Response(null, { status: auth.status, headers });
+    const packed = process.env.PARARI_SSOT_TOOL_BR;
+    if (packed) {
+      const html = brotliDecompressSync(Buffer.from(packed, "base64"), {
+        maxOutputLength: 512 * 1024,
+      });
+      if (createHash("sha256").update(html).digest("hex") === digest) {
+        return new Response(html.toString("utf8"), {
+          headers: { ...headers, "Content-Type": "text/plain; charset=utf-8" },
+        });
+      }
+    }
+  } catch {
+    // Fail closed without logging the document or credentials.
+  }
+  return new Response(null, { status: 503, headers });
+}
