@@ -30,6 +30,8 @@ jobs:
           npm run test:unified-viewer
           npm run test:reader-interaction-compat
           npm run test:reader-functional-panels
+      - name: ARTICLE in the standard PAGE WYSIWYG editor
+        run: node scripts/test-article-panel-composer.cjs
       - name: Reader authorization and source isolation
         run: |
           npm run test:share-access

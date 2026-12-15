@@ -35,14 +35,14 @@ export function ArticlePanelEditor({ data, onChangeRaw, renderNestedPanelEditor 
     setUnsupported(false);
     onChangeRaw?.(serializeArticlePanel({ title: nextTitle, bodySsot, valid: true }));
   };
-  return <div>
+  return <article className="min-w-0 break-words">
     <input
       aria-label={locale === "ja" ? "記事タイトル" : "Article title"}
       placeholder={t("studio.title")}
       value={title}
       onChange={(event) => setTitle(event.currentTarget.value)}
       onBlur={(event) => { if (event.currentTarget.value.trim() !== data.title) commit(event.currentTarget.value, data.bodySsot); }}
-      className="mb-3 w-full border-0 bg-transparent px-1 py-1 text-xl font-semibold outline-none placeholder:text-neutral-400"
+      className="mb-3 w-full border-0 bg-transparent p-0 text-xl font-semibold leading-snug outline-none placeholder:text-neutral-400"
     />
     {renderNestedPanelEditor?.({
       value: data.bodySsot,
@@ -50,5 +50,5 @@ export function ArticlePanelEditor({ data, onChangeRaw, renderNestedPanelEditor 
       inheritFocus: true,
     })}
     {unsupported && <p role="alert" className="text-sm text-neutral-600">{unsupportedMessage}</p>}
-  </div>;
+  </article>;
 }

@@ -9,5 +9,6 @@ export const articleDefinition: PanelDefinition<ArticlePanelData> = {
   parse: parseArticlePanel,
   serialize: (data, block) => data.valid ? serializeArticlePanel(data) : block.raw,
   Editor: ArticlePanelEditor,
+  editableInFocusView: true,
   Renderer: ArticlePanelRenderer,
 };

@@ -22,6 +22,7 @@ const start="[PAGE] Test\ntitle: Test\n\n[T]\nExisting outside TEXT";
 let persisted=start;
 function Page(){const [source,setSource]=React.useState(persisted);return React.createElement(PagePanelComposer,{value:source,focusWriting:true,onChange:raw=>{persisted=raw;setSource(raw);}})}
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
+async function doubleClick(e){assert.ok(e,"missing double-click target");await act(async()=>{e.dispatchEvent(new MouseEvent("dblclick",{bubbles:true,detail:2}));await wait(50);});}
 async function click(e){assert.ok(e,"missing button");await act(async()=>{e.dispatchEvent(new MouseEvent("click",{bubbles:true}));await wait(50);});}
 function button(text,scope=document){return [...scope.querySelectorAll("button")].find(x=>x.textContent.trim()===text)}
 (async()=>{
@@ -34,24 +35,20 @@ function button(text,scope=document){return [...scope.querySelectorAll("button")
  await click(button("ARTICLE",menu));await act(async()=>await wait(100));
  assert.match(persisted,/\[ARTICLE\][\s\S]*\[\/ARTICLE\]/);
  assert.deepEqual(parseBlocks(persisted).map(x=>x.kind==="text"?"T":x.tag),["PAGE","T","ARTICLE"]);
- const article=document.querySelector("article");assert.ok(article);assert.equal(article.querySelector("h2").textContent,"新しい記事");assert.doesNotMatch(article.textContent,/\[ARTICLE\]|閉じる/);
+ const article=document.querySelector("article");assert.ok(article);assert.equal(article.querySelector('input[aria-label="記事タイトル"]').value,"新しい記事");assert.doesNotMatch(article.textContent,/\[ARTICLE\]|閉じる|本文編集中/);
  console.log("PASS: genuine shared PANEL insert menu and ARTICLE in normal PAGE with ordinary TEXT.");
- let selector='[data-focus-panel-mode="view"]';await click(document.querySelector(selector));
- assert.ok(article.closest("[data-focus-panel-boundary]"));assert.match(article.closest("[data-focus-panel-boundary]").className,/e6e6e6/);
- await click(document.querySelector(selector));assert.equal(document.querySelectorAll("[data-focus-panel-boundary]").length,0);
- await click(document.querySelector('[data-focus-panel-mode="edit"]'));
- assert.ok(document.querySelector('input[aria-label="記事タイトル"]'));
- const title=document.querySelector('input[aria-label="記事タイトル"]');
- const card=title.closest("[data-design-panel-boundary]");
- assert.ok(card);assert.ok([...card.querySelectorAll("button")].some(b=>b.textContent==="完了"));
- assert.equal(document.querySelectorAll("[data-focus-panel-controls]").length,1,"only the PAGE owns the toolbar");
- const inside=card.querySelector("[contenteditable=true]");
- assert.ok(inside,"nested TEXT must be directly editable in the standard editor");
- assert.ok(inside.closest("[data-design-panel-boundary]"),"nested TEXT shares the design boundary");
- assert.doesNotMatch(card.textContent,/本文編集中/,"legacy TEXT editing header is absent");
- const outside=[...document.querySelectorAll("[contenteditable=true]")].find(x=>!card.contains(x)&&x.textContent.includes("Existing outside TEXT"));
+ let selector='[data-focus-panel-mode="view"]';
+ const inside=article.querySelector("[contenteditable=true]");
+ assert.ok(inside,"ARTICLE TEXT is directly editable in WYSIWYG");
+ const outside=[...document.querySelectorAll("[contenteditable=true]")].find(x=>!article.contains(x)&&x.textContent.includes("Existing outside TEXT"));
  assert.ok(outside,"outside TEXT uses the same direct editor");
- // Drive the actual Lexical editor change listener, not a direct SSOT replacement.
+ assert.equal(document.querySelectorAll("[data-focus-panel-controls]").length,1,"only the PAGE owns the toolbar");
+ await click(inside);await click(inside);await doubleClick(inside.firstElementChild??inside);
+ await doubleClick(article.querySelector("[data-embedded-focus]"));
+ assert.equal(document.querySelector("article"),article,"nested clicks must not remount ARTICLE into design");
+ assert.equal(article.closest("[data-design-panel-boundary]"),null);
+ assert.doesNotMatch(article.textContent,/閉じる|本文編集中/);
+ // Drive the actual Lexical editor change listener in WYSIWYG, not direct SSOT replacement.
  const editor=inside.__lexicalEditor;
  assert.ok(editor);
  await act(async()=>{editor.update(()=>{$getRoot().clear().append($createParagraphNode().append($createTextNode("Nested article text")));},{discrete:true});await wait(50)});
@@ -59,6 +56,24 @@ function button(text,scope=document){return [...scope.querySelectorAll("button")
  assert.match(parseBlocks(persisted).find(b=>b.kind==="text").raw,/Existing outside TEXT/);
  await act(async()=>{editor.update(()=>{$getRoot().clear().append($createParagraphNode().append($createTextNode("Nested article text updated")));},{discrete:true});await wait(50)});
  assert.match(parseArticlePanel(parseBlocks(persisted).find(b=>b.tag==="ARTICLE").raw).bodySsot,/Nested article text updated/);
+ const outsideEditor=[...document.querySelectorAll("[contenteditable=true]")].find(x=>!document.querySelector("article").contains(x)&&x.textContent.includes("Existing outside TEXT")).__lexicalEditor;
+ await act(async()=>{outsideEditor.update(()=>{$getRoot().clear().append($createParagraphNode().append($createTextNode("Existing outside TEXT updated")));},{discrete:true});await wait(50)});
+ assert.match(parseBlocks(persisted).find(b=>b.kind==="text").raw,/Existing outside TEXT updated/);
+ assert.match(parseArticlePanel(parseBlocks(persisted).find(b=>b.tag==="ARTICLE").raw).bodySsot,/Nested article text updated/);
+ await click(document.querySelector(selector));
+ assert.ok(article.closest("[data-focus-panel-boundary]"));assert.match(article.closest("[data-focus-panel-boundary]").className,/e6e6e6/);
+ assert.ok(document.querySelector("article [contenteditable=true]").closest("[data-focus-panel-boundary]"));
+ await click(document.querySelector(selector));assert.equal(document.querySelectorAll("[data-focus-panel-boundary]").length,0);
+ await click(document.querySelector('[data-focus-panel-mode="edit"]'));
+ const title=document.querySelector('input[aria-label="記事タイトル"]');
+ const card=title.closest("[data-design-panel-boundary]");
+ assert.ok(card);assert.ok([...card.querySelectorAll("button")].some(b=>b.textContent==="完了"));
+ assert.equal(document.querySelectorAll("[data-focus-panel-controls]").length,1);
+ const designInside=card.querySelector("[contenteditable=true]");
+ assert.ok(designInside);
+ assert.ok(designInside.closest("[data-design-panel-boundary]"),"nested TEXT shares the design boundary");
+ assert.doesNotMatch(card.textContent,/本文編集中/,"legacy TEXT editing header is absent");
+ console.log("PASS: directly edit in WYSIWYG and double-click repeatedly without opening parent design; the shared guide/design mode still works.");
  await click([...title.parentElement.querySelectorAll("[data-focus-insert-boundary] button")].at(-1));
  const nestedMenu=document.getElementById("quiet-insert-menu-active");assert.ok(nestedMenu);
  await click([...nestedMenu.querySelectorAll("button")].find(x=>x.textContent.trim().startsWith("パネル")));
@@ -66,14 +81,18 @@ function button(text,scope=document){return [...scope.querySelectorAll("button")
  const articleBlocks=parseBlocks(parseArticlePanel(parseBlocks(persisted).find(b=>b.tag==="ARTICLE").raw).bodySsot);
  assert.deepEqual(articleBlocks.filter(b=>b.kind==="panel"||b.raw.trim()).map(b=>b.kind==="text"?"T":b.tag),["T","BUTTON"]);
  assert.equal(document.querySelectorAll("[data-focus-panel-controls]").length,1);
- const outsideEditor=outside.__lexicalEditor;
- await act(async()=>{outsideEditor.update(()=>{$getRoot().clear().append($createParagraphNode().append($createTextNode("Existing outside TEXT updated")));},{discrete:true});await wait(50)});
- assert.match(parseBlocks(persisted).find(b=>b.kind==="text").raw,/Existing outside TEXT updated/);
- assert.match(parseArticlePanel(parseBlocks(persisted).find(b=>b.tag==="ARTICLE").raw).bodySsot,/Nested article text updated/);
  console.log("PASS: nested TEXT uses the same standard editor, writes through the shared SSOT handler, and inserts nested BUTTON without a separate toolbar.");
  await click(document.querySelector(selector));
  assert.match(document.querySelector("article").textContent,/Nested article text updated/);
- assert.equal(document.querySelector("article [contenteditable=true]"),null);
+ assert.ok(document.querySelector("article [contenteditable=true]"));
+ const nestedButtonCard=document.querySelector('article [aria-label="BUTTON"]');
+ assert.ok(nestedButtonCard,"nested BUTTON in view");
+ await doubleClick(nestedButtonCard);
+ assert.ok(document.querySelector("article [data-design-panel-boundary]"),"only nested BUTTON opens design");
+ assert.equal(document.querySelector("article").closest("[data-design-panel-boundary]"),null,"parent ARTICLE stays in WYSIWYG");
+ assert.equal(document.querySelector(selector).getAttribute("aria-pressed"),"false","PAGE toolbar reflects a mixed nested mode");
+ await click(document.querySelector(selector));
+ assert.equal(document.querySelector(selector).getAttribute("data-focus-guides"),"false","return to clean WYSIWYG before toggling guides");
  assert.doesNotMatch(document.querySelector("article").textContent,/\[ARTICLE\]|閉じる|本文編集中/);
  await click(document.querySelector(selector));
  assert.ok(document.querySelector("article").closest("[data-focus-panel-boundary]"));
@@ -81,7 +100,7 @@ function button(text,scope=document){return [...scope.querySelectorAll("button")
  await act(async()=>rootReact.unmount());
  rootReact=createRoot(document.querySelector("#root"));
  await act(async()=>{rootReact.render(React.createElement(Page));await wait(30)});
- assert.ok(document.querySelector("article h2"));assert.match(document.querySelector("article").textContent,/Nested article text updated/);assert.match(document.body.textContent,/Existing outside TEXT/);
+ assert.equal(document.querySelector('article input[aria-label="記事タイトル"]').value,"新しい記事");assert.match(document.querySelector("article").textContent,/Nested article text updated/);assert.match(document.body.textContent,/Existing outside TEXT updated/);
  console.log("PASS: reconstruct normal PAGE from the persisted source state (DB not used).");
  await act(async()=>rootReact.unmount());
  // ARTICLE-free pages still use the standard editor, and the existing CAROUSEL
