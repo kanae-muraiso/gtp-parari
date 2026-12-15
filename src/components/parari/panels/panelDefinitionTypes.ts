@@ -13,6 +13,8 @@ export type WebPageOption = {
 export type NestedPanelEditorRenderer = (args: {
   value: string;
   onChange: (nextValue: string) => void;
+  /** Reuse the parent's standard editor presentation without its own toolbar. */
+  inheritFocus?: boolean;
 }) => ReactNode;
 
 export type NestedPanelViewerRenderer = (

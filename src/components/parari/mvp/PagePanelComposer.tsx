@@ -51,6 +51,7 @@ import { PanelSetControls } from "@/components/parari/editor-v2/PanelSetControls
 type PagePanelComposerProps = {
   bookPage?: boolean;
   focusWriting?: boolean;
+  embeddedFocus?: { mode: FocusPanelMode; showBoundaries: boolean };
   focusPrefix?: ReactNode;
   focusToolbar?: ReactNode;
   pageLocalizationEligible?: boolean;
@@ -84,6 +85,7 @@ import { initialVideoMixerSettings,serializeVideoMixer } from "@/lib/parari/vide
 import { createGameConfig, serializeGamePanel } from "@/components/parari/panels/game/gameConfig";
 import { createFortunePanel } from "@/components/parari/panels/fortune/fortuneSsot";
 import {createEmptyEtTextPanelData,serializeEtTextPanelData} from "@/components/parari/panels/ettext/etTextSsot";
+import { createArticlePanel } from "@/components/parari/panels/article/articleSsot";
 import { createTablePanel } from "@/components/parari/panels/table/tableSsot";
 
 const EMPTY_TEXT_BLOCK_ID = "__parari_empty_rich_text_panel__";
@@ -119,6 +121,7 @@ const CONTENT_INSERT_ITEMS: PanelInsertItem[] = [
   { tag: "NOTICE", label: "お知らせ" },
   { tag: "LIST", label: "リスト" },
   { tag: "TABLE", label: "表" },
+  { tag: "ARTICLE", label: "ARTICLE" },
   { tag: "FORTUNE", label: "FORTUNE" },
   { tag: "GAME", label: "GAME" },
   { tag: "MARKDOWN", label: "コード挿入" },
@@ -216,6 +219,7 @@ function normalizePageHeadersFromTitle(ssot: string): string {
 export function PagePanelComposer({
   bookPage = false,
   focusWriting = false,
+  embeddedFocus,
   focusPrefix,
   focusToolbar,
   pageLocalizationEligible = false,
@@ -251,7 +255,10 @@ export function PagePanelComposer({
     (Boolean(authoringSet) || /^\s*\[(BOOK|PAGE)\b/.test(value));
   const [structureVersion, setStructureVersion] = useState(0);
   const [joinCaret,setJoinCaret]=useState<{version:number;index:number;offset:number}|null>(null);
-  const [focusStates,setFocusStates]=useState(()=>allFocusPanelModes("view"));
+  const [focusStates,setFocusStates]=useState(()=>embeddedFocus
+    ? {...allFocusPanelModes(embeddedFocus.mode),showBoundaries:embeddedFocus.showBoundaries}
+    : allFocusPanelModes("view"));
+  const [focusCommandVersion,setFocusCommandVersion]=useState(0);
   const focusToolbarRef=useRef<HTMLDivElement>(null);
   useEffect(()=>{
     if(!focusWriting)return;
@@ -280,6 +287,7 @@ export function PagePanelComposer({
       CONTENT_INSERT_ITEMS.filter((item) => {
         if(hasMixer)return false;
         if(item.tag==="VIDEO_MIXER")return canSelectMixer&&panelInSet(item.tag,panelSet);
+        if(item.tag==="ARTICLE")return focusWriting&&!bookPage&&mode==="page"&&panelInSet(item.tag,panelSet);
         if(item.tag==="GAME")return gameAvailable&&!bookPage&&mode==="page"&&panelInSet(item.tag,panelSet);
         if(item.tag==="FORTUNE")return !fortuneLoading&&fortuneEnabled&&panelInSet(item.tag,panelSet);
          if(item.tag==="LECTURE")return lectureEnabled&&!bookPage&&mode==="page"&&panelInSet(item.tag,panelSet);
@@ -296,7 +304,7 @@ export function PagePanelComposer({
             return true;
         }
       }),
-    [entitlements, panelSet, codeInsertEnabled,hasMixer,canSelectMixer,bookPage,mode,lectureEnabled,fortuneEnabled,fortuneLoading,gameAvailable],
+    [entitlements, panelSet, codeInsertEnabled,hasMixer,canSelectMixer,bookPage,mode,focusWriting,lectureEnabled,fortuneEnabled,fortuneLoading,gameAvailable],
   );
 const waitForNextPaint = () =>
     new Promise<void>((resolve) => {
@@ -363,7 +371,10 @@ const waitForNextPaint = () =>
       return true;
     };
     const focusPanelKeys=renderBlocks.flatMap((block,index)=>block.kind==="panel"?[`${structureVersion}-${block.kind}-${index}`]:[]);
-    const setAllFocusStates=(next:FocusPanelMode)=>setFocusStates(prev=>selectAllFocusPanelMode(prev,next,focusPanelKeys));
+    const setAllFocusStates=(next:FocusPanelMode)=>{
+      setFocusStates(prev=>selectAllFocusPanelMode(prev,next,focusPanelKeys));
+      setFocusCommandVersion(version=>version+1);
+    };
     const focusModesInUse=renderBlocks.flatMap((block,index)=>block.kind==="panel"?[focusPanelMode(focusStates,`${structureVersion}-${block.kind}-${index}`)]:[]);
 
     const replaceBlockRaw = (blockId: string, nextRaw: string) => {
@@ -908,6 +919,9 @@ const waitForNextPaint = () =>
         case "FORTUNE":
           return createFortunePanel();
 
+        case "ARTICLE":
+          return createArticlePanel();
+
         case "TABLE":
           return createTablePanel();
 
@@ -979,7 +993,7 @@ const waitForNextPaint = () =>
   }
   return (
     <div className={`relative space-y-0 ${bookPage ? "[&_[data-page-info-title]]:text-lg" : ""}`}>
-      {focusWriting&&<div ref={focusToolbarRef} className="sticky top-[var(--parari-focus-topbar-height,54px)] z-[70] mb-1 flex flex-wrap items-start gap-x-2 border-b border-neutral-100 bg-white text-xs text-neutral-500" data-focus-toolbar>{focusToolbar}<FocusPanelControls locale={locale} modesInUse={focusModesInUse} defaultMode={focusStates.defaultMode} showBoundaries={focusStates.showBoundaries} onChange={setAllFocusStates} settings={<><label className="flex items-center gap-2 px-1 py-1"><input type="checkbox" checked={codeInsertEnabled} onChange={e=>toggleCodeInsertion(e.target.checked)}/> {t("editor.codeInsert")}</label>{showPanelSetControls&&<PanelSetControls value={panelSet} source={value} onChange={authoringSet?undefined:next=>onChange(writePanelSet(value,next))}/>}</>}/>{focusWriting&&focusPrefix}</div>}
+      {focusWriting&&!embeddedFocus&&<div ref={focusToolbarRef} className="sticky top-[var(--parari-focus-topbar-height,54px)] z-[70] mb-1 flex flex-wrap items-start gap-x-2 border-b border-neutral-100 bg-white text-xs text-neutral-500" data-focus-toolbar>{focusToolbar}<FocusPanelControls locale={locale} modesInUse={focusModesInUse} defaultMode={focusStates.defaultMode} showBoundaries={focusStates.showBoundaries} onChange={setAllFocusStates} settings={<><label className="flex items-center gap-2 px-1 py-1"><input type="checkbox" checked={codeInsertEnabled} onChange={e=>toggleCodeInsertion(e.target.checked)}/> {t("editor.codeInsert")}</label>{showPanelSetControls&&<PanelSetControls value={panelSet} source={value} onChange={authoringSet?undefined:next=>onChange(writePanelSet(value,next))}/>}</>}/>{focusWriting&&focusPrefix}</div>}
       {!focusWriting&&mode==="page" ? <details className="mb-1 text-right text-xs text-neutral-500"><summary className="inline-flex cursor-pointer select-none px-2 py-1">{t("editor.options")}</summary><label className="mt-1 flex items-center justify-end gap-2 rounded-lg bg-neutral-50 px-3 py-2"><input type="checkbox" checked={codeInsertEnabled} onChange={e=>toggleCodeInsertion(e.target.checked)}/> {t("editor.codeInsert")}</label></details> : null}
       {!focusWriting&&showPanelSetControls ? <PanelSetControls value={panelSet} source={value} onChange={authoringSet ? undefined : next => onChange(writePanelSet(value, next))} /> : null}
                    {isMutating ? (
@@ -1016,6 +1030,8 @@ const waitForNextPaint = () =>
           !firstBlockIsBookInfo ? (
             <PanelInsertSlot
               placement="leading"
+              quiet={focusWriting}
+              boundary={focusWriting}
               items={CARD_CONTENT_INSERT_ITEMS}
               onSelect={(tag) => {
                 void runLockedMutation(() => insertPanelAt(0, tag));
@@ -1067,6 +1083,7 @@ const waitForNextPaint = () =>
                                          />
                                        ) : undefined}
                                        panelSet={panelSet}
+                                       panelizeActions={embeddedFocus? [{tag:"BUTTON",label:"ボタン"}] : undefined}
                                        ssotText={block.raw}
                                        placeholder={textPlaceholder}
                                        readingSupport={parseTextReadingSupportAttrs(block.attrs)}
@@ -1137,8 +1154,11 @@ const waitForNextPaint = () =>
                                       publicBasePath={publicBasePath}
                                       renderNestedPanelEditor={
                                         mode === "page"
-                                          ? ({ value: nestedValue, onChange: nestedOnChange }) => (
+                                          ? ({ value: nestedValue, onChange: nestedOnChange, inheritFocus }) => (
                                               <PagePanelComposer
+                                                key={inheritFocus&&focusWriting?focusCommandVersion:undefined}
+                                                focusWriting={Boolean(inheritFocus&&focusWriting)}
+                                                embeddedFocus={inheritFocus&&focusWriting?{mode:focusState,showBoundaries:focusStates.showBoundaries}:undefined}
                                                 value={nestedValue}
                                                 onChange={nestedOnChange}
                                                 textPlaceholder={t("panel.cardBody")}
@@ -1161,7 +1181,7 @@ const waitForNextPaint = () =>
                                       }
                                       onReplaceWithSsot={(nextSsot)=>replaceBlockWithSsot(block.id,nextSsot)}
                                       onChangeRaw={(nextRaw) => {
-                                        if (block.tag === "TABLE" || block.tag === "GAME" || block.tag === "FORTUNE" || block.tag === "VIDEO_MIXER" || block.tag === "LECTURE") replaceBlockRaw(block.id, nextRaw);
+                                        if (block.tag === "TABLE" || block.tag === "GAME" || block.tag === "FORTUNE" || block.tag === "VIDEO_MIXER" || block.tag === "LECTURE" || block.tag === "ARTICLE") replaceBlockRaw(block.id, nextRaw);
                                         else void runLockedMutation(() => replaceBlockRaw(block.id, nextRaw));
                                       }}
                                       onDelete={

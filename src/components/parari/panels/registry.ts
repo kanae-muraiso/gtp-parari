@@ -31,6 +31,7 @@ import { carouselDefinition } from "./carousel/carouselDefinition";
 
 import { gameDefinition } from "./game/gameDefinition";
 import { fortuneDefinition } from "./fortune/fortuneDefinition";
+import { articleDefinition } from "./article/articleDefinition";
 import { tableDefinition } from "./table/tableDefinition";
 import {markdownDefinition} from "./markdown/markdownDefinition";
 
@@ -47,6 +48,7 @@ const panelDefinitions: Record<string, PanelDefinition<any>> = {
   MENU: menuDefinition,
   LIST: listDefinition,
   TABLE: tableDefinition,
+  ARTICLE: articleDefinition,
   FORTUNE: fortuneDefinition,
   GAME: gameDefinition,
   MARKDOWN: markdownDefinition,

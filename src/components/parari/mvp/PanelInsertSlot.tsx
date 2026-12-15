@@ -28,6 +28,7 @@ export type PanelInsertTag =
   | "VIDEO_MIXER"
   | "LECTURE"
   | "NOTICE"
+  | "ARTICLE"
   | "TABLE"
   | "FORTUNE"
   | "GAME"
@@ -82,6 +83,7 @@ const PANEL_TAGS: PanelInsertTag[] = [
   "NOTICE",
   "LIST",
   "TABLE",
+  "ARTICLE",
   "FORTUNE",
   "GAME",
   "MARKDOWN",

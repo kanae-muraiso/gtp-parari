@@ -10,6 +10,7 @@ import { extractTextBlockHeadings } from "@/lib/parari/reader/readerToc";
 import { PanelFrame } from "@/components/parari/panels/shared/PanelFrame";
 import { PageInfoDisplayView } from "@/components/parari/panels/pageinfo/PageInfoPanelRenderer";
 import { LegacyUiDisplay } from "@/components/parari/reader/SsotBlockRenderer";
+import { ArticleContent } from "@/components/parari/panels/article/ArticlePanel";
 import { CarouselDisplay } from "@/components/parari/panels/carousel/CarouselPanelRenderer";
 // 2026-12-01 JST — Restore original display components with projected fields only.
 import { ImagePanelRenderer } from "@/components/parari/panels/image/ImagePanelRenderer";
@@ -93,6 +94,12 @@ export function SafeReaderBody({
         return headings.length ? <PanelFrame key={index} style={block.style} gap={block.gap} defaultWidth="panel">
           <PageTocPanel entries={headings} />
         </PanelFrame> : null;
+      case "article":
+        return <PanelFrame key={index} style={block.style} gap={block.gap} defaultWidth="panel">
+          <ArticleContent title={block.title}>
+            <SafeReaderBody blocks={block.blocks} className={className} dictionaryMode={dictionaryMode} rubyMode={rubyMode}/>
+          </ArticleContent>
+        </PanelFrame>;
       case "carousel":
         return <PanelFrame key={index} style={block.style} gap={block.gap} defaultWidth="full">
           <CarouselDisplay cards={block.cards} renderCard={card=><SafeReaderBody blocks={card.blocks} className={className}

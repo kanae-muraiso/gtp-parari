@@ -13,7 +13,7 @@ export const PAGE_TRANSLATION_PANEL_POLICY = {
   BUTTON:"fields", MENU:"fields", TABLE:"fields", IMAGE:"fields",
   VIDEO:"fields", AUDIO:"fields", YOUTUBE:"fields", INSTAGRAM:"fields",
   FORTUNE:"fields", GAME:"fields", CAROUSEL:"nested",
-  QA:"special", MARKDOWN:"special", ETTEXT:"special",
+  QA:"special", ARTICLE:"special", MARKDOWN:"special", ETTEXT:"special",
   FORM:"reference", APPLICATION:"reference", CALENDAR:"reference", MEMBERSHIP:"reference",
   VIDEO_MIXER:"local", LECTURE:"local",
   BOOK:"container", CHAPTER:"container", WEB:"container",
@@ -132,6 +132,7 @@ function traversePageFields(reader: CompiledReaderView, replacements?: Readonly<
         // QA correctness may depend on exact option strings. Do not extract
         // until correctness has been normalized to immutable option IDs.
         case "qa": hold(id,"special-panel"); break;
+        case "article": hold(id,"special-panel"); break;
         case "toc": break;
         case "unknown": hold(id,"unknown-panel"); break;
         case "panel":
