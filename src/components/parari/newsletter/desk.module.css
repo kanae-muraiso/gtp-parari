@@ -894,3 +894,7 @@
     font-size: 12px;
   }
 }
+.handoff { flex:none; padding:6px 14px; border-top:1px solid var(--rule); text-align:center; font-size:13px; color:#204f7c; }
+.handoff button {font-weight:600;padding:5px}
+.handoff p {color:#9d312b}
+.side[data-fold="true"] .handoff {display:none}

@@ -65,7 +65,7 @@ export function EditionBody({
               }
             >
               {p.title && (
-                <h2 className="mt-8 font-serif text-2xl font-bold">
+                <h2 className="mt-8 text-2xl font-bold">
                   {p.title}
                 </h2>
               )}
@@ -142,7 +142,7 @@ export function ArticleBody({
   const heading = p.visible ? (
     <div className="space-y-1">
       {p.category && <p className="text-sm font-semibold">{p.category}</p>}
-      <h2 className="font-serif text-2xl font-bold">{editTitle ?? p.title}</h2>
+      <h2 className="text-2xl font-bold">{editTitle ?? p.title}</h2>
       {p.subtitle && <p className="text-lg">{p.subtitle}</p>}
       {p.author && <p className="text-sm">{p.author}</p>}
     </div>

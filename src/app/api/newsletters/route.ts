@@ -1,3 +1,4 @@
+import { structuredIssue, readIssue } from "@/lib/parari/newsletter/workDraft";
 import { createHash } from "node:crypto";
 import { isContributionBook } from "@/lib/parari/book/contributions";
 import { readBookPurpose } from "@/lib/parari/book/mode";
@@ -192,6 +193,7 @@ export async function POST(req: NextRequest) {
               ? "顧客向け原稿は一般誌に発行できません。顧客誌の発行画面をご利用ください。"
               : "BOOKの設定で発行対象を選んでください。",
         });
+      if(field(w.content,"subscription")==="paid")return json({message:"有料購読の設定は下書き専用です。一般誌には発行できません。"})
       if (w.revision !== input.bookRev || p.revision !== input.pageRev)
         return fail("stale", 409);
       const exposed = [w, p].find(
@@ -248,14 +250,14 @@ export async function POST(req: NextRequest) {
       const info = newBook({
         title,
         publisher,
-        intro: "",
+        intro: field(w.content,"subtitle").slice(0,300),
         design: 0,
         open: false,
       });
       let when, release;
       try {
         when = nextDate(w.content, p.content);
-        const draft = issueDraft(p.content);
+        const draft = structuredIssue(p.content)?readIssue(p.content):issueDraft(p.content);
         if (
           !draft.title ||
           draft.title === "新しいPAGE" ||

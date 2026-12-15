@@ -1,6 +1,6 @@
 import type { Panel, Role, Article } from "@/lib/parari/newsletter/edition";
 import { article } from "./paper";
-export const tabs = ["表紙", "目次", "記事", "営業", "編集後記", "発行者情報"];
+export const tabs = ["基本設定","表紙","目次","記事","デザイン"];
 export const sectionTab = {
   opening: 2,
   article: 2,

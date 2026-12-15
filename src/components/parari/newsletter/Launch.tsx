@@ -9,6 +9,8 @@ import { shapes, skeleton, examples, article } from "./paper";
 import { type Studio } from "./client";
 import { decodeSetup, encodeSetup, localDraft, type Setup } from "./localDraft";
 import { SampleGallery } from "./SampleGallery";
+import { days } from "@/lib/parari/newsletter/manual";
+import { ContinueBook } from "./ContinueBook";
 import css from "./desk.module.css";
 function fresh(): Setup {
   return {
@@ -119,7 +121,7 @@ export function Launch({
         : entry === 2
           ? { ...fresh(), step: 9, draft: skeleton(0), shape: 0 }
           : entry === 3
-            ? { ...fresh(), step: 1 }
+            ? { ...fresh(), step: 9 }
             : firstIssue(),
     ),
     [loaded, ready] = useState(false),
@@ -286,9 +288,9 @@ export function Launch({
       return;
     select(false);
     showGallery(false);
-    go(n, {
+    go(n === 1 ? 9 : n, {
       ...fresh(),
-      step: n,
+      step: n === 1 ? 9 : n,
       ...(n === 9 ? { draft: skeleton(0), shape: 0 } : {}),
     });
   }
@@ -399,6 +401,47 @@ export function Launch({
       {fees}
       <div className={css.inputs}>
         <label>
+          発行周期
+          <select
+            value={v.frequency ?? "manual"}
+            onChange={(e) =>
+              change({ frequency: e.target.value as Setup["frequency"] })
+            }
+          >
+            <option value="manual">手動</option>
+            <option value="weekly">毎週</option>
+          </select>
+        </label>
+        {v.frequency === "weekly" && (
+          <>
+            <label>
+              曜日
+              <select
+                value={v.publishDay ?? "sunday"}
+                onChange={(e) => change({ publishDay: e.target.value })}
+              >
+                {days.map((day, i) => (
+                  <option key={day} value={day}>
+                    {"日月火水木金土"[i]}曜日
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              時刻（日本時間）
+              <input
+                type="time"
+                value={v.publishTime ?? "08:00"}
+                onChange={(e) => change({ publishTime: e.target.value })}
+              />
+            </label>
+            <small>
+              通常のBOOKに引き継ぐ標準日時です。予約は各号で確定します。
+            </small>
+          </>
+        )}
+
+        <label>
           紹介文
           <textarea
             maxLength={300}
@@ -494,6 +537,10 @@ export function Launch({
         photo={photo}
         rename={rename}
         settings={details}
+        initialTab={entry === 2 ? 3 : entry === 0 || entry === 1 ? 1 : 0}
+        handoff={
+          <ContinueBook value={v} owner={owner} pending={pending.current} />
+        }
         exit={back}
         status={status || "端末に保存"}
         save={() => change({})}
@@ -571,7 +618,7 @@ export function Launch({
               select(false);
               go(9, firstIssue());
             })}
-            {choice("質問に答えて作る", "読者と誌面を順番に決める", 0, () =>
+            {choice("質問に答えて作る", "基本設定から誌面を作る", 0, () =>
               start(1),
             )}
             {choice("テンプレートから作る", "8分野から誌面を選ぶ", 1, () =>

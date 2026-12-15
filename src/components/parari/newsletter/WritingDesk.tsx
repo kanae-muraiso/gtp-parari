@@ -142,7 +142,9 @@ export function CoverChoices({
               background: paper,
               fontFamily: serif ? "serif" : "sans-serif",
             }}
-            onClick={() => update({ design: { ...design, coverTheme: theme } })}
+            onClick={() =>
+              update({ design: { ...design, theme, coverTheme: theme } })
+            }
           >
             {name}
           </button>
@@ -566,6 +568,8 @@ function Desk({
   photo,
   rename: setName,
   settings,
+  initialTab,
+  handoff,
   exit,
   status,
   save,
@@ -582,6 +586,8 @@ function Desk({
   photo: PickPhoto;
   rename?: (s: string) => void;
   settings?: ReactNode;
+  initialTab?: number;
+  handoff?: ReactNode;
   exit: () => void;
   status: string;
   save?: () => void;
@@ -591,7 +597,7 @@ function Desk({
   warning?: string;
 }) {
   const [phone, setPhone] = useState(false),
-    [tab, setTab] = useState(0),
+    [tab, setTab] = useState(initialTab ?? (settings ? 0 : 3)),
     [fold, setFold] = useState(false);
   const canvas = useRef<HTMLDivElement>(null),
     pane = useRef<HTMLDivElement>(null);
@@ -619,7 +625,7 @@ function Desk({
   }
   function choose(i: number) {
     setTab(i);
-    jump(i);
+    if (i !== 4) jump(i === 3 ? 2 : Math.max(0, i - 1));
     setFold(false);
     if (pane.current) pane.current.scrollTop = 0;
   }
@@ -677,22 +683,20 @@ function Desk({
       change={(design) => update({ design })}
       structure={() => {
         switchMode("デザイン");
-        choose(2);
+        choose(3);
       }}
     />
   );
   const coverSettings = (
     <CoverSettings value={design} change={(design) => update({ design })} />
   );
-  const [all, setAll] = useState(false);
+  const [all, setAll] = useState(true);
   const sectionPanels = (
     <PanelEditor
       key={tab + "-" + panels.length + "-" + all}
       style={design.article}
       panels={panels}
-      only={
-        tab === 2 && all ? undefined : (p) => sectionTab[sectionOf(p)] === tab
-      }
+      only={all ? undefined : (p) => sectionTab[sectionOf(p)] === 2}
       onChange={(panels) => update({ panels })}
       chooseImage={photo}
     />
@@ -791,7 +795,7 @@ function Desk({
             aria-pressed={mode === "デザイン"}
             onClick={() => show("デザイン")}
           >
-            デザイン
+            誌面設計
           </button>
           <button aria-pressed={viewing} onClick={() => show("プレビュー")}>
             プレビュー
@@ -815,7 +819,7 @@ function Desk({
       )}
       {mode === "発行" ? (
         <div className={css.publishPane}>
-          <button onClick={() => show("デザイン")}>‹ デザインに戻る</button>
+          <button onClick={() => show("デザイン")}>‹ 誌面設計に戻る</button>
           {settings}
           {dispatch}
         </div>
@@ -878,6 +882,9 @@ function Desk({
                     style={{
                       background: looks[design.theme]?.[2],
                       color: looks[design.theme]?.[1],
+                      fontFamily: looks[design.theme]?.[3]
+                        ? "serif"
+                        : "sans-serif",
                     }}
                   >
                     <div
@@ -916,7 +923,7 @@ function Desk({
                             <button
                               onClick={() => {
                                 show("デザイン");
-                                choose(0);
+                                choose(1);
                               }}
                             >
                               表紙のデザインを開く
@@ -1043,7 +1050,7 @@ function Desk({
                       </button>
                     ))}
                   </nav>
-                  {tab === 0 && (
+                  {tab === 1 && (
                     <div className={css.subtabs}>
                       {["表紙画", "レイアウト", "配色・書体"].map((v, i) => (
                         <button
@@ -1061,7 +1068,40 @@ function Desk({
                     </div>
                   )}
                   <div className={css.panel} ref={pane}>
-                    {tab === 0 && coverPart === 0 && (
+                    {tab === 0 &&
+                      (settings ?? (
+                        <>
+                          <h2>基本設定</h2>
+                          <p>誌名　{book.title}</p>
+                          <p>発行者　{book.publisher}</p>
+                          <p>
+                            誌全体の設定は、戻るボタンから発行元で変更できます。
+                          </p>
+                        </>
+                      ))}
+                    {tab === 1 && (
+                      <div className={css.inputs}>
+                        {rename && (
+                          <label>
+                            誌名
+                            <input
+                              value={book.title}
+                              maxLength={100}
+                              onChange={(e) => rename(e.target.value)}
+                            />
+                          </label>
+                        )}
+                        <label>
+                          特集タイトル
+                          <input
+                            maxLength={120}
+                            value={draft.title}
+                            onChange={(e) => update({ title: e.target.value })}
+                          />
+                        </label>
+                      </div>
+                    )}
+                    {tab === 1 && coverPart === 0 && (
                       <>
                         <h2>表紙のイラスト</h2>
                         <p>画像を選ぶか、表紙にドラッグ</p>
@@ -1073,7 +1113,7 @@ function Desk({
                         />
                       </>
                     )}
-                    {tab === 0 && coverPart === 1 && (
+                    {tab === 1 && coverPart === 1 && (
                       <>
                         <h2>表紙のレイアウト</h2>
                         <CoverChoices
@@ -1086,9 +1126,12 @@ function Desk({
                         {coverSettings}
                       </>
                     )}
-                    {tab === 0 && coverPart === 2 && (
+                    {tab === 1 && coverPart === 2 && (
                       <>
                         <h2>配色・書体</h2>
+                        <p>
+                          選んだテーマを目次と記事にも反映します。本文の配色は「デザイン」で変更できます。
+                        </p>
                         <CoverChoices
                           styles
                           draft={draft}
@@ -1130,68 +1173,130 @@ function Desk({
                         </div>
                       </>
                     )}
-                    {tab === 1 && tocSettings}
-                    {tab >= 2 && (
+                    {tab === 2 && (
+                      <>
+                        {tocSettings}
+                        <h2>目次に掲載する記事</h2>
+                        {!panels.some(
+                          (p) => p.kind === "article" || p.kind === "headline",
+                        ) && <p>記事を追加するとここに表示されます。</p>}
+                        {panels.map((p, i) =>
+                          p.kind === "article" || p.kind === "headline" ? (
+                            <label
+                              className="flex items-center gap-2 py-2"
+                              key={i}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={p.toc}
+                                onChange={(e) =>
+                                  update({
+                                    panels: panels.map((v, j) =>
+                                      j === i
+                                        ? { ...p, toc: e.target.checked }
+                                        : v,
+                                    ),
+                                  })
+                                }
+                              />
+                              {p.title || "見出し未入力（" + (i + 1) + "）"}
+                            </label>
+                          ) : null,
+                        )}
+                      </>
+                    )}
+                    {tab === 4 && (
+                      <>
+                        <h2>本文と目次のテーマ</h2>
+                        <div className={css.options}>
+                          {looks.map(([label, ink, paper, serif], theme) => (
+                            <button
+                              key={label}
+                              style={{
+                                background: paper,
+                                color: ink,
+                                fontFamily: serif ? "serif" : "sans-serif",
+                              }}
+                              aria-pressed={design.theme === theme}
+                              onClick={() =>
+                                update({
+                                  design: {
+                                    ...design,
+                                    coverTheme:
+                                      design.coverTheme ?? design.theme,
+                                    theme,
+                                  },
+                                })
+                              }
+                            >
+                              {label}
+                            </button>
+                          ))}
+                        </div>
+                        <button
+                          onClick={() =>
+                            update({
+                              design: {
+                                ...design,
+                                theme: design.coverTheme ?? design.theme,
+                              },
+                            })
+                          }
+                        >
+                          表紙に合わせる
+                        </button>
+                        <ArticleSettings
+                          value={design}
+                          change={(design) => update({ design })}
+                        />
+                        <p>
+                          「プレビュー」で見本・無料購読・有料購読を確認できます。
+                        </p>
+                      </>
+                    )}
+                    {tab === 3 && (
                       <>
                         <h2>{tools[tab]}</h2>
-                        {tab === 5 && (
-                          <p>
-                            発行者　
-                            {book.publisher || "創刊の準備で設定できます"}
-                            。誌面に掲載する紹介文や写真を編集できます。
-                          </p>
-                        )}
-                        {tab === 2 && (
-                          <ArticleSettings
-                            value={design}
-                            change={(design) => update({ design })}
-                          />
-                        )}
                         <div className={css.options}>
-                          {templates
-                            .filter(([, role]) => sectionTab[role] === tab)
-                            .map(([label, role]) => {
-                              const a = makeSection(
-                                label,
+                          {templates.map(([label, role]) => {
+                            const a = makeSection(label, role, book.publisher);
+                            const disabled =
+                              panelCount(panels) + panelCount([a]) > 100 ||
+                              (["opening", "afterword", "profile"].includes(
                                 role,
-                                book.publisher,
-                              );
-                              const disabled =
-                                panelCount(panels) + panelCount([a]) > 100 ||
-                                (["opening", "afterword", "profile"].includes(
-                                  role,
-                                ) &&
-                                  panels.some((p) => sectionOf(p) === role)) ||
-                                (label === "画像つき" &&
-                                  panels
-                                    .flatMap((p) =>
-                                      p.kind === "article" ? p.children : [p],
-                                    )
-                                    .filter((p) => p.kind === "image").length >=
-                                    6);
-                              return (
-                                <button
-                                  type="button"
-                                  key={label}
-                                  disabled={disabled}
-                                  onClick={() => {
-                                    const next = insertSection(panels, a);
-                                    update({ panels: next });
-                                    requestAnimationFrame(() =>
-                                      canvas.current
-                                        ?.querySelectorAll("[data-entry]")
-                                        [next.indexOf(a)]?.scrollIntoView({
-                                          block: "start",
-                                        }),
-                                    );
-                                  }}
-                                >
-                                  ＋ {label}
-                                </button>
-                              );
-                            })}
+                              ) &&
+                                panels.some((p) => sectionOf(p) === role)) ||
+                              (label === "画像つき" &&
+                                panels
+                                  .flatMap((p) =>
+                                    p.kind === "article" ? p.children : [p],
+                                  )
+                                  .filter((p) => p.kind === "image").length >=
+                                  6);
+                            return (
+                              <button
+                                type="button"
+                                key={label}
+                                disabled={disabled}
+                                onClick={() => {
+                                  const next = insertSection(panels, a);
+                                  setAll(true);
+                                  update({ panels: next });
+                                  requestAnimationFrame(() =>
+                                    canvas.current
+                                      ?.querySelectorAll("[data-entry]")
+                                      [next.indexOf(a)]?.scrollIntoView({
+                                        block: "start",
+                                      }),
+                                  );
+                                }}
+                              >
+                                ＋ {label}
+                              </button>
+                            );
+                          })}
                         </div>
-                        {tab === 2 && (
+                        {tab === 3 && (
                           <>
                             <details>
                               <summary>特集・執筆者・確認設定</summary>
@@ -1278,7 +1383,7 @@ function Desk({
                               aria-pressed={all}
                               onClick={() => setAll(!all)}
                             >
-                              {all ? "記事だけ表示" : "全体の並べ替え・掲載先"}
+                              {all ? "記事だけ表示" : "全セクションを表示"}
                             </button>
                           </>
                         )}
@@ -1286,13 +1391,12 @@ function Desk({
                       </>
                     )}
                   </div>
+                  {handoff}
                   <footer className={css.foot}>
                     {tab > 0 ? (
                       <button onClick={() => choose(tab - 1)}>戻る</button>
                     ) : (
-                      <span>
-                        全{galleries.reduce((n, g) => n + g.titles.length, 0)}枚
-                      </span>
+                      <span>後で設定できます</span>
                     )}
                     {tab < tools.length - 1 ? (
                       <button

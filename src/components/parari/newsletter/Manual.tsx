@@ -10,6 +10,7 @@ import {
   split,
 } from "@/lib/parari/newsletter/manual";
 import { supabase } from "@/lib/supabaseClient";
+import { structuredIssue } from "@/lib/parari/newsletter/workDraft";
 import { readBookPurpose } from "@/lib/parari/book/mode";
 import { call, url } from "./client";
 const box =
@@ -306,30 +307,38 @@ export function ManualIssue({
           />
         )}
       </div>
-      <p>発行用の表紙を選択（本文中の画像はそのままです）</p>
-      <div className="flex gap-2 overflow-x-auto p-1">
-        {Array.from({ length: 8 }, (_, i) => (
-          <button
-            key={i}
-            type="button"
-            className="shrink-0 aria-pressed:ring-2 ring-sky-700 rounded"
-            aria-pressed={Number(field(source, "newsletterCover")) === i}
-            onClick={() =>
-              change(patch(source, { newsletterCover: String(i) }))
-            }
-          >
-            <img
-              loading="lazy"
-              width={88}
-              alt={"表紙 " + (i + 1)}
-              src={"/newsletter/retro/" + i + ".webp"}
-            />
-          </button>
-        ))}
-      </div>
-      <p>
-        保存だけでは発行されません。確定時の本文を1本の記事として発行します。
-      </p>
+      {structuredIssue(source) ? (
+        <p>
+          今号で作った表紙・目次と記事ごとの閲覧範囲を使います。保存だけでは発行されません。
+        </p>
+      ) : (
+        <>
+          <p>発行用の表紙を選択（本文中の画像はそのままです）</p>
+          <div className="flex gap-2 overflow-x-auto p-1">
+            {Array.from({ length: 8 }, (_, i) => (
+              <button
+                key={i}
+                type="button"
+                className="shrink-0 aria-pressed:ring-2 ring-sky-700 rounded"
+                aria-pressed={Number(field(source, "newsletterCover")) === i}
+                onClick={() =>
+                  change(patch(source, { newsletterCover: String(i) }))
+                }
+              >
+                <img
+                  loading="lazy"
+                  width={88}
+                  alt={"表紙 " + (i + 1)}
+                  src={"/newsletter/retro/" + i + ".webp"}
+                />
+              </button>
+            ))}
+          </div>
+          <p>
+            保存だけでは発行されません。確定時の本文を1本の記事として発行します。
+          </p>
+        </>
+      )}
       {check && (
         <div className="bg-stone-50 p-3 space-y-2">
           <img src={check.cover} alt="今号の表紙" className="w-full max-w-sm" />

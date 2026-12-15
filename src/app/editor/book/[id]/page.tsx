@@ -35,6 +35,8 @@ import {
   type BookOutlineEntry,
 } from "@/lib/parari/book/pageRefs";
 
+import {structuredIssue,nextIssue} from "@/lib/parari/newsletter/workDraft";
+const BookIssue=dynamic(()=>import("@/components/parari/newsletter/BookIssue").then(m=>m.BookIssue));
 const BookPaperDesk = dynamic(() => import("@/components/parari/book/BookPaperDesk").then(module => module.BookPaperDesk));
 
 type WorkRow = {
@@ -214,6 +216,8 @@ export default function ReferenceBookEditorPage() {
       draftBookRef.current = null;
       setBookHeader(replaceBookOutline(content, []));
       setOutline(parseBookOutline(content));
+      const requested=new URLSearchParams(location.search).get("page")
+      if(requested&&parseBookOutline(content).some(e=>e.kind==="page"&&e.id===requested))setOpenPageId(requested)
       setState("idle");
     }
 
@@ -612,12 +616,14 @@ export default function ReferenceBookEditorPage() {
       setMessage("");
 
       try {
-        const pageTitle =
-          "新しいPAGE";
+        const last=newsletter?outline.slice().reverse().find(e=>e.kind==="page"):undefined
+        const previous=last?pagesRef.current.get(last.id)?.content:null
+        const inherited=previous&&structuredIssue(previous)?nextIssue(previous,workId):null
+        const pageTitle = inherited?"次号":"新しいPAGE";
         const page = await createPageWork({
           title: pageTitle,
           privateWork: newsletter,
-          ssot: newsletter ? createBlankPageSsot(pageTitle, workId).replace("visibility: unlisted","visibility: private") : createBlankPageSsot(pageTitle, workId),
+          ssot: inherited ?? (newsletter ? createBlankPageSsot(pageTitle, workId).replace("visibility: unlisted","visibility: private") : createBlankPageSsot(pageTitle, workId)),
         });
 
         registerCreatedPage(page);
@@ -1161,7 +1167,7 @@ export default function ReferenceBookEditorPage() {
                           savedPageContentsRef.current.get(work.id) !== (work.content ?? "")}
                         change={value=>schedulePageSave(work.id,value)}
                       />}
-                      <PagePanelComposer
+                      {structuredIssue(withPageInfo(work))?<BookIssue key={work.id} parent={workId} value={withPageInfo(work)} change={value=>schedulePageSave(work.id,value)}/>:<PagePanelComposer
                         bookPage
                         renderCalendarPageHeader={calendarHeaderFor(work)}
                         hideLeadingInsertSlot={showAllPages}
@@ -1183,7 +1189,7 @@ export default function ReferenceBookEditorPage() {
                         onSplitPageToBook={({ beforeBodySsot, afterBodySsot }) =>
                           splitBookPage({ sourcePage: work, beforeBodySsot, afterBodySsot })
                         }
-                      />
+                      />}
                       </>
                     ) : null;
 
@@ -1411,14 +1417,14 @@ export default function ReferenceBookEditorPage() {
                       : "PAGE本文の変更は自動保存されます。"}
                 </p>
                 <WorkLimitsNotice source={work.content ?? ""} />
-                <PagePanelComposer
+                {structuredIssue(withPageInfo(work))?<BookIssue key={id} parent={workId} value={withPageInfo(work)} change={value=>schedulePageSave(id,value)}/>:<PagePanelComposer
                   key={id}
                   bookPage
                   renderCalendarPageHeader={calendarHeaderFor(work)}
                   authoringSet={authoringSet}
                   value={withPageInfo(work)}
                   onChange={(content) => schedulePageSave(id, content)}
-                />
+                />}
               </>
             );
           }}
@@ -1698,7 +1704,7 @@ function withPageInfo(work: WorkRow): string {
 
 function getWorkTitle(work: Pick<WorkRow, "title" | "content">): string {
   const contentTitle =
-    String(work.content ?? "").match(/^title:\s*(.*)$/im)?.[1]?.trim() ?? "";
+    String(work.content ?? "").match(/^title:[ \t]*(.*)$/im)?.[1]?.trim() ?? "";
   const rowTitle = String(work.title ?? "").trim();
 
   if (contentTitle) return contentTitle;

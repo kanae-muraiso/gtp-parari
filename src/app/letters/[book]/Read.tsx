@@ -119,6 +119,7 @@ export default function Read({
           style={{
             background: looks[value?.design?.theme]?.[2],
             color: looks[value?.design?.theme]?.[1],
+            fontFamily:value?.design ? (looks[value.design.theme]?.[3]?"serif":"sans-serif"):undefined,
           }}
           className="overflow-hidden rounded-xl bg-white shadow-sm"
         >

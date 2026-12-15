@@ -220,6 +220,26 @@ async function test() {
     ],
   };
   const snapshot = issueData(full, 0, false).source;
+  {
+    const {field,patch}=require("../src/lib/parari/newsletter/manual");
+    const {bookSource,issuePage,structuredIssue,readIssue,nextIssue}=require("../src/lib/parari/newsletter/workDraft");
+    const book=bookSource({title:"京都",audience:"general",org:"",fee:"free",intro:"紹介",publisher:"編集室",frequency:"weekly"});
+    assert.equal(field(book,"visibility"),"private");
+    assert.equal(field(book,"mode"),"newsletter");
+    assert.equal(field(book,"publishTime"),"08:00");
+    const src=patch(issuePage({...full,ack:true},"parent"),{publishMode:"manual"});
+    assert(structuredIssue(src));
+    assert(!structuredIssue("[PAGE]\n[T]\nnewsletterPanels: headlines"));
+    const restored=readIssue(src);
+    assert.deepEqual(restored.panels,full.panels);
+    assert.equal(restored.ack,true);
+    assert.equal(field(issuePage(restored,"parent",src),"publishMode"),"manual");
+    assert(!issueData(restored,0,true).source.includes("会員だけの特典"));
+    const next=nextIssue(src,"parent");
+    assert(!next.includes("会員だけの特典"));
+    assert.equal(readIssue(next).panels[1].target,"customer");
+    assert.deepEqual(readIssue(next).design,restored.design);
+  }
   assert.deepEqual(unpack(snapshot).panels, full.panels);
   const released = issueData(full, 0, true).source;
   assert(!released.includes("会員だけの特典"));

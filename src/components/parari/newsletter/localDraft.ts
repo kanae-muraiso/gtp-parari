@@ -10,6 +10,9 @@ export type Setup = {
   org: string;
   intro: string;
   audience: Destination;
+  frequency?: "weekly"|"manual";
+  publishDay?:string;
+  publishTime?:string;
   fee: "free" | "later" | "paid";
   price: string;
   shape: number;
