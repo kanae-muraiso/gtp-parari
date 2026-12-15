@@ -1,6 +1,7 @@
 "use client";
 // 2026-12-15 JST | Explicit private handoff via normal work creation and revision checks.
 import { useState, useRef } from "react";
+import { activateStudioForCurrentUser } from "@/lib/parari/workspace/activateStudio";
 import { supabase } from "@/lib/supabaseClient";
 import { bookSource, issuePage } from "@/lib/parari/newsletter/workDraft";
 import { replaceBookOutline } from "@/lib/parari/book/pageRefs";
@@ -55,14 +56,21 @@ export function ContinueBook({
         book: crypto.randomUUID(),
         page: crypto.randomUUID(),
       };
+      const { data, error: workspaceError } = await supabase.rpc("get_my_parari_experience");
+      if (workspaceError) throw Error("制作環境を確認できませんでした。もう一度お試しください。");
+      const videoHome = session.user.user_metadata?.parari_home_workspace === "video";
+      const enable = videoHome || !(Array.isArray(data) ? data[0] : data)?.studio_enabled;
       if (
         !confirm(
+          (enable ? "制作機能 STUDIO を有効にします。" +
+            (videoHome ? "起動時の画面も STUDIO に切り替わります。" : "") + "\n" : "") +
           "「" +
             title +
             "」を非公開のBOOKとPAGEに保存して通常のエディタを開きます。同じ原稿を保存済みの場合はその作品を開きます。購読募集・発行は始まりません。一般・顧客の同時発行、価格、最新号の全文公開は引き継ぎません。",
         )
       )
         return;
+      if (enable) await activateStudioForCurrentUser();
       sessionStorage.setItem(key, JSON.stringify(ids));
       async function post(path: string, body: unknown) {
         const r = await fetch("/api/works/" + path, {
