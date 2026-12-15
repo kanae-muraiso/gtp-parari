@@ -159,6 +159,26 @@ export function PanelBlockCard({
       );
     };
 
+    const renderEditor = () => (
+      <Editor
+        block={contentBlock}
+        data={data as never}
+        onChangeRaw={handleEditorChangeRaw}
+        onReplaceWithSsot={onReplaceWithSsot}
+        onInsertAfter={onInsertAfter}
+        publicBasePath={publicBasePath}
+        focusDesign={focusMode==="edit"}
+        focusDesignActions={isPageInfoPanel(block.tag)?focusActions:undefined}
+        pageLocalizationEligible={pageLocalizationEligible}
+        onOpenPageTranslations={onOpenPageTranslations}
+        ownerUsername={ownerUsername}
+        siteSlug={siteSlug}
+        onSiteSlugChange={onSiteSlugChange}
+        webPages={webPages}
+        renderNestedPanelEditor={renderNestedPanelEditor}
+      />
+    );
+
     const handleStyleChange = (nextStyle: PanelVisualStyle) => {
       onChangeRaw(
         applyPanelVisualStyleToRaw(contentRaw, nextStyle),
@@ -227,10 +247,18 @@ export function PanelBlockCard({
 
           {mode === "view" && focusMode ? (
             <div className="group/focus relative min-w-0" tabIndex={0} aria-label={displayPanelTag(block.tag)}
-              onDoubleClick={event=>{const target=event.target;if(target instanceof Element&&target.closest("a,button,input,textarea,select,video,audio,iframe,[contenteditable],[role=button]"))return;setMode("edit");}}
+              onDoubleClick={event=>{
+                const target=event.target;
+                if(target instanceof Element){
+                  if(target.closest("a,button,input,textarea,select,video,audio,iframe,[contenteditable],[role=button]"))return;
+                  const embedded=target.closest("[data-embedded-focus]");
+                  if(embedded&&event.currentTarget.contains(embedded))return;
+                }
+                setMode("edit");
+              }}
               onKeyDown={event=>{if(event.target===event.currentTarget&&event.key==="Enter"){event.preventDefault();setMode("edit");}}}>
               <PanelFrame style={panelStyle} defaultWidth={defaultWidthForPanelTag(block.tag)} suppressGap editorBoundary={focusShowBoundary}>
-                {isPageInfoPanel(block.tag) ? <FocusPageTitle raw={block.raw} align={getMetaValue(bookInfoFields,["titleAlign","title_align"],"left")} onChangeRaw={onFocusTitleRawChange??onChangeRaw} onOpen={()=>setMode("edit")}/> : Renderer ? <Renderer block={contentBlock} data={data as never} renderNestedPanelViewer={renderNestedPanelViewer}/> : <PanelRawPreview/>}
+                {isPageInfoPanel(block.tag) ? <FocusPageTitle raw={block.raw} align={getMetaValue(bookInfoFields,["titleAlign","title_align"],"left")} onChangeRaw={onFocusTitleRawChange??onChangeRaw} onOpen={()=>setMode("edit")}/> : definition.editableInFocusView ? renderEditor() : Renderer ? <Renderer block={contentBlock} data={data as never} renderNestedPanelViewer={renderNestedPanelViewer}/> : <PanelRawPreview/>}
               </PanelFrame>
               <button type="button" aria-label="パネル設計 / Panel design" title="パネル設計 / Panel design" onClick={()=>setMode("edit")}
                 className="absolute -right-1 top-0 z-20 rounded bg-white/90 px-2 py-1 text-xs text-neutral-500 opacity-0 transition-opacity group-hover/focus:opacity-100 group-focus-within/focus:opacity-100 focus:opacity-100 [@media(pointer:coarse)]:opacity-100">⚙</button>
@@ -305,7 +333,7 @@ export function PanelBlockCard({
                                     : panelFrameClass(block.tag, "edit"),
                                 ].join(" ")}
                               >
-              {focusMode==="edit"&&!isPageInfoPanel(block.tag)&&<div className="mb-2 flex items-center justify-end gap-3">{canStyle&&<PanelStyleControls compact value={panelStyle} onChange={handleStyleChange} allowWidth={canChangeWidthForPanel(block.tag)} allowTextSpacing={canChangeTextSpacingForPanel(block.tag)}/>}{hasMounted&&onDelete&&<button type="button" onClick={onDelete} className="px-1 py-1 text-xs text-neutral-400 hover:text-[#a36d77]">削除</button>}{focusActions}</div>}
+              {focusMode==="edit"&&!isPageInfoPanel(block.tag)&&<div className="mb-2 flex flex-wrap items-center justify-end gap-3"><span data-focus-panel-name className="mr-auto text-xs font-semibold text-neutral-500">{displayPanelTag(block.tag)}</span>{canStyle&&<PanelStyleControls compact value={panelStyle} onChange={handleStyleChange} allowWidth={canChangeWidthForPanel(block.tag)} allowTextSpacing={canChangeTextSpacingForPanel(block.tag)}/>}{hasMounted&&onDelete&&<button type="button" onClick={onDelete} className="px-1 py-1 text-xs text-neutral-400 hover:text-[#a36d77]">削除</button>}{focusActions}</div>}
               <div className={focusMode||isDirectEditPanel(block.tag) ? "hidden" : "mb-2 flex flex-wrap items-center justify-between gap-2"}>
                 <button
                   type="button"
@@ -408,23 +436,7 @@ export function PanelBlockCard({
                   defaultWidth={defaultWidthForPanelTag(block.tag)}
                   suppressGap
                 >
-                  <Editor
-                    block={contentBlock}
-                    data={data as never}
-                    onChangeRaw={handleEditorChangeRaw}
-                    onReplaceWithSsot={onReplaceWithSsot}
-                    onInsertAfter={onInsertAfter}
-                    publicBasePath={publicBasePath}
-                    focusDesign={focusMode==="edit"}
-                    focusDesignActions={isPageInfoPanel(block.tag)?focusActions:undefined}
-                    pageLocalizationEligible={pageLocalizationEligible}
-                    onOpenPageTranslations={onOpenPageTranslations}
-                    ownerUsername={ownerUsername}
-                    siteSlug={siteSlug}
-                    onSiteSlugChange={onSiteSlugChange}
-                    webPages={webPages}
-                    renderNestedPanelEditor={renderNestedPanelEditor}
-                  />
+                  {renderEditor()}
                 </PanelFrame>
 
               </div>

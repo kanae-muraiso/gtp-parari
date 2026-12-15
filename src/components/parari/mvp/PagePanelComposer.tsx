@@ -4,7 +4,7 @@
 
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { parseBlocks } from "@/lib/parari/ssot-v2/parseBlocks";
 import { serializeBlocks } from "@/lib/parari/ssot-v2/serializeBlocks";
 import { deleteEditorPanelSource, joinAdjacentEditorTextPanels, isImplicitEmptyTextPanel, editorRenderBlocks, insertEditorBlocks } from "@/lib/parari/ssot-v2/editorTextPanels";
@@ -51,7 +51,12 @@ import { PanelSetControls } from "@/components/parari/editor-v2/PanelSetControls
 type PagePanelComposerProps = {
   bookPage?: boolean;
   focusWriting?: boolean;
-  embeddedFocus?: { mode: FocusPanelMode; showBoundaries: boolean };
+  embeddedFocus?: {
+    mode: FocusPanelMode;
+    showBoundaries: boolean;
+    panelKey: string;
+    reportModes: (panelKey: string, modes: readonly FocusPanelMode[] | null) => void;
+  };
   focusPrefix?: ReactNode;
   focusToolbar?: ReactNode;
   pageLocalizationEligible?: boolean;
@@ -259,6 +264,18 @@ export function PagePanelComposer({
     ? {...allFocusPanelModes(embeddedFocus.mode),showBoundaries:embeddedFocus.showBoundaries}
     : allFocusPanelModes("view"));
   const [focusCommandVersion,setFocusCommandVersion]=useState(0);
+  const [nestedFocusModes,setNestedFocusModes]=useState<Record<string,readonly FocusPanelMode[]>>({});
+  const reportNestedFocusModes=useCallback((key:string,modes:readonly FocusPanelMode[]|null)=>{
+    setNestedFocusModes(previous=>{
+      const current=previous[key];
+      if(modes===null){
+        if(!current)return previous;
+        const next={...previous};delete next[key];return next;
+      }
+      if(current?.length===modes.length&&current.every((mode,index)=>mode===modes[index]))return previous;
+      return {...previous,[key]:modes};
+    });
+  },[]);
   const focusToolbarRef=useRef<HTMLDivElement>(null);
   useEffect(()=>{
     if(!focusWriting)return;
@@ -371,11 +388,23 @@ const waitForNextPaint = () =>
       return true;
     };
     const focusPanelKeys=renderBlocks.flatMap((block,index)=>block.kind==="panel"?[`${structureVersion}-${block.kind}-${index}`]:[]);
+    const nestedModesInUse=focusPanelKeys.flatMap(key=>nestedFocusModes[key]??[]);
     const setAllFocusStates=(next:FocusPanelMode)=>{
-      setFocusStates(prev=>selectAllFocusPanelMode(prev,next,focusPanelKeys));
+      setFocusStates(prev=>next==="view"&&nestedModesInUse.some(mode=>mode!=="view")
+        ? allFocusPanelModes("view")
+        : selectAllFocusPanelMode(prev,next,focusPanelKeys));
       setFocusCommandVersion(version=>version+1);
     };
     const focusModesInUse=renderBlocks.flatMap((block,index)=>block.kind==="panel"?[focusPanelMode(focusStates,`${structureVersion}-${block.kind}-${index}`)]:[]);
+    // The one PAGE-level toolbar also reflects individually opened embedded panels.
+    const reportModes=embeddedFocus?.reportModes;
+    const embeddedPanelKey=embeddedFocus?.panelKey;
+    useEffect(()=>{
+      if(embeddedPanelKey&&reportModes)reportModes(embeddedPanelKey,[...focusModesInUse,...nestedModesInUse]);
+    });
+    useEffect(()=>()=>{
+      if(embeddedPanelKey&&reportModes)reportModes(embeddedPanelKey,null);
+    },[embeddedPanelKey,reportModes]);
 
     const replaceBlockRaw = (blockId: string, nextRaw: string) => {
         // Ignore delayed Lexical updates from an editor invalidated by deletion.
@@ -992,8 +1021,8 @@ const waitForNextPaint = () =>
     </div>;
   }
   return (
-    <div className={`relative space-y-0 ${bookPage ? "[&_[data-page-info-title]]:text-lg" : ""}`}>
-      {focusWriting&&!embeddedFocus&&<div ref={focusToolbarRef} className="sticky top-[var(--parari-focus-topbar-height,54px)] z-[70] mb-1 flex flex-wrap items-start gap-x-2 border-b border-neutral-100 bg-white text-xs text-neutral-500" data-focus-toolbar>{focusToolbar}<FocusPanelControls locale={locale} modesInUse={focusModesInUse} defaultMode={focusStates.defaultMode} showBoundaries={focusStates.showBoundaries} onChange={setAllFocusStates} settings={<><label className="flex items-center gap-2 px-1 py-1"><input type="checkbox" checked={codeInsertEnabled} onChange={e=>toggleCodeInsertion(e.target.checked)}/> {t("editor.codeInsert")}</label>{showPanelSetControls&&<PanelSetControls value={panelSet} source={value} onChange={authoringSet?undefined:next=>onChange(writePanelSet(value,next))}/>}</>}/>{focusWriting&&focusPrefix}</div>}
+    <div data-embedded-focus={embeddedFocus?true:undefined} className={`relative space-y-0 ${bookPage ? "[&_[data-page-info-title]]:text-lg" : ""}`}>
+      {focusWriting&&!embeddedFocus&&<div ref={focusToolbarRef} className="sticky top-[var(--parari-focus-topbar-height,54px)] z-[70] mb-1 flex flex-wrap items-start gap-x-2 border-b border-neutral-100 bg-white text-xs text-neutral-500" data-focus-toolbar>{focusToolbar}<FocusPanelControls locale={locale} modesInUse={[...focusModesInUse,...nestedModesInUse]} defaultMode={focusStates.defaultMode} showBoundaries={focusStates.showBoundaries} onChange={setAllFocusStates} settings={<><label className="flex items-center gap-2 px-1 py-1"><input type="checkbox" checked={codeInsertEnabled} onChange={e=>toggleCodeInsertion(e.target.checked)}/> {t("editor.codeInsert")}</label>{showPanelSetControls&&<PanelSetControls value={panelSet} source={value} onChange={authoringSet?undefined:next=>onChange(writePanelSet(value,next))}/>}</>}/>{focusWriting&&focusPrefix}</div>}
       {!focusWriting&&mode==="page" ? <details className="mb-1 text-right text-xs text-neutral-500"><summary className="inline-flex cursor-pointer select-none px-2 py-1">{t("editor.options")}</summary><label className="mt-1 flex items-center justify-end gap-2 rounded-lg bg-neutral-50 px-3 py-2"><input type="checkbox" checked={codeInsertEnabled} onChange={e=>toggleCodeInsertion(e.target.checked)}/> {t("editor.codeInsert")}</label></details> : null}
       {!focusWriting&&showPanelSetControls ? <PanelSetControls value={panelSet} source={value} onChange={authoringSet ? undefined : next => onChange(writePanelSet(value, next))} /> : null}
                    {isMutating ? (
@@ -1061,6 +1090,7 @@ const waitForNextPaint = () =>
 
                                {block.kind === "text" ? (
                                  <div className={focusWriting?"relative w-full":"w-full"}>
+                                   {designBoundary&&<div className="mb-2 flex min-h-6 items-center text-xs font-semibold text-neutral-500"><span data-focus-panel-name>TEXT</span></div>}
                                    {focusWriting&&block.kind==="text"&&block.id!==EMPTY_TEXT_BLOCK_ID&&renderBlocks.length>1&&<button type="button" aria-label={t("works.delete")+" TEXT"} title={t("works.delete")+" TEXT"} data-focus-text-delete className="absolute right-0 top-0 z-30 min-h-9 px-2 bg-white/90 rounded-sm text-xs text-neutral-400 opacity-0 transition-opacity group-hover/focus-text:opacity-100 group-focus-within/focus-text:opacity-100 focus-visible:opacity-100 hover:text-[#a36d77] [@media(pointer:coarse)]:opacity-100" onClick={()=>deleteBlock(block.id)}>{t("works.delete")}</button>}
                                    <PanelFrame
                                      style={textPanelStyle ?? undefined}
@@ -1158,7 +1188,7 @@ const waitForNextPaint = () =>
                                               <PagePanelComposer
                                                 key={inheritFocus&&focusWriting?focusCommandVersion:undefined}
                                                 focusWriting={Boolean(inheritFocus&&focusWriting)}
-                                                embeddedFocus={inheritFocus&&focusWriting?{mode:focusState,showBoundaries:focusStates.showBoundaries}:undefined}
+                                                embeddedFocus={inheritFocus&&focusWriting?{mode:focusState,showBoundaries:focusStates.showBoundaries,panelKey:stableKey,reportModes:reportNestedFocusModes}:undefined}
                                                 value={nestedValue}
                                                 onChange={nestedOnChange}
                                                 textPlaceholder={t("panel.cardBody")}

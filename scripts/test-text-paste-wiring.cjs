@@ -72,6 +72,12 @@ for(const page of [quick,writingPage]){
   assert.match(page,/<PagePanelComposer/);
 }
 assert.doesNotMatch(workspaceLinks,/href="\/editor\/quick"/);
+const studioCreateEntry=fs.readFileSync("src/components/parari/navigation/StudioCreateEntry.tsx","utf8");
+assert.match(studioCreateEntry,/works: "\/writing\/new"/);
+assert.match(studioCreateEntry,/class: "\/my\/class-onboarding"/);
+assert.doesNotMatch(studioCreateEntry,/\/editor\/quick/);
+assert.match(studioCreateEntry,/await activateStudioForCurrentUser\(\);[\s\S]*await reload\(\);[\s\S]*router.push\(destinations\[goal\]\)/);
+assert.match(writingPage,/const isInstantNew = workId === "new"/);
 assert.match(workspaceLinks,/<LogoutButton\s*\/>/);
 assert.match(worksPage,/href=\{videoOnly\?"\/my\/video-mixer\/new":"\/editor\/new"\}/);
 assert.match(composer,/\{ tag: "IMAGE", label: "画像" \}/);
@@ -138,7 +144,10 @@ assert.match(focusCard,/data-focus-design-actions/);
 assert.match(focusCard,/focusDesignActions=\{isPageInfoPanel\(block.tag\)\?focusActions:undefined\}/);
 assert.match(pageDesign,/flex items-start justify-between gap-3/);
 assert.match(pageDesign,/\{focusDesign&&focusDesignActions\}/);
-console.log("PASS: folded-only labels, in-panel right-aligned design actions and standard editor isolation.");
+assert.match(focusCard,/focusMode==="edit"&&!isPageInfoPanel\(block.tag\)&&<div[^>]*><span data-focus-panel-name/);
+assert.match(composer,/designBoundary&&<div[^>]*><span data-focus-panel-name>TEXT/);
+assert.match(pageDesign,/focusDesign&&<span data-focus-panel-name/);
+console.log("PASS: panel names only in design/folded modes, in-panel right-aligned design actions and standard editor isolation.");
 
 // The focus writer has a quiet delete action for actual TEXT blocks, not its virtual continuation.
 assert.match(composer,/focusWriting&&block.kind==="text"&&block.id!==EMPTY_TEXT_BLOCK_ID&&renderBlocks.length>1&&<button/);

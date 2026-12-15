@@ -65,4 +65,6 @@ export type PanelDefinition<TData = unknown> = {
   serialize: (data: TData, block: PanelBlock) => string;
   Editor: ComponentType<PanelEditorProps<TData>>;
   Renderer?: ComponentType<PanelRendererProps<TData>>;
+  /** Use the registered Editor in the standard WYSIWYG authoring view. */
+  editableInFocusView?: boolean;
 };
