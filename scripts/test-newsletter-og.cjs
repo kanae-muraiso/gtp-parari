@@ -72,6 +72,25 @@ const metadata = (issue) =>
 const get = (q = "") =>
   GET(new Request("https://example.org/?" + q), { params });
 async function test() {
+  const {field,patch,nextDate,issueDraft}=require("../src/lib/parari/newsletter/manual")
+  const raw="[PAGE] 朝\ntitle: 朝\nvisibility: private\n\n[T]\n本文\npublishMode: manual"
+  const weekly=patch("[BOOK] 週報\ntitle: 週報\n\n[PAGE_REF id="+id+"]",{newsletter:"true",frequency:"weekly",publishTime:"08:00",publishDay:"monday"})
+  assert.ok(weekly.endsWith("[PAGE_REF id="+id+"]"))
+  const monday=Date.parse("2026-12-14T08:00:00+09:00")
+  assert.equal(nextDate(weekly,raw,monday),"2026-12-20T23:00:00.000Z")
+  const special=patch(raw,{publishMode:"scheduled",publishAt:"2026-12-16T09:00:00+09:00"})
+  assert.equal(nextDate(weekly,special,monday),"2026-12-16T00:00:00.000Z")
+  assert.throws(()=>nextDate(weekly,special,monday+7*86400000))
+  assert.equal(nextDate(weekly,patch(special,{publishMode:"manual"}),monday),null)
+  assert.equal(field(special,"visibility"),"private")
+  assert.ok(special.endsWith("[T]\n本文\npublishMode: manual"))
+  const manualSource=issueData(issueDraft(special),0,true).source
+  assert.equal(unpack(manualSource).panels[0].children[0].ssot,"[T]\n本文\npublishMode: manual")
+  assert.ok(!manualSource.includes("publishAt"))
+  assert.throws(()=>issueData(issueDraft(raw+"\n[ARTICLE]\n秘密"),0,true))
+  const {parseBlocks}=require("../src/lib/parari/ssot-v2/parseBlocks")
+  assert.equal(field(parseBlocks(special)[0].raw,"publishMode"),"scheduled")
+  assert.equal(field(parseBlocks(weekly)[0].raw,"newsletter"),"true")
   const {
     samples,
     genres,

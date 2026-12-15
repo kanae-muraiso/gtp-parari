@@ -1,3 +1,13 @@
+import { createHash } from "node:crypto";
+import { isContributionBook } from "@/lib/parari/book/contributions";
+import { readDiaryMode } from "@/lib/parari/templates/diaryTemplates";
+import { parseBookPageRefs } from "@/lib/parari/book/pageRefs";
+import {
+  field,
+  split,
+  nextDate,
+  issueDraft,
+} from "@/lib/parari/newsletter/manual";
 import {
   compileBlocks,
   type SafeReaderBlock,
@@ -9,6 +19,7 @@ import { isContributionUuid as uuid } from "@/lib/parari/book/contributions";
 import {
   isStockCover,
   newBook,
+  issueData,
   manuscript,
   inviteList,
   projectRead,
@@ -104,6 +115,7 @@ export async function POST(req: NextRequest) {
     const { action, book = null, issue = null } = input || {};
     if (
       ![
+        "manual",
         "studio",
         "test",
         "proof",
@@ -149,6 +161,176 @@ export async function POST(req: NextRequest) {
       ? (await supabaseAdmin.auth.getUser(token)).data.user
       : null;
     if (!user && (action !== "read" || token)) return fail("login", 401);
+    if (action === "manual") {
+      if (!user || !uuid(input.page) || input.page === book)
+        return fail("invalid");
+      const { data: rows, error: workError } = await supabaseAdmin
+        .from("parari_books")
+        .select("id,content,revision,visibility,is_public")
+        .eq("owner", user.id)
+        .eq("is_deleted", false)
+        .in("id", [book, input.page]);
+      if (workError) return fail("unavailable", 503);
+      const w = rows?.find((r) => r.id === book),
+        p = rows?.find((r) => r.id === input.page);
+      if (
+        !w ||
+        !p ||
+        !w.content ||
+        !p.content ||
+        split(w.content).tag !== "BOOK" ||
+        field(w.content, "newsletter") !== "true" ||
+        isContributionBook(w.content) ||
+        readDiaryMode(w.content) ||
+        !parseBookPageRefs(w.content).some((r) => r.id === input.page)
+      )
+        return fail("missing", 404);
+      if (w.revision !== input.bookRev || p.revision !== input.pageRev)
+        return fail("stale", 409);
+      const exposed = [w, p].find(
+        (r) => r.is_public || r.visibility !== "private",
+      );
+      if (exposed)
+        return json({
+          protect: exposed.id === book ? "BOOK" : "PAGE",
+          message:
+            "購読者以外が原稿のURLから読める状態です。発行前に非公開にしてください。",
+        });
+      const { data: studio, error } = await supabaseAdmin.rpc(
+        "newsletter_action",
+        {
+          p_actor: user.id,
+          p_action: "studio",
+          p_book: null,
+          p_issue: null,
+          p_data: {},
+        },
+      );
+      if (error || !studio) return fail("unavailable", 503);
+      const b = studio.book;
+      let binding = false;
+      if (b) {
+        const link = await supabaseAdmin
+          .from("newsletter_work_links")
+          .select("work_id")
+          .eq("book_id", b.id)
+          .maybeSingle();
+        if (link.error) return fail("unavailable", 503);
+        if (link.data && link.data.work_id !== book)
+          return json({
+            message:
+              "一般誌には別のBOOKが紐付いています。発行元のBOOKを開いてください。",
+          });
+        binding = !link.data;
+        if (studio.schedule)
+          return json({
+            message:
+              "予約済みの号があります。予約の確認・取り消しから確認してください。",
+          });
+      }
+      const title = b?.title || field(w.content, "title"),
+        publisher =
+          b?.publisher ||
+          field(w.content, "publisher") ||
+          field(w.content, "author");
+      if (!title || !publisher || title.length > 100 || publisher.length > 160)
+        return json({
+          message:
+            "BOOKに誌名（100字以内）と発行者名（160字以内）を入力してください。",
+        });
+      const info = newBook({
+        title,
+        publisher,
+        intro: "",
+        design: 0,
+        open: false,
+      });
+      let when, release;
+      try {
+        when = nextDate(w.content, p.content);
+        const draft = issueDraft(p.content);
+        if (
+          !draft.title ||
+          draft.title === "新しいPAGE" ||
+          draft.title.length > 120
+        )
+          return json({
+            message: "今号のタイトルをPAGEに120字以内で入力してください。",
+          });
+        release = { ...issueData(draft, b?.revision ?? 0, true), publisher };
+        const needs = restrictedPanels(release.source);
+        if (needs.length) {
+          const { entitlements } = await getUserPlanAccess(user.id);
+          if (needs.some((key) => !entitlements[key]))
+            return fail("panel_plan", 403);
+        }
+      } catch (e) {
+        if (
+          !(e instanceof Invalid) &&
+          e instanceof Error &&
+          /^(今号|発行方法|BOOKの|通常の|表紙を)/.test(e.message)
+        )
+          return json({ message: e.message });
+        return json({
+          message:
+            "本文を確認してください。空の原稿、未対応のパネル、本文SSOTが2万字または画像が6枚を超える原稿は発行できません。",
+        });
+      }
+      const preview = {
+        title,
+        publisher,
+        number: (b?.last_number ?? 0) + 1,
+        headline: release.title,
+        due: when,
+        cover: unpack(release.source).cover,
+        subscribers: studio.subscribers ?? 0,
+        open: !!b?.open_latest,
+        binding,
+        existing: !!b,
+        ack: !!b?.draft_ack,
+      };
+      const stamp = createHash("sha256")
+        .update(
+          JSON.stringify([
+            preview,
+            user.id,
+            w.id,
+            w.revision,
+            p.id,
+            p.revision,
+            b?.id,
+            b?.revision,
+            release.source,
+          ]),
+        )
+        .digest("hex");
+      if (input.confirm === undefined)
+        return json({ preview: { ...preview, stamp } });
+      if (stamp !== input.confirm) return fail("stale", 409);
+      const posted = await supabaseAdmin.rpc("newsletter_manual", {
+        p_actor: user.id,
+        p_work: w.id,
+        p_page: p.id,
+        p_book: b?.id ?? null,
+        p_data: {
+          workRev: w.revision,
+          pageRev: p.revision,
+          revision: b?.revision ?? null,
+          info,
+          release,
+          due: when,
+        },
+      });
+      if (posted.error) {
+        const reason = posted.error.message;
+        if (["past", "reserved", "issue_limit"].includes(reason))
+          return fail(reason, 409);
+        if (reason === "stale" || posted.error.code === "23505")
+          return fail("stale", 409);
+        return fail("unavailable", 503);
+      }
+      return json(posted.data);
+    }
     if (action === "subscribe" && input.consent !== true)
       return fail("consent");
     let payload: object = {};

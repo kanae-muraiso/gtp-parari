@@ -21,6 +21,8 @@ import { parseBlocks } from "@/lib/parari/ssot-v2/parseBlocks";
 import { parseRichText } from "@/lib/parari/richText/parseRichText";
 import { readPanelSet, writePanelSet } from "@/lib/parari/authoring/panelSets";
 import { PanelInsertSlot } from "@/components/parari/mvp/PanelInsertSlot";
+import { ManualBook, ManualIssue } from "@/components/parari/newsletter/Manual";
+import { field } from "@/lib/parari/newsletter/manual";
 import { PagePanelComposer } from "@/components/parari/mvp/PagePanelComposer";
 import {
   ParariOwnerTopBar,
@@ -61,6 +63,7 @@ export default function ReferenceBookEditorPage() {
   const [pages, setPages] = React.useState<WorkRow[]>([]);
   const [bookHeader, setBookHeader] = React.useState("");
   const diaryMode=readDiaryMode(bookHeader);
+  const newsletter = !diaryMode && field(bookHeader, "newsletter") === "true";
   const title = getWorkTitle({ title: book?.title ?? null, content: bookHeader });
   const authoringSet = readPanelSet(bookHeader);
   const bookInfo = React.useMemo(
@@ -612,10 +615,8 @@ export default function ReferenceBookEditorPage() {
           "新しいPAGE";
         const page = await createPageWork({
           title: pageTitle,
-          ssot: createBlankPageSsot(
-            pageTitle,
-            workId,
-          ),
+          privateWork: newsletter,
+          ssot: newsletter ? createBlankPageSsot(pageTitle, workId).replace("visibility: unlisted","visibility: private") : createBlankPageSsot(pageTitle, workId),
         });
 
         registerCreatedPage(page);
@@ -1019,7 +1020,7 @@ export default function ReferenceBookEditorPage() {
                   >
                     {creatingPage
                       ? "作成中…"
-                      : "＋ 新しいPAGE"}
+                      : newsletter ? "＋ 次号を書く" : "＋ 新しいPAGE"}
                   </button>}
                   {(calendarExtension.enabled||diaryMode==="personal")&&<button type="button" disabled={creatingPage || !!derivingPageId} onClick={()=>void createCalendarPage()} className="rounded-full border border-neutral-300 px-3 py-2 text-xs font-bold disabled:opacity-50">＋ {diaryMode==="personal"?diaryMsg("diary.addEntry"):calendarLabels.create}</button>}
                 </div>
@@ -1034,6 +1035,7 @@ export default function ReferenceBookEditorPage() {
                     onChangeRaw={(raw) => scheduleSave(outline, raw)}
                     settingsExtra={
                       <>
+                      {!diaryMode && <ManualBook source={bookHeader} change={value => scheduleSave(outline, value)} />}
                       <BookWritingHint mode={diaryMode==="personal"?"personal":"book"}/>
                       <PanelSetControls
                         value={authoringSet}
@@ -1149,6 +1151,15 @@ export default function ReferenceBookEditorPage() {
                     const isOpen = openPageId === entry.id;
                     const pageState = pageSaveState[entry.id] ?? "idle";
                     const pageComposer = work && (showAllPages || isOpen) ? (
+                      <>
+                      {newsletter && book && <ManualIssue
+                        book={workId} page={work.id} header={bookHeader} source={withPageInfo(work)}
+                        bookRev={book.revision} pageRev={work.revision}
+                        busy={state==="saving" || state==="error" || pageState==="saving" || pageState==="error" ||
+                          (draftBookRef.current !== null && draftBookRef.current !== book.content) ||
+                          savedPageContentsRef.current.get(work.id) !== (work.content ?? "")}
+                        change={value=>schedulePageSave(work.id,value)}
+                      />}
                       <PagePanelComposer
                         bookPage
                         renderCalendarPageHeader={calendarHeaderFor(work)}
@@ -1172,6 +1183,7 @@ export default function ReferenceBookEditorPage() {
                           splitBookPage({ sourcePage: work, beforeBodySsot, afterBodySsot })
                         }
                       />
+                      </>
                     ) : null;
 
                     if (showAllPages) {
