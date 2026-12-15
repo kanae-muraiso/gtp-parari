@@ -183,7 +183,7 @@ function PanelBlockView({
 
     return (
       <PanelFrame gap={gap} style={panelStyle} defaultWidth="panel">
-        <PageTocPanel entries={tocEntries} />
+        <PageTocPanel entries={tocEntries} variant={block.variant} />
       </PanelFrame>
     );
   }

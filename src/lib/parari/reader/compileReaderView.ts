@@ -13,6 +13,7 @@ import { hasBookPageRefs } from "@/lib/parari/book/pageRefs";
 import { buildViewerDocument, type ViewerDocument } from "@/components/parari/viewer-v2/buildViewerDocument";
 import { parseBlocks } from "@/lib/parari/ssot-v2/parseBlocks";
 import { normalizeReaderTocTags } from "@/lib/parari/reader/readerToc";
+import { resolveTocVariant, type TocVariant } from "@/lib/parari/reader/tocVariant";
 import { safeParariUrl } from "@/lib/parari/security/safeParariUrl";
 // 2026-12-01 JST — retain PAGE/TEXT display information without sending source.
 import { resolvePanelVisualStyle, stripPanelStyleAttrs, stripPanelVisualStyleFromRaw, type PanelVisualStyle } from "@/lib/parari/ssot-v2/panelStyle";
@@ -54,7 +55,7 @@ export type SafeReaderBlock =
   | { kind: "panel"; tag: "VIDEO" | "VIDEO_MIXER" | "LECTURE" | "AUDIO" | "YOUTUBE" | "INSTAGRAM" | "APPLICATION" | "CALENDAR" | "MEMBERSHIP" | "FORM" | "MENU" | "MARKDOWN" | "ETTEXT" | "FORTUNE" | "GAME"; data: Record<string, unknown>; style: PanelVisualStyle; gap: "default" | "zero" }
   | { kind: "article"; title: string; blocks: SafeReaderBlock[]; style: PanelVisualStyle; gap: "default" | "zero" }
   | { kind: "carousel"; cards: { id: string; blocks: SafeReaderBlock[] }[]; style: PanelVisualStyle; gap: "default" | "zero" }
-  | { kind: "toc"; style: PanelVisualStyle; gap: "default" | "zero" }
+  | { kind: "toc"; variant?: TocVariant; style: PanelVisualStyle; gap: "default" | "zero" }
   | { kind: "unknown"; tag: string; style: PanelVisualStyle; gap: "default" | "zero" };
 
 export type CompiledReaderView = {
@@ -122,7 +123,7 @@ function compileBlocks(body: string, depth = 0, privateLectureOwnerId?: string):
         // Structural metadata is not reader-facing text.
         break;
       case "TOC":
-        output.push({kind:"toc",...frame});
+        output.push({kind:"toc",...(panel.variant ? { variant: resolveTocVariant(panel.variant) } : {}),...frame});
         break;
       case "NOTICE": case "LIST": case "ACCORDION": case "LINKS": {
         // Use the same established rich UI parser and display projection.

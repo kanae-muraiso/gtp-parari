@@ -39,10 +39,11 @@ export function SafeReaderBody({
   const headingIdPrefix = "parari-page-heading-" + localId;
   const headings: PageTocEntry[] = [];
   const starts: number[] = [];
+  const includeThumbnails = blocks.some(block => block.kind === "toc" && block.variant === "thumbnail");
   for (const block of blocks) {
     starts.push(headings.length);
     const blockHeadings = block.kind === "text" ? extractTextBlockHeadings(block.text)
-      : block.kind === "article" ? extractArticleHeading(block.title) : [];
+      : block.kind === "article" ? extractArticleHeading(block.title, includeThumbnails ? block.blocks.flatMap(child => child.kind === "image" && child.src ? [child.src] : [])[0] : undefined) : [];
     for (const heading of blockHeadings) {
       headings.push({id: headingIdPrefix + "-" + headings.length, ...heading});
     }
@@ -93,7 +94,7 @@ export function SafeReaderBody({
         </PanelFrame>;
       case "toc":
         return headings.length ? <PanelFrame key={index} style={block.style} gap={block.gap} defaultWidth="panel">
-          <PageTocPanel entries={headings} />
+          <PageTocPanel entries={headings} variant={block.variant} />
         </PanelFrame> : null;
       case "article":
         return <PanelFrame key={index} style={block.style} gap={block.gap} defaultWidth="panel">

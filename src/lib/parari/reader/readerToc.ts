@@ -4,8 +4,12 @@ import { parseBlocks } from "../ssot-v2/parseBlocks";
 import type { SsotBlock } from "../ssot-v2/panelTypes";
 import { stripPanelVisualStyleFromRaw } from "../ssot-v2/panelStyle";
 import { parseArticlePanel } from "@/components/parari/panels/article/articleSsot";
+import { parseImagePanel } from "@/components/parari/panels/image/parseImagePanel";
+import { safeParariUrl } from "@/lib/parari/security/safeParariUrl";
+import { resolveTocVariant } from "./tocVariant";
 
-export type PageTocEntry = { id: string; level: 2 | 3; title: string };
+export type PageTocHeading = { level: 2 | 3; title: string; thumbnail?: string };
+export type PageTocEntry = PageTocHeading & { id: string };
 
 export type PageTocState = {
   entries: PageTocEntry[];
@@ -32,9 +36,17 @@ export function normalizeReaderTocTags(ssot: string): string {
 }
 
 // ARTICLE titles are displayed as plain H2 text, not as rich TEXT markup.
-export function extractArticleHeading(title: string): Array<{ level: 2; title: string }> {
+export function extractArticleHeading(title: string, thumbnail?: string): PageTocHeading[] {
   const visibleTitle = title.trim();
-  return visibleTitle ? [{ level: 2, title: visibleTitle }] : [];
+  return visibleTitle ? [{ level: 2, title: visibleTitle, ...(thumbnail ? { thumbnail } : {}) }] : [];
+}
+
+function firstArticleImage(bodySsot: string): string | undefined {
+  for (const block of parseBlocks(bodySsot)) {
+    if (block.kind !== "panel" || block.tag !== "IMAGE") continue;
+    const url = safeParariUrl(parseImagePanel(stripPanelVisualStyleFromRaw(block.raw), block).url, "image");
+    if (url) return url;
+  }
 }
 
 export function extractTextBlockHeadings(
@@ -99,15 +111,16 @@ function normalizeTocTitle(value: string): string {
 export function createPageTocState(blocks: SsotBlock[], headingIdPrefix: string): PageTocState {
   const entries: PageTocEntry[] = [];
   const headingStartIndexByBlockId: Record<string, number> = {};
+  const includeThumbnails = blocks.some(block => block.kind === "panel" && block.tag === "TOC" && resolveTocVariant(block.variant) === "thumbnail");
 
   blocks.forEach((block) => {
-    let headings: Array<{ level: 2 | 3; title: string }>;
+    let headings: PageTocHeading[];
     if (block.kind === "text") {
       headings = extractTextBlockHeadings(String(block.raw ?? ""));
     } else if (block.tag === "ARTICLE") {
       const article = parseArticlePanel(stripPanelVisualStyleFromRaw(block.raw));
       if (!article.valid) return;
-      headings = extractArticleHeading(article.title);
+      headings = extractArticleHeading(article.title, includeThumbnails ? firstArticleImage(article.bodySsot) : undefined);
       if (!headings.length) return;
     } else {
       return;
@@ -118,8 +131,7 @@ export function createPageTocState(blocks: SsotBlock[], headingIdPrefix: string)
     headings.forEach((heading) => {
       entries.push({
         id: `${headingIdPrefix}-${entries.length}`,
-        level: heading.level,
-        title: heading.title,
+        ...heading,
       });
     });
   });

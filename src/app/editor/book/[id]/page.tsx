@@ -21,6 +21,7 @@ import { parseBlocks } from "@/lib/parari/ssot-v2/parseBlocks";
 import { parseRichText } from "@/lib/parari/richText/parseRichText";
 import { readPanelSet, writePanelSet } from "@/lib/parari/authoring/panelSets";
 import { PanelInsertSlot } from "@/components/parari/mvp/PanelInsertSlot";
+import { withDerivedPageOrigin } from "@/lib/parari/page/lineage";
 import { PagePanelComposer } from "@/components/parari/mvp/PagePanelComposer";
 import {
   ParariOwnerTopBar,
@@ -1516,75 +1517,11 @@ function createDerivedPageSsot(
   originPageId: string,
   fallbackTitle: string,
 ): string {
-  const normalized =
-    String(source ?? "")
-      .replace(/\r\n/g, "\n");
-
-  const lines =
-    normalized.split("\n");
-
-  const pageIndex =
-    lines.findIndex((line) =>
-      /^\s*\[(PAGE|PAGEINFO)\b/i.test(
-        line,
-      ),
-    );
-
-  if (pageIndex < 0) {
-    return createPageSsotFromBody({
-      title: fallbackTitle,
-      bodySsot: normalized,
-      originPageId,
-    });
-  }
-
-  let metaEnd = lines.length;
-
-  for (
-    let index = pageIndex + 1;
-    index < lines.length;
-    index += 1
-  ) {
-    if (
-      /^\s*\[[A-Za-z][A-Za-z0-9_]*(?::[^\]]+)?\]/.test(
-        lines[index] ?? "",
-      )
-    ) {
-      metaEnd = index;
-      break;
-    }
-  }
-
-  const metaLines = lines.slice(
-    pageIndex + 1,
-    metaEnd,
-  );
-
-  const originLine =
-    `originPageId: ${escapePageMeta(
-      originPageId,
-    )}`;
-
-  const existingOriginIndex =
-    metaLines.findIndex((line) =>
-      /^\s*originPageId\s*:/i.test(line),
-    );
-
-  if (existingOriginIndex >= 0) {
-    metaLines[existingOriginIndex] =
-      originLine;
-  } else {
-    metaLines.push(originLine);
-  }
-
-  return [
-    ...lines.slice(
-      0,
-      pageIndex + 1,
-    ),
-    ...metaLines,
-    ...lines.slice(metaEnd),
-  ].join("\n");
+  return withDerivedPageOrigin(source, originPageId) ?? createPageSsotFromBody({
+    title: fallbackTitle,
+    bodySsot: source,
+    originPageId,
+  });
 }
 
 function createPageSsotFromBody({

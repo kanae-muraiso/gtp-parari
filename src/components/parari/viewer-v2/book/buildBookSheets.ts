@@ -8,6 +8,7 @@
 // - pageNumberはPAGEにだけ振り、CHAPTERはページ数制限に含めない
 
 import { readCalendarStamp, type CalendarStamp } from "@/lib/parari/page/calendarPage";
+import { splitMisplacedPageLineage } from "@/lib/parari/page/lineage";
 
 export type BookSheetKind = "cover" | "titlePage" | "toc" | "chapter" | "page";
 export type ReadingMode = "paged" | "scroll";
@@ -285,6 +286,7 @@ function createPageSheet(
   const title = getMeta(meta, ["title", "name"], "") || segment.markerTitle || `PAGE ${index + 1}`;
   const tocMode = getMeta(meta, ["tocMode"], "title");
   const calendarStamp = readCalendarStamp([segment.markerLine, ...segment.bodyLines].join("\n"));
+  const visibleBodyLines = splitMisplacedPageLineage(bodyLines).bodyLines;
 
     return {
       id: `book-sheet-page-${index + 1}`,
@@ -306,7 +308,7 @@ function createPageSheet(
       ["mainImage", "main_image", "image", "coverImage", "cover_image"],
       "",
     ),
-    bodySsot: bodyLines.join("\n").trim(),
+    bodySsot: visibleBodyLines.join("\n").trim(),
     pageNumber: index + 1,
   };
 }
