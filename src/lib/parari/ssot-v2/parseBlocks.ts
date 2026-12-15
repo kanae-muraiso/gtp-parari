@@ -169,7 +169,9 @@ export function parseBlocks(
   };
 
   const isSingleLinePanelTag = (tagInfo: TagInfo): boolean => {
-    return SINGLE_LINE_PANEL_TAGS.has(normalizeTag(tagInfo.tag));
+    const tag = normalizeTag(tagInfo.tag);
+    return SINGLE_LINE_PANEL_TAGS.has(tag) ||
+      (options.articleBoundaries === true && (tag === "ARTICLE" || tag === "/ARTICLE"));
   };
 
   const openTextFromLineEnd = (
@@ -233,7 +235,15 @@ export function parseBlocks(
       continue;
     }
 
-    const anyTagInfo = parseAnyTagLine(line.text);
+    // PART: Opt-in flat ARTICLE delimiters. Keep even malformed reserved
+    // marker lines as separate blocks so the article validator can reject them.
+    // Protected containers above retain their existing literal-content behavior.
+    const articleMarker = options.articleBoundaries
+      ? line.text.match(/^\s*\[(\/?ARTICLE)(?=[\s:\]]|$)/i)
+      : null;
+    const anyTagInfo = articleMarker
+      ? { tag: normalizeTag(articleMarker[1]), bracket: "square" as const }
+      : parseAnyTagLine(line.text);
     const isTextPanelTag = anyTagInfo
       ? normalizeTag(anyTagInfo.tag) === "T"
       : false;
