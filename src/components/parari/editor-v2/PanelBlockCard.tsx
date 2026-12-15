@@ -15,6 +15,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
 import {focusPageTitle,replaceFocusPageTitle} from "@/lib/parari/ssot-v2/focusPageTitle";
+import type { PageTocEntry } from "@/lib/parari/reader/readerToc";
 import type { PanelBlock } from "@/lib/parari/ssot-v2/panelTypes";
 import type {
   NestedPanelEditorRenderer,
@@ -53,6 +54,7 @@ type PanelBlockCardProps = {
   }>;
   renderNestedPanelEditor?: NestedPanelEditorRenderer;
   renderNestedPanelViewer?: NestedPanelViewerRenderer;
+  pageTocEntries?: PageTocEntry[];
   compactSpacing?: boolean;
   focusMode?: "view" | "edit";
   focusShowBoundary?: boolean;
@@ -76,6 +78,7 @@ export function PanelBlockCard({
   webPages,
   renderNestedPanelEditor,
   renderNestedPanelViewer,
+  pageTocEntries,
   compactSpacing = false,
   focusMode,
   focusShowBoundary = false,
@@ -176,6 +179,7 @@ export function PanelBlockCard({
         onSiteSlugChange={onSiteSlugChange}
         webPages={webPages}
         renderNestedPanelEditor={renderNestedPanelEditor}
+        pageTocEntries={pageTocEntries}
       />
     );
 
@@ -258,7 +262,7 @@ export function PanelBlockCard({
               }}
               onKeyDown={event=>{if(event.target===event.currentTarget&&event.key==="Enter"){event.preventDefault();setMode("edit");}}}>
               <PanelFrame style={panelStyle} defaultWidth={defaultWidthForPanelTag(block.tag)} suppressGap editorBoundary={focusShowBoundary}>
-                {isPageInfoPanel(block.tag) ? <FocusPageTitle raw={block.raw} align={getMetaValue(bookInfoFields,["titleAlign","title_align"],"left")} onChangeRaw={onFocusTitleRawChange??onChangeRaw} onOpen={()=>setMode("edit")}/> : definition.editableInFocusView ? renderEditor() : Renderer ? <Renderer block={contentBlock} data={data as never} renderNestedPanelViewer={renderNestedPanelViewer}/> : <PanelRawPreview/>}
+                {isPageInfoPanel(block.tag) ? <FocusPageTitle raw={block.raw} align={getMetaValue(bookInfoFields,["titleAlign","title_align"],"left")} onChangeRaw={onFocusTitleRawChange??onChangeRaw} onOpen={()=>setMode("edit")}/> : definition.editableInFocusView ? renderEditor() : Renderer ? <Renderer block={contentBlock} data={data as never} renderNestedPanelViewer={renderNestedPanelViewer} pageTocEntries={pageTocEntries}/> : <PanelRawPreview/>}
               </PanelFrame>
               <button type="button" aria-label="パネル設計 / Panel design" title="パネル設計 / Panel design" onClick={()=>setMode("edit")}
                 className="absolute -right-1 top-0 z-20 rounded bg-white/90 px-2 py-1 text-xs text-neutral-500 opacity-0 transition-opacity group-hover/focus:opacity-100 group-focus-within/focus:opacity-100 focus:opacity-100 [@media(pointer:coarse)]:opacity-100">⚙</button>
@@ -314,6 +318,7 @@ export function PanelBlockCard({
                     data={data as never}
                     onInsertAfter={onInsertAfter}
                     renderNestedPanelViewer={renderNestedPanelViewer}
+                    pageTocEntries={pageTocEntries}
                   />
                 ) : (
                   <PanelRawPreview />

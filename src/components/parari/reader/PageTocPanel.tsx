@@ -3,18 +3,17 @@
 
 "use client";
 
-export type PageTocEntry = {
-  id: string;
-  level: 2 | 3;
-  title: string;
-};
+import type { PageTocEntry } from "@/lib/parari/reader/readerToc";
+export type { PageTocEntry } from "@/lib/parari/reader/readerToc";
 
 type PageTocPanelProps = {
   entries: PageTocEntry[];
+  /** Editing uses the same visual TOC, without links into editable TEXT. */
+  authoringPreview?: boolean;
 };
 
-export function PageTocPanel({ entries }: PageTocPanelProps) {
-  if (entries.length === 0) {
+export function PageTocPanel({ entries, authoringPreview = false }: PageTocPanelProps) {
+  if (entries.length === 0 && !authoringPreview) {
     return null;
   }
 
@@ -33,12 +32,14 @@ export function PageTocPanel({ entries }: PageTocPanelProps) {
             key={entry.id}
             className={entry.level === 3 ? "ml-4 text-[13px]" : "text-sm"}
           >
-            <a
+            {authoringPreview ? (
+              <span className="inline-flex px-1 py-0.5">{entry.title}</span>
+            ) : <a
               href={`#${entry.id}`}
               className="inline-flex rounded-lg px-1 py-0.5 underline decoration-transparent underline-offset-4 transition hover:text-neutral-950 hover:decoration-neutral-400"
             >
               {entry.title}
-            </a>
+            </a>}
           </li>
         ))}
       </ol>

@@ -3,6 +3,7 @@
 
 import type { ComponentType, ReactNode } from "react";
 import type { PanelBlock } from "@/lib/parari/ssot-v2/panelTypes";
+import type { PageTocEntry } from "@/lib/parari/reader/readerToc";
 
 export type WebPageOption = {
   title: string;
@@ -34,6 +35,7 @@ export type PanelEditorProps<TData = unknown> = {
   pageLocalizationEligible?: boolean;
   onOpenPageTranslations?: () => void;
   renderNestedPanelEditor?: NestedPanelEditorRenderer;
+  pageTocEntries?: PageTocEntry[];
 
   /**
    * WEB作品のサイト識別情報。
@@ -55,6 +57,9 @@ export type PanelRendererProps<TData = unknown> = {
   data: TData;
   onInsertAfter?: (raw: string) => void;
   renderNestedPanelViewer?: NestedPanelViewerRenderer;
+  pageTocEntries?: PageTocEntry[];
+  /** Optional anchor for a panel title included in the reader’s existing TOC. */
+  headingId?: string;
 };
 
 export type PanelDefinition<TData = unknown> = {

@@ -41,7 +41,7 @@ const fixtures={
  TOC:["[TOC]","[T]","## Heading","","Body"]
 };
 const structural=["BOOK","WEB","CHAPTER"];
-assert.deepEqual([...getRegisteredPanelTags()].sort(),[...Object.keys(fixtures).filter(t=>t!=="T"&&t!=="TOC"),...structural].sort(),"new registry tag requires a reader regression fixture");
+assert.deepEqual([...getRegisteredPanelTags()].sort(),[...Object.keys(fixtures).filter(t=>t!=="T"),...structural].sort(),"new registry tag requires a reader regression fixture");
 const allowed={
  width:["default","100","90","75","50"],border:["none","thin"],
  borderColor:["gray","black","red","orange","yellow","green","blue","purple"],
@@ -86,6 +86,22 @@ assert.equal(projectedArticle[2].title,"Article heading");
 assert.deepEqual(projectedArticle[2].blocks.map(b=>b.kind),["text","image","button"]);
 assert.doesNotMatch(JSON.stringify(projectedArticle),/\[\/?ARTICLE\]|\[T\]/);
 console.log("PASS: ARTICLE boundary, ordinary nested panels, round trip, and safe reader projection.");
+// The existing one-line TOC marker is now selectable in the shared authoring
+// registry. Preserve the legacy implicit body and keep generated entries out of SSOT.
+const tocEditorSource="[PAGE] Ordinary PAGE\n\n[TOC pstyle.width=75]\n\n## Legacy heading\n\nBody\n\n[ARTICLE] Article title\n\n[T]\nNested body\n\n[/ARTICLE]\n\n[T]\nOutside";
+const {createPageTocState}=require("../src/lib/parari/reader/readerToc.ts");
+const tocEditorBlocks=parseBlocks(tocEditorSource).filter(b=>b.kind==="panel"||b.raw.trim());
+const tocBlock=tocEditorBlocks[1];
+assert.equal(tocBlock.tag,"TOC");
+assert.equal(tocBlock.implemented,true);
+assert.equal(tocBlock.raw.trim(),"[TOC pstyle.width=75]");
+assert.deepEqual(createPageTocState(tocEditorBlocks,"editor").entries.map(e=>e.title),["Legacy heading","Article title"]);
+const tocSaved=serializeBlocks(tocEditorBlocks);
+assert.match(tocSaved,/\[TOC pstyle.width=75\]\n\n\[T\]\n## Legacy heading/);
+assert.equal((tocSaved.match(/Article title/g)||[]).length,1);
+assert.equal((tocSaved.match(/Legacy heading/g)||[]).length,1);
+assert.deepEqual(createPageTocState(parseBlocks(tocSaved),"editor").entries.map(e=>e.title),["Legacy heading","Article title"]);
+console.log("PASS: TOC registration, authoring heading derivation and legacy/ordinary SSOT round-trip");
 function makeFixture(tag,attr){
  const lines=[...fixtures[tag]];
  if(attr)lines[0]=lines[0].replace("]"," "+attr+"]");

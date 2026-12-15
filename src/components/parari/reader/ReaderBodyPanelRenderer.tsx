@@ -9,7 +9,7 @@ import { getPanelDefinition } from "@/components/parari/panels/registry";
 import { PanelFrame } from "@/components/parari/panels/shared/PanelFrame";
 import { resolvePanelGap } from "@/components/parari/panels/shared/panelGap";
 import { parseBlocks } from "@/lib/parari/ssot-v2/parseBlocks";
-import { normalizeReaderTocTags, extractTextBlockHeadings } from "@/lib/parari/reader/readerToc";
+import { normalizeReaderTocTags, createPageTocState } from "@/lib/parari/reader/readerToc";
 import {
   resolvePanelVisualStyle,
   stripPanelStyleAttrs,
@@ -35,11 +35,6 @@ type ReaderBodyPanelRendererProps = {
   bodySsot: string;
   renderTextBlock: ReaderTextBlockRenderer;
   emptyFallback?: React.ReactNode;
-};
-
-type PageTocState = {
-  entries: PageTocEntry[];
-  headingStartIndexByBlockId: Record<string, number>;
 };
 
 export function ReaderBodyPanelRenderer({
@@ -119,6 +114,8 @@ function BlockView({
     <PanelBlockView
       block={block}
       tocEntries={tocEntries}
+      headingId={block.tag === "ARTICLE" && headingStartIndexByBlockId[block.id] !== undefined
+        ? `${tocHeadingIdPrefix}-${headingStartIndexByBlockId[block.id]}` : undefined}
       renderTextBlock={renderTextBlock}
     />
   );
@@ -162,9 +159,11 @@ function PanelBlockView({
   block,
   tocEntries,
   renderTextBlock,
+  headingId,
 }: {
   block: PanelBlock;
   tocEntries: PageTocEntry[];
+  headingId?: string;
   renderTextBlock: ReaderTextBlockRenderer;
 }) {
   const gap = resolvePanelGap(block);
@@ -209,6 +208,7 @@ function PanelBlockView({
       <Renderer
         block={block}
         data={data}
+        headingId={headingId}
         renderNestedPanelViewer={(nestedSsot) => (
           <ReaderBodyPanelRenderer
             bodySsot={nestedSsot}
@@ -239,33 +239,5 @@ function panelFrameDefaultWidthForBlock(
 
 function isTocBlock(block: PanelBlock): boolean {
   return String(block.tag ?? "").trim().toUpperCase() === "TOC";
-}
-
-function createPageTocState(blocks: SsotBlock[], headingIdPrefix: string): PageTocState {
-  const entries: PageTocEntry[] = [];
-  const headingStartIndexByBlockId: Record<string, number> = {};
-
-  blocks.forEach((block) => {
-    if (block.kind !== "text") {
-      return;
-    }
-
-    headingStartIndexByBlockId[block.id] = entries.length;
-
-    const headings = extractTextBlockHeadings(String(block.raw ?? ""));
-
-    headings.forEach((heading) => {
-      entries.push({
-        id: `${headingIdPrefix}-${entries.length}`,
-        level: heading.level,
-        title: heading.title,
-      });
-    });
-  });
-
-  return {
-    entries,
-    headingStartIndexByBlockId,
-  };
 }
 

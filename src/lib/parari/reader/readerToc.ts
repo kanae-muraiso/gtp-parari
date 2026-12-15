@@ -1,6 +1,16 @@
 // src/lib/parari/reader/readerToc.ts
 // 2026-12-01 JST — shared legacy TOC normalization and visible heading labels.
 import { parseBlocks } from "../ssot-v2/parseBlocks";
+import type { SsotBlock } from "../ssot-v2/panelTypes";
+import { stripPanelVisualStyleFromRaw } from "../ssot-v2/panelStyle";
+import { parseArticlePanel } from "@/components/parari/panels/article/articleSsot";
+
+export type PageTocEntry = { id: string; level: 2 | 3; title: string };
+
+export type PageTocState = {
+  entries: PageTocEntry[];
+  headingStartIndexByBlockId: Record<string, number>;
+};
 
 export function normalizeReaderTocTags(ssot: string): string {
   const source = String(ssot ?? "").replace(/\r\n/g, "\n");
@@ -19,6 +29,12 @@ export function normalizeReaderTocTags(ssot: string): string {
     result = result.slice(0,offset) + "[T]\n" + result.slice(offset);
   }
   return result;
+}
+
+// ARTICLE titles are displayed as plain H2 text, not as rich TEXT markup.
+export function extractArticleHeading(title: string): Array<{ level: 2; title: string }> {
+  const visibleTitle = title.trim();
+  return visibleTitle ? [{ level: 2, title: visibleTitle }] : [];
 }
 
 export function extractTextBlockHeadings(
@@ -78,4 +94,38 @@ function normalizeTocTitle(value: string): string {
     .replace(/\*([^*]+)\*/g, "$1")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+export function createPageTocState(blocks: SsotBlock[], headingIdPrefix: string): PageTocState {
+  const entries: PageTocEntry[] = [];
+  const headingStartIndexByBlockId: Record<string, number> = {};
+
+  blocks.forEach((block) => {
+    let headings: Array<{ level: 2 | 3; title: string }>;
+    if (block.kind === "text") {
+      headings = extractTextBlockHeadings(String(block.raw ?? ""));
+    } else if (block.tag === "ARTICLE") {
+      const article = parseArticlePanel(stripPanelVisualStyleFromRaw(block.raw));
+      if (!article.valid) return;
+      headings = extractArticleHeading(article.title);
+      if (!headings.length) return;
+    } else {
+      return;
+    }
+
+    headingStartIndexByBlockId[block.id] = entries.length;
+
+    headings.forEach((heading) => {
+      entries.push({
+        id: `${headingIdPrefix}-${entries.length}`,
+        level: heading.level,
+        title: heading.title,
+      });
+    });
+  });
+
+  return {
+    entries,
+    headingStartIndexByBlockId,
+  };
 }

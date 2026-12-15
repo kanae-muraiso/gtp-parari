@@ -241,6 +241,41 @@ const tocLinks=[...tocDoc.querySelectorAll('nav[aria-label="ページ内目次"]
 assert.deepEqual(tocLinks.map(a=>a.textContent),["見出し一","漢字 見出し二"]);
 for(const link of tocLinks)assert.ok(tocDoc.getElementById(link.getAttribute("href").slice(1)));
 assert.ok(tocDoc.body.textContent.includes("本文一")&&tocDoc.body.textContent.includes("本文二"));
+// Ordinary PAGE: ARTICLE participates in the existing TOC sequence without
+// changing the SSOT, rendering the titles twice, or collecting nested headings.
+const articleTocSource=[
+  "[PAGE] Article TOC", "", "[TOC]", "", "[T]", "## Before", "",
+  "[ARTICLE pstyle.width=75] 同じタイトル", "", "[T]", "### Nested, not page TOC", "", "First article", "", "[/ARTICLE]", "",
+  "[T]", "### Between", "",
+  "[ARTICLE]", "title: 同じタイトル", "", "[T]", "Second article", "", "[/ARTICLE]", "",
+  "[ARTICLE]", "", "[T]", "Untitled article", "", "[/ARTICLE]", "",
+  "[T]", "## After"
+].join("\n");
+const articleTocExpected=["Before","同じタイトル","Between","同じタイトル","After"];
+function assertArticleToc(source,expected) {
+  const compiled=compileReaderView(source,"article-toc");
+  assert.ok(compiled);
+  assert.doesNotMatch(JSON.stringify(compiled),/\[\/?ARTICLE|\[TOC\]/);
+  for(const props of [{content:source},{content:"",compiledReader:compiled}]) {
+    const doc=new JSDOM(renderToStaticMarkup(React.createElement(ParariViewer,{...props,workId:"article-toc"}))).window.document;
+    const links=[...doc.querySelectorAll('nav[aria-label="ページ内目次"] a')];
+    assert.deepEqual(links.map(a=>a.textContent),expected);
+    const ids=links.map(a=>a.getAttribute("href").slice(1));
+    assert.equal(new Set(ids).size,ids.length,"duplicate titles have distinct anchors");
+    for(const [i,id] of ids.entries()) {
+      const target=doc.getElementById(id);
+      assert.ok(target,"TOC target exists for "+expected[i]);
+      assert.equal(target.textContent,expected[i]);
+      assert.equal(target.tagName,expected[i]==="Between"?"H3":"H2");
+      if(expected[i]==="同じタイトル"||expected[i]==="変更後") assert.ok(target.closest("article"));
+    }
+    assert.ok(doc.body.textContent.includes("Untitled article"));
+  }
+}
+assertArticleToc(articleTocSource,articleTocExpected);
+assertArticleToc(articleTocSource.replace("title: 同じタイトル","title: 変更後"),["Before","同じタイトル","Between","変更後","After"]);
+assertArticleToc(articleTocSource.replace(/\[ARTICLE pstyle.width=75\][\s\S]*?\[\/ARTICLE\]\n\n/,""),["Before","Between","同じタイトル","After"]);
+console.log("PASS: existing TOC includes ARTICLE titles in PAGE order; links, duplicate/empty titles, edits and deletions");
 const learningSource=["[PAGE] Learning","","[ETTEXT pstyle.width=75]","audio: https://example.com/lesson.mp3","","---TEXT---","Hello world","---/TEXT---","","---SYNC---",JSON.stringify([{id:"s1",charStart:0,charEnd:5,audioStart:0,audioEnd:1,selectedText:"Hello"}]),"---/SYNC---","","[MARKDOWN pstyle.width=90]","# Markdown heading","","**Bold words**","- item one","- item two","","[Safe link](https://example.com/guide)","[Bad link](javascript:alert)","[/MARKDOWN]","","[T]","After markdown"].join("\n");
 const learning=compileReaderView(learningSource,"learning");
 assert.ok(learning);
