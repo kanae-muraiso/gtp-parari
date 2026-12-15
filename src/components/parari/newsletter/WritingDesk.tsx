@@ -56,7 +56,7 @@ export type PickPhoto = (
   cover?: boolean,
 ) => void;
 type Identity = { title: string; publisher: string; last_number: number };
-function Line({
+export function Line({
   text,
   label,
   change,
@@ -295,7 +295,7 @@ function Text({ text, change }: { text: string; change: (s: string) => void }) {
     />
   );
 }
-function Pages({
+export function Pages({
   focus,
   tocSettings,
   publisher,
@@ -536,7 +536,7 @@ function Pages({
       </button>
       {menu && (
         <div className={css.options}>
-          {["本文のみ", "画像つき", "募集案内", "編集後記"].map((t) => (
+          {templates.map(([t]) => (
             <button
               key={t}
               disabled={

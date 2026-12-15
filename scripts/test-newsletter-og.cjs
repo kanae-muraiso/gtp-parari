@@ -231,6 +231,15 @@ async function test() {
     assert(structuredIssue(src));
     assert(!structuredIssue("[PAGE]\n[T]\nnewsletterPanels: headlines"));
     const restored=readIssue(src);
+    const edited=issuePage({...restored,title:"冬の街歩き",panels:restored.panels.map((p,i)=>i?p:{...p,editions:["paid"],title:"冬の朝"})},"parent",src);
+    const reopened=readIssue(edited);
+    assert.equal(reopened.title,"冬の街歩き");
+    assert.equal(reopened.panels[0].title,"冬の朝");
+    assert.deepEqual(reopened.panels[0].editions,["paid"]);
+    assert.deepEqual(reopened.panels[0].children,full.panels[0].children);
+    assert.deepEqual(reopened.panels[1],full.panels[1]);
+    assert.equal(field(edited,"originBookId"),"parent");
+    assert.equal(field(edited,"publishMode"),"manual");
     assert.deepEqual(restored.panels,full.panels);
     assert.equal(restored.ack,true);
     assert.equal(field(issuePage(restored,"parent",src),"publishMode"),"manual");

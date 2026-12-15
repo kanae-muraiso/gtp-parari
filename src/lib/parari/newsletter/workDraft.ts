@@ -3,14 +3,7 @@ import { issueData, unpack, type Draft } from "./edition";
 import { field, patch, split } from "./manual";
 import type { Setup } from "@/components/parari/newsletter/localDraft";
 
-export function structuredIssue(source: string) {
-  return (
-    split(source).tag === "PAGE" &&
-    /^newsletterPanels: (headlines|text)$/m.test(
-      source.split(/\r?\n\[T\]\r?\n/, 1)[0],
-    )
-  );
-}
+export { structuredIssue } from "./issueHeader";
 export function readIssue(source: string) {
   const draft = unpack(
     source.replace(/\r\n/g, "\n"),

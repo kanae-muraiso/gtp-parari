@@ -48,7 +48,12 @@ import {
 import { readPanelSet, writePanelSet, panelInSet, type PanelSet } from "@/lib/parari/authoring/panelSets";
 import { PanelSetControls } from "@/components/parari/editor-v2/PanelSetControls";
 
+import dynamic from "next/dynamic";
+import { structuredIssue } from "@/lib/parari/newsletter/issueHeader";
+const IssuePanels = dynamic(() => import("../newsletter/IssuePanels").then(m=>m.IssuePanels));
+
 type PagePanelComposerProps = {
+  issueBook?: {title:string; publisher:string; number:number};
   articleMode?: "pick" | "edit";
   bookPage?: boolean;
   focusWriting?: boolean;
@@ -214,7 +219,17 @@ function normalizePageHeadersFromTitle(ssot: string): string {
 }
 
 
-export function PagePanelComposer({
+// 2026-12-15 JST | Dispatch before generic parsing so nested ARTICLE data stays intact.
+export function PagePanelComposer(props: PagePanelComposerProps) {
+  if (!props.articleMode && structuredIssue(props.value)) {
+    return <IssuePanels value={props.value} onChange={props.onChange}
+      book={props.issueBook} entitlements={props.entitlements}
+      toolbar={props.focusToolbar} prefix={props.focusPrefix} />;
+  }
+  return <PageBlocks {...props} />;
+}
+
+function PageBlocks({
   articleMode,
   bookPage = false,
   focusWriting = false,

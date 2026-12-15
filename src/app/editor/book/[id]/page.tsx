@@ -36,7 +36,7 @@ import {
 } from "@/lib/parari/book/pageRefs";
 
 import {structuredIssue,nextIssue} from "@/lib/parari/newsletter/workDraft";
-const BookIssue=dynamic(()=>import("@/components/parari/newsletter/BookIssue").then(m=>m.BookIssue));
+import {field} from "@/lib/parari/newsletter/manual";
 const BookPaperDesk = dynamic(() => import("@/components/parari/book/BookPaperDesk").then(module => module.BookPaperDesk));
 
 type WorkRow = {
@@ -1167,7 +1167,9 @@ export default function ReferenceBookEditorPage() {
                           savedPageContentsRef.current.get(work.id) !== (work.content ?? "")}
                         change={value=>schedulePageSave(work.id,value)}
                       />}
-                      {structuredIssue(withPageInfo(work))?<BookIssue key={work.id} parent={workId} value={withPageInfo(work)} change={value=>schedulePageSave(work.id,value)}/>:<PagePanelComposer
+                      <PagePanelComposer
+                        key={work.id}
+                        issueBook={{title, publisher:field(bookHeader,"publisher") || field(bookHeader,"author"), number:pageNumber}}
                         bookPage
                         renderCalendarPageHeader={calendarHeaderFor(work)}
                         hideLeadingInsertSlot={showAllPages}
@@ -1189,7 +1191,7 @@ export default function ReferenceBookEditorPage() {
                         onSplitPageToBook={({ beforeBodySsot, afterBodySsot }) =>
                           splitBookPage({ sourcePage: work, beforeBodySsot, afterBodySsot })
                         }
-                      />}
+                      />
                       </>
                     ) : null;
 
@@ -1417,14 +1419,15 @@ export default function ReferenceBookEditorPage() {
                       : "PAGE本文の変更は自動保存されます。"}
                 </p>
                 <WorkLimitsNotice source={work.content ?? ""} />
-                {structuredIssue(withPageInfo(work))?<BookIssue key={id} parent={workId} value={withPageInfo(work)} change={value=>schedulePageSave(id,value)}/>:<PagePanelComposer
+                <PagePanelComposer
                   key={id}
+                  issueBook={{title, publisher:field(bookHeader,"publisher") || field(bookHeader,"author"), number:outline.filter(e=>e.kind==="page").findIndex(e=>e.id===id)+1}}
                   bookPage
                   renderCalendarPageHeader={calendarHeaderFor(work)}
                   authoringSet={authoringSet}
                   value={withPageInfo(work)}
                   onChange={(content) => schedulePageSave(id, content)}
-                />}
+                />
               </>
             );
           }}
