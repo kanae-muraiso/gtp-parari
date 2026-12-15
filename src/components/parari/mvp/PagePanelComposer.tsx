@@ -84,6 +84,7 @@ import { initialVideoMixerSettings,serializeVideoMixer } from "@/lib/parari/vide
 import { createGameConfig, serializeGamePanel } from "@/components/parari/panels/game/gameConfig";
 import { createFortunePanel } from "@/components/parari/panels/fortune/fortuneSsot";
 import {createEmptyEtTextPanelData,serializeEtTextPanelData} from "@/components/parari/panels/ettext/etTextSsot";
+import { createArticlePanel } from "@/components/parari/panels/article/articleSsot";
 import { createTablePanel } from "@/components/parari/panels/table/tableSsot";
 
 const EMPTY_TEXT_BLOCK_ID = "__parari_empty_rich_text_panel__";
@@ -119,6 +120,7 @@ const CONTENT_INSERT_ITEMS: PanelInsertItem[] = [
   { tag: "NOTICE", label: "お知らせ" },
   { tag: "LIST", label: "リスト" },
   { tag: "TABLE", label: "表" },
+  { tag: "ARTICLE", label: "ARTICLE" },
   { tag: "FORTUNE", label: "FORTUNE" },
   { tag: "GAME", label: "GAME" },
   { tag: "MARKDOWN", label: "コード挿入" },
@@ -280,6 +282,7 @@ export function PagePanelComposer({
       CONTENT_INSERT_ITEMS.filter((item) => {
         if(hasMixer)return false;
         if(item.tag==="VIDEO_MIXER")return canSelectMixer&&panelInSet(item.tag,panelSet);
+        if(item.tag==="ARTICLE")return focusWriting&&!bookPage&&mode==="page"&&panelInSet(item.tag,panelSet);
         if(item.tag==="GAME")return gameAvailable&&!bookPage&&mode==="page"&&panelInSet(item.tag,panelSet);
         if(item.tag==="FORTUNE")return !fortuneLoading&&fortuneEnabled&&panelInSet(item.tag,panelSet);
          if(item.tag==="LECTURE")return lectureEnabled&&!bookPage&&mode==="page"&&panelInSet(item.tag,panelSet);
@@ -296,7 +299,7 @@ export function PagePanelComposer({
             return true;
         }
       }),
-    [entitlements, panelSet, codeInsertEnabled,hasMixer,canSelectMixer,bookPage,mode,lectureEnabled,fortuneEnabled,fortuneLoading,gameAvailable],
+    [entitlements, panelSet, codeInsertEnabled,hasMixer,canSelectMixer,bookPage,mode,focusWriting,lectureEnabled,fortuneEnabled,fortuneLoading,gameAvailable],
   );
 const waitForNextPaint = () =>
     new Promise<void>((resolve) => {
@@ -907,6 +910,9 @@ const waitForNextPaint = () =>
 
         case "FORTUNE":
           return createFortunePanel();
+
+        case "ARTICLE":
+          return createArticlePanel();
 
         case "TABLE":
           return createTablePanel();

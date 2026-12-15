@@ -36,6 +36,7 @@ const fixtures={
  CALENDAR:["[CALENDAR id: "+uuid+"]"],
  MEMBERSHIP:['[MEMBERSHIP id="'+uuid+'"]'],
  ETTEXT:["[ETTEXT]","audio: https://example.com/audio.mp3","","---TEXT---","Hello world","---/TEXT---","","---SYNC---","[]","---/SYNC---"],
+ ARTICLE:["[ARTICLE] Article title","[T]","Article body","[/ARTICLE]"],
  CAROUSEL:["[CAROUSEL]","[CARD]","[T]","Card body","[/CARD]","[/CAROUSEL]"],
  TOC:["[TOC]","[T]","## Heading","","Body"]
 };
@@ -50,7 +51,7 @@ const allowed={
  paragraphGap:["0","0.5","1","1.5","2","default","none","s","l"]
 };
 const aliases={lineHeight:{default:"2",tight:"1.5",wide:"2",extra:"2"},paragraphGap:{default:"1",none:"0",s:"0.5",l:"2"}};
-const kind={PAGE:"pageInfo",T:"text",NOTICE:"legacyUi",LIST:"legacyUi",ACCORDION:"legacyUi",LINKS:"legacyUi",BUTTON:"button",TABLE:"table",QA:"qa",IMAGE:"image",CAROUSEL:"carousel",TOC:"toc"};
+const kind={PAGE:"pageInfo",T:"text",NOTICE:"legacyUi",LIST:"legacyUi",ACCORDION:"legacyUi",LINKS:"legacyUi",BUTTON:"button",TABLE:"table",QA:"qa",IMAGE:"image",CAROUSEL:"carousel",ARTICLE:"article",TOC:"toc"};
 function reader(ssot,id="matrix",options={}){
  const compiled=compileReaderView(ssot,id,options);
  assert.ok(compiled,"compile failed: "+ssot.slice(0,150));
@@ -62,6 +63,29 @@ function reader(ssot,id="matrix",options={}){
  }
  return compiled;
 }
+// ARTICLE uses the same closed container grammar and ordinary PANEL serializer.
+const {parseBlocks}=require("../src/lib/parari/ssot-v2/parseBlocks.ts");
+const {serializeBlocks}=require("../src/lib/parari/ssot-v2/serializeBlocks.ts");
+const {parseArticlePanel,serializeArticlePanel,createArticlePanel}=require("../src/components/parari/panels/article/articleSsot.ts");
+const articleSource=["[PAGE]","title: Ordinary PAGE","","[T]","OUTSIDE_BEFORE","",
+ "[ARTICLE] Article heading","","[T]","INSIDE_TEXT","","[IMAGE] https://example.com/a.jpg",
+ "","[BUTTON] Read more | https://example.com/read","","[/ARTICLE]","","[T]","OUTSIDE_AFTER"].join("\n");
+const articleBlocks=parseBlocks(articleSource);
+assert.deepEqual(articleBlocks.map(b=>b.kind==="text"?"T":b.tag),["PAGE","T","ARTICLE","T"]);
+const articleData=parseArticlePanel(articleBlocks[2].raw);
+assert.equal(articleData.valid,true);
+assert.deepEqual(parseBlocks(articleData.bodySsot).filter(b=>b.kind==="panel"||b.raw.trim()).map(b=>b.kind==="text"?"T":b.tag),["T","IMAGE","BUTTON"]);
+assert.match(serializeBlocks(articleBlocks),/\[\/ARTICLE\]\n\n\[T\]\nOUTSIDE_AFTER$/);
+assert.deepEqual(parseArticlePanel(serializeArticlePanel(articleData)),articleData);
+assert.equal(parseArticlePanel(createArticlePanel()).valid,true);
+assert.equal(parseArticlePanel("[ARTICLE] Test\n[T]\nUnclosed").valid,false);
+assert.equal(parseArticlePanel("[ARTICLE] Test\n[GAME]\n[/ARTICLE]").valid,false);
+const projectedArticle=reader(articleSource).blocksBySheetId["reader-page-1"];
+assert.deepEqual(projectedArticle.map(b=>b.kind),["pageInfo","text","article","text"]);
+assert.equal(projectedArticle[2].title,"Article heading");
+assert.deepEqual(projectedArticle[2].blocks.map(b=>b.kind),["text","image","button"]);
+assert.doesNotMatch(JSON.stringify(projectedArticle),/\[\/?ARTICLE\]|\[T\]/);
+console.log("PASS: ARTICLE boundary, ordinary nested panels, round trip, and safe reader projection.");
 function makeFixture(tag,attr){
  const lines=[...fixtures[tag]];
  if(attr)lines[0]=lines[0].replace("]"," "+attr+"]");
