@@ -77,7 +77,8 @@ export function ImagePanelEditor({
   block,
   data,
   onChangeRaw,
-}: PanelEditorProps<ImagePanelData>) {
+  sourceOnly = false,
+}: PanelEditorProps<ImagePanelData> & { sourceOnly?: boolean }) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [draftData, setDraftData] = useState<ImagePanelData>(data);
   const [uploadStatus, setUploadStatus] = useState("");
@@ -414,16 +415,17 @@ export function ImagePanelEditor({
           {isUploading ? "画像を処理中…" : draftData.url.trim().length > 0 ? "画像を変更" : "＋ 画像を選ぶ"}
         </button>
         {draftData.url.trim() ? <button type="button" disabled={isUploading} onClick={() => { if (!composition || window.confirm("文字入り画像を切り抜きます。切り抜き後は文字を個別に再編集できなくなります。よろしいですか？")) setCropSource(draftData.url); }} className="rounded-full border border-neutral-200 bg-white px-4 py-2 text-xs font-bold text-neutral-700 hover:bg-neutral-50 disabled:opacity-50">トリミング</button> : null}
-        {draftData.url.trim() ? <button type="button" disabled={isUploading} onClick={()=>setTextSource(draftData.url)} className="rounded-full border border-neutral-200 bg-white px-4 py-2 text-xs font-bold text-neutral-700 hover:bg-neutral-50 disabled:opacity-50">{composition?"文字を再編集":"文字入れ"}</button> : null}
+        {!sourceOnly && draftData.url.trim() ? <button type="button" disabled={isUploading} onClick={()=>setTextSource(draftData.url)} className="rounded-full border border-neutral-200 bg-white px-4 py-2 text-xs font-bold text-neutral-700 hover:bg-neutral-50 disabled:opacity-50">{composition?"文字を再編集":"文字入れ"}</button> : null}
+        {sourceOnly && draftData.url.trim() ? <button type="button" disabled={isUploading} onClick={()=>updateAndCommitData({url:"",extraLines:clearImageText(draftData.extraLines)})} className="rounded-full border border-neutral-200 bg-white px-4 py-2 text-xs text-neutral-700">画像を外す</button> : null}
       </div>
 
-      <input
+      {!sourceOnly && <input
         value={draftData.caption}
         onChange={(event) => updateDraftData({ caption: event.target.value })}
         onBlur={() => commitData()}
         className="mt-2 w-full border-0 bg-transparent px-1 py-1 text-center text-xs text-neutral-500 outline-none placeholder:text-neutral-300"
         placeholder="キャプション"
-      />
+      />}
 
       {uploadStatus ? (
         <div className="mt-1 text-center text-xs text-neutral-400">{uploadStatus}</div>
@@ -534,6 +536,7 @@ export function ImagePanelEditor({
             />
           </label>
 
+          {!sourceOnly && <>
           <label className="block">
             <span className="mb-1 block text-[11px] font-bold">画像リンクURL</span>
             <input
@@ -580,6 +583,7 @@ export function ImagePanelEditor({
               </select>
             </label>
           </div>
+          </>}
         </div>
       </details>
     </div>
