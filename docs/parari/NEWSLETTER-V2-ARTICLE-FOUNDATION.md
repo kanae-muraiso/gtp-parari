@@ -55,3 +55,9 @@ title: 第1号
 - 設定はタイトル・閲覧権限・目次掲載の3項目。「完了」でSSOTの開始行を更新する。閉じる操作は未確定の設定を取り消す。記事全体の削除は確認の上で開始・本文・終了を一括削除する。個別の境界削除は禁止。記事単位の移動は後工程。
 - 通常のパネル操作で ARTICLE の数・順序・設定が変化する更新、構造が不正な更新は拒否する。設計表示／WYSWYG境界表示に合わせて記事範囲を示す。
 - PAIDは将来のための設定値で、実購読・鍵付き公開・決済は未接続。COVER、TOC、SUBSCRIBE、APPLICATIONのNEWSLETTER連携は別段階。実データを使わないこと。
+
+## 新エディタとの統一（第2段階の修正）
+- 検証画面も現行Writingと同じ `ParariOwnerTopBar` / `ParariTopBarButton`、`WorkPalettePicker`、`FocusPanelControls`、`WorkLimitsNotice`、`CanonicalSsotInspector` を利用し、同じ編集幅・配色を使う。開発確認と端末保存の表示だけ試験用。SSOTは試験中の読み取り専用表示で、作品DBから原文を取得しない。
+- ＋は現行の `PanelInsertSlot` を利用し、ARTICLEを既存の「パネル」カテゴリの一項目として追加する。内側ではARTICLEを選べない。独自のパネル選択UIは作らない。
+- 通常の選択条件（パネルセット、権限、コード挿入、拡張機能）を再利用。開発サンプルで実サービス・実作品との連携を要するFORM、APPLICATION、CALENDAR、MEMBERSHIP、GATEWAY、VIDEO MIXER、LECTUREだけを除外。1号=1 PAGEのためBOOK分割は試験対象外。標準パネルセットを保持し、旧HTMLメール用NEWSLETTERのセットとは混ぜない。
+- mainの通常エディタ画面の修正は今回は不要。今後共通UIを変える必要が生じた場合はNEWSLETTER側でフォークせず、main起点の共通改修として別途検証・反映する。

@@ -80,6 +80,7 @@ const MEDIA_TAGS: PanelInsertTag[] = [
 ];
 
 const PANEL_TAGS: PanelInsertTag[] = [
+  "ARTICLE",
   "NOTICE",
   "LIST",
   "TABLE",

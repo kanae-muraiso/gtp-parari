@@ -55,6 +55,15 @@ try {
   assert.match(composer,/parseBlocks\(value, articlePreview \? \{articleBoundaries:true\} : undefined\)/);
   assert.match(composer,/assertOrdinaryArticleEdit\(value,next\)/);
   assert.match(preview,/<PagePanelComposer[^>]+focusWriting articlePreview/);
+  // The sample uses the normal editor's toolbar and insertion menu components.
+  for(const component of ["ParariOwnerTopBar","ParariTopBarButton","WorkPalettePicker","WorkLimitsNotice","CanonicalSsotInspector"]){
+    assert.match(preview,new RegExp("<"+component+"\\b"));
+    assert.match(fs.readFileSync("src/app/writing/[id]/page.tsx","utf8"),new RegExp("<"+component+"\\b"));
+  }
+  assert.match(preview,/<CanonicalSsotInspector compact readOnly allowCanonicalCopy=\{false\}/);
+  assert.match(preview,/writeWorkPalette\(source,palette\)/);
+  assert.match(composer,/if\(articlePreview&&ARTICLE_PREVIEW_EXCLUDED_TAGS\.includes\(item\.tag\)\)return false;/);
+  assert.match(fs.readFileSync("src/components/parari/mvp/PanelInsertSlot.tsx","utf8"),/const PANEL_TAGS: PanelInsertTag\[\] = \[\s*"ARTICLE",/);
   assert.match(preview,/localStorage\.setItem\(KEY,source\)/);
   assert.doesNotMatch(preview,/api\/works|supabase\.from/);
   assert.match(route,/VERCEL_ENV!=="preview"&&process\.env\.NODE_ENV!=="development"\)notFound\(\)/);

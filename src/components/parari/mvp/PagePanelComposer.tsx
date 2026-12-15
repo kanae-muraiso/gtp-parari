@@ -113,6 +113,9 @@ function countPagePanels(ssot: string): number {
     .length;
 }
 
+// The isolated ARTICLE sample cannot execute work-linked service panels.
+const ARTICLE_PREVIEW_EXCLUDED_TAGS: readonly PanelInsertItem["tag"][] = ["FORM","APPLICATION","CALENDAR","MEMBERSHIP","GATEWAY","VIDEO_MIXER","LECTURE"];
+
 const CONTENT_INSERT_ITEMS: PanelInsertItem[] = [
   { tag: "TEXT", label: "文章" },
   { tag: "IMAGE", label: "画像" },
@@ -298,7 +301,7 @@ export function PagePanelComposer({
     () =>
       CONTENT_INSERT_ITEMS.filter((item) => {
         if(hasMixer)return false;
-        if(articlePreview&&!["TEXT","IMAGE","VIDEO","YOUTUBE","AUDIO","NOTICE","LIST","TABLE","BUTTON","ACCORDION","LINKS","QA","MARKDOWN"].includes(item.tag))return false;
+        if(articlePreview&&ARTICLE_PREVIEW_EXCLUDED_TAGS.includes(item.tag))return false;
         if(item.tag==="VIDEO_MIXER")return canSelectMixer&&panelInSet(item.tag,panelSet);
         if(item.tag==="GAME")return gameAvailable&&!bookPage&&mode==="page"&&panelInSet(item.tag,panelSet);
         if(item.tag==="FORTUNE")return !fortuneLoading&&fortuneEnabled&&panelInSet(item.tag,panelSet);
@@ -640,7 +643,7 @@ const waitForNextPaint = () =>
         }
         return;
       }
-      if(articlePreview&&["BOOK","CHAPTER","PAGE","BLANK_PAGE"].includes(tag))return;
+      if(articlePreview&&(["BOOK","CHAPTER","PAGE","BLANK_PAGE"].includes(tag)||ARTICLE_PREVIEW_EXCLUDED_TAGS.includes(tag)))return;
 
       const insertBookStructure =
         tag === "CHAPTER" ? onInsertBookChapter : tag === "PAGE" ? onSplitPageToBook : undefined;
