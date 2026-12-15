@@ -29,9 +29,12 @@ export function PageTocPanel({ entries, variant, authoringPreview = false }: Pag
   const itemClass = visualRow
     ? "flex w-full min-w-0 items-center gap-3 rounded-lg px-1 py-1.5"
     : "inline-flex rounded-lg px-1 py-0.5";
+  // Align the heading with the first-level title column, including the
+  // number (36px + 12px gap) and thumbnail (72px + 12px gap) designs.
+  const headingInset = design === "number" ? "pl-[52px]" : design === "thumbnail" ? "pl-[88px]" : "pl-1";
   return (
     <nav aria-label="ページ内目次" data-toc-variant={design} className={frameClasses[design]}>
-      <div className={"mb-3 text-xs font-bold tracking-[0.2em] " + (design === "gray" ? "text-neutral-400" : "opacity-70")}>
+      <div className={`mb-3 text-sm font-bold ${headingInset}`}>
         目次
       </div>
       <ol className={design === "ruled" ? "divide-y divide-neutral-300 border-y border-neutral-300" : "space-y-1.5"}>

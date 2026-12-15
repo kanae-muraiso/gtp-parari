@@ -328,6 +328,11 @@ for(const {value} of TOC_VARIANTS) {
     const doc=new JSDOM(renderToStaticMarkup(React.createElement(ParariViewer,{...props,workId:"toc-design"}))).window.document;
     const nav=doc.querySelector('nav[aria-label="ページ内目次"]');
     assert.equal(nav.getAttribute("data-toc-variant"),value);
+    const title=nav.firstElementChild;
+    assert.equal(title.textContent.trim(),"目次");
+    assert.ok(title.classList.contains("text-sm") && title.classList.contains("font-bold"));
+    assert.ok(!title.classList.contains("text-xs") && !title.classList.contains("text-neutral-400") && !title.classList.contains("opacity-70"));
+    assert.ok(title.classList.contains(value==="number"?"pl-[52px]":value==="thumbnail"?"pl-[88px]":"pl-1"),"match the top-level item title column");
     const links=[...nav.querySelectorAll("a")];
     assert.equal(links.length,3);
     for(const [i,link] of links.entries()) {
