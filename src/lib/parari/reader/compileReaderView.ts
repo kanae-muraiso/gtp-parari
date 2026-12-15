@@ -40,7 +40,7 @@ import { parseFormPanel } from "@/components/parari/panels/form/parseFormPanel";
 import { parseMenuPanel } from "@/components/parari/panels/menu/parseMenuPanel";
 import { parseMarkdownPanel } from "@/components/parari/panels/markdown/markdownSsot";
 import { parseEtTextPanelBody } from "@/components/parari/panels/ettext/etTextSsot";
-import { parseCoverPanel } from "@/components/parari/panels/cover/coverSsot";
+import { COVER_KEYS, parseCoverPanel } from "@/components/parari/panels/cover/coverSsot";
 import { parseArticlePanel } from "@/components/parari/panels/article/articleSsot";
 import { parseCarouselPanel } from "@/components/parari/panels/carousel/parseCarouselPanel";
 
@@ -285,6 +285,8 @@ function compileBlocks(body: string, depth = 0, privateLectureOwnerId?: string):
       case "COVER": {
         const data = parseCoverPanel(contentRaw);
         if (!data.valid) { output.push({kind:"unknown",tag:"COVER",...frame}); break; }
+        // Hidden lettering is retained in the saved SSOT, not sent to readers.
+        for (const key of COVER_KEYS) if (data.lettering[key].position === "hidden") data[key] = "";
         output.push({kind:"panel",tag:"COVER",...frame,data:{...data,coverImage:safeUrl(data.coverImage)}});
         break;
       }

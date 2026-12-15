@@ -362,7 +362,8 @@ for(const preset of COVER_PRESETS){
   const blocks=compiled.blocksBySheetId["reader-page-1"];
   assert.deepEqual(blocks.map(b=>b.kind),["pageInfo","panel","toc","article","text"]);
   assert.equal(blocks[1].tag,"COVER");
-  assert.deepEqual(blocks[1].data,data);
+  assert.deepEqual(blocks[1].data,{...data,publisher:""});
+  assert.doesNotMatch(JSON.stringify(compiled),/Publisher/);
   assert.deepEqual(tocState(parseTocBlocks(source),"editor").entries.map(e=>e.title),["Article title"]);
   assert.doesNotMatch(JSON.stringify(compiled),/\[\/?COVER/);
   for(const props of [{content:source},{content:"",compiledReader:compiled}]){
