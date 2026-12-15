@@ -7,6 +7,9 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { parseBlocks } from "@/lib/parari/ssot-v2/parseBlocks";
 import { serializeBlocks } from "@/lib/parari/ssot-v2/serializeBlocks";
+import { articleForBlock, canInsertArticleAfter, editorArticles, isArticleEnd, isArticleStart, newArticleSource, removeArticle, updateArticleInfo, assertOrdinaryArticleEdit } from "@/lib/parari/newsletter/articleEditor";
+import { parseArticleSections } from "@/lib/parari/newsletter/articleSsot";
+import { ArticlePanelHeader } from "@/components/parari/panels/article/ArticlePanelHeader";
 import { deleteEditorPanelSource, joinAdjacentEditorTextPanels, isImplicitEmptyTextPanel, editorRenderBlocks, insertEditorBlocks } from "@/lib/parari/ssot-v2/editorTextPanels";
 import type {
   SsotBlock,
@@ -50,6 +53,9 @@ import { PanelSetControls } from "@/components/parari/editor-v2/PanelSetControls
 
 type PagePanelComposerProps = {
   bookPage?: boolean;
+  /** Isolated NEWSLETTER authoring preview only; never enabled on saved works. */
+  articlePreview?: boolean;
+  onArticleError?: (message:string) => void;
   focusWriting?: boolean;
   focusPrefix?: ReactNode;
   focusToolbar?: ReactNode;
@@ -106,6 +112,9 @@ function countPagePanels(ssot: string): number {
     )
     .length;
 }
+
+// The isolated ARTICLE sample cannot execute work-linked service panels.
+const ARTICLE_PREVIEW_EXCLUDED_TAGS: readonly PanelInsertItem["tag"][] = ["FORM","APPLICATION","CALENDAR","MEMBERSHIP","GATEWAY","VIDEO_MIXER","LECTURE"];
 
 const CONTENT_INSERT_ITEMS: PanelInsertItem[] = [
   { tag: "TEXT", label: "文章" },
@@ -215,6 +224,8 @@ function normalizePageHeadersFromTitle(ssot: string): string {
 
 export function PagePanelComposer({
   bookPage = false,
+  articlePreview: enableArticlePreview = false,
+  onArticleError,
   focusWriting = false,
   focusPrefix,
   focusToolbar,
@@ -227,7 +238,7 @@ export function PagePanelComposer({
   hideLeadingInsertSlot = false,
   value,
   authoringSet,
-  onChange,
+  onChange: emitChange,
   textPlaceholder: suppliedPlaceholder,
   pageLimit,
   onLimitMessage,
@@ -239,6 +250,17 @@ export function PagePanelComposer({
   onSplitPageToBook,
 }: PagePanelComposerProps) {
   const {t,locale}=usePreferredUiLocale("ja");
+  const articlePreview=enableArticlePreview&&focusWriting&&!bookPage&&mode==="page";
+  const articleSections=useMemo(()=>articlePreview?editorArticles(value):[],[articlePreview,value]);
+  const reportArticleError=(error:unknown)=>onArticleError?.(error instanceof Error?error.message:String(error));
+  // A normal panel operation may not change the article boundary sequence.
+  const onChange=(next:string)=>{
+    if(articlePreview){try{assertOrdinaryArticleEdit(value,next);}catch(error){reportArticleError(error);return;}}
+    emitChange(next);
+  };
+  const commitArticleChange=(next:string):boolean=>{
+    try{parseArticleSections(next);emitChange(next);return true;}catch(error){reportArticleError(error);return false;}
+  };
   const textPlaceholder=suppliedPlaceholder??t("editor.bodyPlaceholder");
   const {enabled:lectureEnabled}=useLectureExtension();
    const {enabled:fortuneEnabled,loading:fortuneLoading}=useFortuneExtension();
@@ -246,7 +268,7 @@ export function PagePanelComposer({
    const gameAvailable=process.env.NEXT_PUBLIC_PARARI_GAME_PREVIEW==="1"||(!gameLoading&&gameEnabled);
   const panelSet = authoringSet ?? readPanelSet(value);
   const showPanelSetControls =
-    !bookPage &&
+    !articlePreview && !bookPage &&
     mode === "page" &&
     (Boolean(authoringSet) || /^\s*\[(BOOK|PAGE)\b/.test(value));
   const [structureVersion, setStructureVersion] = useState(0);
@@ -279,6 +301,7 @@ export function PagePanelComposer({
     () =>
       CONTENT_INSERT_ITEMS.filter((item) => {
         if(hasMixer)return false;
+        if(articlePreview&&ARTICLE_PREVIEW_EXCLUDED_TAGS.includes(item.tag))return false;
         if(item.tag==="VIDEO_MIXER")return canSelectMixer&&panelInSet(item.tag,panelSet);
         if(item.tag==="GAME")return gameAvailable&&!bookPage&&mode==="page"&&panelInSet(item.tag,panelSet);
         if(item.tag==="FORTUNE")return !fortuneLoading&&fortuneEnabled&&panelInSet(item.tag,panelSet);
@@ -296,7 +319,7 @@ export function PagePanelComposer({
             return true;
         }
       }),
-    [entitlements, panelSet, codeInsertEnabled,hasMixer,canSelectMixer,bookPage,mode,lectureEnabled,fortuneEnabled,fortuneLoading,gameAvailable],
+    [entitlements, panelSet, codeInsertEnabled,hasMixer,canSelectMixer,bookPage,mode,lectureEnabled,fortuneEnabled,fortuneLoading,gameAvailable,articlePreview],
   );
 const waitForNextPaint = () =>
     new Promise<void>((resolve) => {
@@ -341,7 +364,7 @@ const waitForNextPaint = () =>
       setIsMutating(false);
     }
   };
-    const blocks = parseBlocks(value);
+    const blocks = parseBlocks(value, articlePreview ? {articleBoundaries:true} : undefined);
     const meaningfulBlocks = sanitizeBlocks(blocks).filter(
       (block) => !isImplicitEmptyTextPanel(value, block),
     );
@@ -362,9 +385,9 @@ const waitForNextPaint = () =>
       onChange(joined.source);
       return true;
     };
-    const focusPanelKeys=renderBlocks.flatMap((block,index)=>block.kind==="panel"?[`${structureVersion}-${block.kind}-${index}`]:[]);
+    const focusPanelKeys=renderBlocks.flatMap((block,index)=>articlePreview&&isArticleEnd(block)?[]:block.kind==="panel"?[`${structureVersion}-${block.kind}-${index}`]:[]);
     const setAllFocusStates=(next:FocusPanelMode)=>setFocusStates(prev=>selectAllFocusPanelMode(prev,next,focusPanelKeys));
-    const focusModesInUse=renderBlocks.flatMap((block,index)=>block.kind==="panel"?[focusPanelMode(focusStates,`${structureVersion}-${block.kind}-${index}`)]:[]);
+    const focusModesInUse=renderBlocks.flatMap((block,index)=>articlePreview&&isArticleEnd(block)?[]:block.kind==="panel"?[focusPanelMode(focusStates,`${structureVersion}-${block.kind}-${index}`)]:[]);
 
     const replaceBlockRaw = (blockId: string, nextRaw: string) => {
         // Ignore delayed Lexical updates from an editor invalidated by deletion.
@@ -575,7 +598,7 @@ const waitForNextPaint = () =>
     if (hasMixer) return; // A video composition retains its PAGE and local asset identity.
     if (deletionVersion !== deletionVersionRef.current) return;
     const targetBlock = renderBlocks.find((block) => block.id === blockId);
-    if (!targetBlock || blockId === EMPTY_TEXT_BLOCK_ID) return;
+    if (!targetBlock || blockId === EMPTY_TEXT_BLOCK_ID || (articlePreview&&(isArticleStart(targetBlock)||isArticleEnd(targetBlock)))) return;
 
     // Only content-bearing TEXT and other panel types need confirmation.
     if (!(targetBlock.kind === "text" && !isMeaningfulRaw(targetBlock.raw)) &&
@@ -607,6 +630,20 @@ const waitForNextPaint = () =>
       tag: PanelInsertItem["tag"],
     ) => {
       preserveWindowScrollForNextRender();
+
+      if(tag==="ARTICLE"){
+        if(!articlePreview)return;
+        const previous=meaningfulBlocks[insertIndex-1];
+        if(!previous||!canInsertArticleAfter(articleSections,previous))return;
+        const inserted=parseBlocks(newArticleSource(locale==="ja"?"新しい記事":"New article"),{articleBoundaries:true}).filter(b=>b.kind!=="text"||b.raw.trim());
+        const next=serializeBlocks(insertEditorBlocks(meaningfulBlocks,insertIndex,inserted));
+        if(commitArticleChange(next)){
+          deletionVersionRef.current+=1;
+          setStructureVersion(v=>v+1);
+        }
+        return;
+      }
+      if(articlePreview&&(["BOOK","CHAPTER","PAGE","BLANK_PAGE"].includes(tag)||ARTICLE_PREVIEW_EXCLUDED_TAGS.includes(tag)))return;
 
       const insertBookStructure =
         tag === "CHAPTER" ? onInsertBookChapter : tag === "PAGE" ? onSplitPageToBook : undefined;
@@ -1025,7 +1062,11 @@ const waitForNextPaint = () =>
                      {renderBlocks.map((block, index) => {
                          const stableKey = `${structureVersion}-${block.kind}-${index}`;
                          const focusState=focusPanelMode(focusStates,stableKey);
-                         const folded=focusWriting&&block.kind==="panel"&&!focusState;
+                         const article=articlePreview?articleForBlock(articleSections,block):undefined;
+                         const articleStart=articlePreview&&isArticleStart(block);
+                         const articleEnd=articlePreview&&isArticleEnd(block);
+                         const articleGuide=!!article&&(focusStates.showBoundaries||focusStates.defaultMode==="edit");
+                         const folded=focusWriting&&block.kind==="panel"&&!focusState&&!articleEnd;
                          const wysiwygText=focusWriting&&block.kind==="text"&&(focusStates.defaultMode==="view"||focusModesInUse.includes("view"));
                          const boundarySlot=focusWriting&&!folded;
                          const designBoundary=focusWriting&&(block.kind==="panel"?focusState==="edit":focusStates.defaultMode==="edit");
@@ -1036,14 +1077,23 @@ const waitForNextPaint = () =>
                          const focusGap=boundarySlot?resolveGapClass(block.kind==="text"?(textPanelStyle?.gap??"default"):resolvePanelVisualStyle(block.tag,block.attrs,block.variant).gap,block.kind==="panel"?resolvePanelGap(block):"default"):"";
 
                        return (
-                         <div key={stableKey} data-design-panel-boundary={designBoundary?true:undefined} className={focusWriting?(folded?"inline-flex min-h-9 items-center":(block.kind==="text"?"group/focus-text ":"")+"relative flow-root w-full min-w-0 "+focusGap+(designBoundary?" rounded-md border border-[#cbdceb] p-2 mb-2":"")):"contents"}>
+                         <div key={stableKey} data-design-panel-boundary={designBoundary?true:undefined} data-article-part={article?(articleStart?"start":articleEnd?"end":"body"):undefined} className={focusWriting?(folded?"inline-flex min-h-9 items-center":(block.kind==="text"?"group/focus-text ":"")+"relative flow-root w-full min-w-0 "+focusGap+(designBoundary?" rounded-md border border-[#cbdceb] p-2 mb-2":"")+(articleGuide?" border-l-2 border-l-[#b7cde1] pl-2":"")):"contents"}>
                          {folded&&block.kind==="panel"&&<div className="inline-flex min-h-9 items-center gap-1 text-xs text-neutral-400">
                            <button type="button" aria-expanded={false} data-folded-panel-trigger className="min-h-9 rounded-sm px-1 text-[#526f91] hover:bg-[#eef3f8] hover:text-[#314d70] focus-visible:outline focus-visible:outline-[#526f91]" onClick={()=>setFocusState(stableKey,"view")}>▸ {isPageInfoBlock(block)?"PAGE":block.tag==="IMAGE"?"PICT":block.tag}</button>
                          </div>}
                          {!folded&&<>
 
 
-                               {block.kind === "text" ? (
+                               {articleEnd ? (
+                                 <div data-article-end className={articleGuide?"mb-1 flex items-center gap-2 border-b border-[#cbdceb] pb-1 text-[10px] text-[#526f91]":"my-1 h-2"}>{articleGuide?(locale==="ja"?"記事の終了":"END ARTICLE"):null}</div>
+                               ) : articleStart && article ? (
+                                 <ArticlePanelHeader info={article} editing={focusState==="edit"} showBoundary={articleGuide} locale={locale}
+                                   onEdit={()=>setFocusState(stableKey,"edit")}
+                                   onClose={()=>setFocusState(stableKey,null)}
+                                   onCommit={info=>{try{if(!commitArticleChange(updateArticleInfo(value,article.start.start,info)))return false;setFocusState(stableKey,"view");return true;}catch(error){reportArticleError(error);return false;}}}
+                                   onDelete={()=>{if(!window.confirm(locale==="ja"?"この記事と内部のすべてのパネルを削除します。よろしいですか？":"Delete this article and all its panels?"))return;try{if(commitArticleChange(removeArticle(value,article.start.start))){deletionVersionRef.current+=1;setStructureVersion(v=>v+1);}}catch(error){reportArticleError(error);}}}
+                                 />
+                               ) : block.kind === "text" ? (
                                  <div className={focusWriting?"relative w-full":"w-full"}>
                                    {focusWriting&&block.kind==="text"&&block.id!==EMPTY_TEXT_BLOCK_ID&&renderBlocks.length>1&&<button type="button" aria-label={t("works.delete")+" TEXT"} title={t("works.delete")+" TEXT"} data-focus-text-delete className="absolute right-0 top-0 z-30 min-h-9 px-2 bg-white/90 rounded-sm text-xs text-neutral-400 opacity-0 transition-opacity group-hover/focus-text:opacity-100 group-focus-within/focus-text:opacity-100 focus-visible:opacity-100 hover:text-[#a36d77] [@media(pointer:coarse)]:opacity-100" onClick={()=>deleteBlock(block.id)}>{t("works.delete")}</button>}
                                    <PanelFrame
@@ -1182,10 +1232,12 @@ const waitForNextPaint = () =>
                                  items={
                 mode === "card"
                   ? CARD_CONTENT_INSERT_ITEMS
-                  : visibleContentInsertItems
+                  : articlePreview&&canInsertArticleAfter(articleSections,block)
+                    ? [{tag:"ARTICLE",label:"ARTICLE"},...visibleContentInsertItems]
+                    : visibleContentInsertItems
               }
                                  structureItems={
-                                  mode === "card" || hasMixer
+                                  mode === "card" || hasMixer || articlePreview
                                     ? []
                                     : onInsertBookChapter
                                       ? [

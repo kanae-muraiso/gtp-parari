@@ -135,6 +135,8 @@ export const SINGLE_LINE_PANEL_TAGS = new Set([
 ]);
 
 export type ParseBlocksOptions = {
+  /** Opt-in, experimental NEWSLETTER article delimiters; ordinary works are unchanged. */
+  articleBoundaries?: boolean;
   implementedTags?: readonly string[];
   preserveEmptyTextBlocks?: boolean;
 };

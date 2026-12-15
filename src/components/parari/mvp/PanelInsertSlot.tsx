@@ -16,6 +16,7 @@ import {translatePanelLabel} from "@/lib/parari/i18n/panelLabels";
 
 export type PanelInsertTag =
   | "TEXT"
+  | "ARTICLE"
   | "BOOK"
   | "CHAPTER"
   | "PAGE"
@@ -79,6 +80,7 @@ const MEDIA_TAGS: PanelInsertTag[] = [
 ];
 
 const PANEL_TAGS: PanelInsertTag[] = [
+  "ARTICLE",
   "NOTICE",
   "LIST",
   "TABLE",
