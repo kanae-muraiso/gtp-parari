@@ -333,7 +333,7 @@ export function PanelBlockCard({
                                     : panelFrameClass(block.tag, "edit"),
                                 ].join(" ")}
                               >
-              {focusMode==="edit"&&!isPageInfoPanel(block.tag)&&<div className="mb-2 flex items-center justify-end gap-3">{canStyle&&<PanelStyleControls compact value={panelStyle} onChange={handleStyleChange} allowWidth={canChangeWidthForPanel(block.tag)} allowTextSpacing={canChangeTextSpacingForPanel(block.tag)}/>}{hasMounted&&onDelete&&<button type="button" onClick={onDelete} className="px-1 py-1 text-xs text-neutral-400 hover:text-[#a36d77]">削除</button>}{focusActions}</div>}
+              {focusMode==="edit"&&!isPageInfoPanel(block.tag)&&<div className="mb-2 flex flex-wrap items-center justify-end gap-3"><span data-focus-panel-name className="mr-auto text-xs font-semibold text-neutral-500">{displayPanelTag(block.tag)}</span>{canStyle&&<PanelStyleControls compact value={panelStyle} onChange={handleStyleChange} allowWidth={canChangeWidthForPanel(block.tag)} allowTextSpacing={canChangeTextSpacingForPanel(block.tag)}/>}{hasMounted&&onDelete&&<button type="button" onClick={onDelete} className="px-1 py-1 text-xs text-neutral-400 hover:text-[#a36d77]">削除</button>}{focusActions}</div>}
               <div className={focusMode||isDirectEditPanel(block.tag) ? "hidden" : "mb-2 flex flex-wrap items-center justify-between gap-2"}>
                 <button
                   type="button"

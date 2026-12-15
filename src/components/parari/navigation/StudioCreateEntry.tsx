@@ -12,7 +12,7 @@ import { supabase } from "@/lib/supabaseClient";
 
 type StartGoal = "works" | "class";
 const destinations: Record<StartGoal,string> = {
-  works: "/editor/quick",
+  works: "/writing/new",
   class: "/my/class-onboarding",
 };
 

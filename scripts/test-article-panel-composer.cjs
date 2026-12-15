@@ -29,6 +29,7 @@ function button(text,scope=document){return [...scope.querySelectorAll("button")
  let rootReact=createRoot(document.querySelector("#root"));
  await act(async()=>{rootReact.render(React.createElement(Page));await wait(30)});
  assert.match(document.body.textContent,/Existing outside TEXT/);
+ assert.equal(document.querySelectorAll("[data-focus-panel-name]").length,0,"WYSIWYG hides design labels");
  await click([...document.querySelectorAll("[data-focus-insert-boundary] button")].at(-1));
  const menu=document.getElementById("quiet-insert-menu-active");assert.ok(menu);
  await click([...menu.querySelectorAll("button")].find(x=>x.textContent.trim().startsWith("パネル")));
@@ -68,6 +69,9 @@ function button(text,scope=document){return [...scope.querySelectorAll("button")
  const title=document.querySelector('input[aria-label="記事タイトル"]');
  const card=title.closest("[data-design-panel-boundary]");
  assert.ok(card);assert.ok([...card.querySelectorAll("button")].some(b=>b.textContent==="完了"));
+ assert.equal(card.querySelector("[data-focus-panel-name]").textContent,"ARTICLE");
+ assert.equal(card.querySelector("article [data-focus-panel-name]").textContent,"TEXT");
+ assert.ok([...document.querySelectorAll("[data-focus-panel-name]")].some(e=>e.textContent==="PAGE"));
  assert.equal(document.querySelectorAll("[data-focus-panel-controls]").length,1);
  const designInside=card.querySelector("[contenteditable=true]");
  assert.ok(designInside);
@@ -87,12 +91,15 @@ function button(text,scope=document){return [...scope.querySelectorAll("button")
  assert.ok(document.querySelector("article [contenteditable=true]"));
  const nestedButtonCard=document.querySelector('article [aria-label="BUTTON"]');
  assert.ok(nestedButtonCard,"nested BUTTON in view");
+ assert.equal(document.querySelectorAll("[data-focus-panel-name]").length,0);
  await doubleClick(nestedButtonCard);
  assert.ok(document.querySelector("article [data-design-panel-boundary]"),"only nested BUTTON opens design");
+ assert.deepEqual([...document.querySelectorAll("[data-focus-panel-name]")].map(e=>e.textContent),["BUTTON"]);
  assert.equal(document.querySelector("article").closest("[data-design-panel-boundary]"),null,"parent ARTICLE stays in WYSIWYG");
  assert.equal(document.querySelector(selector).getAttribute("aria-pressed"),"false","PAGE toolbar reflects a mixed nested mode");
  await click(document.querySelector(selector));
  assert.equal(document.querySelector(selector).getAttribute("data-focus-guides"),"false","return to clean WYSIWYG before toggling guides");
+ assert.equal(document.querySelectorAll("[data-focus-panel-name]").length,0);
  assert.doesNotMatch(document.querySelector("article").textContent,/\[ARTICLE\]|閉じる|本文編集中/);
  await click(document.querySelector(selector));
  assert.ok(document.querySelector("article").closest("[data-focus-panel-boundary]"));
@@ -115,6 +122,7 @@ function button(text,scope=document){return [...scope.querySelectorAll("button")
  assert.equal(carousel.querySelector("[data-focus-toolbar]"),null);
  assert.equal(carousel.querySelector("[data-design-panel-boundary]"),null);
  assert.equal(persisted,before);
+ assert.deepEqual([...document.querySelectorAll("[data-focus-panel-name]")].map(e=>e.textContent),["PAGE","TEXT","CAROUSEL"]);
  const ordinary=[...document.querySelectorAll("[contenteditable=true]")].find(e=>e.textContent.includes("Existing outside TEXT"));
  assert.ok(ordinary);
  await act(async()=>{ordinary.__lexicalEditor.update(()=>{$getRoot().clear().append($createParagraphNode().append($createTextNode("Ordinary PAGE edited")));},{discrete:true});await wait(50)});
