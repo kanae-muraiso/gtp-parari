@@ -36,6 +36,7 @@ const fixtures={
  CALENDAR:["[CALENDAR id: "+uuid+"]"],
  MEMBERSHIP:['[MEMBERSHIP id="'+uuid+'"]'],
  ETTEXT:["[ETTEXT]","audio: https://example.com/audio.mp3","","---TEXT---","Hello world","---/TEXT---","","---SYNC---","[]","---/SYNC---"],
+ COVER:["[COVER:01]","title: Cover","coverImage: https://example.com/cover.jpg","[/COVER]"],
  ARTICLE:["[ARTICLE] Article title","[T]","Article body","[/ARTICLE]"],
  CAROUSEL:["[CAROUSEL]","[CARD]","[T]","Card body","[/CARD]","[/CAROUSEL]"],
  TOC:["[TOC]","[T]","## Heading","","Body"]
@@ -86,6 +87,29 @@ assert.equal(projectedArticle[2].title,"Article heading");
 assert.deepEqual(projectedArticle[2].blocks.map(b=>b.kind),["text","image","button"]);
 assert.doesNotMatch(JSON.stringify(projectedArticle),/\[\/?ARTICLE\]|\[T\]/);
 console.log("PASS: ARTICLE boundary, ordinary nested panels, round trip, and safe reader projection.");
+// Bundled stock gallery URLs remain ordinary coverImage values, using the exact
+// original static asset paths. No gallery identifier or separate saved state.
+const {PARARI_STOCK_GALLERY}=require("../src/components/parari/panels/image/stockImageGallery.ts");
+const fsGallery=require("node:fs"), pathGallery=require("node:path");
+const publicGallery=pathGallery.resolve(__dirname,"../public");
+assert.deepEqual(PARARI_STOCK_GALLERY.map(g=>g.images.length),[16,16,8,8,20]);
+const stockUrls=PARARI_STOCK_GALLERY.flatMap(g=>g.images.map(image=>image.src));
+assert.equal(new Set(stockUrls).size,68);
+const actualStockFiles=fsGallery.readdirSync(pathGallery.join(publicGallery,"newsletter")).flatMap(folder=>
+  fsGallery.readdirSync(pathGallery.join(publicGallery,"newsletter",folder)).map(file=>"/newsletter/"+folder+"/"+file));
+assert.deepEqual(stockUrls.slice().sort(),actualStockFiles.sort());
+for(const src of stockUrls){
+  const bytes=fsGallery.readFileSync(pathGallery.join(publicGallery,src));
+  assert.equal(bytes.toString("ascii",0,4),"RIFF");
+  assert.equal(bytes.toString("ascii",8,12),"WEBP");
+  const content="[PAGE] Gallery fixture\n\n[COVER:01]\ntitle: Gallery\ncoverImage: "+src+"\n[/COVER]\n\n[T]\nBody";
+  const blocks=reader(content).blocksBySheetId["reader-page-1"];
+  assert.equal(blocks[1].tag,"COVER");
+  assert.equal(blocks[1].data.coverImage,src);
+  assert.equal(blocks[2].text,"Body");
+}
+console.log("PASS: all 68 restored gallery files and ordinary COVER URL projection");
+
 // The existing one-line TOC marker is now selectable in the shared authoring
 // registry. Preserve the legacy implicit body and keep generated entries out of SSOT.
 const tocEditorSource="[PAGE] Ordinary PAGE\n\n[TOC pstyle.width=75]\n\n## Legacy heading\n\nBody\n\n[ARTICLE] Article title\n\n[T]\nNested body\n\n[/ARTICLE]\n\n[T]\nOutside";

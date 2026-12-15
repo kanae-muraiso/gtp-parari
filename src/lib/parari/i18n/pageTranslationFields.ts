@@ -1,6 +1,7 @@
 // Extract author-facing language from already parsed, authorized PAGE data.
 // Never export SSOT, arbitrary metadata, media URLs or panel configuration.
 // Snapshot-local IDs must only be used with the matching source revision.
+import { COVER_KEYS } from "@/components/parari/panels/cover/coverSsot";
 import type { CompiledReaderView, SafeReaderBlock } from "../reader/compileReaderView";
 import type { RichDocument } from "../richText/types";
 import { readerInlinePattern, looksLikeReaderInlineUrl } from "../richText/readerInlineGrammar";
@@ -8,7 +9,7 @@ import { isRichTextColorName } from "../richText/textColors";
 import { isCompletePageEdition, type PageTextField, type PageTranslationManifest } from "./pageContentLocale";
 
 export const PAGE_TRANSLATION_PANEL_POLICY = {
-  PAGE:"fields", T:"fields", TOC:"derived",
+  PAGE:"fields", T:"fields", TOC:"derived", COVER:"fields",
   NOTICE:"fields", LIST:"fields", ACCORDION:"fields", LINKS:"fields",
   BUTTON:"fields", MENU:"fields", TABLE:"fields", IMAGE:"fields",
   VIDEO:"fields", AUDIO:"fields", YOUTUBE:"fields", INSTAGRAM:"fields",
@@ -140,6 +141,9 @@ function traversePageFields(reader: CompiledReaderView, replacements?: Readonly<
             case "VIDEO": case "AUDIO": case "YOUTUBE": case "INSTAGRAM":
               {const title=add(id+".title",block.data.title), caption=add(id+".caption",block.data.caption); if(replacements){block.data.title=title;block.data.caption=caption;}}
               if(block.tag==="AUDIO") {const next=add(id+".transcript",block.data.transcript); if(replacements) block.data.transcript=next;}
+              break;
+            case "COVER":
+              for (const key of COVER_KEYS) { const next=add(id+"."+key,block.data[key]); if(replacements) block.data[key]=next; }
               break;
             case "GAME": case "FORTUNE": {const next=add(id+".title",block.data.title); if(replacements) block.data.title=next; break;}
             case "MENU":

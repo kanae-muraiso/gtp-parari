@@ -91,6 +91,7 @@ import { initialVideoMixerSettings,serializeVideoMixer } from "@/lib/parari/vide
 import { createGameConfig, serializeGamePanel } from "@/components/parari/panels/game/gameConfig";
 import { createFortunePanel } from "@/components/parari/panels/fortune/fortuneSsot";
 import {createEmptyEtTextPanelData,serializeEtTextPanelData} from "@/components/parari/panels/ettext/etTextSsot";
+import { createCoverPanel } from "@/components/parari/panels/cover/coverSsot";
 import { createArticlePanel } from "@/components/parari/panels/article/articleSsot";
 import { createTablePanel } from "@/components/parari/panels/table/tableSsot";
 
@@ -128,6 +129,7 @@ const CONTENT_INSERT_ITEMS: PanelInsertItem[] = [
   { tag: "LIST", label: "リスト" },
   { tag: "TABLE", label: "表" },
   { tag: "ARTICLE", label: "ARTICLE" },
+  { tag: "COVER", label: "COVER" },
   { tag: "TOC", label: "TOC" },
   { tag: "FORTUNE", label: "FORTUNE" },
   { tag: "GAME", label: "GAME" },
@@ -306,7 +308,7 @@ export function PagePanelComposer({
       CONTENT_INSERT_ITEMS.filter((item) => {
         if(hasMixer)return false;
         if(item.tag==="VIDEO_MIXER")return canSelectMixer&&panelInSet(item.tag,panelSet);
-        if(item.tag==="ARTICLE"||item.tag==="TOC")return focusWriting&&!bookPage&&mode==="page"&&panelInSet(item.tag,panelSet);
+        if(item.tag==="ARTICLE"||item.tag==="TOC"||item.tag==="COVER")return focusWriting&&!bookPage&&mode==="page"&&panelInSet(item.tag,panelSet);
         if(item.tag==="GAME")return gameAvailable&&!bookPage&&mode==="page"&&panelInSet(item.tag,panelSet);
         if(item.tag==="FORTUNE")return !fortuneLoading&&fortuneEnabled&&panelInSet(item.tag,panelSet);
          if(item.tag==="LECTURE")return lectureEnabled&&!bookPage&&mode==="page"&&panelInSet(item.tag,panelSet);
@@ -958,6 +960,9 @@ const waitForNextPaint = () =>
         case "TOC":
           return "[TOC]";
 
+        case "COVER":
+          return createCoverPanel();
+
         case "TABLE":
           return createTablePanel();
 
@@ -1219,7 +1224,7 @@ const waitForNextPaint = () =>
                                       }
                                       onReplaceWithSsot={(nextSsot)=>replaceBlockWithSsot(block.id,nextSsot)}
                                       onChangeRaw={(nextRaw) => {
-                                        if (block.tag === "TABLE" || block.tag === "GAME" || block.tag === "FORTUNE" || block.tag === "VIDEO_MIXER" || block.tag === "LECTURE" || block.tag === "ARTICLE") replaceBlockRaw(block.id, nextRaw);
+                                        if (block.tag === "TABLE" || block.tag === "GAME" || block.tag === "FORTUNE" || block.tag === "VIDEO_MIXER" || block.tag === "LECTURE" || block.tag === "ARTICLE" || block.tag === "COVER") replaceBlockRaw(block.id, nextRaw);
                                         else void runLockedMutation(() => replaceBlockRaw(block.id, nextRaw));
                                       }}
                                       onDelete={

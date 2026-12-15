@@ -346,6 +346,54 @@ for(const {value} of TOC_VARIANTS) {
   }
 }
 console.log("PASS: all six TOC variant selections render in both paths, safe first ARTICLE image and link targets");
+// COVER is one ordinary closed panel. Layout is reader display data only.
+const {COVER_KEYS,COVER_PRESETS,createCoverPanel,parseCoverPanel,serializeCoverPanel,applyCoverPreset}=require("../src/components/parari/panels/cover/coverSsot.ts");
+const coverInitial={...parseCoverPanel(createCoverPanel()),title:"Cover title",date:"2026-12-16",issue:"No. 8",feature:"Special issue",publisher:"Publisher",coverImage:"https://example.com/cover.jpg"};
+assert.equal(COVER_PRESETS.length,10);
+for(const preset of COVER_PRESETS){
+  const data=applyCoverPreset(coverInitial,preset);
+  data.lettering.title={size:48,font:"sans",position:"above",align:"right"};
+  data.lettering.publisher.position="hidden";
+  const raw=serializeCoverPanel(data);
+  assert.deepEqual(parseCoverPanel(raw),data);
+  const source=["[PAGE] Cover fixture","",raw,"","[TOC]","","[ARTICLE] Article title","","[T]","Inside","","[/ARTICLE]","","[T]","Outside"].join("\n");
+  const compiled=compileReaderView(source,"cover-fixture");
+  assert.ok(compiled);
+  const blocks=compiled.blocksBySheetId["reader-page-1"];
+  assert.deepEqual(blocks.map(b=>b.kind),["pageInfo","panel","toc","article","text"]);
+  assert.equal(blocks[1].tag,"COVER");
+  assert.deepEqual(blocks[1].data,{...data,publisher:""});
+  assert.doesNotMatch(JSON.stringify(compiled),/Publisher/);
+  assert.deepEqual(tocState(parseTocBlocks(source),"editor").entries.map(e=>e.title),["Article title"]);
+  assert.doesNotMatch(JSON.stringify(compiled),/\[\/?COVER/);
+  for(const props of [{content:source},{content:"",compiledReader:compiled}]){
+    const doc=new JSDOM(renderToStaticMarkup(React.createElement(ParariViewer,{...props,workId:"cover-fixture"}))).window.document;
+    const cover=doc.querySelector("[data-cover-preset]");
+    assert.equal(cover.getAttribute("data-cover-preset"),preset);
+    for(const key of COVER_KEYS){
+      const field=cover.querySelector('[data-cover-field="'+key+'"]');
+      if(key==="publisher"){assert.equal(field,null);continue;}
+      assert.equal(field.textContent,data[key]);
+      assert.equal(field.parentElement.getAttribute("data-cover-zone"),data.lettering[key].position);
+    }
+    const title=cover.querySelector('[data-cover-field="title"]');
+    assert.equal(title.style.fontFamily,"sans-serif");
+    assert.equal(title.style.textAlign,"right");
+    assert.match(title.getAttribute("style"),/10cqw/);
+    assert.equal(cover.querySelector("img").getAttribute("src"),data.coverImage);
+  }
+  const reset=applyCoverPreset(data,"03");
+  for(const key of COVER_KEYS)assert.equal(reset[key],data[key]);
+  assert.equal(reset.coverImage,data.coverImage);
+  assert.notEqual(reset.lettering.title.size,48);
+}
+assert.equal(parseCoverPanel("[COVER:01]\ntitle: Title").valid,false);
+assert.equal(parseCoverPanel("[COVER:01]\ntitle: Title\nprivate: SECRET\n[/COVER]").valid,false);
+const malformed=compileReaderView("[PAGE] Test\n\n[COVER:01]\nprivate: SECRET\n[/COVER]\n\n[T]\nOutside","malformed-cover");
+assert.doesNotMatch(JSON.stringify(malformed),/SECRET/);
+const coverUnsafe=compileReaderView("[PAGE] Test\n\n[COVER:01]\ncoverImage: javascript:alert(1)\n[/COVER]","unsafe-cover");
+assert.equal(coverUnsafe.blocksBySheetId["reader-page-1"][1].data.coverImage,"");
+console.log("PASS: ten COVER layouts, independent typography/placement, safe projection, shared render and SSOT boundaries");
 const learningSource=["[PAGE] Learning","","[ETTEXT pstyle.width=75]","audio: https://example.com/lesson.mp3","","---TEXT---","Hello world","---/TEXT---","","---SYNC---",JSON.stringify([{id:"s1",charStart:0,charEnd:5,audioStart:0,audioEnd:1,selectedText:"Hello"}]),"---/SYNC---","","[MARKDOWN pstyle.width=90]","# Markdown heading","","**Bold words**","- item one","- item two","","[Safe link](https://example.com/guide)","[Bad link](javascript:alert)","[/MARKDOWN]","","[T]","After markdown"].join("\n");
 const learning=compileReaderView(learningSource,"learning");
 assert.ok(learning);

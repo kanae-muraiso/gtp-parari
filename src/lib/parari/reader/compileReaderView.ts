@@ -40,6 +40,7 @@ import { parseFormPanel } from "@/components/parari/panels/form/parseFormPanel";
 import { parseMenuPanel } from "@/components/parari/panels/menu/parseMenuPanel";
 import { parseMarkdownPanel } from "@/components/parari/panels/markdown/markdownSsot";
 import { parseEtTextPanelBody } from "@/components/parari/panels/ettext/etTextSsot";
+import { COVER_KEYS, parseCoverPanel } from "@/components/parari/panels/cover/coverSsot";
 import { parseArticlePanel } from "@/components/parari/panels/article/articleSsot";
 import { parseCarouselPanel } from "@/components/parari/panels/carousel/parseCarouselPanel";
 
@@ -52,7 +53,7 @@ export type SafeReaderBlock =
   | { kind: "qa"; type: "yesno" | "select" | "text" | "order"; question: string; options: { text: string; correct: boolean }[]; answer: string; guide: string; placeholder: string; style: PanelVisualStyle; gap: "default" | "zero" }
   | { kind: "image"; src: string; caption: string; link: string; imageWidth: ImageWidthMode; style: PanelVisualStyle; gap: "default" | "zero" }
   | { kind: "button"; label: string; url: string; variant?: string; align: ButtonAlign; width?: ButtonWidth; style: PanelVisualStyle; gap: "default" | "zero" }
-  | { kind: "panel"; tag: "VIDEO" | "VIDEO_MIXER" | "LECTURE" | "AUDIO" | "YOUTUBE" | "INSTAGRAM" | "APPLICATION" | "CALENDAR" | "MEMBERSHIP" | "FORM" | "MENU" | "MARKDOWN" | "ETTEXT" | "FORTUNE" | "GAME"; data: Record<string, unknown>; style: PanelVisualStyle; gap: "default" | "zero" }
+  | { kind: "panel"; tag: "VIDEO" | "VIDEO_MIXER" | "LECTURE" | "AUDIO" | "YOUTUBE" | "INSTAGRAM" | "APPLICATION" | "CALENDAR" | "MEMBERSHIP" | "FORM" | "MENU" | "MARKDOWN" | "ETTEXT" | "FORTUNE" | "GAME" | "COVER"; data: Record<string, unknown>; style: PanelVisualStyle; gap: "default" | "zero" }
   | { kind: "article"; title: string; blocks: SafeReaderBlock[]; style: PanelVisualStyle; gap: "default" | "zero" }
   | { kind: "carousel"; cards: { id: string; blocks: SafeReaderBlock[] }[]; style: PanelVisualStyle; gap: "default" | "zero" }
   | { kind: "toc"; variant?: TocVariant; style: PanelVisualStyle; gap: "default" | "zero" }
@@ -279,6 +280,14 @@ function compileBlocks(body: string, depth = 0, privateLectureOwnerId?: string):
             audioStart:seg.audioStart,audioEnd:seg.audioEnd,selectedText:seg.selectedText,
           })),
         }});
+        break;
+      }
+      case "COVER": {
+        const data = parseCoverPanel(contentRaw);
+        if (!data.valid) { output.push({kind:"unknown",tag:"COVER",...frame}); break; }
+        // Hidden lettering is retained in the saved SSOT, not sent to readers.
+        for (const key of COVER_KEYS) if (data.lettering[key].position === "hidden") data[key] = "";
+        output.push({kind:"panel",tag:"COVER",...frame,data:{...data,coverImage:safeUrl(data.coverImage)}});
         break;
       }
       case "ARTICLE": {
