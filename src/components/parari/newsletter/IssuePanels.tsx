@@ -5,6 +5,7 @@ import type { PlanEntitlements } from "@/lib/billing/plan";
 import { issuePage, readIssue } from "@/lib/parari/newsletter/workDraft";
 import { field } from "@/lib/parari/newsletter/manual";
 import { layout, standard, type Draft } from "@/lib/parari/newsletter/edition";
+import { useOutsideClick } from "../hooks/useOutsideClick";
 import { ArticlePlan } from "./ArticlePanels";
 import { Cover, CoverSettings, ArticleSettings } from "./Cover";
 import { ContentsSettings } from "./Contents";
@@ -17,7 +18,7 @@ import css from "./desk.module.css";
 type Props = {
   value: string;
   onChange: (value: string) => void;
-  book?: { title: string; publisher: string; number: number };
+  book?: { title: string; publisher: string; number: number; manage?: string };
   toolbar?: ReactNode;
   prefix?: ReactNode;
   entitlements?: PlanEntitlements;
@@ -43,6 +44,10 @@ function IssueContent({
   entitlements,
   draft: stored,
 }: Props & { draft: Draft }) {
+  const [info, setInfo] = useState<"BOOK" | "PAGE" | null>(null);
+  const controls = useRef<HTMLDivElement>(null);
+  const infoBody = useRef<HTMLDivElement>(null);
+  useOutsideClick(controls, () => setInfo(null), infoBody, Boolean(info));
   const [warning, warn] = useState("");
   const [busy, wait] = useState(false);
   // Keep an in-progress trailing space while the canonical header is trimmed.
@@ -135,35 +140,66 @@ function IssueContent({
           className="flex flex-wrap items-center gap-2 border-b bg-white text-xs text-neutral-500"
           data-focus-toolbar
         >
+          <div ref={controls} className="flex gap-1">
+            {(["BOOK", "PAGE"] as const).map((key) =>
+              key === "BOOK" && !book ? null : (
+                <button
+                  type="button"
+                  key={key}
+                  aria-expanded={info === key}
+                  onClick={() => setInfo(info === key ? null : key)}
+                  className="min-h-7 px-1 hover:text-neutral-800"
+                >
+                  {info === key ? "▾" : "▸"} {key}
+                </button>
+              ),
+            )}
+          </div>
           {toolbar}
           {focus.menu}
           {prefix}
-          <details className="w-full">
-            <summary className="cursor-pointer py-2">今号の設定</summary>
-            <div className={css.inputs}>
-              <label>
-                特集タイトル
-                <input
-                  maxLength={120}
-                  value={draft.title}
-                  onChange={(e) => update({ title: e.target.value })}
-                />
-              </label>
-              <label>
-                執筆者
-                <input
-                  maxLength={100}
-                  value={draft.author}
-                  onChange={(e) => update({ author: e.target.value })}
-                />
-              </label>
-              <ArticleSettings
-                value={design}
-                change={(design) => update({ design })}
-              />
-              {!hasToc && toc}
+          {info && (
+            <div ref={infoBody} className="order-last w-full border-t py-3">
+              {info === "BOOK" && book ? (
+                <div className="space-y-2 text-sm">
+                  <b>誌名　{book.title}</b>
+                  <p>発行者　{book.publisher || "未設定"}</p>
+                  <p>
+                    第{book.number}号　{draft.title || "特集タイトル未設定"}
+                  </p>
+                  {book.manage && (
+                    <a className="inline-block underline" href={book.manage}>
+                      BOOK設定・発行管理を開く
+                    </a>
+                  )}
+                </div>
+              ) : (
+                <div className={css.inputs}>
+                  <label>
+                    特集タイトル
+                    <input
+                      maxLength={120}
+                      value={draft.title}
+                      onChange={(e) => update({ title: e.target.value })}
+                    />
+                  </label>
+                  <label>
+                    執筆者
+                    <input
+                      maxLength={100}
+                      value={draft.author}
+                      onChange={(e) => update({ author: e.target.value })}
+                    />
+                  </label>
+                  <ArticleSettings
+                    value={design}
+                    change={(design) => update({ design })}
+                  />
+                  {!hasToc && toc}
+                </div>
+              )}
             </div>
-          </details>
+          )}
         </div>
         {warning && (
           <p

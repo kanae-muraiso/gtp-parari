@@ -21,8 +21,8 @@ const labels:Record<UiLocale,readonly string[]>={
 };
 
 const fullCopyLabels:Record<UiLocale,string>={"ja":"翻訳込みでコピー","en":"Copy with translations","ko":"번역 포함 복사","zh-CN":"复制含翻译版本","zh-TW":"複製含翻譯版本","es":"Copiar con traducciones","pt-BR":"Copiar com traduções","de":"Mit Übersetzungen kopieren","fr":"Copier avec traductions","it":"Copia con traduzioni"};
-type Props={workId:string;ownerId:string;revision:number;source:string;onChangeSource:(source:string)=>void;locale:UiLocale;compact?:boolean;readOnly?:boolean;allowCanonicalCopy?:boolean;autoSave?:boolean};
-export default function CanonicalSsotInspector({workId,ownerId,source,onChangeSource,locale,compact=false,readOnly=false,allowCanonicalCopy=true,autoSave=true}:Props){
+type Props={bookSource?:string;workId:string;ownerId:string;revision:number;source:string;onChangeSource:(source:string)=>void;locale:UiLocale;compact?:boolean;readOnly?:boolean;allowCanonicalCopy?:boolean;autoSave?:boolean};
+export default function CanonicalSsotInspector({bookSource,workId,ownerId,source,onChangeSource,locale,compact=false,readOnly=false,allowCanonicalCopy=true,autoSave=true}:Props){
  const t=labels[locale];
  const [open,setOpen]=useState(false);
  const triggerRef=useRef<HTMLButtonElement>(null);
@@ -31,8 +31,8 @@ export default function CanonicalSsotInspector({workId,ownerId,source,onChangeSo
  useOutsideClick(compact?triggerRef:detailsRef,()=>setOpen(false),compact?bodyRef:undefined,open);
  const [status,setStatus]=useState("");
  const [busy,setBusy]=useState(false);
- async function copySource(){
-  try{await navigator.clipboard.writeText(source);setStatus(t[6]);}
+ async function copySource(text=source){
+  try{await navigator.clipboard.writeText(text);setStatus(t[6]);}
   catch{setStatus(t[9]);}
  }
  async function copyCanonical(){
@@ -48,13 +48,26 @@ export default function CanonicalSsotInspector({workId,ownerId,source,onChangeSo
   }catch{setStatus(t[9]);}finally{setBusy(false);}
  }
  const body=open&&<div ref={bodyRef} className={compact?"order-last max-h-[40vh] w-full basis-full overflow-auto border-b border-neutral-200 pb-2":""}>
+    {bookSource&&<>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <b className="mr-auto">BOOK　{locale==="ja"?"誌全体・読み取り専用":"Read only"}</b>
+        <button type="button" onClick={()=>void copySource(bookSource)} className="rounded-md border bg-white px-2 py-1 text-xs">BOOK {t[2]}</button>
+        <button type="button" onClick={()=>void copySource(bookSource.trimEnd()+"\n\n"+source)} className="rounded-md border bg-white px-2 py-1 text-xs">BOOK ＋ PAGE {t[2]}</button>
+      </div>
+      <pre aria-label="BOOK SSOT" className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-neutral-50 p-3 font-mono text-xs text-neutral-800">{bookSource}</pre>
+    </>}
     <div className="mt-2 flex flex-wrap items-center gap-2">
+     {bookSource&&<b>PAGE　{locale==="ja"?"今号":"Issue"}</b>}
      {!readOnly&&autoSave&&<span className="mr-auto text-xs text-neutral-500">{t[8]}</span>}
      <button type="button" onClick={()=>void copySource()} className="rounded-md border bg-white px-2 py-1 text-xs">{t[2]}</button>
      {allowCanonicalCopy&&<button type="button" disabled={busy} onClick={()=>void copyCanonical()} className="px-1 py-1 text-xs text-neutral-500 hover:text-neutral-800 disabled:opacity-40">{fullCopyLabels[locale]}</button>}
     </div>
     {status&&<p role="status" className="mt-1 text-xs text-neutral-500">{status}</p>}
-    <textarea value={source} readOnly={readOnly} onChange={e=>{if(!readOnly)onChangeSource(e.target.value);}} spellCheck={false} aria-label="SSOT"
+    <textarea value={source} readOnly={readOnly} onChange={e=>{if(readOnly)return;
+       if(bookSource&&/^\s*\[(?:BOOK|BOOKINFO)\b/im.test(e.target.value)){
+         setStatus(locale==="ja"?"BOOKを含む原稿はPAGE欄に保存できません。":"Paste only the PAGE here.");return;
+       }
+       setStatus("");onChangeSource(e.target.value);}} spellCheck={false} aria-label="SSOT"
      className="mt-2 h-64 w-full resize-y rounded-lg border border-neutral-200 bg-white p-3 font-mono text-xs text-neutral-800"/>
    </div>;
  if(compact)return <><button ref={triggerRef} type="button" aria-expanded={open} onClick={()=>setOpen(v=>!v)} className="min-h-7 px-1 text-xs text-neutral-500 hover:text-neutral-800">{open?"▾ SSOT":"▸ SSOT"}</button>{body}</>;

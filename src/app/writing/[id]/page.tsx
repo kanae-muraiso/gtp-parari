@@ -59,8 +59,8 @@ export default function WritingWorkPage() {
   const [work, setWork] = useState<WorkRow | null>(isInstantNew ? {id:"new",owner:"",title:null,content:instantBlankSsot,revision:0,visibility:"unlisted",created_at:null} : null);
   const [openingLanguage,setOpeningLanguage]=useState<PageOpeningLanguage>("original");
   const openingLanguageRef=useRef<PageOpeningLanguage>("original");
-  const [issue,setIssue] = useState<ReturnType<typeof issueContext>>(null);
-  const currentIssue = issue?.pageId === workId ? issue : null;
+  // 2026-12-15 JST | Keep the verified BOOK separate from editable PAGE content.
+  const [parentBook,setParentBook] = useState<{id:string;owner:string;title:string|null;content:string}|null>(null);
   const [contribution,setContribution]=useState<{bookId:string;deliveredAt:string|null}|null>(null);
   const [delivering,setDelivering]=useState(false);
   const deliveryLock=useRef(false);
@@ -69,6 +69,23 @@ export default function WritingWorkPage() {
   const [mainImageUrl, setMainImageUrl] = useState("");
   const [showTitle, setShowTitle] = useState(false);
   const [ssot, setSsot] = useState(isInstantNew ? instantBlankSsot : "");
+  const parentId = useMemo(()=>issueParent(ssot),[ssot]);
+  const currentIssue = useMemo(()=>parentBook && work?.id===workId && parentBook.owner===work.owner && parentBook.id===parentId
+    ? issueContext(parentBook,workId) : null,[parentBook,workId,work,parentId]);
+  const bookSource = currentIssue ? parentBook?.content : undefined;
+  useEffect(()=>{
+    setParentBook(null);
+    if(!parentId || work?.id!==workId || !work.owner)return;
+    let cancelled=false;
+    const owner=work.owner;
+    void supabase.from("parari_books").select("id,owner,title,content")
+      .eq("id",parentId).eq("owner",owner).or("is_deleted.is.null,is_deleted.eq.false")
+      .maybeSingle().then(({data:parent,error})=>{
+        if(!cancelled&&!error&&parent?.owner===owner&&parent.id===parentId&&typeof parent.content==="string")
+          setParentBook(parent);
+      });
+    return ()=>{cancelled=true;};
+  },[parentId,work?.id,work?.owner,workId]);
   const [state, setState] = useState<"loading" | "idle" | "saving" | "saved" | "error">(isInstantNew ? "idle" : "loading");
   const [message, setMessage] = useState("");
   const [editingPinned, setEditingPinned] = useState(false);
@@ -160,18 +177,6 @@ export default function WritingWorkPage() {
       // and let ordinary PAGE authors begin typing while the quota request completes.
       const accessPromise=loadVideoAccess().catch(()=>null);
       const loadedSsot = pageTranslationSourceOnly(data.content ?? createBlankPageSsot());
-      // Only a newsletter PAGE needs its owner-verified BOOK metadata.
-      // Do not delay typing on the ordinary PAGE route.
-      const parentId=issueParent(loadedSsot);
-      setIssue(null);
-      if(parentId){
-        void supabase.from("parari_books").select("id,owner,title,content")
-          .eq("id",parentId).eq("owner",user.id).or("is_deleted.is.null,is_deleted.eq.false")
-          .maybeSingle().then(({data:parent,error})=>{
-            if(!cancelled&&!error&&parent?.owner===user.id&&parent.id===parentId)
-              setIssue(issueContext(parent,workId));
-          });
-      }
       const existingMixer=parseBlocks(loadedSsot).some(b=>b.kind==="panel"&&b.tag==="VIDEO_MIXER");
       const applyMixerAccess=(access: Awaited<typeof accessPromise>)=>{
         if(cancelled)return;
@@ -187,9 +192,10 @@ export default function WritingWorkPage() {
       const parsed = parsePageMeta(loadedSsot);
       const resolvedTitle =
         parsed.title ||
+        (issueParent(loadedSsot) && /^author:/i.test(data.title?.trim()??"") ? "" :
         (String(data.title ?? "").toLowerCase() === "untitled"
           ? ""
-          : String(data.title ?? ""));
+          : String(data.title ?? "")));
 
 
       // Ordinary PAGEs now open in the single writing surface by default.
@@ -205,7 +211,7 @@ export default function WritingWorkPage() {
       mainImageUrlRef.current = parsed.mainImageUrl;
       const opening=readPageTranslationFooter(data.content??"")?.index?.openingLanguage??"original";
       openingLanguageRef.current=opening;setOpeningLanguage(opening);
-      savedSnapshotRef.current = { title: String(data.title ?? "").trim(), ssot: loadedSsot,openingLanguage:opening };
+      savedSnapshotRef.current = { title: issueParent(loadedSsot) ? resolvedTitle.trim() : String(data.title ?? "").trim(), ssot: loadedSsot,openingLanguage:opening };
 
       setWork(data);
       setSsot(loadedSsot);
@@ -693,7 +699,7 @@ export default function WritingWorkPage() {
   return (
     <main className="min-h-screen bg-white" onClickCapture={handleNavigationClick}>
       <ParariOwnerTopBar
-        title={title || t("studio.editWork")}
+        title={currentIssue ? [currentIssue.title, title || (locale==="ja" ? "第"+currentIssue.number+"号" : "No. "+currentIssue.number)].filter(Boolean).join("　") : title || t("studio.editWork")}
         quiet={focusActive}
         suppressParticipationReturn={fromVideo}
         leftHref={fromVideo?"/my/video-mixer":"/my/works"}
@@ -757,7 +763,7 @@ export default function WritingWorkPage() {
         {work&&!hasMixer&&!focusActive&&canSetWorkPalette(ssot)&&<div className="mt-3 flex justify-end"><WorkPalettePicker value={workPalette} locale={locale} onChange={palette=>scheduleSave(writeWorkPalette(ssotRef.current,palette))}/></div>}
         {!hasMixer&&!focusActive&&<WorkLimitsNotice source={ssot} />}
         {!focusActive && showInternalSsotUi && work ? (
-          <CanonicalSsotInspector workId={work.id} ownerId={work.owner} revision={work.revision}
+          <CanonicalSsotInspector workId={work.id} bookSource={bookSource} ownerId={work.owner} revision={work.revision}
             source={ssot} onChangeSource={scheduleSave} locale={locale} />
         ) : null}
         <DraftRecovery workId={workId} source={state === "error" && work ? ssot : ""} />
@@ -788,7 +794,7 @@ export default function WritingWorkPage() {
               issueBook={currentIssue??undefined}
               focusWriting={focusActive}
               focusToolbar={focusActive&&canSetWorkPalette(ssot)?<WorkPalettePicker value={workPalette} locale={locale} align="left" onChange={palette=>scheduleSave(writeWorkPalette(ssotRef.current,palette))}/>:undefined}
-              focusPrefix={focusActive?<><WorkLimitsNotice source={ssot} compact/>{showInternalSsotUi&&<CanonicalSsotInspector compact workId={work.id} ownerId={work.owner} revision={work.revision} source={ssot} onChangeSource={scheduleSave} locale={locale}/>}</>:undefined}
+              focusPrefix={focusActive?<><WorkLimitsNotice source={ssot} compact/>{showInternalSsotUi&&<CanonicalSsotInspector compact bookSource={bookSource} workId={work.id} ownerId={work.owner} revision={work.revision} source={ssot} onChangeSource={scheduleSave} locale={locale}/>}</>:undefined}
               pageLocalizationEligible={!isInstantNew&&!multilingualExtension.loading && multilingualExtension.enabled && !fromVideo && !hasMixer && isPageLocalizationEligible(work.created_at)}
               onOpenPageTranslations={()=>{void (async()=>{if(!mixerBusy && await flushSave()) router.push(`/writing/${encodeURIComponent(work.id)}/translations`);})();}}
               allowVideoMixer={mixerCreationEnabled&&work.visibility==="private"}
@@ -883,10 +889,10 @@ function parsePageMeta(content: string) {
 
   const pageMeta = pageIndex >= 0 ? lines.slice(pageIndex + 1, metaEnd).join("\n") : "";
   const title =
-    pageMeta.match(/^title:\s*(.*)$/im)?.[1]?.trim() ||
+    pageMeta.match(/^title:[ \t]*(.*)$/im)?.[1]?.trim() ||
     pageHeader;
   const mainImageUrl =
-    pageMeta.match(/^mainImage:\s*(.*)$/im)?.[1]?.trim() ?? "";
+    pageMeta.match(/^mainImage:[ \t]*(.*)$/im)?.[1]?.trim() ?? "";
 
   return {
     title,

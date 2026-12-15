@@ -2469,18 +2469,21 @@ function resolveWorkTitle(work: WorkRow): string {
         }
       }
       const pageMeta = lines.slice(pageIndex + 1, metaEnd).join("\n");
-      const pageTitle = pageMeta.match(/^title:\s*(.+)$/im)?.[1]?.trim();
+      const pageTitle = pageMeta.match(/^title:[ \t]*(.*)$/im)?.[1]?.trim();
       if (pageTitle) return pageTitle;
     }
   }
 
   const title = String(work.title ?? "").trim();
 
+  if(issueParent(content) && (!title || /^author:/i.test(title))) {
+    return content.match(/^title:[ \t]*(.*)$/im)?.[1]?.trim() || "無題の号";
+  }
   if (title && title.toLowerCase() !== "untitled") {
     return title;
   }
 
-  const contentTitle = String(work.content ?? "").match(/^title:\s*(.+)$/im);
+  const contentTitle = String(work.content ?? "").match(/^title:[ \t]*(.*)$/im);
   const ssotTitle = contentTitle?.[1]?.trim();
 
   if (ssotTitle) {
