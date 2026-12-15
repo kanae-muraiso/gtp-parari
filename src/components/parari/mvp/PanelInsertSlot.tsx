@@ -16,6 +16,7 @@ import {translatePanelLabel} from "@/lib/parari/i18n/panelLabels";
 
 export type PanelInsertTag =
   | "TEXT"
+  | "ARTICLE"
   | "BOOK"
   | "CHAPTER"
   | "PAGE"
