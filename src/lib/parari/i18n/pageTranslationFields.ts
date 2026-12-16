@@ -15,7 +15,7 @@ export const PAGE_TRANSLATION_PANEL_POLICY = {
   VIDEO:"fields", AUDIO:"fields", YOUTUBE:"fields", INSTAGRAM:"fields",
   FORTUNE:"fields", GAME:"fields", CAROUSEL:"nested",
   QA:"special", ARTICLE:"special", MARKDOWN:"special", ETTEXT:"special",
-  FORM:"reference", APPLICATION:"reference", CALENDAR:"reference", MEMBERSHIP:"reference",
+  FORM:"reference", APPLICATION:"reference", CALENDAR:"reference", MEMBERSHIP:"reference", SUBSCRIBE:"reference",
   VIDEO_MIXER:"local", LECTURE:"local",
   BOOK:"container", CHAPTER:"container", WEB:"container",
 } as const;
@@ -152,7 +152,7 @@ function traversePageFields(reader: CompiledReaderView, replacements?: Readonly<
               });
               break;
             case "MARKDOWN": case "ETTEXT": hold(id,"special-panel"); break;
-            case "APPLICATION": case "CALENDAR": case "MEMBERSHIP": case "FORM": hold(id,"external-reference"); break;
+            case "APPLICATION": case "CALENDAR": case "MEMBERSHIP": case "SUBSCRIBE": case "FORM": hold(id,"external-reference"); break;
             case "VIDEO_MIXER": case "LECTURE": hold(id,"local-tool"); break;
             default: hold(id,"unknown-panel");
           }

@@ -54,6 +54,8 @@ import { PanelSetControls } from "@/components/parari/editor-v2/PanelSetControls
 type PagePanelComposerProps = {
   bookPage?: boolean;
   focusWriting?: boolean;
+  /** Only nested SUBSCRIBE content inherits the fixed reader audience. */
+  fixedNonSubscriberAudience?: boolean;
   embeddedFocus?: {
     mode: FocusPanelMode;
     showBoundaries: boolean;
@@ -94,6 +96,8 @@ import { createGameConfig, serializeGamePanel } from "@/components/parari/panels
 import { createFortunePanel } from "@/components/parari/panels/fortune/fortuneSsot";
 import {createEmptyEtTextPanelData,serializeEtTextPanelData} from "@/components/parari/panels/ettext/etTextSsot";
 import { createCoverPanel } from "@/components/parari/panels/cover/coverSsot";
+import { createSubscribePanel } from "@/lib/parari/newsletter/subscribeSsot";
+import { subscribeCopy } from "@/lib/parari/newsletter/subscribeCopy";
 import { createArticlePanel } from "@/components/parari/panels/article/articleSsot";
 import { createTablePanel } from "@/components/parari/panels/table/tableSsot";
 
@@ -132,6 +136,7 @@ const CONTENT_INSERT_ITEMS: PanelInsertItem[] = [
   { tag: "TABLE", label: "表" },
   { tag: "ARTICLE", label: "ARTICLE" },
   { tag: "COVER", label: "COVER" },
+  { tag: "SUBSCRIBE", label: "SUBSCRIBE" },
   { tag: "TOC", label: "TOC" },
   { tag: "FORTUNE", label: "FORTUNE" },
   { tag: "GAME", label: "GAME" },
@@ -230,6 +235,7 @@ function normalizePageHeadersFromTitle(ssot: string): string {
 export function PagePanelComposer({
   bookPage = false,
   focusWriting = false,
+  fixedNonSubscriberAudience = false,
   embeddedFocus,
   focusPrefix,
   focusToolbar,
@@ -310,7 +316,7 @@ export function PagePanelComposer({
       CONTENT_INSERT_ITEMS.filter((item) => {
         if(hasMixer)return false;
         if(item.tag==="VIDEO_MIXER")return canSelectMixer&&panelInSet(item.tag,panelSet);
-        if(item.tag==="ARTICLE"||item.tag==="TOC"||item.tag==="COVER")return focusWriting&&!bookPage&&mode==="page"&&panelInSet(item.tag,panelSet);
+        if(item.tag==="ARTICLE"||item.tag==="TOC"||item.tag==="COVER"||item.tag==="SUBSCRIBE")return focusWriting&&!bookPage&&mode==="page"&&panelInSet(item.tag,panelSet);
         if(item.tag==="GAME")return gameAvailable&&!bookPage&&mode==="page"&&panelInSet(item.tag,panelSet);
         if(item.tag==="FORTUNE")return !fortuneLoading&&fortuneEnabled&&panelInSet(item.tag,panelSet);
          if(item.tag==="LECTURE")return lectureEnabled&&!bookPage&&mode==="page"&&panelInSet(item.tag,panelSet);
@@ -966,6 +972,8 @@ const waitForNextPaint = () =>
         case "ARTICLE":
           return createArticlePanel();
 
+        case "SUBSCRIBE":
+          return createSubscribePanel(subscribeCopy(locale).subscribe);
         case "TOC":
           return "[TOC]";
 
@@ -1111,7 +1119,7 @@ const waitForNextPaint = () =>
 
                                {block.kind === "text" ? (
                                  <div className={focusWriting?"relative w-full":"w-full"}>
-                                   {designBoundary&&<div className="mb-2 flex min-h-6 items-center justify-between text-xs font-semibold text-neutral-500"><span data-focus-panel-name>TEXT</span>{block.id!==EMPTY_TEXT_BLOCK_ID&&<PanelAudienceControls value={readPanelAudience(block.attrs)} onChange={next=>replaceTextAudience(block.id,next)}/>}</div>}
+                                   {designBoundary&&<div className="mb-2 flex min-h-6 items-center justify-between text-xs font-semibold text-neutral-500"><span data-focus-panel-name>TEXT</span>{block.id!==EMPTY_TEXT_BLOCK_ID&&<PanelAudienceControls value={readPanelAudience(block.attrs)} fixedNonSubscriber={fixedNonSubscriberAudience} onChange={next=>replaceTextAudience(block.id,next)}/>}</div>}
                                    {focusWriting&&block.kind==="text"&&block.id!==EMPTY_TEXT_BLOCK_ID&&renderBlocks.length>1&&<button type="button" aria-label={t("works.delete")+" TEXT"} title={t("works.delete")+" TEXT"} data-focus-text-delete className="absolute right-0 top-0 z-30 min-h-9 px-2 bg-white/90 rounded-sm text-xs text-neutral-400 opacity-0 transition-opacity group-hover/focus-text:opacity-100 group-focus-within/focus-text:opacity-100 focus-visible:opacity-100 hover:text-[#a36d77] [@media(pointer:coarse)]:opacity-100" onClick={()=>deleteBlock(block.id)}>{t("works.delete")}</button>}
                                    <PanelFrame
                                      style={textPanelStyle ?? undefined}
@@ -1197,6 +1205,7 @@ const waitForNextPaint = () =>
                                       pageTocEntries={block.tag === "TOC" ? pageTocEntries : undefined}
                                       compactSpacing
                                       audienceEnabled={focusWriting}
+                                      fixedNonSubscriberAudience={fixedNonSubscriberAudience}
                                       focusMode={focusWriting?(focusState??"view"):undefined}
                                       focusShowBoundary={focusStates.showBoundaries}
                                       onFocusModeChange={focusWriting?next=>setFocusState(stableKey,next):undefined}
@@ -1217,6 +1226,7 @@ const waitForNextPaint = () =>
                                                 textPlaceholder={t("panel.cardBody")}
                                                 publicBasePath={publicBasePath}
                                                 mode="card"
+                                                fixedNonSubscriberAudience={block.tag==="SUBSCRIBE"}
                                                 authoringSet={panelSet}
                                                 entitlements={entitlements}
                                               />
@@ -1234,7 +1244,7 @@ const waitForNextPaint = () =>
                                       }
                                       onReplaceWithSsot={(nextSsot)=>replaceBlockWithSsot(block.id,nextSsot)}
                                       onChangeRaw={(nextRaw) => {
-                                        if (block.tag === "TABLE" || block.tag === "GAME" || block.tag === "FORTUNE" || block.tag === "VIDEO_MIXER" || block.tag === "LECTURE" || block.tag === "ARTICLE" || block.tag === "COVER") replaceBlockRaw(block.id, nextRaw);
+                                        if (block.tag === "TABLE" || block.tag === "GAME" || block.tag === "FORTUNE" || block.tag === "VIDEO_MIXER" || block.tag === "LECTURE" || block.tag === "ARTICLE" || block.tag === "COVER" || block.tag === "SUBSCRIBE") replaceBlockRaw(block.id, nextRaw);
                                         else void runLockedMutation(() => replaceBlockRaw(block.id, nextRaw));
                                       }}
                                       onDelete={

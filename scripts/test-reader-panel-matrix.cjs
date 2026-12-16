@@ -35,6 +35,7 @@ const fixtures={
  APPLICATION:["[APPLICATION id: "+uuid+"]"],
  CALENDAR:["[CALENDAR id: "+uuid+"]"],
  MEMBERSHIP:['[MEMBERSHIP id="'+uuid+'"]'],
+ SUBSCRIBE:['[SUBSCRIBE]\nbookId: 12345678-1234-4234-8234-123456789abc'+'\ndescription: Subscribe here'],
  ETTEXT:["[ETTEXT]","audio: https://example.com/audio.mp3","","---TEXT---","Hello world","---/TEXT---","","---SYNC---","[]","---/SYNC---"],
  COVER:["[COVER:01]","title: Cover","coverImage: https://example.com/cover.jpg","[/COVER]"],
  ARTICLE:["[ARTICLE] Article title","[T]","Article body","[/ARTICLE]"],

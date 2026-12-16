@@ -60,6 +60,8 @@ export type PanelRendererProps<TData = unknown> = {
   pageTocEntries?: PageTocEntry[];
   /** Optional anchor for a panel title included in the reader’s existing TOC. */
   headingId?: string;
+  /** Only the compiled, authorized reader enables reader actions. */
+  interactiveReader?: boolean;
 };
 
 export type PanelDefinition<TData = unknown> = {

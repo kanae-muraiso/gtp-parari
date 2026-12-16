@@ -7,7 +7,7 @@ export type PanelSet = "standard" | "kindle" | "newsletter";
 export type EpubPanelPolicy = "native" | "simplify" | "link" | "unsupported";
 export const PANEL_SETS: Record<PanelSet, { label: string; tags: readonly string[] | null }> = {
   standard: { label: "標準", tags: null },
-  newsletter: { label: "NEWSLETTER", tags: ["TEXT", "T", "PAGE", "PAGEINFO", "IMAGE", "LIST", "BUTTON"] },
+  newsletter: { label: "NEWSLETTER", tags: ["TEXT", "T", "PAGE", "PAGEINFO", "IMAGE", "LIST", "BUTTON", "ARTICLE", "COVER", "TOC", "SUBSCRIBE"] },
   kindle: { label: "Kindle出版用", tags: ["TEXT", "T", "BOOK", "CHAPTER", "PAGE", "BLANK_PAGE", "IMAGE", "TABLE", "NOTICE", "LIST", "ACCORDION", "BUTTON", "LINKS"] },
 };
 const POLICIES: Record<string, EpubPanelPolicy> = {

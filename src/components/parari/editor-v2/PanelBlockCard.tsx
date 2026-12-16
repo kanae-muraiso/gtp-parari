@@ -59,6 +59,7 @@ type PanelBlockCardProps = {
   pageTocEntries?: PageTocEntry[];
   compactSpacing?: boolean;
   audienceEnabled?: boolean;
+  fixedNonSubscriberAudience?: boolean;
   focusMode?: "view" | "edit";
   focusShowBoundary?: boolean;
   onFocusModeChange?: (next:"view"|"edit")=>void;
@@ -84,6 +85,7 @@ export function PanelBlockCard({
   pageTocEntries,
   compactSpacing = false,
   audienceEnabled = false,
+  fixedNonSubscriberAudience = false,
   focusMode,
   focusShowBoundary = false,
   onFocusModeChange,
@@ -158,7 +160,7 @@ export function PanelBlockCard({
 
     const audience = readPanelAudience(block.attrs);
     const keepAudience = (raw:string) => audience === "invalid" ? block.raw : applyPanelAudienceToRaw(raw, audience);
-    const audienceControl = audienceEnabled && supportsPanelAudience(block) ? <PanelAudienceControls value={audience} onChange={(next:PanelAudience)=>onChangeRaw(applyPanelAudienceToRaw(block.raw,next))}/> : null;
+    const audienceControl = audienceEnabled && supportsPanelAudience(block) ? <PanelAudienceControls value={audience} fixedNonSubscriber={block.tag==="SUBSCRIBE"||fixedNonSubscriberAudience} onChange={(next:PanelAudience)=>onChangeRaw(applyPanelAudienceToRaw(block.raw,next))}/> : null;
     const handleEditorChangeRaw = (
       nextRaw: string,
       options?: { structural?: boolean },

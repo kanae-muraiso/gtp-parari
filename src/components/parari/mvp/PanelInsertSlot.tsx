@@ -31,6 +31,7 @@ export type PanelInsertTag =
   | "ARTICLE"
   | "COVER"
   | "TOC"
+  | "SUBSCRIBE"
   | "TABLE"
   | "FORTUNE"
   | "GAME"
@@ -88,6 +89,7 @@ const PANEL_TAGS: PanelInsertTag[] = [
   "ARTICLE",
   "COVER",
   "TOC",
+  "SUBSCRIBE",
   "FORTUNE",
   "GAME",
   "MARKDOWN",
