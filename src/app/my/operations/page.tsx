@@ -108,6 +108,12 @@ export default function OperationsPage() {
                 英語辞書
               </Link>
               <Link
+                href="/my/operations/gallery"
+                className="rounded-full border border-neutral-300 bg-white px-4 py-2 text-xs font-bold text-neutral-700 shadow-sm transition hover:bg-neutral-50"
+              >
+                ギャラリー
+              </Link>
+              <Link
                 href="/my/operations/admin"
                 className="rounded-full border border-neutral-300 bg-white px-4 py-2 text-xs font-bold text-neutral-700 shadow-sm transition hover:bg-neutral-50"
               >

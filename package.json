@@ -63,7 +63,8 @@
     "test:image-text-composition": "node scripts/test-image-text-composition.cjs",
     "test:image-stock-gallery": "node scripts/test-image-stock-gallery.cjs",
     "test:newsletter-subscriptions": "node scripts/test-newsletter-push-db.cjs && node scripts/test-newsletter-push.cjs && node scripts/test-newsletter-analytics.cjs && node scripts/test-newsletter-reading-db.cjs && node scripts/test-newsletter-issue-operations-db.cjs && node scripts/test-newsletter-subscription-db.cjs && node scripts/test-newsletter-subscriptions.cjs && node scripts/test-newsletter-subscribe-composer.cjs",
-    "test:newsletter-package": "node scripts/test-newsletter-package.cjs"
+    "test:newsletter-package": "node scripts/test-newsletter-package.cjs",
+    "test:gallery-phase1": "node scripts/test-gallery-phase1.cjs"
   },
   "dependencies": {
     "@lexical/link": "^0.43.0",
@@ -84,6 +85,7 @@
     "react": "latest",
     "react-dom": "latest",
     "resend": "6.9.1",
+    "sharp": "0.35.3",
     "stripe": "^19.3.1",
     "web-push": "3.6.7"
   },
