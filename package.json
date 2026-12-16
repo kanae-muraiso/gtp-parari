@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev -p 3001",
-    "build": "npm run test:panel-audience && npm run test:newsletter-subscriptions && npm run test:public-analytics && npm run test:game && npm run test:newsletter-package && npm run test:image-text-composition && npm run test:email-export && npm run test:work-palette && npm run test:page-content-localization && npm run test:page-translation-fields && npm run test:fortune-panel && npm run test:notification && npm run test:book-contributions && npm run test:collaboration-extension && npm run test:calendar-og && npm run test:calendar-page && npm run test:ui-i18n && npm run test:video-mixer-ssot && npm run test:pdf-import && npm run test:paste-envelope && npm run test:html-conversion && npm run test:text-split && npm run test:markdown-conversion && npm run test:markdown-security && npm run test:text-paste-wiring && npm run test:login-turnstile && npm run test:share-access && npm run test:unlisted-rls && npm run test:book-resolve-security && npm run test:reader-page-compat && npm run test:reader-interaction-compat && npm run test:reader-panel-matrix && npm run test:reader-functional-panels && next build",
+    "build": "npm run test:gallery-phase1 && npm run test:gallery-phase2 && npm run test:panel-audience && npm run test:newsletter-subscriptions && npm run test:public-analytics && npm run test:game && npm run test:newsletter-package && npm run test:image-text-composition && npm run test:email-export && npm run test:work-palette && npm run test:page-content-localization && npm run test:page-translation-fields && npm run test:fortune-panel && npm run test:notification && npm run test:book-contributions && npm run test:collaboration-extension && npm run test:calendar-og && npm run test:calendar-page && npm run test:ui-i18n && npm run test:video-mixer-ssot && npm run test:pdf-import && npm run test:paste-envelope && npm run test:html-conversion && npm run test:text-split && npm run test:markdown-conversion && npm run test:markdown-security && npm run test:text-paste-wiring && npm run test:login-turnstile && npm run test:share-access && npm run test:unlisted-rls && npm run test:book-resolve-security && npm run test:reader-page-compat && npm run test:reader-interaction-compat && npm run test:reader-panel-matrix && npm run test:reader-functional-panels && next build",
     "start": "next start -p 3001",
     "typecheck": "tsc --noEmit && npm run test:class-b-payment && npm run test:class-b-checkin && npm run test:class-b-quotas && npm run test:class-b-lab && npm run test:class-b-operations && npm run test:class-b-stripe && npm run test:class-b-square-payments && npm run test:class-b-signed-webhook",
     "test:panel-audience": "node scripts/test-panel-audience.cjs && node scripts/test-panel-audience-rls.cjs",
@@ -64,7 +64,8 @@
     "test:image-stock-gallery": "node scripts/test-image-stock-gallery.cjs",
     "test:newsletter-subscriptions": "node scripts/test-newsletter-push-db.cjs && node scripts/test-newsletter-push.cjs && node scripts/test-newsletter-analytics.cjs && node scripts/test-newsletter-reading-db.cjs && node scripts/test-newsletter-issue-operations-db.cjs && node scripts/test-newsletter-subscription-db.cjs && node scripts/test-newsletter-subscriptions.cjs && node scripts/test-newsletter-subscribe-composer.cjs",
     "test:newsletter-package": "node scripts/test-newsletter-package.cjs",
-    "test:gallery-phase1": "node scripts/test-gallery-phase1.cjs"
+    "test:gallery-phase1": "node scripts/test-gallery-phase1.cjs",
+    "test:gallery-phase2": "node scripts/test-gallery-phase2.cjs"
   },
   "dependencies": {
     "@lexical/link": "^0.43.0",

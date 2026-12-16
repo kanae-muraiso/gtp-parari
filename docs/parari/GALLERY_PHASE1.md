@@ -50,10 +50,40 @@ route modules and Sharp codec). Also test on a signed-in development Manager,
 including real Storage privacy and public access. Build/typecheck and existing
 IMAGE/COVER regression must pass. Production and preview are distinct.
 
-## Stage 2, intentionally deferred
+## Stage 2 original integration requirements
 New catalog read endpoint returns only approved metadata and immutable URLs.
 Load the live catalog alongside the fixed list when the existing shared picker
 opens, not when the editor opens; paginate, maintain fallback to bundled gallery,
 and reuse existing IMAGE/COVER serialization. Check crop/text overlays, reader,
 EPUB and existing works. No SSOT format change. Integration must start again from
 latest main after overlapping IMAGE/COVER/NEWSLETTER development settles.
+
+## Stage 2 implementation (2026-12-17 JST)
+The standard `ImagePanelEditor` (also used by COVER) now mounts
+`StockGalleryPicker` only when the author enters "ギャラリーから選ぶ".
+The stock list remains bundled and keeps every URL. Category slugs connect the
+original categories to administrator-managed labels/order; new categories appear
+when they have a published asset. New images load in pages of 24, with lazy
+thumbnail loading, abortable requests and retry. A live catalog outage retains
+the existing 68 images.
+
+- GET `/api/gallery/catalog`: public category names/order only; includes the
+  original five plus categories with an approved asset.
+- GET `/api/gallery/catalog?category=<slug>&page=1`: only published assets;
+  title, source, use conditions, stable full-image URL and thumbnail URL.
+  No drafts, hidden assets, key data, hashes or operator metadata are projected.
+- `Cache-Control: no-store`: opening the gallery again sees additions or removals
+  without deployment. A hidden previously-published file remains available at
+  the saved URL, as intended.
+- The full immutable Storage URL goes through the **existing** IMAGE/COVER SSOT
+  update path. The thumbnail is never serialized. No work schema, reader,
+  export API, authorization or billing change is needed.
+- Development DB migration from Phase 1 is sufficient; no new schema or
+  production migration is introduced in this stage.
+
+`test:gallery-phase2` tests actual read routes with a service-role adapter, the
+real editor in a DOM, category/pagination/permissions, fallback and retry,
+saved URLs through reopen and reader, crop/text URL wiring, and real EPUB archive
+generation with a mocked WebP fetch. Hosted sign-in, Storage/CORS and upload
+verification remain separate from this test. Both gallery tests are included
+in the build regression gate.

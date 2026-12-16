@@ -25,3 +25,16 @@ export type GalleryAsset = {
   thumbnail_url: string | null;
 };
 export type GalleryKey = { id: string; label: string; created_at: string; revoked_at: string | null };
+
+// Phase 2: public catalog projection. No import keys, private paths or work SSOT.
+export const BUNDLED_GALLERY_SLUGS = ["retro-poster","blue-line-art","editorial","flat-pop","world-travel"] as const;
+export const GALLERY_CATALOG_PAGE_SIZE = 24;
+export type PublicGalleryAsset = {
+  id: string;
+  src: string;
+  thumbnail_url: string;
+  title: string;
+  source: string;
+  license: string;
+};
+export type PublicGalleryPage = { assets: PublicGalleryAsset[]; nextPage: number | null };
