@@ -503,6 +503,8 @@ export default {
   "reader.finished": "已讀完",
   "reader.previous": "上一頁",
   "reader.next": "下一頁",
+  "reader.newerIssue": "較新一期",
+  "reader.olderIssue": "往期",
   "reader.finishLink": "完成閱讀",
   "reader.cover": "封面",
   "reader.titlePage": "扉頁",

@@ -96,6 +96,9 @@ export function ParariViewer(props: ViewerDocumentInput & { endActions?: React.R
 
   const readerPhysicalPagination =
     displayMode === "page-turn";
+  // NEWSLETTER issues use the existing whole-PAGE scroll presentation.
+  // Its pager follows the content instead of covering it.
+  const inlineIssuePager = book.newsletterMode === true && displayMode === "page-scroll";
   const [fontSize, setFontSize] = React.useState<ReaderFontSize>("standard");
   const [fontFamily, setFontFamily] =
     React.useState<ReaderFontFamily>("standard");
@@ -598,6 +601,7 @@ export function ParariViewer(props: ViewerDocumentInput & { endActions?: React.R
 
   const goToSheetId = React.useCallback(
     (sheetId: string) => {
+      if (book.newsletterMode) setShowEndActions(false);
       setAnchorSheetId(sheetId);
       setMenuOpen(false);
       setSettingsOpen(false);
@@ -618,11 +622,12 @@ export function ParariViewer(props: ViewerDocumentInput & { endActions?: React.R
           ?.scrollIntoView({ behavior: "smooth", block: "start" });
       });
     },
-    [pagedItems, readingMode, scrollToReaderTop],
+    [pagedItems, readingMode, scrollToReaderTop, book.newsletterMode],
   );
 
   const changeDisplayMode = React.useCallback(
     (nextMode: ReaderDisplayMode) => {
+      if (book.newsletterMode) setShowEndActions(false);
       const activeSheetId = currentSheet?.id ?? anchorSheetId;
 
       setAnchorSheetId(activeSheetId);
@@ -676,14 +681,14 @@ export function ParariViewer(props: ViewerDocumentInput & { endActions?: React.R
   }, [scrollToReaderTop, showEndActions]);
 
   const goNext = React.useCallback(() => {
-    if (endActions && currentItemIndex >= pagedItems.length - 1) { setShowEndActions(true); scrollToReaderTop(); return; }
+    if (!inlineIssuePager && endActions && currentItemIndex >= pagedItems.length - 1) { setShowEndActions(true); scrollToReaderTop(); return; }
     setCurrentItemIndex((current) =>
       Math.min(Math.max(0, pagedItems.length - 1), current + 1),
     );
     setMenuOpen(false);
     setSettingsOpen(false);
     scrollToReaderTop();
-  }, [pagedItems.length, currentItemIndex, endActions, scrollToReaderTop]);
+  }, [pagedItems.length, currentItemIndex, endActions, inlineIssuePager, scrollToReaderTop]);
 
   if (!currentSheet) {
     return (
@@ -708,7 +713,7 @@ export function ParariViewer(props: ViewerDocumentInput & { endActions?: React.R
         className={[
           "min-h-screen text-neutral-950",
           "bg-white",
-          readingMode === "paged" ? "pb-24" : "pb-10",
+          readingMode === "paged" && !inlineIssuePager ? "pb-24" : "pb-10",
         ].join(" ")}
       >
         <ReaderToolbar
@@ -801,14 +806,19 @@ export function ParariViewer(props: ViewerDocumentInput & { endActions?: React.R
           <SheetPager
             key={`${currentItem?.id ?? "empty"}-${centerLabel}`}
             currentSheetIndex={showEndActions ? pagedItems.length : currentItemIndex}
-            sheetCount={pagedItems.length + (endActions ? 1 : 0)}
+            sheetCount={pagedItems.length + (endActions && !inlineIssuePager ? 1 : 0)}
             centerLabel={showEndActions ? t("reader.finished") : centerLabel}
             onPrev={goPrev}
             onNext={goNext}
             isEnd={showEndActions}
-            hasEndActions={Boolean(endActions)}
+            hasEndActions={Boolean(endActions) && !inlineIssuePager}
+            inlineIssuePager={inlineIssuePager}
           />
         ) : null}
+
+        {inlineIssuePager && currentItemIndex === pagedItems.length - 1 && endActions
+          ? <div className="mx-auto max-w-[720px] px-4 py-8 text-center">{endActions}</div>
+          : null}
 
         <div
           ref={measureBoxRef}
@@ -1414,6 +1424,7 @@ function SheetPager({
   onNext,
   isEnd = false,
   hasEndActions = false,
+  inlineIssuePager = false,
 }: {
   currentSheetIndex: number;
   sheetCount: number;
@@ -1422,6 +1433,7 @@ function SheetPager({
   onNext: () => void;
   isEnd?: boolean;
   hasEndActions?: boolean;
+  inlineIssuePager?: boolean;
 }) {
   const {t}=usePreferredUiLocale("ja");
   const canPrev = currentSheetIndex > 0;
@@ -1430,7 +1442,9 @@ function SheetPager({
   return (
     <nav
       data-parari-sheet-pager
-      className="fixed bottom-0 left-0 right-0 z-40 border-t border-neutral-200 bg-white/95 px-4 py-3 backdrop-blur"
+      className={inlineIssuePager
+        ? "mx-auto w-full max-w-[720px] border-t border-neutral-200 px-4 py-3"
+        : "fixed bottom-0 left-0 right-0 z-40 border-t border-neutral-200 bg-white/95 px-4 py-3 backdrop-blur"}
     >
       <div className="mx-auto flex w-full max-w-[720px] items-center justify-between gap-3">
         <button
@@ -1439,7 +1453,7 @@ function SheetPager({
           disabled={!canPrev}
           className="min-w-20 rounded-full bg-neutral-100 px-4 py-2 text-xs font-bold text-neutral-700 transition hover:bg-neutral-200 disabled:cursor-not-allowed disabled:opacity-30"
         >
-          {t("reader.previous")}
+          {t(inlineIssuePager ? "reader.newerIssue" : "reader.previous")}
         </button>
 
         <div className="min-w-0 flex-1 text-center text-xs font-bold text-neutral-500">
@@ -1452,7 +1466,7 @@ function SheetPager({
           disabled={!canNext}
           className="min-w-20 rounded-full bg-neutral-950 px-4 py-2 text-xs font-bold text-white transition hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-30"
         >
-          {hasEndActions && !isEnd && currentSheetIndex === sheetCount - 2 ? t("reader.finishLink") : t("reader.next")}
+          {inlineIssuePager ? t("reader.olderIssue") : hasEndActions && !isEnd && currentSheetIndex === sheetCount - 2 ? t("reader.finishLink") : t("reader.next")}
         </button>
       </div>
     </nav>

@@ -49,6 +49,17 @@ export async function compileAuthorizedWork(
   options: ReaderOptions = {},
 ): Promise<AuthorizedReaderResult> {
   const original = pageTranslationSourceOnly(String(work.content ?? ""));
+  // Use the original reference BOOK, before PAGE_REFs are expanded. This is
+  // only a reader display preference; it must not grant access or change SSOT.
+  const newsletterBook = isNewsletterBook(original);
+  function applyNewsletterReadingMode(reader: CompiledReaderView | null) {
+    if (newsletterBook && reader?.document.format === "book") {
+      reader.document.book.newsletterMode = true;
+      reader.document.book.defaultReadingMode = "paged";
+      reader.document.book.physicalPagination = false;
+    }
+    return reader;
+  }
   // Free subscription is granted only by a server-verified BOOK relationship.
   // Login, account plans, unrelated memberships and caller-supplied roles never grant it.
   const owner = Boolean(userId && userId===work.owner);
@@ -100,7 +111,7 @@ export async function compileAuthorizedWork(
   }
   const refs = parseBookPageRefs(source);
   if (!refs.length) {
-    return { reader: compileReaderView(await hideSubscribed(source,currentBookId), work.id, { ...options, privateLectureOwnerId: options.includePersonalLecture && userId && userId === work.owner ? userId : undefined }), missingPageIds: [], error: false, hasRestrictedPanels };
+    return { reader: applyNewsletterReadingMode(compileReaderView(await hideSubscribed(source,currentBookId), work.id, { ...options, privateLectureOwnerId: options.includePersonalLecture && userId && userId === work.owner ? userId : undefined })), missingPageIds: [], error: false, hasRestrictedPanels };
   }
   const uniqueIds = [...new Set(refs.map(ref => ref.id))];
   if (uniqueIds.length > 300) return { reader: null, missingPageIds: uniqueIds, error: true };
@@ -131,10 +142,10 @@ export async function compileAuthorizedWork(
   }
   const missingPageIds = uniqueIds.filter(id => !pageContentById.has(id));
   const merged = resolveBookPageRefs(source, pageContentById);
-  const reader=compileReaderView(merged, work.id, options);
+  const reader=applyNewsletterReadingMode(compileReaderView(merged, work.id, options));
   // Bind real PAGE_REF IDs to projected sheets only after saved SSOT authorization.
   // Never infer issue identity from generated page numbers or titles.
-  if(reader&&userId&&!options.newsletterTest&&!options.audiencePreview&&work.visibility==="public"&&isNewsletterBook(original)){
+  if(reader&&userId&&!options.newsletterTest&&!options.audiencePreview&&work.visibility==="public"&&newsletterBook){
     try{
       if(await isNewsletterSubscribed(userId,work.id)){
         const ordered=refs.filter(ref=>pageContentById.has(ref.id));
