@@ -3,7 +3,7 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("n
 const root=process.cwd(),bookId="aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa",owner="owner",other="other";
 const ids=Array.from({length:15},(_,i)=>"bbbbbbbb-bbbb-4bbb-bbbb-"+String(i+1).padStart(12,"0"));
 const draft="cccccccc-cccc-4ccc-cccc-cccccccccccc",foreign="ffffffff-ffff-4fff-ffff-ffffffffffff";
-const book={id:bookId,owner,revision:3,content:"[BOOK] test\nauthoringSet: newsletter\n\n"+ids.map(id=>"[PAGE_REF id="+id+"]").join("\n"),is_deleted:false};
+const book={id:bookId,owner,revision:3,content:"[BOOK] test\nmode: newsletter\n\n"+ids.map(id=>"[PAGE_REF id="+id+"]").join("\n"),is_deleted:false};
 const tables={
  parari_books:[book,...ids.map((id,i)=>({id,owner,title:"第"+(i+1)+"号",is_deleted:false})),{id:draft,owner,title:"TEST draft"},{id:foreign,owner:other,title:"Another author's title"}],
  parari_newsletter_subscriptions:[{book_id:bookId,user_id:"current-reader"},{book_id:"foreign",user_id:"anonymous"}],
@@ -64,7 +64,7 @@ const request=(token,params="bookId="+bookId)=>({nextUrl:new URL("https://test.i
   const page=await (await GET(request(owner,"bookId="+bookId+"&page=1"))).json();assert.equal(page.rows.length,3);assert.equal(page.rows[0].issueId,ids[12]);
   const clamped=await(await GET(request(owner,"bookId="+bookId+"&page=999"))).json();assert.equal(clamped.page,1);
   down=true;assert.equal((await GET(request(owner))).status,503);down=false;
-  book.content=original.replace("authoringSet: newsletter","authoringSet: standard");
+  book.content=original.replace("mode: newsletter","mode: standard");
   accesses=[];assert.equal((await GET(request(owner))).status,404);assert.deepEqual(accesses,["parari_books"]);
   console.log("PASS: owner-only analytics, current subscribers, fixed historical cohort, no draft/late readers, known zero vs unknown, pagination, private response, normal BOOK denied and database failure.");
 })().catch(e=>{console.error(e);process.exitCode=1});

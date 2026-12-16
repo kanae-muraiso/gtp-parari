@@ -124,7 +124,7 @@ async function main(){
  assert.equal(rows.find(r=>r.id==='one').content,first);assert.equal(rows.find(r=>r.id==='five').content,second);
  assert.equal((await publish()).status,409); // no duplicate references
  assert.throws(()=>makeNewsletterDraft(first.replace('[COVER:01 ','[COVER:01 audience=subscriber '),'nl',6,'one'),/COVER/);
- assert.equal(isNewsletterBook(book(['one'])),false);assert.equal(isNewsletterBook('[BOOK]\nauthoringSet: newsletter\n[BOOK_CHAPTER id=x] Chapter'),false);
+ assert.equal(isNewsletterBook(book(['one'])),false);assert.equal(isNewsletterBook('[BOOK]\nmode: newsletter\n[BOOK_CHAPTER id=x] Chapter'),false);
  console.log('PASS: newsletter copy from older issue, private draft/reload, exact revision-guarded publication, first issue/COVER and preserved subscriber restriction, ordinary BOOK unchanged.');
  // Actual draft recovery component stores and downloads the exact Unicode manuscript.
  const {JSDOM}=require('jsdom');const dom=new JSDOM('<div id="root"></div>',{url:'https://test/'});
