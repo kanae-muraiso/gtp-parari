@@ -62,7 +62,7 @@
     "test:email-export": "node scripts/test-email-export.cjs",
     "test:image-text-composition": "node scripts/test-image-text-composition.cjs",
     "test:image-stock-gallery": "node scripts/test-image-stock-gallery.cjs",
-    "test:newsletter-subscriptions": "node scripts/test-newsletter-reading-db.cjs && node scripts/test-newsletter-issue-operations-db.cjs && node scripts/test-newsletter-subscription-db.cjs && node scripts/test-newsletter-subscriptions.cjs && node scripts/test-newsletter-subscribe-composer.cjs",
+    "test:newsletter-subscriptions": "node scripts/test-newsletter-analytics.cjs && node scripts/test-newsletter-reading-db.cjs && node scripts/test-newsletter-issue-operations-db.cjs && node scripts/test-newsletter-subscription-db.cjs && node scripts/test-newsletter-subscriptions.cjs && node scripts/test-newsletter-subscribe-composer.cjs",
     "test:newsletter-package": "node scripts/test-newsletter-package.cjs"
   },
   "dependencies": {

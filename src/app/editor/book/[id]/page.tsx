@@ -1,5 +1,6 @@
 "use client";
 
+import { NewsletterAnalytics } from "@/components/parari/newsletter/NewsletterAnalytics";
 import { NewsletterIssueOperations } from "@/components/parari/newsletter/NewsletterIssueOperations";
 import { WorkLimitsNotice, DraftRecovery } from "@/components/parari/WorkLimitsNotice";
 import React from "react";
@@ -1094,6 +1095,7 @@ export default function ReferenceBookEditorPage() {
                 </div>
               </div>
 
+              {newsletterMode&&book&&<NewsletterAnalytics key={workId} bookId={workId} revision={book.revision}/>}
               {newsletterMode&&message&&<p role="status" className="mt-3 text-xs text-neutral-700">{message}</p>}
               {canEnableNewsletterBook(completeBookSource)&&authoringSet!=="kindle"&&<label className="mt-3 flex items-center gap-2 text-xs text-neutral-700"><input type="checkbox" checked={newsletterMode} disabled={creatingPage||!!publishingId||issueControlsBlocked||newsletterDrafts.length>0} onChange={event=>{
                 if(event.target.checked) scheduleSave(outline,newsletterBookHeader(bookHeader));
