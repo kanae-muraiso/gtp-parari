@@ -22,6 +22,7 @@ import { parseRichText } from "@/lib/parari/richText/parseRichText";
 import { readPanelSet, writePanelSet } from "@/lib/parari/authoring/panelSets";
 import { PanelInsertSlot } from "@/components/parari/mvp/PanelInsertSlot";
 import { withDerivedPageOrigin } from "@/lib/parari/page/lineage";
+import { canEnableNewsletterBook, isNewsletterBook, isNewsletterDraft, makeNewsletterDraft, nextNewsletterIssueNumber, newsletterBookHeader, newsletterIssueLabel, publishedNewsletterBook, stampNewsletterIssue } from "@/lib/parari/newsletter/issues";
 import { PagePanelComposer } from "@/components/parari/mvp/PagePanelComposer";
 import {
   ParariOwnerTopBar,
@@ -42,6 +43,7 @@ type WorkRow = {
   title: string | null;
   content: string | null;
   revision: number;
+  visibility?: string | null;
   updated_at?: string | null;
 };
 
@@ -69,6 +71,8 @@ export default function ReferenceBookEditorPage() {
     [bookHeader],
   );
   const [outline, setOutline] = React.useState<BookOutlineEntry[]>([]);
+  const completeBookSource = replaceBookOutline(bookHeader,outline);
+  const newsletterMode = isNewsletterBook(completeBookSource);
   const [state, setState] = React.useState<SaveState>("loading");
   const [message, setMessage] = React.useState("");
   const [epubMessage, setEpubMessage] = React.useState("");
@@ -108,6 +112,8 @@ export default function ReferenceBookEditorPage() {
   const [pageSaveState, setPageSaveState] = React.useState<
     Record<string, SaveState>
   >({});
+  const [publishingId, setPublishingId] = React.useState<string | null>(null);
+  const issueActionRef = React.useRef(false);
   const [creatingPage, setCreatingPage] = React.useState(false);
   const calendarCreatingRef = React.useRef(false);
   const calendarEntries = React.useMemo(() => outline.flatMap(entry => {
@@ -149,7 +155,7 @@ export default function ReferenceBookEditorPage() {
 
       const { data: bookData, error: bookError } = await supabase
         .from("parari_books")
-        .select("id,owner,title,content,revision,updated_at")
+        .select("id,owner,title,content,revision,visibility,updated_at")
         .eq("id", workId)
         .maybeSingle<WorkRow>();
 
@@ -182,7 +188,7 @@ export default function ReferenceBookEditorPage() {
 
       const { data: pageRows, error: pagesError } = await supabase
         .from("parari_books")
-        .select("id,owner,title,content,revision,updated_at")
+        .select("id,owner,title,content,revision,visibility,updated_at")
         .eq("owner", user.id)
         .or("is_deleted.is.null,is_deleted.eq.false")
         .order("updated_at", { ascending: false });
@@ -235,14 +241,20 @@ export default function ReferenceBookEditorPage() {
     )
     .map((entry) => entry.id);
 
+  const publishedIds = new Set(selectedPageIds);
+  const newsletterDrafts = newsletterMode ? pages.filter(page => isNewsletterDraft(page, workId, publishedIds)) : [];
+  const newsletterDraftIds = new Set(newsletterDrafts.map(page => page.id));
+  const editorOutline: BookOutlineEntry[] = [...newsletterDrafts.map(page => ({kind:"page" as const,id:page.id})), ...outline];
   const availablePages = pages.filter(
-    (page) => !selectedPageIds.includes(page.id),
+    (page) => !selectedPageIds.includes(page.id) && !newsletterDraftIds.has(page.id),
   );
 
   const scheduleSave = (
     nextOutline: BookOutlineEntry[],
     nextHeader = replaceBookOutline(draftBookRef.current ?? bookRef.current?.content ?? "", []),
   ) => {
+    // Newsletter drafts are never added to the published outline by ordinary saves.
+    if (isNewsletterBook(replaceBookOutline(nextHeader,nextOutline))) nextHeader = newsletterBookHeader(nextHeader);
     const nextContent = replaceBookOutline(nextHeader, nextOutline);
     const nextTitle = getWorkTitle({ title: bookRef.current?.title ?? null, content: nextHeader });
     draftBookRef.current = nextContent;
@@ -263,17 +275,20 @@ export default function ReferenceBookEditorPage() {
   const save = async (
     nextTitle: string,
     nextContent: string,
-  ) => {
+    publication?: {issueId:string; issueRevision:number},
+  ): Promise<boolean> => {
     const currentBook = bookRef.current;
 
-    if (!currentBook) return;
+    if (!currentBook) return false;
 
     if (saveLockRef.current) {
+      // Never enqueue a publication as a generic autosave.
+      if(publication)return false;
       pendingRef.current = {
         title: nextTitle,
         content: nextContent,
       };
-      return;
+      return false;
     }
 
     saveLockRef.current = true;
@@ -299,6 +314,7 @@ export default function ReferenceBookEditorPage() {
           title: nextTitle.trim(),
           content: nextContent,
           expectedRevision: currentBook.revision,
+          ...(publication ? {publishIssue:publication} : {}),
         }),
       });
 
@@ -321,6 +337,7 @@ export default function ReferenceBookEditorPage() {
       bookRef.current = nextBook;
       setBook(nextBook);
       setState("saved");
+      return true;
     } catch (error) {
       setState("error");
       setMessage(
@@ -328,6 +345,7 @@ export default function ReferenceBookEditorPage() {
           ? error.message
           : "BOOKを保存できませんでした。",
       );
+      return false;
     } finally {
       saveLockRef.current = false;
 
@@ -390,12 +408,12 @@ export default function ReferenceBookEditorPage() {
   const savePage = async (
     pageId: string,
     nextContent: string,
-  ) => {
+  ): Promise<boolean> => {
     const currentPage =
       pagesRef.current.get(pageId);
 
     if (!currentPage) {
-      return;
+      return false;
     }
 
     if (pageSaveLocksRef.current.has(pageId)) {
@@ -403,7 +421,7 @@ export default function ReferenceBookEditorPage() {
         pageId,
         nextContent,
       );
-      return;
+      return false;
     }
 
     pageSaveLocksRef.current.add(pageId);
@@ -479,6 +497,7 @@ export default function ReferenceBookEditorPage() {
         ...current,
         [pageId]: "saved",
       }));
+      return true;
     } catch (error) {
       setPageSaveState((current) => ({
         ...current,
@@ -489,6 +508,7 @@ export default function ReferenceBookEditorPage() {
           ? error.message
           : "PAGEを保存できませんでした。",
       );
+      return false;
     } finally {
       pageSaveLocksRef.current.delete(pageId);
 
@@ -594,6 +614,7 @@ export default function ReferenceBookEditorPage() {
         "新しいPAGE",
       content: ssot,
       revision: 1,
+      visibility: privateImport || privateWork ? "private" : "unlisted",
       updated_at:
         new Date().toISOString(),
     };
@@ -888,17 +909,63 @@ export default function ReferenceBookEditorPage() {
     );
   };
 
+  const createNewsletterIssue = async (sourcePage?: WorkRow) => {
+    if (issueActionRef.current || getEpubBlockedReason()) {setMessage("BOOKとPAGEの保存完了をお待ちください。");return;}
+    // One editable next issue at a time avoids duplicate planned issue numbers.
+    if (newsletterDrafts.length) {setOpenPageId(newsletterDrafts[0].id);setMessage("作成済みの下書きを発行してから、次の号を作成してください。");return;}
+    issueActionRef.current=true;
+    setCreatingPage(true);setMessage("");
+    try {
+      const number=nextNewsletterIssueNumber(selectedPageIds.map(id=>pagesRef.current.get(id)??{id,content:null}));
+      const pageTitle=newsletterIssueLabel(number);
+      const source=sourcePage ? withPageInfo(pagesRef.current.get(sourcePage.id)??sourcePage) : createBlankPageSsot(pageTitle,workId);
+      const ssot=makeNewsletterDraft(source,workId,number,sourcePage?.id);
+      const page=await createPageWork({title:pageTitle,ssot,privateWork:true});
+      registerCreatedPage(page);
+      setOpenPageId(page.id);
+    } catch(error) {setMessage(error instanceof Error?error.message:"号を作成できませんでした。");}
+    finally {issueActionRef.current=false;setCreatingPage(false);}
+  };
+
+  const publishNewsletterIssue = async (id:string) => {
+    if (issueActionRef.current || getEpubBlockedReason()) {setMessage("BOOKとPAGEの保存完了をお待ちください。");return;}
+    const page=pagesRef.current.get(id);
+    const currentBook=bookRef.current;
+    if(!page||!currentBook||!isNewsletterDraft(page,workId,publishedIds))return;
+    if (!window.confirm("この号を発行しますか？ BOOKの先頭と表紙が更新されます。")) return;
+    issueActionRef.current=true;setPublishingId(id);setMessage("");
+    try {
+      const number=nextNewsletterIssueNumber(selectedPageIds.map(pageId=>pagesRef.current.get(pageId)??{id:pageId,content:null}));
+      const stamped=stampNewsletterIssue(page.content??"",number,localCalendarStamp().date);
+      const updated={...page,content:stamped};
+      const published=publishedNewsletterBook(currentBook.content??"",updated);
+      // Update the existing private PAGE first. A failure or revision conflict
+      // leaves it private and unreferenced. Only the BOOK save makes it visible.
+      pagesRef.current.set(id,updated);setPages(current=>current.map(p=>p.id===id?updated:p));
+      if(!await savePage(id,stamped))return;
+      const saved=pagesRef.current.get(id);
+      if(!saved)throw new Error("保存した号を確認できませんでした。");
+      if(!await save(getWorkTitle(currentBook),published,{issueId:id,issueRevision:saved.revision}))return;
+      draftBookRef.current=published;
+      setBookHeader(replaceBookOutline(published,[]));setOutline(parseBookOutline(published));
+      setMessage("発行しました。最新号が先頭になりました。");
+    } catch(error) {setMessage(error instanceof Error?error.message:"発行できませんでした。");}
+    finally {issueActionRef.current=false;setPublishingId(null);}
+  };
+
   // 2026-10-30 JST — PART: Include inline PAGE drafts in export readiness.
   const getEpubBlockedReason = () => {
     if (!bookRef.current) return "作品を読み込み中です。";
     if (state === "error" || Object.values(pageSaveState).includes("error")) return "保存エラーを解消してから出力してください。";
-    if (creatingPage || derivingPageId || saveLockRef.current || pendingRef.current ||
+    if (creatingPage || derivingPageId || publishingId || saveLockRef.current || pendingRef.current ||
         (draftBookRef.current !== null && draftBookRef.current !== bookRef.current.content) ||
         pageSaveLocksRef.current.size || pendingPageContentRef.current.size || pageSaveTimersRef.current.size ||
         [...pagesRef.current].some(([id, page]) => savedPageContentsRef.current.has(id) && savedPageContentsRef.current.get(id) !== (page.content ?? "")))
       return "BOOKとPAGEの自動保存完了をお待ちください。";
     return "";
   };
+
+  const issueControlsBlocked = Boolean(getEpubBlockedReason());
 
   const statusText =
     state === "saving"
@@ -973,9 +1040,9 @@ export default function ReferenceBookEditorPage() {
           </div>
         ) : (
           <>
-            <section className="mt-5" aria-label="BOOK編集">
+            <section className="mt-5" aria-label="BOOK編集" inert={!!publishingId}>
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="text-xs text-neutral-500">{selectedPageIds.length} PAGE</p>
+                <p className="text-xs text-neutral-500">{newsletterMode?`${selectedPageIds.length} 号発行済み`:`${selectedPageIds.length} PAGE`}</p>
                 <div className="flex flex-wrap items-center gap-2">
                   <div
                     role="group"
@@ -1002,30 +1069,35 @@ export default function ReferenceBookEditorPage() {
                       </button>
                     ))}
                   </div>
-                  <button
+                  {!newsletterMode&&<button
                     type="button"
                     disabled={creatingPage || derivingPageId !== null}
                     onClick={() => setShowPaperDesk(true)}
                     className="shrink-0 rounded-full border border-neutral-300 bg-white px-3 py-1.5 text-xs font-bold hover:bg-neutral-100 disabled:opacity-50"
                   >
                     原稿の机
-                  </button>
+                  </button>}
                   {diaryMode!=="personal"&&<button
                     type="button"
-                    disabled={creatingPage}
+                    disabled={creatingPage||!!publishingId||(newsletterMode&&(newsletterDrafts.length>0||issueControlsBlocked))}
                     onClick={() =>
-                      void createBlankPageAndAppend()
+                      newsletterMode ? void createNewsletterIssue() : void createBlankPageAndAppend()
                     }
                     className="shrink-0 rounded-full bg-neutral-900 px-4 py-2 text-[11px] font-bold text-white transition hover:bg-neutral-700 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {creatingPage
                       ? "作成中…"
-                      : "＋ 新しいPAGE"}
+                      : newsletterMode?"＋ 新しい号":"＋ 新しいPAGE"}
                   </button>}
-                  {(calendarExtension.enabled||diaryMode==="personal")&&<button type="button" disabled={creatingPage || !!derivingPageId} onClick={()=>void createCalendarPage()} className="rounded-full border border-neutral-300 px-3 py-2 text-xs font-bold disabled:opacity-50">＋ {diaryMode==="personal"?diaryMsg("diary.addEntry"):calendarLabels.create}</button>}
+                  {!newsletterMode&&(calendarExtension.enabled||diaryMode==="personal")&&<button type="button" disabled={creatingPage || !!derivingPageId} onClick={()=>void createCalendarPage()} className="rounded-full border border-neutral-300 px-3 py-2 text-xs font-bold disabled:opacity-50">＋ {diaryMode==="personal"?diaryMsg("diary.addEntry"):calendarLabels.create}</button>}
                 </div>
               </div>
 
+              {newsletterMode&&message&&<p role="status" className="mt-3 text-xs text-neutral-700">{message}</p>}
+              {canEnableNewsletterBook(completeBookSource)&&authoringSet!=="kindle"&&<label className="mt-3 flex items-center gap-2 text-xs text-neutral-700"><input type="checkbox" checked={newsletterMode} disabled={creatingPage||!!publishingId||issueControlsBlocked||newsletterDrafts.length>0} onChange={event=>{
+                if(event.target.checked) scheduleSave(outline,newsletterBookHeader(bookHeader));
+                else scheduleSave(outline,writePanelSet(bookHeader,"standard"));
+              }}/> NEWSLETTERとして運用する</label>}
               {bookInfo?.kind === "panel" ? (
                 <div className="mt-4">
                   <BookInfoPanelEditor
@@ -1036,17 +1108,17 @@ export default function ReferenceBookEditorPage() {
                     settingsExtra={
                       <>
                       <BookWritingHint mode={diaryMode==="personal"?"personal":"book"}/>
-                      <PanelSetControls
+                      {!newsletterMode&&<PanelSetControls
                         value={authoringSet}
                         source={bookHeader}
                         onChange={(value) => scheduleSave(outline, writePanelSet(bookHeader, value))}
-                      />
+                      />}
                       </>
                     }
                   />
                 </div>
               ) : null}
-              {showAllPages ? (
+              {showAllPages && !newsletterMode ? (
                 <PanelInsertSlot
                   items={[]}
                   structureItems={[
@@ -1061,17 +1133,17 @@ export default function ReferenceBookEditorPage() {
                 />
               ) : null}
 
-              {calendarEntries.length > 1 && <div className="my-3 flex flex-wrap justify-end gap-2">
+              {!newsletterMode && calendarEntries.length > 1 && <div className="my-3 flex flex-wrap justify-end gap-2">
                 <button type="button" disabled={creatingPage} onClick={()=>scheduleSave(sortCalendarOutline(outline,calendarStamps))} className="rounded-lg border px-3 py-2 text-xs">{calendarLabels.ascending}</button>
                 <button type="button" disabled={creatingPage} onClick={()=>scheduleSave(sortCalendarOutline(outline,calendarStamps,true))} className="rounded-lg border px-3 py-2 text-xs">{calendarLabels.descending}</button>
               </div>}
-              {outline.length === 0 ? (
+              {editorOutline.length === 0 ? (
                 <div className="mt-4 rounded-2xl border border-dashed border-neutral-300 px-4 py-8 text-center text-sm text-neutral-400">
-                  {diaryMode==="personal"?diaryMsg("diary.personalHint"):"まだPAGEがありません。「＋ 新しいPAGE」で書き始めるか、下の「既存のPAGEを取り込む」から書いたPAGEを選べます。"}
+                  {diaryMode==="personal"?diaryMsg("diary.personalHint"):newsletterMode?"まだ号がありません。新しい号を作成してから発行してください。":"まだPAGEがありません。「＋ 新しいPAGE」で書き始めるか、下の「既存のPAGEを取り込む」から書いたPAGEを選べます。"}
                 </div>
               ) : (
                 <div className={showAllPages ? "mt-4 space-y-6" : "mt-4 space-y-2"}>
-                  {outline.map((entry, index) => {
+                  {editorOutline.map((entry, index) => {
                     if (entry.kind === "chapter") {
                       return (
                         <div key={`chapter-${entry.id}`}>
@@ -1141,9 +1213,12 @@ export default function ReferenceBookEditorPage() {
 
                     const work =
                       pages.find((page) => page.id === entry.id) ?? null;
-                    const pageNumber =
+                    const isDraft=newsletterMode&&newsletterDraftIds.has(entry.id);
+                    // Drafts are prepended only in the author view; published
+                    // PAGE numbers must still come from the ordinary outline.
+                    const pageNumber = isDraft ? 0 :
                       outline
-                        .slice(0, index + 1)
+                        .slice(0, index - newsletterDrafts.length + 1)
                         .filter((candidate) => candidate.kind === "page")
                         .length;
 
@@ -1157,7 +1232,7 @@ export default function ReferenceBookEditorPage() {
                         authoringSet={authoringSet}
                         value={withPageInfo(work)}
                         onChange={(nextContent) => schedulePageSave(work.id, nextContent)}
-                        onInsertBookChapter={async ({ beforeBodySsot, afterBodySsot }) => {
+                        onInsertBookChapter={newsletterMode?undefined:async ({ beforeBodySsot, afterBodySsot }) => {
                           if (beforeBodySsot.trim() && afterBodySsot.trim()) {
                             return splitBookPage({
                               sourcePage: work,
@@ -1169,12 +1244,13 @@ export default function ReferenceBookEditorPage() {
                           addChapter(afterBodySsot.trim() ? index : index + 1);
                           return true;
                         }}
-                        onSplitPageToBook={({ beforeBodySsot, afterBodySsot }) =>
+                        onSplitPageToBook={newsletterMode?undefined:({ beforeBodySsot, afterBodySsot }) =>
                           splitBookPage({ sourcePage: work, beforeBodySsot, afterBodySsot })
                         }
                       />
                     ) : null;
 
+                    const issueControl = newsletterMode && work ? (isDraft ? <button type="button" disabled={issueControlsBlocked||!!publishingId} onClick={()=>void publishNewsletterIssue(work.id)} className="rounded-full bg-neutral-900 px-3 py-1.5 text-xs font-bold text-white disabled:opacity-40">{publishingId===work.id?"発行中…":"発行"}</button> : <button type="button" title="この号をコピーして次号を作成" aria-label={`この号から次号を作る：${getWorkTitle(work)}`} disabled={issueControlsBlocked||newsletterDrafts.length>0} onClick={()=>void createNewsletterIssue(work)} className="rounded-full border border-neutral-300 px-2.5 py-1 text-xs font-bold disabled:opacity-40">＋</button>) : null;
                     if (showAllPages) {
                       return (
                         <section id={`calendar-page-${entry.id}`} key={`page-${entry.id}`} aria-label={work ? getWorkTitle(work) : undefined}>
@@ -1185,7 +1261,8 @@ export default function ReferenceBookEditorPage() {
                               ) : pageState === "saving" ? (
                                 <p role="status" className="px-3 text-xs text-neutral-500">保存中…</p>
                               ) : null}
-                              <DeferredBookPage eager={pageNumber === 1} title={getWorkTitle(work)}>
+                              {newsletterMode&&<div className="flex items-center justify-between mb-2 text-xs text-neutral-500"><span>{isDraft?"下書き":`${pageNumber} • 発行済み`}</span>{issueControl}</div>}
+                              <DeferredBookPage eager={isDraft || pageNumber === 1} title={getWorkTitle(work)}>
                                 {pageComposer}
                               </DeferredBookPage>
                             </>
@@ -1204,7 +1281,7 @@ export default function ReferenceBookEditorPage() {
                       >
                         <div className="flex items-center gap-3 px-4 py-3">
                           <div className="w-7 shrink-0 text-center text-xs font-bold text-neutral-400">
-                            {pageNumber}
+                            {isDraft?"下書き":pageNumber}
                           </div>
 
                           <div className="min-w-0 flex-1">
@@ -1214,7 +1291,7 @@ export default function ReferenceBookEditorPage() {
                                 : "参照先PAGEが見つかりません"}
                             </div>
                             <div className="mt-0.5 flex items-center gap-2 truncate text-[11px] text-neutral-400">
-                              <span>{entry.id}</span>
+                              {newsletterMode?<span>{isDraft?"未発行":"発行済み"}</span>:<span>{entry.id}</span>}
                               {work && pageState === "saving" ? (
                                 <span>保存中…</span>
                               ) : work && pageState === "saved" ? (
@@ -1228,13 +1305,14 @@ export default function ReferenceBookEditorPage() {
                           </div>
 
                           <div className="flex shrink-0 items-center gap-1">
-                            <button
+                            {!newsletterMode&&<button
                               type="button"
                               onClick={() => addChapter(index)}
                               className="rounded-full px-2 py-1 text-[10px] font-bold text-violet-700 hover:bg-violet-50"
                             >
                               前に章扉
-                            </button>
+                            </button>}
+                            {issueControl}
                             {work ? (
                               <button
                                 type="button"
@@ -1256,6 +1334,7 @@ export default function ReferenceBookEditorPage() {
                                 {isOpen ? "閉じる" : "編集"}
                               </button>
                             ) : null}
+                            {!newsletterMode&&<>
                             <button
                               type="button"
                               disabled={index === 0}
@@ -1288,6 +1367,7 @@ export default function ReferenceBookEditorPage() {
                             >
                               外す
                             </button>
+                            </>}
                           </div>
                         </div>
 
@@ -1317,7 +1397,7 @@ export default function ReferenceBookEditorPage() {
                 </div>
               )}
 
-              {!showAllPages ? (
+              {!showAllPages && !newsletterMode ? (
                 <button
                   type="button"
                   onClick={() => addChapter(outline.length)}
@@ -1328,12 +1408,12 @@ export default function ReferenceBookEditorPage() {
               ) : null}
             </section>
 
-            <details key={workId} className="mt-5 rounded-3xl bg-white p-5 shadow-sm">
+            <details key={workId} inert={!!publishingId} className="mt-5 rounded-3xl bg-white p-5 shadow-sm">
               <summary className="cursor-pointer text-base font-bold text-neutral-950">
                 既存のPAGEを取り込む
               </summary>
               <p className="mt-2 text-xs leading-6 text-neutral-600">
-                書いたPAGEをコピーして、このBOOKに入れます。元のPAGEはそのまま残ります。
+                {newsletterMode?"書いたPAGEをコピーして次号の下書きにします。発行するまで読者には表示されません。":"書いたPAGEをコピーして、このBOOKに入れます。元のPAGEはそのまま残ります。"}
               </p>
 
               {availablePages.length === 0 ? (
@@ -1358,11 +1438,9 @@ export default function ReferenceBookEditorPage() {
 
                       <button
                         type="button"
-                        disabled={derivingPageId !== null}
+                        disabled={derivingPageId !== null||creatingPage||!!publishingId||(newsletterMode&&(newsletterDrafts.length>0||issueControlsBlocked))}
                         onClick={() =>
-                          void deriveExistingPageAndAppend(
-                            page,
-                          )
+                          newsletterMode?void createNewsletterIssue(page):void deriveExistingPageAndAppend(page)
                         }
                         className="shrink-0 rounded-full bg-neutral-900 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-neutral-700 disabled:cursor-not-allowed disabled:opacity-50"
                       >
@@ -1378,7 +1456,7 @@ export default function ReferenceBookEditorPage() {
           </>
         )}
       </div>
-      {showPaperDesk && book?.id === workId && (
+      {showPaperDesk && !newsletterMode && book?.id === workId && (
         <BookPaperDesk
           key={workId}
           storageKey={`parari:book-paper-desk:${book.owner}:${workId}`}

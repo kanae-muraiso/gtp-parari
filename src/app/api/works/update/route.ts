@@ -1,3 +1,6 @@
+import { isNewsletterBook, isNewsletterDraft, publishedNewsletterBook } from "@/lib/parari/newsletter/issues";
+import { parseBookPageRefs } from "@/lib/parari/book/pageRefs";
+import { protectedSaleWorkIds } from "@/lib/parari/sales/server";
 import { characterGrowthIssue, workKind, workUsage, pageCount as countPagePanels } from "@/lib/parari/limits/workLimits";
 import {exceedsGameQuota,mayAffectGameQuota,GAME_LIMIT_MESSAGE} from "@/lib/parari/limits/gameQuota";
 import { loadOwnedWorks } from "@/lib/parari/limits/loadOwnedWorks";
@@ -30,6 +33,7 @@ type UpdateWorkBody = {
   content?: unknown;
   stableSlug?: unknown;
   openingLanguage?: unknown;
+  publishIssue?: {issueId?:unknown; issueRevision?:unknown};
     expectedRevision?: unknown;
 };
 
@@ -310,6 +314,24 @@ export async function POST(request: NextRequest) {
           { status: 409 },
         );
       }
+
+    // Newsletter publication reuses this save, including the same owner,
+    // revision, quotas and single BOOK update. Validate the saved private PAGE
+    // and the exact proposed outline/cover, rather than accepting draft metadata
+    // or a cover supplied independently by the client.
+    if(body?.publishIssue!==undefined) {
+      const publication=body.publishIssue;
+      const issueId=normalizeWorkId(publication?.issueId);
+      const issueRevision=normalizeExpectedRevision(publication?.issueRevision);
+      if(!isOwner||!issueId||!issueRevision||!isNewsletterBook(currentWork.content??""))return NextResponse.json({ok:false,message:"発行するNEWSLETTERを確認してください。"},{status:400});
+      const {data:issue,error:issueError}=await supabaseAdmin.from("parari_books").select("id,owner,title,content,visibility,is_deleted,expires_at,revision").eq("id",issueId).eq("owner",user.id).maybeSingle();
+      if(issueError)throw issueError;
+      if(!issue||issue.is_deleted||issue.revision!==issueRevision||(issue.expires_at&&Date.parse(issue.expires_at)<=Date.now())||!isNewsletterDraft(issue,currentWork.id,new Set(parseBookPageRefs(currentWork.content??"").map(ref=>ref.id))))return NextResponse.json({ok:false,message:"下書きが変更されました。再読み込みしてください。"},{status:409});
+      if((await protectedSaleWorkIds([issueId])).has(issueId))return NextResponse.json({ok:false,message:"販売対象のPAGEは無料ニュースレターに発行できません。"},{status:403});
+      try {
+        if(content!==publishedNewsletterBook(currentWork.content??"",issue))return NextResponse.json({ok:false,message:"表紙または発行する号が変更されました。再読み込みしてください。"},{status:409});
+      } catch(error) {return NextResponse.json({ok:false,message:error instanceof Error?error.message:"発行できませんでした。"},{status:400});}
+    }
 
     const nextBlocks = parseBlocks(content).filter(block => block.kind !== "text" || block.raw.trim());
     const mixers = nextBlocks.filter(block => block.kind === "panel" && block.tag === "VIDEO_MIXER");
