@@ -8,7 +8,7 @@ self.addEventListener("push", event => {
   event.waitUntil((async () => {
     let displayRequested = false;
     try {
-      await self.registration.showNotification("PARARI", { body, icon: "/icons/icon-192.png", badge: "/icons/icon-192.png" });
+      await self.registration.showNotification("PARARI", { body, icon: "/icons/icon-192.png", badge: "/icons/icon-192.png", requireInteraction: true });
       displayRequested = true;
     } finally {
       if (testId) {
