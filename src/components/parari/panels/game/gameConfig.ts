@@ -1,7 +1,10 @@
-export const GAME_IDS = ["tic-tac-toe", "reversi", "gomoku", "slide-15", "memory", "number-merge"] as const;
+export const GAME_IDS = ["tic-tac-toe", "reversi", "gomoku", "slide-15", "memory", "number-merge", "sudoku", "minesweeper", "word-search"] as const;
 export type GameId = typeof GAME_IDS[number];
+export function isPuzzleGame(game: GameId): boolean {
+  return game === "sudoku" || game === "minesweeper" || game === "word-search";
+}
 export function isSoloGame(game: GameId): boolean {
-  return game === "slide-15" || game === "memory" || game === "number-merge";
+  return game === "slide-15" || game === "memory" || game === "number-merge" || isPuzzleGame(game);
 }
 function isGameId(value: unknown): value is GameId {
   return GAME_IDS.some(id => id === value);

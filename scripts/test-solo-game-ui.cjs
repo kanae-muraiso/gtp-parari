@@ -18,6 +18,9 @@ const dom=new JSDOM('<div id="root"></div>',{url:"https://test.parari.app/?lang=
 for(const key of ["window","document","Node","HTMLElement","Element","Event","KeyboardEvent"])global[key]=dom.window[key];
 global.IS_REACT_ACT_ENVIRONMENT=true;
 const {default:SoloGamePanel}=require("../src/components/parari/panels/game/SoloGamePanel.tsx");
+const {default:PuzzleGamePanel}=require("../src/components/parari/panels/game/PuzzleGamePanel.tsx");
+const {puzzleGameCopy}=require("../src/components/parari/panels/game/puzzleGameCopy.ts");
+const {newSudoku,newWordSearch}=require("../src/components/parari/panels/game/puzzleGames.mjs");
 const {GamePanelEditor}=require("../src/components/parari/panels/game/GamePanelBindings.tsx");
 const {soloGameCopy}=require("../src/components/parari/panels/game/soloGameCopy.ts");
 const {normalizeGameConfig,parseGamePanel,GAME_IDS}=require("../src/components/parari/panels/game/gameConfig.ts");
@@ -37,6 +40,13 @@ const render=async(game,locale="ja")=>React.act(async()=>root.render(React.creat
    const html=renderToStaticMarkup(React.createElement(SoloGamePanel,props));
    assert.ok(html.includes(title));assert.ok(html.includes(c.reset));
    assert.equal(html,renderToStaticMarkup(React.createElement(SoloGamePanel,props)));
+  }
+  const p=puzzleGameCopy(locale);
+  for(const [game,title] of [["sudoku",p.sudoku],["minesweeper",p.mines],["word-search",p.wordSearch]]){
+   const props={config:config(game),locale};
+   const html=renderToStaticMarkup(React.createElement(PuzzleGamePanel,props));
+   assert.ok(html.includes(title));assert.ok(html.includes(p.reset));
+   assert.equal(html,renderToStaticMarkup(React.createElement(PuzzleGamePanel,props)));
   }
  }
  await render("slide-15");
@@ -64,6 +74,29 @@ const render=async(game,locale="ja")=>React.act(async()=>root.render(React.creat
  const cells=()=>[...grid.querySelectorAll('div[aria-label]')].map(d=>Number(d.textContent)||0);
  assert.notDeepEqual(cells(),initial);assert.equal(cells().length,16);
  await click(btn("もう一度"));assert.match(status(),/スコア: 0/);assert.equal(cells().filter(Boolean).length,2);
+ const renderPuzzle=async(game,locale="ja")=>React.act(async()=>root.render(React.createElement(React.StrictMode,null,React.createElement(PuzzleGamePanel,{config:config(game),locale}))));
+ await renderPuzzle("sudoku");
+ const sudoku=newSudoku("normal",seededRandom("ui-test:sudoku")),blank=sudoku.givens.indexOf(0);
+ const squares=()=>[...scope.querySelectorAll('button[aria-label^="行"]')];
+ assert.equal(squares().length,81);assert.match(status(),/入力済み: 34\/81/);
+ await click(squares()[blank]);await React.act(async()=>squares()[blank].dispatchEvent(new KeyboardEvent("keydown",{key:String(sudoku.solution[blank]),bubbles:true,cancelable:true})));
+ assert.equal(squares()[blank].textContent,String(sudoku.solution[blank]));assert.match(status(),/入力済み: 35\/81/);
+ await click(btn("消す"));assert.equal(squares()[blank].textContent,"");
+ await click(btn("ヒント"));assert.equal(squares()[blank].textContent,String(sudoku.solution[blank]));assert.match(status(),/ヒント: 1/);
+ await renderPuzzle("sudoku","en");assert.match(status(),/Hint: 1/);await click(btn("Play again"));assert.match(status(),/Hint: 0/);
+ await renderPuzzle("minesweeper");
+ assert.equal(squares().length,81);await click(btn("旗を立てる")||[...scope.querySelectorAll("button")].find(b=>b.textContent.includes("旗を立てる")));
+ await click(squares()[0]);assert.match(status(),/残りの旗: 11/);assert.match(squares()[0].getAttribute("aria-label"),/旗/);
+ await click(squares()[0]);assert.match(status(),/残りの旗: 12/);
+ await click(btn("開く"));await click(squares()[0]);assert.match(squares()[0].getAttribute("aria-label"),/開封済み/);assert.ok(squares()[0].disabled);
+ await click(btn("もう一度"));assert.ok(squares().every(b=>!b.disabled));assert.match(status(),/残りの旗: 12/);
+ await renderPuzzle("word-search");
+ const words=newWordSearch("normal",seededRandom("ui-test:words")),path=words.paths[words.words[0]];
+ assert.equal(squares().length,81);
+ await click(squares()[path[0]]);assert.match(status(),/最初の文字を選択中/);
+ await click(squares()[path.at(-1)]);assert.match(status(),/発見: 1\/7/);
+ assert.match(scope.querySelector("li[aria-label*='発見']").textContent,new RegExp(words.words[0]));
+ await click(btn("もう一度"));assert.match(status(),/発見: 0\/7/);
  const block={id:"editor",kind:"panel",tag:"GAME",raw:"",start:0,end:0,implemented:true};
  let changed=null;
  await React.act(async()=>root.render(React.createElement(GamePanelEditor,{data:config("memory"),block,onChangeRaw:raw=>changed=parseGamePanel(raw)})));
@@ -74,6 +107,11 @@ const render=async(game,locale="ja")=>React.act(async()=>root.render(React.creat
  assert.equal(changed.game,"number-merge");assert.equal(changed.mode,"local");
  await React.act(async()=>root.render(React.createElement(GamePanelEditor,{data:changed,block})));
  assert.equal(scope.querySelectorAll("select").length,1);
+ await React.act(async()=>root.render(React.createElement(GamePanelEditor,{data:config("word-search"),block,onChangeRaw:raw=>changed=parseGamePanel(raw)})));
+ assert.equal(scope.querySelectorAll("select").length,2);
+ const difficulty=scope.querySelectorAll("select")[1];
+ await React.act(async()=>{difficulty.value="hard";difficulty.dispatchEvent(new Event("change",{bubbles:true}));});
+ assert.equal(changed.game,"word-search");assert.equal(changed.difficulty,"hard");
  await React.act(async()=>root.unmount());dom.window.close();
- console.log("Solo GAME UI: ten locales, deterministic SSR, tile moves, mismatch timer, reset, keyboard and editor selection passed.");
+ console.log("Solo GAME UI: all six solo games, ten locales, deterministic SSR, game controls, resets, keyboard and editor selection passed.");
 })().catch(err=>{console.error(err);process.exit(1);});

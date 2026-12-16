@@ -39,15 +39,15 @@ assert.deepEqual(parseGamePanel(serializeGamePanel(gomoku)),gomoku);
 const three=compileReaderView(page+"\n\n"+serializeGamePanel(reversi)+"\n\n"+serializeGamePanel(gomoku),"three-games");
 assert.ok(three);
 assert.deepEqual(Object.values(three.blocksBySheetId).flat().filter(b=>b.kind==="panel"&&b.tag==="GAME").map(b=>b.data.game),["tic-tac-toe","reversi","gomoku"]);
-const soloIds=["slide-15","memory","number-merge"];
+const soloIds=["slide-15","memory","number-merge","sudoku","minesweeper","word-search"];
 const solos=soloIds.map(game=>({...config,id:createGameConfig().id,game,title:game}));
 for(const game of solos){assert.ok(isSoloGame(game.game));assert.deepEqual(parseGamePanel(serializeGamePanel(game)),game);}
 assert.equal(isSoloGame("gomoku"),false);
 assert.deepEqual(GAME_IDS,["tic-tac-toe","reversi","gomoku",...soloIds]);
-const six=compileReaderView([page,serializeGamePanel(reversi),serializeGamePanel(gomoku),...solos.map(serializeGamePanel)].join("\n\n"),"six-games");
-assert.ok(six);
-assert.deepEqual(Object.values(six.blocksBySheetId).flat().filter(b=>b.kind==="panel"&&b.tag==="GAME").map(b=>b.data.game),GAME_IDS);
-console.log("GAME: config, registry, SSOT boundary, compiled reader, all six game types and translation policy passed.");
+const nine=compileReaderView([page,serializeGamePanel(reversi),serializeGamePanel(gomoku),...solos.map(serializeGamePanel)].join("\n\n"),"nine-games");
+assert.ok(nine);
+assert.deepEqual(Object.values(nine.blocksBySheetId).flat().filter(b=>b.kind==="panel"&&b.tag==="GAME").map(b=>b.data.game),GAME_IDS);
+console.log("GAME: config, registry, SSOT boundary, compiled reader, all nine game types and translation policy passed.");
 
 const {sharedGameCount,exceedsGameQuota,mayAffectGameQuota}=require("../src/lib/parari/limits/gameQuota.ts");
 const row=(id,content,visibility="private")=>({id,content,visibility,is_deleted:false,is_public:visibility==="public"});

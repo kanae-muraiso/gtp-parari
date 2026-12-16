@@ -1,14 +1,14 @@
 export const gameDescriptions={
- ja:"三目並べ、リバーシ、五目並べ、15パズル、神経衰弱、数字合体パズルをPAGEに追加。ひとりで、または対戦ゲームを同じ端末で2人で楽しめます。",
- en:"Add six games to a PAGE: tic-tac-toe, Reversi, Gomoku, sliding puzzle, memory pairs and number merge. Play solo or share the same device for board games.",
- ko:"PAGE에 틱택토, 리버시, 오목, 15 퍼즐, 카드 짝 맞추기, 숫자 합치기를 추가하세요. 혼자 또는 같은 기기에서 보드 게임을 둘이 즐길 수 있습니다.",
- "zh-CN":"在 PAGE 中加入井字棋、黑白棋、五子棋、15 拼图、记忆配对和数字合并。可单人或同设备双人玩棋类游戏。",
- "zh-TW":"在 PAGE 中加入井字棋、黑白棋、五子棋、15 拼圖、記憶配對和數字合併。可單人或同裝置雙人玩棋類遊戲。",
- es:"Añade seis juegos a una PAGE: tres en raya, Reversi, Gomoku, puzle deslizante, parejas y fusión de números. Juega solo o comparte el dispositivo en los juegos de tablero.",
- "pt-BR":"Adicione seis jogos a uma PAGE: jogo da velha, Reversi, Gomoku, quebra-cabeça deslizante, memória e fusão de números. Jogue só ou a dois no mesmo dispositivo nos jogos de tabuleiro.",
- de:"Füge sechs Spiele zu einer PAGE hinzu: Tic-Tac-Toe, Reversi, Gomoku, Schiebepuzzle, Paare und Zahlenfusion. Spiele allein oder Brettspiele zu zweit am selben Gerät.",
- fr:"Ajoutez six jeux à une PAGE : morpion, Reversi, Gomoku, taquin, jeu de mémoire et fusion de nombres. Jouez seul ou à deux sur le même appareil pour les jeux de plateau.",
- it:"Aggiungi sei giochi a una PAGE: tris, Reversi, Gomoku, puzzle scorrevole, memoria e fusione di numeri. Gioca da solo o in due sullo stesso dispositivo nei giochi da tavolo."
+ ja:"三目並べ、リバーシ、五目並べ、15パズル、神経衰弱、数字合体パズル、数独、マインスイーパー、ワードサーチをPAGEに追加。ひとりで、または対戦ゲームを同じ端末で2人で楽しめます。",
+ en:"Add nine games to a PAGE: tic-tac-toe, Reversi, Gomoku, sliding puzzle, memory pairs, number merge, Sudoku, mine puzzle and word search. Play solo or share the same device for board games.",
+ ko:"PAGE에 틱택토, 리버시, 오목, 15 퍼즐, 카드 짝 맞추기, 숫자 합치기, 스도쿠, 지뢰 찾기, 단어 찾기를 추가하세요. 혼자 또는 같은 기기에서 보드 게임을 둘이 즐길 수 있습니다.",
+ "zh-CN":"在 PAGE 中加入井字棋、黑白棋、五子棋、15 拼图、记忆配对、数字合并、数独、扫雷和单词搜索。可单人或同设备双人玩棋类游戏。",
+ "zh-TW":"在 PAGE 中加入井字棋、黑白棋、五子棋、15 拼圖、記憶配對、數字合併、數獨、踩地雷和單字搜尋。可單人或同裝置雙人玩棋類遊戲。",
+ es:"Añade nueve juegos a una PAGE: tres en raya, Reversi, Gomoku, puzle deslizante, parejas, fusión de números, sudoku, buscaminas y sopa de letras. Juega solo o comparte el dispositivo en los juegos de tablero.",
+ "pt-BR":"Adicione nove jogos a uma PAGE: jogo da velha, Reversi, Gomoku, quebra-cabeça deslizante, memória, fusão de números, sudoku, campo minado e caça-palavras. Jogue só ou a dois no mesmo dispositivo nos jogos de tabuleiro.",
+ de:"Füge neun Spiele zu einer PAGE hinzu: Tic-Tac-Toe, Reversi, Gomoku, Schiebepuzzle, Paare, Zahlenfusion, Sudoku, Minenrätsel und Wortsuchspiel. Spiele allein oder Brettspiele zu zweit am selben Gerät.",
+ fr:"Ajoutez neuf jeux à une PAGE : morpion, Reversi, Gomoku, taquin, jeu de mémoire, fusion de nombres, sudoku, démineur et mots mêlés. Jouez seul ou à deux sur le même appareil pour les jeux de plateau.",
+ it:"Aggiungi nove giochi a una PAGE: tris, Reversi, Gomoku, puzzle scorrevole, memoria, fusione di numeri, sudoku, campo minato e ricerca parole. Gioca da solo o in due sullo stesso dispositivo nei giochi da tavolo."
 } as const;
 
 export const gamePublicationPolicy={
