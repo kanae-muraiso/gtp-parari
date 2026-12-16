@@ -1,4 +1,6 @@
 // Phase 2: actual public API projection and existing IMAGE/COVER picker, SSOT, reader, EPUB.
+// React.act is development-only; Vercel runs regression tests with NODE_ENV=production.
+process.env.NODE_ENV="development";
 const path=require("node:path"),fs=require("node:fs"),Module=require("node:module"),assert=require("node:assert/strict");
 const root=process.cwd(),req=Module.createRequire(root+"/package.json");
 const {JSDOM}=req("jsdom"),ts=req("typescript");
