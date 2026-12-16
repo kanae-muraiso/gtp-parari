@@ -1,0 +1,71 @@
+// Test the actual migrations and SQL queue under isolated synthetic accounts.
+const {PGlite}=require("@electric-sql/pglite"),assert=require("node:assert/strict"),fs=require("node:fs");
+const migration=s=>fs.readFileSync("supabase/migrations/"+fs.readdirSync("supabase/migrations").find(f=>f.endsWith("_"+s+".sql")),"utf8");
+(async()=>{
+ const db=new PGlite();
+ try{
+ const owner="00000000-0000-4000-8000-000000000001",reader="00000000-0000-4000-8000-000000000002",late="00000000-0000-4000-8000-000000000003",other="00000000-0000-4000-8000-000000000004",book="aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa",first="bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb",second="cccccccc-cccc-4ccc-cccc-cccccccccccc",third="dddddddd-dddd-4ddd-addd-dddddddddddd",fourth="eeeeeeee-eeee-4eee-aeee-eeeeeeeeeeee",session="10000000-0000-4000-8000-000000000001",origin="https://preview.parari.app";
+ await db.exec(`CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role BYPASSRLS; CREATE SCHEMA auth;
+ CREATE TABLE auth.users(id uuid PRIMARY KEY); CREATE TABLE auth.sessions(id uuid PRIMARY KEY);
+ CREATE TABLE public.parari_books(id uuid PRIMARY KEY,owner uuid,content text,visibility text,is_deleted bool DEFAULT false,expires_at timestamptz,is_public bool);
+ CREATE TABLE public.commerce_products(work_id uuid,product_type text,active bool,listing_visibility text);
+ CREATE TABLE public.parari_newsletter_subscriptions(book_id uuid,user_id uuid,created_at timestamptz DEFAULT now(),PRIMARY KEY(book_id,user_id));
+ CREATE TABLE public.parari_notifications(id uuid primary key default gen_random_uuid(),source text check(source in ('collaboration','messages','writers','class','application','system')),kind text,actor_id uuid,book_id uuid,page_id uuid,dedupe_key text unique,created_at timestamptz default now(),thread_id uuid,message_id uuid);
+ CREATE TABLE public.parari_notification_recipients(notification_id uuid,user_id uuid,read_at timestamptz,dismissed_at timestamptz,primary key(notification_id,user_id));
+ CREATE TABLE public.parari_notification_preferences(user_id uuid,source text check(source in ('collaboration','writers','class','application','messages')),enabled bool default true,primary key(user_id,source));
+ CREATE TABLE public.parari_contribution_books(book_id uuid);
+ CREATE TABLE public.parari_book_contributions(book_id uuid,page_id uuid,author_id uuid,delivered_at timestamptz);
+ CREATE TABLE public.parari_work_collaborators(work_id uuid,user_id uuid,role text);
+ CREATE TABLE public.message_threads(id uuid,user_a_id uuid,user_b_id uuid);
+ CREATE TABLE public.messages(id uuid,thread_id uuid,sender_user_id uuid);
+ GRANT SELECT,UPDATE ON public.parari_books TO service_role; GRANT SELECT ON commerce_products,parari_newsletter_subscriptions,parari_notification_preferences,parari_notification_recipients,parari_notifications,parari_contribution_books,parari_book_contributions,parari_work_collaborators,message_threads,messages TO service_role;
+ INSERT INTO auth.users VALUES('${owner}'),('${reader}'),('${late}'),('${other}'); INSERT INTO auth.sessions VALUES('${session}');
+ INSERT INTO parari_books(id,owner,content,visibility) VALUES('${book}','${owner}','[BOOK] News\nauthoringSet: newsletter\n\n','public'),
+ ('${first}','${owner}','[PAGE] 1\nauthoringSet: newsletter\noriginBookId: ${book}\n\n[COVER]','private'),
+ ('${second}','${owner}','[PAGE] 2\nauthoringSet: newsletter\noriginBookId: ${book}\n\n[COVER]','private'),
+ ('${third}','${owner}','[PAGE] 3\nauthoringSet: newsletter\noriginBookId: ${book}\n\n[COVER]','private'),
+ ('${fourth}','${owner}','[PAGE] 4\nauthoringSet: newsletter\noriginBookId: ${book}\n\n[COVER]','private');
+ INSERT INTO parari_newsletter_subscriptions(book_id,user_id) VALUES('${book}','${reader}');`);
+ await db.exec(migration("newsletter_issue_reading"));await db.exec(migration("newsletter_join_reading"));await db.exec(migration("newsletter_web_push"));
+ const scalar=async(q,params=[])=>Object.values((await db.query(q,params)).rows[0])[0];
+ const q=async(q,params=[])=> (await db.query(q,params)).rows;
+ const endpoint="https://fcm.googleapis.com/fcm/send/token";
+ await db.exec("set role authenticated");
+ await assert.rejects(q("select * from parari_newsletter_push_devices"),/permission denied/);
+ await assert.rejects(q("select * from parari_newsletter_push_deliveries"),/permission denied/);
+ await assert.rejects(q("select * from parari_claim_newsletter_push($1,20)",[origin]),/permission denied/);
+ await db.exec("reset role; set role service_role");
+ const register=()=>scalar("select parari_register_newsletter_push($1,$2,$3,$4,$5,$6)",[reader,session,origin,endpoint,"A".repeat(87),"B".repeat(22)]);
+ const device=await register();assert.equal(await register(),device);
+ let refs=[];
+ const pub=async id=>{refs.unshift(id);await q("update parari_books set content=$1 where id=$2",["[BOOK] News\nauthoringSet: newsletter\n\n"+refs.map(id=>"[PAGE_REF id="+id+"]").join("\n"),book]);};
+ const inbox=who=>q("select * from parari_visible_notifications($1)",[who]);
+ const claim=(o=origin)=>q("select * from parari_claim_newsletter_push($1,20)",[o]);
+ const still=(c)=>scalar("select parari_newsletter_push_still_due($1,$2,$3)",[c.id,c.attempt,origin]);
+ const due=id=>q("update parari_newsletter_push_deliveries set due_at=now()-interval '1 minute' where id=$1",[id]);
+ assert.equal((await claim()).length,0);assert.equal((await inbox(reader)).length,0);
+ await pub(first);assert.equal((await inbox(reader)).length,1);assert.equal((await inbox(other)).length,0);
+ assert.equal((await claim("https://www.parari.app")).length,0);
+ let [c]=await claim();assert.equal(c.attempt,1);assert.equal(await still(c),true);
+ assert.equal((await claim()).length,0); // repeated worker cannot claim same slot
+ assert((await scalar("select due_at>now()+interval '23 hours' from parari_newsletter_push_deliveries where id=$1",[c.id])));
+ await due(c.id);[c]=await claim();assert.equal(c.attempt,2);
+ await due(c.id);[c]=await claim();assert.equal(c.attempt,3);
+ await due(c.id);assert.equal((await claim()).length,0);
+ await db.exec("reset role");await q("insert into parari_newsletter_subscriptions(book_id,user_id) values($1,$2)",[book,late]);await db.exec("set role service_role");
+ assert.equal((await inbox(late)).length,0); // no historical replay
+ await pub(second);assert.equal((await inbox(reader)).length,2);assert.equal((await inbox(late)).length,1);
+ [c]=await claim();assert.equal(c.attempt,1);
+ assert.equal(await scalar("select parari_record_newsletter_read($1,$2,$3,'open')",[book,second,reader]),true);
+ assert.equal(await still(c),true); // opened does not stop until explicit confirmation
+ assert.equal(await scalar("select parari_record_newsletter_read($1,$2,$3,'confirm')",[book,second,reader]),true);
+ assert.equal(await still(c),false);await due(c.id);assert.equal((await claim()).length,0);
+ await pub(third);[c]=await claim();assert.equal(await still(c),true);
+ await db.exec("reset role");await q("update parari_books set visibility='private' where id=$1",[book]);await db.exec("set role service_role");assert.equal(await still(c),false);assert.equal((await inbox(reader)).length,0);
+ await db.exec("reset role");await q("update parari_books set visibility='public' where id=$1",[book]);await q("delete from parari_newsletter_subscriptions where book_id=$1 and user_id=$2",[book,reader]);await db.exec("set role service_role");assert.equal(await still(c),false);assert.equal((await inbox(reader)).length,0);
+ await db.exec("reset role");await q("insert into parari_newsletter_subscriptions(book_id,user_id) values($1,$2)",[book,reader]);await q("insert into parari_notification_preferences values($1,'newsletter',false)",[reader]);await db.exec("set role service_role");
+ await pub(fourth);assert.equal((await claim()).length,0);
+ await db.exec("reset role");await q("delete from auth.sessions where id=$1",[session]);await db.exec("set role service_role");assert.equal(await scalar("select count(*)::int from parari_newsletter_push_devices"),0);
+ console.log("PASS: canonical publication, actual cohort, notification visibility, opt-out, session removal, origin isolation, 24-hour/3-attempt claims, late subscribe, confirmation, unsubscribe, private work, no direct client access.");
+ }finally{await db.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});
