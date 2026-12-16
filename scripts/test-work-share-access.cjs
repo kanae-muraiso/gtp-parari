@@ -62,7 +62,10 @@ const filename=path.join(root,"src/app/api/works/share-read/route.ts");
 const mod=new Module(filename,module);
 mod.filename=filename;mod.paths=Module._nodeModulePaths(path.dirname(filename));
 const original=mod.require.bind(mod);
+const audienceModule={exports:{}};
+new Function("exports",ts.transpileModule(fs.readFileSync(path.join(root,"src/lib/parari/ssot-v2/panelAudience.ts"),"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(audienceModule.exports);
 mod.require=name=>{
+  if(name==="@/lib/parari/ssot-v2/panelAudience")return audienceModule.exports;
   if(name==="next/server") return {NextResponse:{json:(body,{status=200,headers={}}={})=>new Response(JSON.stringify(body),{status,headers})}};
   if(name==="@/lib/billing/supabaseAdmin") return {supabaseAdmin:admin};
   if(name==="@/lib/parari/reader/compileAuthorizedWork") return {
