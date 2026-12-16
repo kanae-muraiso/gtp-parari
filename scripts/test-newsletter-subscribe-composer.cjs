@@ -51,7 +51,10 @@ function button(text,scope=document){return [...scope.querySelectorAll("button")
  const audienceHeader=()=>[...document.querySelectorAll("[data-focus-panel-name]")].find(el=>el.textContent==="SUBSCRIBE").parentElement;
  assert.equal(audienceHeader().querySelector("[data-panel-audience]"),null);
  assert.equal(audienceHeader().querySelector("[data-fixed-panel-audience]").textContent,"閲覧範囲：非購読者のみ");
- assert.ok(document.querySelector("select[data-panel-audience]"),"ordinary nested TEXT retains its audience control");
+ const textHeader=body=>[...document.querySelectorAll("[data-focus-panel-name]")].find(el=>el.textContent==="TEXT"&&el.parentElement.parentElement.textContent.includes(body)).parentElement;
+ assert.equal(textHeader("Invitation text").querySelector("[data-panel-audience]"),null);
+ assert.equal(textHeader("Invitation text").querySelector("[data-fixed-panel-audience]").textContent,"閲覧範囲：非購読者のみ");
+ assert.ok(textHeader("Outside text").querySelector("select[data-panel-audience]"),"ordinary PAGE TEXT retains its audience control");
  assert.equal(select.options[0].textContent,"この作品");assert.equal(select.value,"");
  await act(async()=>{select.value=bookId;select.dispatchEvent(new Event("change",{bubbles:true}));await wait(200)});
  assert.equal(parseSubscribePanel(parseBlocks(persisted).find(b=>b.tag==="SUBSCRIBE").raw).bookId,bookId);
@@ -92,6 +95,28 @@ function button(text,scope=document){return [...scope.querySelectorAll("button")
  assert.match(persisted,/Outside text/);
  assert.ok(audienceHeader().querySelector("[data-fixed-panel-audience]"));
  await act(async()=>reactRoot.unmount());
+ // SUBSCRIBE children share the parent audience; ordinary PAGE panels retain theirs.
+ const unrestricted=persisted;
+ persisted=persisted.replace(/(\[T)(\]\nInvitation text)/,"$1 audience=paid$2").replace("[/SUBSCRIBE]","[IMAGE] https://example.test/invitation.png\n\n[BUTTON] Details | https://example.test/info\n\n[/SUBSCRIBE]");
+ const restrictedChildren=persisted;
+ reactRoot=createRoot(document.querySelector("#root"));
+ await act(async()=>{reactRoot.render(React.createElement(Page));await wait(100)});
+ await click(document.querySelector('[data-focus-panel-mode="edit"]'));
+ await act(async()=>await wait(100));
+ assert.equal(persisted,restrictedChildren);
+ for(const tag of ["IMAGE","BUTTON"]){
+   const header=[...document.querySelectorAll("[data-focus-panel-name]")].find(el=>el.textContent===tag).parentElement;
+   assert.equal(header.querySelector("[data-panel-audience]"),null);
+   assert.ok(header.querySelector("[data-fixed-panel-audience]"));
+ }
+ assert.equal(textHeader("Invitation text").querySelector("[data-panel-audience]"),null);
+ await click(textHeader("Invitation text").querySelector("[data-reset-subscription-audience]"));
+ assert.doesNotMatch(persisted,/audience=paid/);
+ assert.match(persisted,/Invitation text/);
+ assert.match(persisted,/Outside text/);
+ assert.ok(textHeader("Outside text").querySelector("[data-panel-audience]"));
+ await act(async()=>reactRoot.unmount());
+ persisted=unrestricted;
  // The same compiled reader is used on a public slug. Verify the live
  // status lookup controls the entire frame, not just the button.
  const {SafeReaderBody}=req("./src/components/parari/viewer-v2/SafeReaderBody.tsx");
