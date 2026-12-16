@@ -3,6 +3,7 @@
 import { textPanelHeaderStart } from "../ssot-v2/editorTextPanels";
 import { parseBlocks } from "../ssot-v2/parseBlocks";
 import { applyPanelAudienceToRaw, canReadPanel, hasPanelAudience, readPanelAudience, type ReaderAudience } from "../ssot-v2/panelAudience";
+import { parseSubscribePanel, serializeSubscribePanel } from "@/lib/parari/newsletter/subscribeSsot";
 import { parseArticlePanel } from "@/components/parari/panels/article/articleSsot";
 import { parseCarouselPanel } from "@/components/parari/panels/carousel/parseCarouselPanel";
 import { serializeCarouselPanel } from "@/components/parari/panels/carousel/serializeCarouselPanel";
@@ -23,6 +24,10 @@ export function filterPanelAudience(source: string, reader: ReaderAudience = "pu
       const close = new RegExp("^\\s*\\[/"+block.tag+"\\]\\s*$","im");
       if(!close.test(block.raw))return "";
     }
+    // Legacy SUBSCRIBE has no body or buttonLabel; the new container must
+    // close explicitly before any nested content may be projected.
+    if(block.kind==="panel" && block.tag==="SUBSCRIBE" && audience!=="public" &&
+        /^buttonLabel:/im.test(block.raw) && !parseSubscribePanel(block.raw).closed)return "";
     let start = block.start;
     let raw = block.raw;
     if (block.kind === "text") {
@@ -53,6 +58,12 @@ export function filterPanelAudience(source: string, reader: ReaderAudience = "pu
         const last = raw.lastIndexOf("[/ARTICLE]");
         if (first < 0 || last <= first) { edits.push({start,end:block.end,raw:""}); continue; }
         raw = raw.slice(0,first+1) + filterPanelAudience(raw.slice(first+1,last),reader,depth+1).trimEnd() + "\n[/ARTICLE]\n\n";
+      } else if (block.tag === "SUBSCRIBE") {
+        const data = parseSubscribePanel(raw);
+        if (!data.valid || !data.closed) { edits.push({start,end:block.end,raw:""}); continue; }
+        const header = raw.slice(0,raw.indexOf("\n"));
+        raw = serializeSubscribePanel({...data,bodySsot:filterPanelAudience(data.bodySsot,reader,depth+1)})
+          .replace(/^\[SUBSCRIBE\]/,header)+"\n\n";
       } else if (block.tag === "CAROUSEL") {
         // Keep the outer header (variant/style) and use the existing card parser.
         const header = raw.slice(0,raw.indexOf("\n"));

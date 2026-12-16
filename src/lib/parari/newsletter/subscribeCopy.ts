@@ -12,4 +12,16 @@ const copy:Record<UiLocale,readonly string[]>={
  fr:["S’abonner gratuitement","Abonné","Se désabonner","Recevez les derniers numéros dans votre bibliothèque.","Abonnements","Aucun abonnement actif.","BOOK de la lettre","Abonnements indisponibles.","Échec. Réessayez.","Connectez-vous pour vous abonner","Limite d’abonnés atteinte."],
  it:["Iscriviti gratuitamente","Iscritto","Annulla iscrizione","Ricevi gli ultimi numeri nella tua libreria.","Iscrizioni","Nessuna iscrizione attiva.","BOOK della newsletter","Iscrizioni non disponibili.","Operazione non riuscita. Riprova.","Accedi per iscriverti","Limite di iscritti raggiunto."],
 };
-export function subscribeCopy(locale:UiLocale){const [subscribe,subscribed,unsubscribe,description,shelf,empty,choose,unavailable,failure,login,limit]=copy[locale]??copy.en;return {subscribe,subscribed,unsubscribe,description,shelf,empty,choose,unavailable,failure,login,limit};}
+const settings:Record<UiLocale,readonly string[]>={
+ ja:["このBOOK","ボタンの文言","案内文"],
+ en:["This BOOK","Button label","Description"],
+ ko:["이 BOOK","버튼 문구","안내문"],
+ "zh-CN":["本 BOOK","按钮文字","说明"],
+ "zh-TW":["此 BOOK","按鈕文字","說明"],
+ es:["Este BOOK","Texto del botón","Descripción"],
+ "pt-BR":["Este BOOK","Texto do botão","Descrição"],
+ de:["Dieses BOOK","Schaltflächentext","Beschreibung"],
+ fr:["Ce BOOK","Texte du bouton","Description"],
+ it:["Questo BOOK","Testo del pulsante","Descrizione"],
+};
+export function subscribeCopy(locale:UiLocale){const [thisBook,buttonLabel,descriptionLabel]=settings[locale]??settings.en;const [subscribe,subscribed,unsubscribe,description,shelf,empty,choose,unavailable,failure,login,limit]=copy[locale]??copy.en;return {subscribe,subscribed,unsubscribe,description,shelf,empty,choose,unavailable,failure,login,limit,thisBook,buttonLabel,descriptionLabel};}

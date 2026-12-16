@@ -1,18 +1,22 @@
 # Newsletter free subscription (ordinary PAGE/BOOK)
-- The existing standard PAGE editor, panel insertion, design/WYSIWYG and SSOT save are reused. No newsletter editor or duplicate issue body.
-- Make a normal PAGE, add it as a PAGE_REF to an owned reference BOOK, and place SUBSCRIBE on the PAGE using the standard panel menu. Choose the BOOK and save. Keep SUBSCRIBE public. Publish the BOOK. The BOOK is the subscription identity, not the individual issue.
-- Add the same public SUBSCRIBE PANEL to each issue PAGE which should receive subscriber privileges. Multiple conflicting target BOOK references on one PAGE fail closed. A private, expired, deleted, sold, or membership-only BOOK cannot grant free newsletter access. A PAGE must belong to the same author and be included in the BOOK. Ordinary work-level authorization still applies.
-- SSOT example:
+- Existing standard PAGE editor, PANEL menus, ARTICLE nested composer, design/WYSIWYG and SSOT save are reused. No newsletter-specific editor, database content or viewer.
+- SUBSCRIBE is an invitation region shown to non-subscribers only. The ordinary nested composer supports TEXT, IMAGE, BUTTON. The CTA's author-defined label is saved in SSOT; sign-in required text is localized.
+- The first choice of the existing BOOK dropdown is "このBOOK"/"This BOOK". No bookId field is written for this choice. The reader resolves the currently viewed reference BOOK, never the PAGE ID. A directly opened standalone PAGE without an explicit target has no enrollment action. The same PAGE can work in multiple BOOKs.
+- To promote another BOOK from a PAGE or BOOK, choose that BOOK in the dropdown. Only this invitation targets the selected BOOK. Its subscription never grants access to otherwise unrelated panels in the host PAGE or BOOK. The targeted BOOK needs its own publicly visible SUBSCRIBE invitation on an included, same-author issue, either contextual or explicitly naming itself.
+- A BOOK subscription grants existing subscriber-only panels within its same-author PAGE_REFs, not paid or membership-only panels. Ordinary work-level authorization remains unchanged. Private, expired, deleted, sold or membership-only BOOKs cannot grant free subscription. Direct PAGE grants for legacy explicit bindings still require actual same-owner containment.
+- SSOT:
 
 ```
 [SUBSCRIBE]
-bookId: 12345678-1234-4234-8234-123456789abc
-description: 最新号をあなたの書棚にお届けします。
+buttonLabel: 読者になる
+
+[T]
+毎週、新しい知識をお届けします。
+
+[/SUBSCRIBE]
 ```
 
-- Existing panel audience tags remain authoritative; server-side `compileAuthorizedWork` grants subscriber only after authenticating the reader and verifying the subscription and BOOK/PAGE_REF association. Paid stays unavailable. The reader projection, TOC and reader access guard remain in the existing pipeline.
-- Canonical authenticated reader `/p/{id}` and ordinary bookshelf `/my/bookshelf` (購読中). Public author slug routes remain public projections; the subscribed reader can follow the "読む" link to the authenticated viewer.
-- Free subscriptions and cancellation use server-verified user IDs. DB stores the relationship only, no content duplication. RLS denies direct anon/authenticated access, server-only enrollment RPC serializes the 100-reader per BOOK cap and is idempotent.
-- No membership changes, billing, issue sending/scheduling, unread tracking, or latest-cover link.
-- DB migration is applied to development only before preview. Production must receive the same migration before any release.
-- Tests: `npm run test:newsletter-subscriptions` (isolated Postgres/PGlite, mocked auth/API/reader and standard composer DOM), plus existing reader matrix and security tests.
+- Explicit alternative target: add a `bookId: <UUID>` line under the opening tag. Legacy unclosed SUBSCRIBE with bookId/description still reads, and saved metadata is retained when edited. No bulk migration.
+- Reader projection compiles nested presentation into existing safe blocks, never source SSOT. The authorized reader removes the whole region for subscribed users; public slug uses the authenticated status lookup and conditionally renders the existing frame only for eligible non-subscribers. Subscription cancellation remains in the existing bookshelf, no space is left in the reading region.
+- Database table and server-only RPC unchanged. Existing 100-reader free cap, no payment, issue sending, unread tracking, latest-cover linkage or new membership behavior.
+- Tests: `npm run test:newsletter-subscriptions` (isolated Postgres/PGlite, actual API/reader code with mock auth/data, standard composer and compiled reader DOM), plus existing reader matrix and security tests.

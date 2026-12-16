@@ -18,9 +18,10 @@ const db={
 const resolve=Module._resolveFilename;Module._resolveFilename=function(name,...args){return resolve.call(this,name.startsWith("@/")?path.join(root,"src",name.slice(2)):name,...args)};
 const load=Module._load;Module._load=function(name,...args){if(name==="server-only")return{};if(name==="@/lib/billing/supabaseAdmin")return{supabaseAdmin:db};if(name==="@/lib/parari/sales/server")return{protectedSaleWorkIds:async ids=>new Set(ids.filter(id=>saleIds.has(id)))};if(name==="next/server")return{NextResponse:{json:(data,{status=200,headers}={})=>new Response(JSON.stringify(data),{status,headers})}};return load.call(this,name,...args)};
 for(const ext of [".ts",".tsx"])require.extensions[ext]=(m,f)=>m._compile(ts.transpileModule(fs.readFileSync(f,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText,f);
-const {parseSubscribePanel,serializeSubscribePanel,issueNewsletterBook}=require("../src/lib/parari/newsletter/subscribeSsot.ts");
+const {parseSubscribePanel,serializeSubscribePanel,issueNewsletterBook,issueEnablesBook,resolveSubscribeBook,createSubscribePanel}=require("../src/lib/parari/newsletter/subscribeSsot.ts");
 const {parseBlocks}=require("../src/lib/parari/ssot-v2/parseBlocks.ts"),{serializeBlocks}=require("../src/lib/parari/ssot-v2/serializeBlocks.ts");
 const {compileAuthorizedWork}=require("../src/lib/parari/reader/compileAuthorizedWork.ts");
+const {filterPanelAudience}=require("../src/lib/parari/reader/filterPanelAudience.ts");
 const route=require("../src/app/api/newsletter/subscriptions/route.ts");
 const req=(token="",query="",body={})=>({nextUrl:new URL("https://test.invalid/api/newsletter/subscriptions"+query),headers:new Headers(token?{Authorization:"Bearer "+token}:{}),json:async()=>body});
 const read=async(work,user,options)=>JSON.stringify((await compileAuthorizedWork(work,user,options)).reader);
@@ -30,7 +31,24 @@ const read=async(work,user,options)=>JSON.stringify((await compileAuthorizedWork
  assert.equal(issueNewsletterBook(source+"\n\n"+panel(bookB)),null);
  assert.equal(issueNewsletterBook(source.replace("[SUBSCRIBE]","[SUBSCRIBE audience=paid]")),null);
  assert.equal(issueNewsletterBook(source.replace("[SUBSCRIBE]","[ARTICLE] Hidden\n[SUBSCRIBE]")+"\n[/ARTICLE]"),null);
- assert.deepEqual(parseSubscribePanel(serializeSubscribePanel({bookId:bookA,description:"Join here"})),{bookId:bookA,description:"Join here"});
+ const legacy=parseSubscribePanel(panel(bookA));
+ assert.equal(legacy.bookId,bookA);assert.equal(legacy.description,"Join here");assert.equal(legacy.closed,false);
+ const nested=serializeSubscribePanel({...legacy,bookId:null,buttonLabel:"Become a reader",bodySsot:"[T]\nPROMO_A\n\n[IMAGE] https://example.com/test.jpg"});
+ assert.equal(parseSubscribePanel(nested).valid,true);
+ assert.equal(parseSubscribePanel(nested).bookId,null);
+ assert.equal(resolveSubscribeBook(parseSubscribePanel(nested),bookA),bookA);
+ assert.equal(resolveSubscribeBook(parseSubscribePanel(nested),bookB),bookB);
+ assert.equal(resolveSubscribeBook(parseSubscribePanel(nested)),null);
+ assert.doesNotMatch(nested,/bookId:/);
+ assert.equal(resolveSubscribeBook(parseSubscribePanel(nested.replace("buttonLabel:", "bookId: INVALID\nbuttonLabel:")),bookA),null);
+ assert.deepEqual(parseBlocks(panel(bookB)+"\n\n"+nested+"\n\n[T]\nTAIL").map(b=>b.kind==="text"?"T":b.tag),["SUBSCRIBE","SUBSCRIBE","T"]);
+ assert.equal(issueEnablesBook("[PAGE] Issue\n\n"+nested,bookA),true);
+ const restrictedNested=nested.replace("[T]","[T audience=paid]");
+ const publicNested=filterPanelAudience(restrictedNested,"public");
+ assert.doesNotMatch(publicNested,/PROMO_A|audience=/);assert.match(publicNested,/\[IMAGE\]/);
+ const unclosedRestricted=nested.replace("[SUBSCRIBE]","[SUBSCRIBE audience=subscriber]").replace("[/SUBSCRIBE]","");
+ assert.equal(filterPanelAudience(unclosedRestricted,"public"),"");
+ assert.equal(issueEnablesBook("[PAGE] Issue\n\n"+panel(bookB),bookA),false);
  assert.equal(issueNewsletterBook(serializeBlocks(parseBlocks(source))),bookA);
  assert.match(await read(rows[3],null),/PUBLIC_A/);
  assert.doesNotMatch(await read(rows[3],reader),/SUB_A|PAID_A/);
@@ -41,7 +59,9 @@ const read=async(work,user,options)=>JSON.stringify((await compileAuthorizedWork
  assert.equal((await route.POST(req(reader,"",{bookId:bookA}))).status,200);assert.equal(subscriptions.length,1);
  assert.match(await read(rows[3],reader),/SUB_A/);assert.doesNotMatch(await read(rows[3],reader),/PAID_A/);
  assert.doesNotMatch(await read(rows[3],other),/SUB_A|PAID_A/);
- assert.match(await read(rows[0],reader),/SUB_A/);assert.doesNotMatch(await read(rows[0],reader),/PAID_A|SUB_B|PAID_B/);
+ assert.match(await read(rows[0],reader),/SUB_A/);assert.match(await read(rows[0],reader),/SUB_B/);assert.doesNotMatch(await read(rows[0],reader),/PAID_A|PAID_B/);
+ // A BOOK's subscription gates its actual PAGEs, not the target of an invitation inside them.
+ assert.doesNotMatch(await read(rows[3],reader),/Join here/);
  assert.doesNotMatch(await read(rows[1],reader),/SUB_A|SUB_B|PAID_A|PAID_B/);
  assert.match(await read(rows[3],owner,{audiencePreview:"paid"}),/PAID_A/);
  assert.doesNotMatch(await read(rows[3],reader,{audiencePreview:"paid"}),/PAID_A/);
@@ -57,5 +77,27 @@ const read=async(work,user,options)=>JSON.stringify((await compileAuthorizedWork
  assert.doesNotMatch(await read(rows[3],reader),/SUB_A|PAID_A/);
  assert.deepEqual((await (await route.GET(req(reader))).json()).books,[]);
  assert.equal(rows[3].content,source);
+ // Contextual BOOK invitation, no ID written to SSOT. The same PAGE can be read in either BOOK.
+ rows[3].content=source.replace(panel(bookA),nested);
+ const aPublic=await read(rows[0],null),bPublic=await read(rows[1],null);
+ assert.match(aPublic,/PROMO_A/);assert.match(bPublic,/PROMO_A/);
+ const targets=(await compileAuthorizedWork(rows[0],null)).reader.blocksBySheetId;
+ const targetBlocks=Object.values(targets).flat().filter(b=>b.tag==="SUBSCRIBE");
+ assert.ok(targetBlocks.some(b=>b.data.bookId===bookA&&b.data.buttonLabel==="Become a reader"));
+ assert.doesNotMatch(JSON.stringify(targetBlocks),/bodySsot|\[SUBSCRIBE\]|\[T\]/);
+ assert.doesNotMatch(await read(rows[3],null),/PROMO_A/);
+ assert.equal((await route.POST(req(reader,"",{bookId:bookA}))).status,200);
+ assert.doesNotMatch(await read(rows[0],reader),/PROMO_A|PAID_A|PAID_B/);
+ assert.match(await read(rows[0],reader),/SUB_A/);
+ assert.match(await read(rows[1],reader),/PROMO_A/);
+ assert.doesNotMatch(await read(rows[1],reader),/SUB_A|SUB_B|PAID_A|PAID_B/);
+ // External LP CTA uses target B only, never grants the unrelated LP entitlement.
+ const lp={id:"66666666-6666-4666-8666-666666666666",owner,title:"LP",visibility:"public",content:"[PAGE] LP\n\n[T audience=subscriber]\nLP_PRIVATE\n\n"+nested.replace("[SUBSCRIBE]","[SUBSCRIBE]\nbookId: "+bookB)};
+ assert.match(await read(lp,reader),/PROMO_A/);
+ assert.equal((await route.POST(req(reader,"",{bookId:bookB}))).status,200);
+ assert.doesNotMatch(await read(lp,reader),/PROMO_A|LP_PRIVATE/);
+ assert.doesNotMatch(await read(rows[1],reader),/PROMO_A/);
+ assert.match(await read(rows[1],reader),/SUB_A/);
+ assert.match(rows[3].content,/PROMO_A/);
  console.log("PASS: SSOT, authenticated registration/cancellation, owner-only book selection, subscription list, direct PAGE and BOOK grant, unrelated books/users and paid panels denied, fail-closed and unchanged SSOT.");
 })().catch(e=>{console.error(e);process.exitCode=1});

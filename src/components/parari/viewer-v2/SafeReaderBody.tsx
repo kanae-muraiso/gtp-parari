@@ -10,6 +10,7 @@ import { extractArticleHeading, extractTextBlockHeadings } from "@/lib/parari/re
 import { PanelFrame } from "@/components/parari/panels/shared/PanelFrame";
 import { PageInfoDisplayView } from "@/components/parari/panels/pageinfo/PageInfoPanelRenderer";
 import { LegacyUiDisplay } from "@/components/parari/reader/SsotBlockRenderer";
+import { SubscribeDisplay, SubscribeReaderGate } from "@/components/parari/panels/subscribe/SubscribePanel";
 import { ArticleContent } from "@/components/parari/panels/article/ArticlePanel";
 import { CarouselDisplay } from "@/components/parari/panels/carousel/CarouselPanelRenderer";
 // 2026-12-01 JST — Restore original display components with projected fields only.
@@ -108,6 +109,14 @@ export function SafeReaderBody({
             dictionaryMode={dictionaryMode} rubyMode={rubyMode}/>} />
         </PanelFrame>;
       case "panel": {
+        if(block.tag==="SUBSCRIBE"){
+          const data=block.data as {bookId:string;description:string;buttonLabel:string;blocks:SafeReaderBlock[]};
+          return <SubscribeReaderGate key={index+"-"+data.bookId} bookId={data.bookId} buttonLabel={data.buttonLabel}>
+            {button=><PanelFrame style={block.style} gap={block.gap} defaultWidth="panel">
+              <SubscribeDisplay description={data.description} body={<SafeReaderBody blocks={data.blocks} className={className} dictionaryMode={dictionaryMode} rubyMode={rubyMode}/>}>{button}</SubscribeDisplay>
+            </PanelFrame>}
+          </SubscribeReaderGate>;
+        }
         const Renderer = getPanelDefinition(block.tag).Renderer;
         return Renderer ? <PanelFrame key={index} style={block.style} gap={block.gap} defaultWidth="panel">
           <Renderer

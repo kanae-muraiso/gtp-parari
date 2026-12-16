@@ -94,6 +94,8 @@ import { createGameConfig, serializeGamePanel } from "@/components/parari/panels
 import { createFortunePanel } from "@/components/parari/panels/fortune/fortuneSsot";
 import {createEmptyEtTextPanelData,serializeEtTextPanelData} from "@/components/parari/panels/ettext/etTextSsot";
 import { createCoverPanel } from "@/components/parari/panels/cover/coverSsot";
+import { createSubscribePanel } from "@/lib/parari/newsletter/subscribeSsot";
+import { subscribeCopy } from "@/lib/parari/newsletter/subscribeCopy";
 import { createArticlePanel } from "@/components/parari/panels/article/articleSsot";
 import { createTablePanel } from "@/components/parari/panels/table/tableSsot";
 
@@ -968,7 +970,7 @@ const waitForNextPaint = () =>
           return createArticlePanel();
 
         case "SUBSCRIBE":
-          return "[SUBSCRIBE]\nbookId: \ndescription: ";
+          return createSubscribePanel(subscribeCopy(locale).subscribe);
         case "TOC":
           return "[TOC]";
 

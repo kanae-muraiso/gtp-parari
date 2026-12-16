@@ -7,7 +7,7 @@
 // - 未対応パネルを検出したら null とし、機能欠落を起こす切替を防ぐ。
 
 import "server-only";
-import { parseSubscribePanel } from "@/lib/parari/newsletter/subscribeSsot";
+import { parseSubscribePanel, resolveSubscribeBook } from "@/lib/parari/newsletter/subscribeSsot";
 import { filterPanelAudience } from "./filterPanelAudience";
 import { pageTranslationSourceOnly } from "../i18n/pageTranslationSsot";
 import { parseLecture } from "@/lib/parari/lecture/lectureSsot";
@@ -89,7 +89,7 @@ function safeReaderLink(value: string, kind: "link" | "button" | "imageLink" = "
   return safeParariUrl(raw,"link") ?? "";
 }
 
-function compileBlocks(body: string, depth = 0, privateLectureOwnerId?: string): SafeReaderBlock[] | null {
+function compileBlocks(body: string, depth = 0, privateLectureOwnerId?: string, currentBookId?: string): SafeReaderBlock[] | null {
   if (depth > 5) return null;
   const output: SafeReaderBlock[] = [];
   for (const block of parseBlocks(normalizeReaderTocTags(body))) {
@@ -253,9 +253,16 @@ function compileBlocks(body: string, depth = 0, privateLectureOwnerId?: string):
           formId:parseFormPanel(contentRaw).formId,
         }});
         break;
-      case "SUBSCRIBE":
-        output.push({kind:"panel",tag:"SUBSCRIBE",...frame,data:parseSubscribePanel(contentRaw)});
+      case "SUBSCRIBE": {
+        const data=parseSubscribePanel(contentRaw);
+        const bookId=resolveSubscribeBook(data,currentBookId);
+        if(!bookId)break;
+        const blocks=compileBlocks(data.bodySsot,depth+1,undefined);
+        if(!blocks)return null;
+        // Reader projection never contains the nested SSOT.
+        output.push({kind:"panel",tag:"SUBSCRIBE",...frame,data:{bookId,description:data.description,buttonLabel:data.buttonLabel,blocks}});
         break;
+      }
       case "MEMBERSHIP":
         output.push({kind:"panel",tag:"MEMBERSHIP",...frame,data:{
           recruitmentId:parseMembershipPanel(contentRaw).recruitmentId,
@@ -343,7 +350,7 @@ export function compileReaderView(
     });
     const blocksBySheetId: Record<string, SafeReaderBlock[]> = {};
     for (const sheet of parsed.book.sheets) {
-      const compiled = compileBlocks(sheet.bodySsot, 0, parsed.format === "page" ? options.privateLectureOwnerId : undefined);
+      const compiled = compileBlocks(sheet.bodySsot, 0, parsed.format === "page" ? options.privateLectureOwnerId : undefined, parsed.format==="book"?workId:undefined);
       if (!compiled) return null;
       blocksBySheetId[sheet.id] = compiled;
     }

@@ -3,14 +3,15 @@
 // PART: Authorization-aware BOOK/PAGE_REF reader compilation
 // Saved SSOT remains untouched, and source content never leaves the server.
 import "server-only";
-import { hasNewsletterIssueGrant, bookSubscriberGrant } from "@/lib/parari/newsletter/subscriptionsServer";
-import { issueNewsletterBook } from "@/lib/parari/newsletter/subscribeSsot";
+import { hasNewsletterIssueGrant, bookSubscriberGrant, isNewsletterSubscribed } from "@/lib/parari/newsletter/subscriptionsServer";
+import { issueNewsletterBook, parseSubscribePanel, resolveSubscribeBook } from "@/lib/parari/newsletter/subscribeSsot";
 import { filterPanelAudience } from "./filterPanelAudience";
 import { hasPanelAudience, type PanelAudience, type ReaderAudience } from "../ssot-v2/panelAudience";
 import { pageTranslationSourceOnly } from "../i18n/pageTranslationSsot";
 import { supabaseAdmin } from "@/lib/billing/supabaseAdmin";
 import { protectedSaleWorkIds } from "@/lib/parari/sales/server";
-import { hasEmbeddedBookPages, parseBookPageRefs, resolveBookPageRefs } from "@/lib/parari/book/pageRefs";
+import { hasEmbeddedBookPages, isReferenceBookSsot, parseBookPageRefs, resolveBookPageRefs } from "@/lib/parari/book/pageRefs";
+import { parseBlocks } from "../ssot-v2/parseBlocks";
 import { compileReaderView, type CompiledReaderView } from "./compileReaderView";
 import { isContributionBook } from "@/lib/parari/book/contributions";
 import { loadContributionSnapshot } from "@/lib/parari/book/contributionsServer";
@@ -52,6 +53,27 @@ export async function compileAuthorizedWork(
   const directGrant = !owner && userId && work.visibility!=="membership" && hasRestrictedPanels && issueNewsletterBook(original)
     ? await hasNewsletterIssueGrant(work,userId) : false;
   const source=filterPanelAudience(original,directGrant?"subscriber":audience);
+  const currentBookId=isReferenceBookSsot(original)?work.id:null;
+  const states = new Map<string,Promise<boolean>>();
+  async function hideSubscribed(source:string,bookId:string|null):Promise<string> {
+    if(!/^[ \t]*\[SUBSCRIBE(?=[:\s\]])/im.test(source))return source;
+    const edits:{start:number;end:number}[]=[];
+    for (const block of parseBlocks(source)) {
+      if(block.kind!=="panel"||block.tag!=="SUBSCRIBE")continue;
+      const target=resolveSubscribeBook(parseSubscribePanel(block.raw),bookId);
+      if(!target){edits.push(block);continue;}
+      if(!userId)continue;
+      // The owner-only audience preview simulates subscription to this BOOK.
+      if(owner&&options.audiencePreview){
+        if(target===bookId&&options.audiencePreview!=="public")edits.push(block);
+        continue;
+      }
+      if(!states.has(target))states.set(target,isNewsletterSubscribed(userId,target).catch(()=>true));
+      if(await states.get(target))edits.push(block);
+    }
+    for(const e of edits.reverse())source=source.slice(0,e.start)+source.slice(e.end);
+    return source;
+  }
   if(isContributionBook(source)){
     if(!userId)return {reader:null,missingPageIds:[],error:true};
     // The RPC independently rechecks the private BOOK and actual collaborator grant.
@@ -73,7 +95,7 @@ export async function compileAuthorizedWork(
   }
   const refs = parseBookPageRefs(source);
   if (!refs.length) {
-    return { reader: compileReaderView(source, work.id, { ...options, privateLectureOwnerId: options.includePersonalLecture && userId && userId === work.owner ? userId : undefined }), missingPageIds: [], error: false, hasRestrictedPanels };
+    return { reader: compileReaderView(await hideSubscribed(source,currentBookId), work.id, { ...options, privateLectureOwnerId: options.includePersonalLecture && userId && userId === work.owner ? userId : undefined }), missingPageIds: [], error: false, hasRestrictedPanels };
   }
   const uniqueIds = [...new Set(refs.map(ref => ref.id))];
   if (uniqueIds.length > 300) return { reader: null, missingPageIds: uniqueIds, error: true };
@@ -92,15 +114,15 @@ export async function compileAuthorizedWork(
     return { reader: null, missingPageIds: [], error: true };
   }
   const pageContentById = new Map<string, string>();
-  const bookGrant = !owner && userId && (pages??[]).some(page=>hasPanelAudience(page.content??"")&&issueNewsletterBook(pageTranslationSourceOnly(page.content??""))===work.id)
+  const bookGrant = !owner && userId && currentBookId && (pages??[]).some(page=>hasPanelAudience(page.content??""))
     ? await bookSubscriberGrant(work,userId) : false;
   for (const page of pages ?? []) {
     if (page.is_deleted === true || protectedIds.has(page.id) ||
         (page.expires_at && Date.parse(page.expires_at) <= Date.now())) continue;
     hasRestrictedPanels ||= hasPanelAudience(String(page.content??""));
     const pageSource=pageTranslationSourceOnly(String(page.content??""));
-    const pageAudience=bookGrant&&page.visibility!=="membership"&&issueNewsletterBook(pageSource)===work.id?"subscriber":audience;
-    pageContentById.set(page.id, ensurePageSsot(filterPanelAudience(pageSource,pageAudience), String(page.title ?? "")));
+    const pageAudience=bookGrant&&page.visibility!=="membership"?"subscriber":audience;
+    pageContentById.set(page.id, ensurePageSsot(await hideSubscribed(filterPanelAudience(pageSource,pageAudience),currentBookId), String(page.title ?? "")));
   }
   const missingPageIds = uniqueIds.filter(id => !pageContentById.has(id));
   const merged = resolveBookPageRefs(source, pageContentById);

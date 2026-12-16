@@ -3,7 +3,7 @@ import "server-only";
 import {supabaseAdmin} from "@/lib/billing/supabaseAdmin";
 import {isReferenceBookSsot,parseBookPageRefs} from "@/lib/parari/book/pageRefs";
 import {pageTranslationSourceOnly} from "@/lib/parari/i18n/pageTranslationSsot";
-import {bookIncludesIssue,issueNewsletterBook,newsletterUuid} from "./subscribeSsot";
+import {bookIncludesIssue,issueNewsletterBook,issueEnablesBook,newsletterUuid} from "./subscribeSsot";
 import {protectedSaleWorkIds} from "@/lib/parari/sales/server";
 import {safeParariUrl} from "@/lib/parari/security/safeParariUrl";
 
@@ -12,7 +12,7 @@ const workFields="id,owner,title,content,visibility,is_deleted,expires_at";
 type Work={id:string;owner:string;title:string|null;content:string|null;visibility:string|null;is_deleted:boolean|null;expires_at:string|null};
 function active(work:Work){return !work.is_deleted&&(!work.expires_at||Date.parse(work.expires_at)>Date.now());}
 function publicBook(work:Work){return active(work)&&work.visibility==="public"&&isReferenceBookSsot(work.content??"");}
-function validIssue(page:Work,bookId:string){return active(page)&&page.visibility!=="membership"&&issueNewsletterBook(pageTranslationSourceOnly(page.content??""))===bookId;}
+function validIssue(page:Work,bookId:string){return active(page)&&page.visibility!=="membership"&&issueEnablesBook(pageTranslationSourceOnly(page.content??""),bookId);}
 const idsOf=(source:string)=>[...new Set(parseBookPageRefs(source).map(ref=>ref.id.toLowerCase()).filter(id=>newsletterUuid.test(id)))];
 async function loadBook(bookId:string):Promise<Work|null>{
   if(!newsletterUuid.test(bookId))return null;
@@ -56,7 +56,7 @@ export async function hasNewsletterIssueGrant(issue:{id:string;owner:string;cont
 export async function bookSubscriberGrant(book:{id:string;owner:string;content:string|null},userId:string):Promise<boolean>{
   try{
     if(!isReferenceBookSsot(book.content??"")||!await isNewsletterSubscribed(userId,book.id))return false;
-    const available=await loadBook(book.id);
+    const available=await availableNewsletterBook(book.id);
     return Boolean(available&&available.owner===book.owner);
   }catch{return false;}
 }

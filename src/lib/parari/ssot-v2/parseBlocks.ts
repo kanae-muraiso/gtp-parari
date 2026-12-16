@@ -490,6 +490,20 @@ function findProtectedContainerRanges(
     if (!open) {
       const tagInfo = parseAnyTagLine(line.text);
 
+      if (tagInfo?.bracket === "square" && tagInfo.tag === "SUBSCRIBE") {
+        // Legacy SUBSCRIBE is a normal metadata panel. Recognize a new
+        // closed range only before the next SUBSCRIBE or structural header.
+        for (let end = index + 1; end < lines.length; end++) {
+          if (parseClosingTagLine(lines[end].text) === "SUBSCRIBE") {
+            ranges.set(index, {startIndex:index,endIndex:end,tagInfo});
+            index=end;
+            break;
+          }
+          const next = parseAnyTagLine(lines[end].text);
+          if(next?.bracket==="square" && ["SUBSCRIBE","PAGE","PAGEINFO","BOOK","BOOKINFO","PAGE_REF","CHAPTER","CHAPTERINFO","WEB","WEBPAGE"].includes(next.tag))break;
+        }
+        continue;
+      }
       if (
         !tagInfo ||
         tagInfo.bracket !== "square" ||
