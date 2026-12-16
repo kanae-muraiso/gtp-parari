@@ -1,5 +1,11 @@
 import type {UiLocale} from "./locale";
 export const bookInfoCopy = {
+ "publisher": [
+  "発行者", "Publisher", "발행자", "发行人", "發行人", "Editor", "Editor", "Herausgeber", "Éditeur", "Editore"
+ ],
+ "latestCover": [
+  "最新号の表紙画像を使用する", "Use the latest issue’s cover image", "최신호의 표지 이미지 사용", "使用最新一期的封面图片", "使用最新一期的封面圖片", "Usar la imagen de portada del último número", "Usar a imagem de capa da edição mais recente", "Titelbild der neuesten Ausgabe verwenden", "Utiliser l’image de couverture du dernier numéro", "Usa l’immagine di copertina dell’ultimo numero"
+ ],
  "title": [
   "BOOKタイトル",
   "BOOK title",

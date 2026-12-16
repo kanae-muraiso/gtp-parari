@@ -24,7 +24,7 @@ import { parseRichText } from "@/lib/parari/richText/parseRichText";
 import { readPanelSet, writePanelSet } from "@/lib/parari/authoring/panelSets";
 import { PanelInsertSlot } from "@/components/parari/mvp/PanelInsertSlot";
 import { withDerivedPageOrigin } from "@/lib/parari/page/lineage";
-import { canEnableNewsletterBook, disableNewsletterBook, isNewsletterBook, isNewsletterDraft, makeNewsletterDraft, nextNewsletterIssueNumber, newsletterBookHeader, newsletterIssueLabel, publishedNewsletterBook, stampNewsletterIssue } from "@/lib/parari/newsletter/issues";
+import { canEnableNewsletterBook, disableNewsletterBook, isNewsletterBook, isNewsletterDraft, makeNewsletterDraft, nextNewsletterIssueNumber, newsletterBookHeader, newsletterIssueLabel, newsletterUsesLatestCover, publishedNewsletterBook, stampNewsletterIssue } from "@/lib/parari/newsletter/issues";
 import { PagePanelComposer } from "@/components/parari/mvp/PagePanelComposer";
 import {
   ParariOwnerTopBar,
@@ -922,7 +922,7 @@ export default function ReferenceBookEditorPage() {
       const number=nextNewsletterIssueNumber(selectedPageIds.map(id=>pagesRef.current.get(id)??{id,content:null}));
       const pageTitle=newsletterIssueLabel(number);
       const source=sourcePage ? withPageInfo(pagesRef.current.get(sourcePage.id)??sourcePage) : createBlankPageSsot(pageTitle,workId);
-      const ssot=makeNewsletterDraft(source,workId,number,sourcePage?.id);
+      const ssot=makeNewsletterDraft(source,workId,number,sourcePage?.id,completeBookSource);
       const page=await createPageWork({title:pageTitle,ssot,privateWork:true});
       registerCreatedPage(page);
       setOpenPageId(page.id);
@@ -935,7 +935,7 @@ export default function ReferenceBookEditorPage() {
     const page=pagesRef.current.get(id);
     const currentBook=bookRef.current;
     if(!page||!currentBook||!isNewsletterDraft(page,workId,publishedIds))return;
-    if (!window.confirm("この号を発行しますか？ BOOKの先頭と表紙が更新されます。")) return;
+    if (!window.confirm(newsletterUsesLatestCover(currentBook.content??"") ? "この号を発行しますか？ BOOKの先頭と表紙が更新されます。" : "この号を発行しますか？ BOOKの先頭に新しい号が追加されます。")) return;
     issueActionRef.current=true;setPublishingId(id);setMessage("");
     try {
       const number=nextNewsletterIssueNumber(selectedPageIds.map(pageId=>pagesRef.current.get(pageId)??{id:pageId,content:null}));
@@ -1106,6 +1106,7 @@ export default function ReferenceBookEditorPage() {
                 <div className="mt-4">
                   <BookInfoPanelEditor
                     collapsedByDefault={diaryMode!=="personal"}
+                    newsletterSettings={newsletterMode}
                     block={bookInfo}
                     data={bookInfoDefinition.parse(bookInfo.raw.replace(/^(\s*\[)BOOKINFO(?=[:\s\]])/i, "$1BOOK"), bookInfo)}
                     onChangeRaw={(raw) => scheduleSave(outline, raw)}

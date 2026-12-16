@@ -13,6 +13,6 @@ export function makeNewsletterTemplate(locale:UiLocale):ParariTemplate {
 // issue as a private PAGE using its usual “＋ 新しい号” action.
 export function makeNewsletterBookTemplate(locale:UiLocale):ParariTemplate {
  const title=newsletterCopy[locale][2];
- const source=["[BOOK]","title: "+title,"workPalette: modern","subtitle:","author:","coverImage:","workType: book","visibility: private","sourceLocale: "+locale,"renderMode: page","defaultReadingMode: paged","physicalPagination: false","",""].join("\n");
+ const source=["[BOOK]","title: "+title,"workPalette: modern","subtitle:","author:","publisher:","latestCover: true","coverImage:","cover: false","titlePage: false","toc: true","workType: book","visibility: private","sourceLocale: "+locale,"renderMode: page","defaultReadingMode: paged","physicalPagination: false","",""].join("\n");
  return {id:"newsletter-book",kind:"book",title:"NEWSLETTER",description:newsletterBookCopy[locale][0],initialTitle:title,ssot:newsletterBookHeader(source)};
 }
