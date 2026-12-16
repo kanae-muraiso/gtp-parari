@@ -1,0 +1,111 @@
+// 2026-12-16 JST — PART: Newsletter issue lifecycle on ordinary PAGE/BOOK SSOT.
+// PAGE_REF is the published list. Private draft PAGEs use existing originBookId
+// and authoringSet fields, never a second manuscript or public draft reference.
+import { isReferenceBookSsot, parseBookOutline, replaceBookOutline } from "@/lib/parari/book/pageRefs";
+import { writePanelSet } from "@/lib/parari/authoring/panelSets";
+import { parseBlocks } from "@/lib/parari/ssot-v2/parseBlocks";
+import { readPanelAudience } from "@/lib/parari/ssot-v2/panelAudience";
+import { parseCoverPanel, serializeCoverPanel, createCoverPanel } from "@/components/parari/panels/cover/coverSsot";
+import { withDerivedPageOrigin } from "@/lib/parari/page/lineage";
+import { pageTranslationSourceOnly } from "@/lib/parari/i18n/pageTranslationSsot";
+import { safeParariUrl } from "@/lib/parari/security/safeParariUrl";
+import { readDiaryMode } from "@/lib/parari/templates/diaryTemplates";
+import { isContributionBook } from "@/lib/parari/book/contributions";
+
+// Only read/write known metadata in the first header, not content fields.
+function headerLines(source: string) {
+  const lines = source.replace(/\r\n/g, "\n").trimStart().split("\n");
+  let end = 1;
+  while (end < lines.length && /^[ \t]*[A-Za-z][A-Za-z0-9_-]*[ \t]*:/.test(lines[end])) end++;
+  return { lines, end };
+}
+function field(source: string, name: string): string {
+  const { lines, end } = headerLines(source);
+  return lines.slice(1, end).find(line => line.split(":", 1)[0].trim().toLowerCase() === name.toLowerCase())?.split(":").slice(1).join(":").trim() ?? "";
+}
+function writeFields(source: string, fields: Record<string, string>): string {
+  const { lines, end } = headerLines(source);
+  const keys = Object.keys(fields).map(k => k.toLowerCase());
+  return [lines[0], ...lines.slice(1, end).filter(line => !keys.includes(line.split(":", 1)[0].trim().toLowerCase())), ...Object.entries(fields).map(([k,v]) => `${k}: ${v.replace(/[\r\n]+/g," ")}`), ...lines.slice(end)].join("\n");
+}
+export function canEnableNewsletterBook(source: string): boolean {
+  return isReferenceBookSsot(source) && !readDiaryMode(source) && !isContributionBook(source) && parseBookOutline(source).every(entry => entry.kind === "page");
+}
+export function isNewsletterBook(source: string): boolean {
+  return canEnableNewsletterBook(source) && field(source, "authoringSet") === "newsletter";
+}
+// BOOK's existing generated cover/title/TOC sheets would precede the issue.
+// Disable them explicitly; the normal first PAGE renders its existing COVER.
+export function newsletterBookHeader(source: string, image?: string): string {
+  if (!canEnableNewsletterBook(source)) throw new Error("NEWSLETTERには章扉のない通常のBOOKを使用してください。");
+  return writeFields(writePanelSet(source, "newsletter"), {cover:"false",titlePage:"false",toc:"false",...(image === undefined ? {} : {coverImage:image})});
+}
+export type IssuePage = { id: string; content: string | null; visibility?: string | null };
+export function isNewsletterDraft(page: IssuePage, bookId: string, publishedIds: ReadonlySet<string>): boolean {
+  const source = pageTranslationSourceOnly(page.content ?? "");
+  return page.visibility === "private" && !publishedIds.has(page.id) && /^\s*\[(PAGE|PAGEINFO)(?=[:\s\]])/i.test(source) && field(source,"originBookId") === bookId && field(source,"authoringSet") === "newsletter";
+}
+function isSingleIssuePage(source:string):boolean {
+  const blocks=parseBlocks(source).filter(b=>b.raw.trim());
+  return blocks[0]?.kind==="panel" && ["PAGE","PAGEINFO"].includes(blocks[0].tag) && !blocks.slice(1).some(b=> b.kind==="panel" && ["BOOK","BOOKINFO","PAGE","PAGEINFO","CHAPTER","CHAPTERINFO","WEB","WEBINFO","WEBPAGE","PAGE_REF","BOOK_CHAPTER"].includes(b.tag));
+}
+function coverBlock(source: string) {
+  const covers = parseBlocks(source).filter(b => b.kind === "panel" && b.tag === "COVER");
+  if (covers.length !== 1 || covers[0].kind !== "panel" || readPanelAudience(covers[0].attrs) !== "public") return null;
+  const block = covers[0];
+  const data = parseCoverPanel(block.raw);
+  return data.valid ? {block,data} : null;
+}
+function issueNumber(source: string): number {
+  const value = coverBlock(pageTranslationSourceOnly(source))?.data.issue ?? "";
+  const match = /^(?:第\s*|No\.?\s*|#\s*)?(\d+)(?:\s*号)?$/i.exec(value.trim());
+  const n = Number(match?.[1]);
+  return Number.isSafeInteger(n) && n > 0 ? n : 0;
+}
+export function nextNewsletterIssueNumber(published: readonly IssuePage[]): number {
+  return Math.max(published.length, ...published.map(page => issueNumber(page.content ?? ""))) + 1;
+}
+export function newsletterIssueLabel(number: number): string { return `第${number}号`; }
+function rewriteCover(source: string, number: number, date: string): string {
+  const cover=coverBlock(source);
+  if (!cover) throw new Error("一般公開のCOVER PANELを1つ設定してください。");
+  const {block,data}=cover;
+  // Preserve existing panel attributes (pstyle etc.), typography and content.
+  const serialized=serializeCoverPanel({...data,issue:newsletterIssueLabel(number),date});
+  return source.slice(0, block.start) + block.raw.split(/\r?\n/,1)[0] + serialized.slice(serialized.indexOf("\n")) + source.slice(block.start + block.raw.trimEnd().length);
+}
+export function makeNewsletterDraft(source: string, bookId: string, number: number, sourceId?: string): string {
+  let next = pageTranslationSourceOnly(source);
+  if (!/^\s*\[(PAGE|PAGEINFO)(?=[:\s\]])/i.test(next)) throw new Error("通常のPAGEを選んでください。");
+  if (sourceId) next = withDerivedPageOrigin(next,sourceId) ?? next;
+  const parsed = parseBlocks(next);
+  if (!isSingleIssuePage(next)) throw new Error("1つのPAGEを選んでください。");
+  next = writeFields(next,{title:newsletterIssueLabel(number),visibility:"private",originBookId:bookId,authoringSet:"newsletter"});
+  // Inline PAGE title is also used by legacy readers.
+  next=next.replace(/^(\[[^\]\r\n]+\])[^\r\n]*/, "$1 " + newsletterIssueLabel(number));
+  if (!parsed.some(b => b.kind==="panel" && b.tag==="COVER")) {
+    const {lines,end}=headerLines(next);
+    next=[...lines.slice(0,end),"",createCoverPanel(),"",...lines.slice(end)].join("\n");
+  }
+  return rewriteCover(next,number,"");
+}
+export function stampNewsletterIssue(source:string,number:number,date:string):string {
+  // Existing translation records are reconciled by the normal PAGE update API.
+  const original=pageTranslationSourceOnly(source);
+  const label=newsletterIssueLabel(number);
+  const renamed=/^第\d+号$/.test(field(original,"title"))
+    ? writeFields(original,{title:label}).replace(/^(\s*\[[^\]\r\n]+\])[^\r\n]*/,"$1 "+label)
+    : original;
+  return rewriteCover(renamed,number,date);
+}
+export function publishedNewsletterBook(bookSource:string,page:IssuePage):string {
+  if(!isNewsletterBook(bookSource)) throw new Error("NEWSLETTER設定を保存してください。");
+  const outline=parseBookOutline(bookSource);
+  if(outline.some(entry=>entry.id===page.id)) throw new Error("この号はすでに発行済みです。");
+  const source=pageTranslationSourceOnly(page.content??"");
+  if(!isSingleIssuePage(source))throw new Error("発行する号は1つの通常PAGEにしてください。");
+  const cover=coverBlock(source);
+  if(!cover || !cover.data.date || !issueNumber(page.content??"")) throw new Error("発行日・号数と一般公開のCOVERを確認してください。");
+  const image=safeParariUrl(cover.data.coverImage,"image")??"";
+  return replaceBookOutline(newsletterBookHeader(bookSource,image),[{kind:"page",id:page.id},...outline]);
+}

@@ -69,6 +69,46 @@ async function main(){
  const usageResponse=await limits(new Request('https://test/api',{headers:{Authorization:'Bearer valid'}}));
  const usage=await usageResponse.json();assert.equal(usage.usage.bookCount,1);assert.ok(!JSON.stringify(usage).includes('[PAGE]'));
  assert.equal((await limits(new Request('https://test/api'))).status,401);
+ // NEWSLETTER uses the normal create and update routes. A draft is private
+ // and absent from PAGE_REF until a revision-checked BOOK save publishes it.
+ const {newsletterBookHeader,isNewsletterBook,isNewsletterDraft,makeNewsletterDraft,nextNewsletterIssueNumber,stampNewsletterIssue,publishedNewsletterBook}=require('../src/lib/parari/newsletter/issues.ts');
+ const {parseBookPageRefs,parseBookSettings}=require('../src/lib/parari/book/pageRefs.ts');
+ const {createCoverPanel,parseCoverPanel}=require('../src/components/parari/panels/cover/coverSsot.ts');
+ const {parseBlocks}=require('../src/lib/parari/ssot-v2/parseBlocks.ts');
+ const {compileAuthorizedWork}=require('../src/lib/parari/reader/compileAuthorizedWork.ts');
+ const cover=(n,image)=>createCoverPanel().replace('issue: ','issue: 第'+n+'号').replace('date: ','date: 2026-12-01').replace('coverImage: ','coverImage: '+image).replace('[COVER:01]','[COVER:01 pstyle.width=default]');
+ const first=page('first issue')+'\n\n'+cover(1,'https://example.com/one.jpg')+'\n\n[T audience=subscriber]\nprivate-text';
+ const second=page('second issue')+'\n\n'+cover(5,'https://example.com/five.jpg');
+ const regular=book(['five','one']).replace('title: Book','title: Book\ncoverImage: https://example.com/five.jpg\ncover: true\ntitlePage: true\ntoc: true');
+ assert.equal(isNewsletterBook(regular),false);
+ const nl= newsletterBookHeader(regular);
+ assert.equal(isNewsletterBook(nl),true);assert.deepEqual(parseBookPageRefs(nl).map(r=>r.id),['five','one']);
+ assert.equal(parseBookSettings(nl).cover,false);assert.equal(parseBookSettings(nl).titlePage,false);assert.equal(parseBookSettings(nl).toc,false);
+ reset([row('nl',nl,{visibility:'public',is_public:true}),row('five',second),row('one',first)]);
+ const bookRow=rows[0],bookBefore=bookRow.content;
+ const newNumber=nextNewsletterIssueNumber([rows[1],rows[2]]);assert.equal(newNumber,6);
+ const draftContent=makeNewsletterDraft(first,'nl',newNumber,'one');
+ assert.match(draftContent,/第6号/);assert.match(draftContent,/originPageId: one/);assert.match(draftContent,/originBookId: nl/);assert.match(draftContent,/pstyle.width=default/);assert.match(draftContent,/audience=subscriber/);assert.match(draftContent,/first issue/);assert.doesNotMatch(draftContent,/2026-12-01/);
+ const made=await make(draftContent,{parentBookId:'nl',stableSlug:'newsletter-draft',template:{kind:'page',initialTitle:'第6号',ssot:draftContent,privateWork:true}});assert.equal(made.status,200);const newId=(await made.json()).id;
+ const newPage=rows.find(r=>r.id===newId);assert.equal(newPage.visibility,'private');assert.ok(isNewsletterDraft(newPage,'nl',new Set(['five','one'])));assert.equal(bookRow.content,bookBefore);
+ // Simulated reload reconstructs the same private draft without any local state.
+ assert.ok(isNewsletterDraft(structuredClone(newPage),'nl',new Set(['five','one'])));assert.equal(isNewsletterDraft(newPage,'other',new Set()),false);
+ let read=await compileAuthorizedWork(bookRow,null);assert.equal(read.error,false);assert.equal(read.reader.document.book.sheets[0].kind,'page');assert.equal(read.reader.document.book.pageSheets.length,2);assert.doesNotMatch(JSON.stringify(read.reader),/第6号|private-text/);
+ let stamped=stampNewsletterIssue(draftContent,6,'2026-12-16').replace('https://example.com/one.jpg','https://example.com/six.jpg').replace('first issue','sixth issue');
+ assert.equal((await save(newId,stamped)).status,200);assert.equal(newPage.visibility,'private');assert.equal(bookRow.content,bookBefore);
+ const published=publishedNewsletterBook(bookBefore,newPage);
+ const publish=(content=published,revision=newPage.revision)=>update(req({workId:'nl',title:'Book',content,expectedRevision:bookRow.revision,publishIssue:{issueId:newId,issueRevision:revision}}));
+ assert.equal((await publish(published,newPage.revision-1)).status,409);assert.equal(bookRow.content,bookBefore);
+ assert.equal((await publish(published.replace('six.jpg','wrong.jpg'))).status,409);assert.equal(bookRow.content,bookBefore);
+ assert.equal((await publish()).status,200);assert.deepEqual(parseBookPageRefs(bookRow.content).map(r=>r.id),[newId,'five','one']);assert.equal(parseBookSettings(bookRow.content).coverImage,'https://example.com/six.jpg');
+ assert.equal(newPage.visibility,'private');assert.equal(isNewsletterDraft(newPage,'nl',new Set(parseBookPageRefs(bookRow.content).map(r=>r.id))),false);
+ read=await compileAuthorizedWork(bookRow,null);assert.equal(read.error,false);assert.equal(read.reader.document.book.pageSheets.length,3);assert.equal(read.reader.document.book.sheets[0].kind,'page');
+ const firstSheet=read.reader.document.book.sheets[0];const compiledCover=read.reader.blocksBySheetId[firstSheet.id].find(b=>b.tag==='COVER');assert.equal(compiledCover.data.issue,'第6号');assert.equal(compiledCover.data.date,'2026-12-16');assert.equal(compiledCover.data.coverImage,'https://example.com/six.jpg');assert.doesNotMatch(JSON.stringify(read.reader),/private-text/);
+ assert.equal(rows.find(r=>r.id==='one').content,first);assert.equal(rows.find(r=>r.id==='five').content,second);
+ assert.equal((await publish()).status,409); // no duplicate references
+ assert.throws(()=>makeNewsletterDraft(first.replace('[COVER:01 ','[COVER:01 audience=subscriber '),'nl',6,'one'),/COVER/);
+ assert.equal(isNewsletterBook(book(['one'])),false);assert.equal(isNewsletterBook('[BOOK]\nauthoringSet: newsletter\n[BOOK_CHAPTER id=x] Chapter'),false);
+ console.log('PASS: newsletter copy from older issue, private draft/reload, exact revision-guarded publication, first issue/COVER and preserved subscriber restriction, ordinary BOOK unchanged.');
  // Actual draft recovery component stores and downloads the exact Unicode manuscript.
  const {JSDOM}=require('jsdom');const dom=new JSDOM('<div id="root"></div>',{url:'https://test/'});
  for(const key of ['window','document','HTMLElement','localStorage'])global[key]=dom.window[key];global.IS_REACT_ACT_ENVIRONMENT=true;
