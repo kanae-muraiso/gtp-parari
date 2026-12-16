@@ -96,6 +96,8 @@ async function main(){
  let read=await compileAuthorizedWork(bookRow,null);assert.equal(read.error,false);assert.equal(read.reader.document.book.sheets[0].kind,'page');assert.equal(read.reader.document.book.pageSheets.length,2);assert.doesNotMatch(JSON.stringify(read.reader),/第6号|private-text/);
  let stamped=stampNewsletterIssue(draftContent,6,'2026-12-16').replace('https://example.com/one.jpg','https://example.com/six.jpg').replace('first issue','sixth issue');
  assert.equal((await save(newId,stamped)).status,200);assert.equal(newPage.visibility,'private');assert.equal(bookRow.content,bookBefore);
+ const galleryPublished=publishedNewsletterBook(bookBefore,{...newPage,content:newPage.content.replace('https://example.com/six.jpg','/newsletter/retro/1.webp')});
+ assert.equal(parseBookSettings(galleryPublished).coverImage,'https://www.parari.app/newsletter/retro/1.webp');
  const published=publishedNewsletterBook(bookBefore,newPage);
  const publish=(content=published,revision=newPage.revision)=>update(req({workId:'nl',title:'Book',content,expectedRevision:bookRow.revision,publishIssue:{issueId:newId,issueRevision:revision}}));
  assert.equal((await publish(published,newPage.revision-1)).status,409);assert.equal(bookRow.content,bookBefore);

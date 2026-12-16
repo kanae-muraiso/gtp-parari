@@ -5,6 +5,7 @@ import {isReferenceBookSsot,parseBookPageRefs} from "@/lib/parari/book/pageRefs"
 import {pageTranslationSourceOnly} from "@/lib/parari/i18n/pageTranslationSsot";
 import {bookIncludesIssue,issueNewsletterBook,issueEnablesBook,newsletterUuid} from "./subscribeSsot";
 import {protectedSaleWorkIds} from "@/lib/parari/sales/server";
+import {isNewsletterBook,newsletterBookCoverImage} from "./issues";
 import {safeParariUrl} from "@/lib/parari/security/safeParariUrl";
 
 export const subscriptionTable="parari_newsletter_subscriptions";
@@ -84,6 +85,24 @@ export async function listReaderNewsletterBooks(userId:string){
     const {data,error}=await supabaseAdmin.from("parari_public_work_cards").select("id,owner,title,cover_image").in("id",ids);
     if(error)throw error;
     for(const row of data??[])cards.set(row.id,{id:row.id,owner:row.owner,title:row.title||"BOOK",cover_image:safeParariUrl(row.cover_image??"","image")||null,available:true});
+    // The legacy view's image regex is not reliable for all saved coverImage
+    // values. For newsletter mode only, read the explicit BOOK header server
+    // side, rechecking public access and sale protection. No source is returned.
+    const missing=(data??[]).filter(row=>!safeParariUrl(row.cover_image??"","image")).map(row=>row.id);
+    if(missing.length){
+      const [{data:books,error:bookError},protectedIds]=await Promise.all([
+        supabaseAdmin.from("parari_books").select(workFields).in("id",missing).eq("visibility","public"),
+        protectedSaleWorkIds(missing),
+      ]);
+      if(bookError)throw bookError;
+      for(const book of books??[]){
+        if(!publicBook(book)||protectedIds.has(book.id)){cards.delete(book.id);continue;}
+        const source=book.content??"";
+        if(!isNewsletterBook(source))continue;
+        const card=cards.get(book.id);
+        if(card&&card.owner===book.owner)card.cover_image=newsletterBookCoverImage(source);
+      }
+    }
   }
   return rows.map(row=>({...cards.get(row.book_id)??{id:row.book_id,owner:"",title:"",cover_image:null,available:false},created_at:row.created_at}));
 }

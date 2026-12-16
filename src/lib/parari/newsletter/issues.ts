@@ -98,6 +98,12 @@ export function stampNewsletterIssue(source:string,number:number,date:string):st
     : original;
   return rewriteCover(renamed,number,date);
 }
+// Only the explicit BOOK header can supply the subscription card image.
+export function newsletterBookCoverImage(source:string):string|null {
+  // Keep the metadata view's existing fail-closed audience guard.
+  if (/^[\t ]*\[[A-Za-z][^\]\r\n]*[\t ]audience[\t ]*=/im.test(source)) return null;
+  return isNewsletterBook(source) ? safeParariUrl(field(source,"coverImage"),"image") : null;
+}
 export function publishedNewsletterBook(bookSource:string,page:IssuePage):string {
   if(!isNewsletterBook(bookSource)) throw new Error("NEWSLETTER設定を保存してください。");
   const outline=parseBookOutline(bookSource);
@@ -106,6 +112,9 @@ export function publishedNewsletterBook(bookSource:string,page:IssuePage):string
   if(!isSingleIssuePage(source))throw new Error("発行する号は1つの通常PAGEにしてください。");
   const cover=coverBlock(source);
   if(!cover || !cover.data.date || !issueNumber(page.content??"")) throw new Error("発行日・号数と一般公開のCOVERを確認してください。");
-  const image=safeParariUrl(cover.data.coverImage,"image")??"";
+  const safeImage=safeParariUrl(cover.data.coverImage,"image")??"";
+  // The existing public metadata format expects an absolute image URL.
+  // Bundled gallery images are saved in COVER as root-relative paths.
+  const image=safeImage.startsWith("/") ? new URL(safeImage,"https://www.parari.app").href : safeImage;
   return replaceBookOutline(newsletterBookHeader(bookSource,image),[{kind:"page",id:page.id},...outline]);
 }
