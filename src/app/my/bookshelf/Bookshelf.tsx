@@ -10,6 +10,7 @@ import LibraryV2Menu from "@/components/parari/navigation/LibraryV2Menu";
 import useParariExperience from "@/components/parari/hooks/useParariExperience";
 import { WORKSPACE_PALETTE } from "@/components/parari/navigation/workspacePalette";
 import { parseParari } from "@/lib/parariParse";
+import {NewsletterReadingDot} from "@/components/parari/newsletter/NewsletterReadingControls";
 import {newsletterRequest,type NewsletterCard} from "@/lib/parari/newsletter/subscriptionsClient";
 import {subscribeCopy} from "@/lib/parari/newsletter/subscribeCopy";
 import BookshelfAnnouncements from "@/components/parari/announcements/BookshelfAnnouncements";
@@ -82,12 +83,13 @@ async function loadPersonalShelves(userId:string) {
   return {shelves, items:groups.flat()};
 }
 
-function ReadingShelfRow({title, items, emptyMessage, showDate, renderActions}: {
+function ReadingShelfRow({title, items, emptyMessage, showDate, renderActions,renderBadge}: {
   title:string;
   items:ReadingWork[];
   emptyMessage:string;
   showDate?:boolean;
   renderActions?:(work:Work)=>ReactNode;
+  renderBadge?:(work:Work)=>ReactNode;
 }) {
   const {t,locale}=usePreferredUiLocale("ja");
   const [expanded,setExpanded] = useState(false);
@@ -123,7 +125,7 @@ function ReadingShelfRow({title, items, emptyMessage, showDate, renderActions}: 
               {cover ? <img src={cover} alt="" loading="lazy" className="h-full w-full object-cover"/> :
                 <span aria-hidden="true" className="line-clamp-4 break-all px-3 text-center text-sm font-semibold">{title}</span>}
             </div>
-            <p className="break-words text-sm font-medium">{title}</p>
+            {renderBadge?<p className="flex items-center gap-2 break-words text-sm font-medium"><span className="min-w-0">{title}</span>{renderBadge(work)}</p>:<p className="break-words text-sm font-medium">{title}</p>}
             {author && <p className="break-words text-xs text-neutral-600">{author}</p>}
             {showDate && date && <time className="text-xs text-neutral-500" dateTime={date}>
               {new Date(date).toLocaleDateString(locale)}
@@ -219,6 +221,13 @@ export default function LibraryV2Page() {
     setMessage("");
   }
   useEffect(()=>{void load();},[]);
+  useEffect(()=>{
+    if(tab!=="subscriptions")return;
+    const refresh=()=>{if(document.visibilityState==="visible")void newsletterRequest().then(({response,data})=>{if(response.ok)setSubscriptions(data.books);}).catch(()=>{});};
+    window.addEventListener("focus",refresh);
+    document.addEventListener("visibilitychange",refresh);
+    return ()=>{window.removeEventListener("focus",refresh);document.removeEventListener("visibilitychange",refresh);};
+  },[tab]);
   async function mutate(action:string, payload:Record<string,unknown>, method:"POST"|"DELETE"="POST") {
     if (!supabase || busy) return;
     setBusy(true);
@@ -423,7 +432,7 @@ export default function LibraryV2Page() {
               <h2 className="mb-2 text-sm font-semibold">テスト発行（未発行）</h2>
               {testIssues.map(issue=><a key={issue.id} href={`/p/${issue.id}?newsletterTest=1`} className="flex items-center gap-3 border-t border-neutral-100 py-3 text-sm"><span className="font-bold text-amber-800">TEST</span><span>{issue.title}　{issue.issueTitle}</span></a>)}
             </section>}
-            <ReadingShelfRow title={newsletter.shelf} items={subscriptions.filter(book=>book.available!==false).map(book=>({work:{id:book.id,owner:book.owner,title:book.title,content:null,cover_image:book.cover_image},date:book.created_at??null,author:""}))} emptyMessage={newsletter.empty} renderActions={work=>subscriptionCancel(work.id)}/>
+            <ReadingShelfRow title={newsletter.shelf} items={subscriptions.filter(book=>book.available!==false).map(book=>({work:{id:book.id,owner:book.owner,title:book.title,content:null,cover_image:book.cover_image},date:book.created_at??null,author:""}))} emptyMessage={newsletter.empty} renderActions={work=>subscriptionCancel(work.id)} renderBadge={work=><NewsletterReadingDot status={subscriptions.find(book=>book.id===work.id)?.readingStatus}/>}/>
             {subscriptions.filter(book=>book.available===false).map(book=><div key={book.id} className="rounded-lg border p-3 text-sm text-neutral-600">{newsletter.unavailable} {subscriptionCancel(book.id)}</div>)}
           </div>
           : tab==="history" ? <div className="space-y-4">

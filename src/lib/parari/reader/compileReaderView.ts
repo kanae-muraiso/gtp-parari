@@ -64,6 +64,7 @@ export type SafeReaderBlock =
 export type CompiledReaderView = {
   document: ViewerDocument;
   blocksBySheetId: Record<string, SafeReaderBlock[]>;
+  newsletterReading?: import("@/lib/parari/newsletter/readingStatus").IssueReadingMap;
 };
 
 // URL values are reader-facing attributes, never executable protocols.

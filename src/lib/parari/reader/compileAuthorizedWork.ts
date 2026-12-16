@@ -3,6 +3,9 @@
 // PART: Authorization-aware BOOK/PAGE_REF reader compilation
 // Saved SSOT remains untouched, and source content never leaves the server.
 import "server-only";
+import {isNewsletterBook} from "@/lib/parari/newsletter/issues";
+import {readerReceipts} from "@/lib/parari/newsletter/readingStatusServer";
+import {issueStatus} from "@/lib/parari/newsletter/readingStatus";
 import { hasNewsletterIssueGrant, bookSubscriberGrant, isNewsletterSubscribed } from "@/lib/parari/newsletter/subscriptionsServer";
 import { issueNewsletterBook, parseSubscribePanel, resolveSubscribeBook } from "@/lib/parari/newsletter/subscribeSsot";
 import { filterPanelAudience } from "./filterPanelAudience";
@@ -128,6 +131,23 @@ export async function compileAuthorizedWork(
   }
   const missingPageIds = uniqueIds.filter(id => !pageContentById.has(id));
   const merged = resolveBookPageRefs(source, pageContentById);
-  return { reader: compileReaderView(merged, work.id, options), missingPageIds, error: false, hasRestrictedPanels };
+  const reader=compileReaderView(merged, work.id, options);
+  // Bind real PAGE_REF IDs to projected sheets only after saved SSOT authorization.
+  // Never infer issue identity from generated page numbers or titles.
+  if(reader&&userId&&!options.newsletterTest&&!options.audiencePreview&&work.visibility==="public"&&isNewsletterBook(original)){
+    try{
+      if(await isNewsletterSubscribed(userId,work.id)){
+        const ordered=refs.filter(ref=>pageContentById.has(ref.id));
+        if(ordered.length===reader.document.book.pageSheets.length){
+          const receipts=await readerReceipts(work.id,userId);
+          reader.newsletterReading=Object.fromEntries(reader.document.book.pageSheets.flatMap((sheet,index)=>{
+            const ref=ordered[index],page=pages?.find(row=>row.id===ref.id);
+            return page&&page.visibility!=="membership"?[[sheet.id,{issueId:ref.id,status:issueStatus(ref.id,ordered.find(ref=>pages?.some(page=>page.id===ref.id&&page.visibility!=="membership"))?.id,receipts.get(ref.id))}]]:[];
+          }));
+        }
+      }
+    }catch{/* reading activity must not impede the existing reader */}
+  }
+  return { reader, missingPageIds, error: false, hasRestrictedPanels };
 }
 
