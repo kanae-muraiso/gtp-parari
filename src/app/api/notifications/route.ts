@@ -4,7 +4,7 @@ import {isContributionUuid} from "@/lib/parari/book/contributions";
 export const runtime="nodejs";
 const headers={"Cache-Control":"private, no-store"};
 const json=(value:object,status=200)=>NextResponse.json(value,{status,headers});
-const sources=["collaboration","writers","class","application","messages"] as const;
+const sources=["collaboration","writers","class","application","messages","newsletter"] as const;
 async function actor(request:NextRequest){
  const token=request.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];if(!token)return null;
  const {data,error}=await supabaseAdmin.auth.getUser(token);return error?null:data.user?.id??null;

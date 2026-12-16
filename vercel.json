@@ -8,6 +8,10 @@
     {
       "path": "/api/newsletter/issues/run",
       "schedule": "* * * * *"
+    },
+    {
+      "path": "/api/newsletter/push/run",
+      "schedule": "* * * * *"
     }
   ]
 }
