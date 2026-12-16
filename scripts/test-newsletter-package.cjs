@@ -19,25 +19,27 @@ function loader(mocks={}) {
       if(Object.hasOwn(mocks,name))return mocks[name];
       if(name.startsWith("@/")||name.startsWith(".")){
         const base=name.startsWith("@/")?path.join(root,"src",name.slice(2)):path.resolve(path.dirname(filename),name);
-        const target=[base,base+".ts",path.join(base,"index.ts")].find(p=>fs.existsSync(p)&&fs.statSync(p).isFile());
-        if(target?.endsWith(".ts"))return load(target);
+        const target=[base,base+".ts",base+".tsx",path.join(base,"index.ts")].find(p=>fs.existsSync(p)&&fs.statSync(p).isFile());
+        if(target&&/\.tsx?$/.test(target))return load(target);
       }
       return original(name);
     };
-    mod._compile(ts.transpileModule(fs.readFileSync(filename,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText,filename);
+    mod._compile(ts.transpileModule(fs.readFileSync(filename,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText,filename);
     return mod.exports;
   }
   return relative=>load(path.join(root,relative));
 }
 
 const load=loader();
-const {makeNewsletterTemplate}=load("src/lib/parari/templates/newsletterTemplate.ts");
-const {newsletterCopy}=load("src/lib/parari/extensions/newsletterCopy.ts");
+const {makeNewsletterTemplate,makeNewsletterBookTemplate}=load("src/lib/parari/templates/newsletterTemplate.ts");
+const {newsletterCopy,newsletterBookCopy}=load("src/lib/parari/extensions/newsletterCopy.ts");
 const {UI_LOCALES}=load("src/lib/parari/i18n/locale.ts");
 const {extensionSetup,isExtensionId,extensionCreationHref}=load("src/lib/parari/extensions/setup.ts");
 const {extensionCatalog}=load("src/lib/parari/extensions/catalog.ts");
 const {translate}=load("src/lib/parari/i18n/messages.ts");
 const {readPanelSet,writePanelSet,panelInSet}=load("src/lib/parari/authoring/panelSets.ts");
+const {isNewsletterBook,makeNewsletterDraft,isNewsletterDraft,nextNewsletterIssueNumber}=load("src/lib/parari/newsletter/issues.ts");
+const {isReferenceBookSsot,parseBookSettings,parseBookPageRefs}=load("src/lib/parari/book/pageRefs.ts");
 const {parseBlocks}=load("src/lib/parari/ssot-v2/parseBlocks.ts");
 const {renderEmailPage}=load("src/lib/parari/email/renderEmailPage.ts");
 const url="https://www.parari.app/p/12345678-1234-4234-9234-123456789abc";
@@ -49,7 +51,18 @@ assert.equal(extensionCatalog.find(t=>t.id==="newsletter").languages.length,10);
 for(const {code} of UI_LOCALES) {
  const c=newsletterCopy[code], template=makeNewsletterTemplate(code);
  assert.equal(c.length,9);assert.ok(c.every(x=>x.trim()));
- assert.equal(translate(code,"extensions.newsletter.description"),c[0]);
+ const bookCopy=newsletterBookCopy[code],book=makeNewsletterBookTemplate(code);
+ assert.equal(bookCopy.length,3);assert.ok(bookCopy.every(x=>x.trim()));
+ assert.equal(translate(code,"extensions.newsletter.description"),bookCopy[0]);
+ assert.equal(book.kind,"book");assert.equal(book.id,"newsletter-book");assert.equal(book.initialTitle,c[2]);
+ assert.ok(isReferenceBookSsot(book.ssot));assert.ok(isNewsletterBook(book.ssot));
+ assert.match(book.ssot,/visibility: private/);assert.ok(book.ssot.includes("sourceLocale: "+code));
+ const settings=parseBookSettings(book.ssot);
+ assert.equal(settings.cover,false);assert.equal(settings.titlePage,false);assert.equal(settings.toc,false);
+ assert.deepEqual(parseBookPageRefs(book.ssot),[]);
+ const first=makeNewsletterDraft("[PAGE]\ntitle: First\n\n[T]\n", "new-book",nextNewsletterIssueNumber([]));
+ assert.ok(isNewsletterDraft({id:"issue-1",content:first,visibility:"private"},"new-book",new Set()));
+ assert.match(first,/\[COVER:01\]/);assert.match(first,/issue: 第1号/);
  assert.equal(template.kind,"page");
  assert.equal(readPanelSet(template.ssot),"newsletter");
  assert.match(template.ssot,/visibility: private/);
@@ -78,9 +91,59 @@ assert.equal(readPanelSet("[PAGEINFO]\nauthoringSet: newsletter\n"),"newsletter"
 const mixed="[PAGE]\ntitle: A\n\n[T]\ntext\n[VIDEO] https://example.com/video";
 assert.equal(writePanelSet(mixed,"newsletter").replace("authoringSet: newsletter\n",""),mixed);
 const create=fs.readFileSync(path.join(root,"src/app/editor/new/page.tsx"),"utf8");
-assert.match(create,/template.id==="newsletter"\?\{privateWork:true\}/);
+assert.match(create,/\(template.id==="newsletter"\|\|template.id==="newsletter-book"\)\?\{privateWork:true\}/);
 assert.match(create,/!newsletter.loading&&newsletter.enabled/);
-assert.match(create,/makeNewsletterTemplate\(locale\)/);
+assert.match(create,/makeNewsletterBookTemplate\(locale\)/);
+ assert.match(create,/makeNewsletterTemplate\(locale\)/);
+ assert.ok(create.indexOf("createFromTemplate(makeNewsletterBookTemplate(locale))")<create.indexOf("createFromTemplate(makeNewsletterTemplate(locale))"));
+ assert.match(create,/template.kind === "book"\s*\? `\/editor\/book\/\$\{result.id\}`/);
+ const bookEditor=fs.readFileSync(path.join(root,"src/app/editor/book/[id]/page.tsx"),"utf8");
+ assert.match(bookEditor,/newsletterMode\|\|\(!newsletterExtension.loading&&newsletterExtension.enabled\)/);
+ assert.match(bookEditor,/newsletterMode\s*\? void createNewsletterIssue\(\)/);
 assert.match(fs.readFileSync(path.join(root,"src/components/parari/settings/LectureExtensionOption.tsx"),"utf8"),/checked=\{newsletter.enabled\}/);
 assert.match(fs.readFileSync(path.join(root,"src/components/parari/works/MyWorksList.tsx"),"utf8"),/canExportPublishing&&readPanelSet\(work.content\?\?""\)==="newsletter"/);
-console.log("NEWSLETTER package: ten locales, private draft, restricted panel set, email projection and activation wiring passed.");
+console.log("NEWSLETTER package: ten locales, private publication BOOK, first draft, legacy email PAGE/HTML projection and activation wiring passed.");
+
+// Exercise the actual New Work component (not a separate test view), with
+// external authentication/storage and navigation isolated.
+async function testCreationUI(){
+ const React=require("react"),{createRoot}=require("react-dom/client");
+ const dom=new JSDOM('<div id="root"></div>',{url:"https://preview.parari.app/editor/new?extension=newsletter#extensions"});
+ for(const key of ["window","document","HTMLElement","localStorage","location"])global[key]=dom.window[key];
+ global.IS_REACT_ACT_ENVIRONMENT=true;
+ const originalFetch=global.fetch,requests=[],destinations=[];let enabled=false;
+ const off=()=>({loading:false,enabled:false});
+ const preferenceMocks={useCalendarPageExtension:off,useExchangeDiaryExtension:off,useLectureExtension:off,useVideoMixerExtension:off,useCollaborationExtension:off,useFortuneExtension:off,useGameExtension:off,useMultilingualExtension:off,useNewsletterExtension:()=>({loading:false,enabled})};
+ const router={push:href=>destinations.push(href),prefetch:()=>{}};
+ const uiLoad=loader({
+  "next/navigation":{useRouter:()=>router,usePathname:()=>"/editor/new"},
+  "@/lib/supabaseClient":{supabase:{auth:{getSession:async()=>({data:{session:{access_token:"mock-token"}}})}}},
+  "@/lib/billing/loadVideoAccess":{loadVideoAccess:async()=>({canCreate:false})},
+  "@/components/parari/settings/PreferredUiLocale":{usePreferredUiLocale:()=>({locale:"ja",t:key=>translate("ja",key)})},
+  "@/components/parari/settings/PublicLocaleSelect":{default:()=>null,__esModule:true},
+  "@/components/parari/settings/LectureExtensionOption":preferenceMocks,
+  "@/components/parari/navigation/ParticipationNav":{ParticipationReturn:()=>null},
+  "@/components/parari/navigation/ParticipationProvider":{useParticipationLeaveGuard:()=>{}},
+  "@/components/parari/panels/bookinfo/BookWritingHint":{BookWritingHint:()=>null},
+  "@/lib/parari/workspace/videoHome":{rememberVideoHome:async()=>false},
+ });
+ const EditorNew=uiLoad("src/app/editor/new/page.tsx").default;
+ global.fetch=async(url,init)=>{assert.equal(url,"/api/works/create");assert.equal(init.headers.Authorization,"Bearer mock-token");requests.push(JSON.parse(init.body));return new Response(JSON.stringify({ok:true,id:"created-"+requests.length}),{status:200});};
+ const button=text=>[...document.querySelectorAll("button")].find(b=>b.textContent.startsWith(text));
+ let container=createRoot(document.getElementById("root"));
+ try{
+  await React.act(async()=>container.render(React.createElement(EditorNew)));
+  assert.equal(button("NEWSLETTER"),undefined);assert.equal(button(newsletterBookCopy.ja[2]),undefined);
+  enabled=true;await React.act(async()=>container.render(React.createElement(EditorNew)));
+  assert.ok(button("NEWSLETTER"));assert.ok(button(newsletterBookCopy.ja[2]));
+  await React.act(async()=>button("NEWSLETTER").click());
+  assert.equal(requests.length,1);assert.equal(requests[0].template.kind,"book");assert.equal(requests[0].template.privateWork,true);assert.ok(isNewsletterBook(requests[0].template.ssot));assert.deepEqual(destinations,["/editor/book/created-1"]);
+  // A real navigation remounts the New Work view.
+  await React.act(async()=>container.unmount());container=createRoot(document.getElementById("root"));
+  await React.act(async()=>container.render(React.createElement(EditorNew)));
+  await React.act(async()=>button(newsletterBookCopy.ja[2]).click());
+  assert.equal(requests.length,2);assert.equal(requests[1].template.kind,"page");assert.equal(requests[1].template.privateWork,true);assert.equal(requests[1].template.ssot,makeNewsletterTemplate("ja").ssot);assert.equal(destinations[1],"/writing/created-2?mode=editing");
+  console.log("PASS: actual New Work component, opt-in visibility, primary private BOOK and existing HTML-mail PAGE creation/navigation.");
+ }finally{await React.act(async()=>container.unmount());global.fetch=originalFetch;dom.window.close();}
+}
+testCreationUI().catch(error=>{console.error(error);process.exitCode=1});

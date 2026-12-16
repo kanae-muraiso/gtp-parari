@@ -76,6 +76,21 @@ async function main(){
  const {createCoverPanel,parseCoverPanel}=require('../src/components/parari/panels/cover/coverSsot.ts');
  const {parseBlocks}=require('../src/lib/parari/ssot-v2/parseBlocks.ts');
  const {compileAuthorizedWork}=require('../src/lib/parari/reader/compileAuthorizedWork.ts');
+ // The existing EXTENSION creates an ordinary, private reference BOOK first.
+ const {makeNewsletterBookTemplate,makeNewsletterTemplate}=require('../src/lib/parari/templates/newsletterTemplate.ts');
+ reset();const extensionBook=makeNewsletterBookTemplate('ja');
+ const extensionCreated=await make(extensionBook.ssot,{template:{...extensionBook,privateWork:true}});
+ assert.equal(extensionCreated.status,200);const extensionBookId=(await extensionCreated.json()).id;
+ const extensionRow=rows.find(r=>r.id===extensionBookId);assert.equal(extensionRow.visibility,'private');assert.equal(extensionRow.is_public,false);
+ assert.ok(isNewsletterBook(extensionRow.content));assert.deepEqual(parseBookPageRefs(extensionRow.content),[]);
+ const firstDraft=makeNewsletterDraft(page('first issue'),extensionBookId,nextNewsletterIssueNumber([]));
+ const firstCreated=await make(firstDraft,{parentBookId:extensionBookId,stableSlug:'first-newsletter-issue',template:{kind:'page',initialTitle:'第1号',ssot:firstDraft,privateWork:true}});
+ assert.equal(firstCreated.status,200);const firstId=(await firstCreated.json()).id;
+ assert.ok(isNewsletterDraft(rows.find(r=>r.id===firstId),extensionBookId,new Set()));assert.deepEqual(parseBookPageRefs(extensionRow.content),[]);
+ // HTML mail retains the exact prior PAGE template and private creation API.
+ const emailTemplate=makeNewsletterTemplate('ja');const emailCreated=await make(emailTemplate.ssot,{stableSlug:'html-email-page',template:{...emailTemplate,privateWork:true}});
+ assert.equal(emailCreated.status,200);
+ const emailId=(await emailCreated.json()).id;assert.equal(rows.find(r=>r.id===emailId).content,emailTemplate.ssot);assert.equal(rows.find(r=>r.id===emailId).visibility,'private');
  const cover=(n,image)=>createCoverPanel().replace('issue: ','issue: 第'+n+'号').replace('date: ','date: 2026-12-01').replace('coverImage: ','coverImage: '+image).replace('[COVER:01]','[COVER:01 pstyle.width=default]');
  const first=page('first issue')+'\n\n'+cover(1,'https://example.com/one.jpg')+'\n\n[T audience=subscriber]\nprivate-text';
  const second=page('second issue')+'\n\n'+cover(5,'https://example.com/five.jpg');

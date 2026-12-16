@@ -12,3 +12,19 @@ export const newsletterCopy:Record<UiLocale,readonly [string,string,string,strin
  fr:["Créez une newsletter avec des images et du texte et envoyez-la par e-mail HTML.","La configuration est gratuite. L’export HTML nécessite les droits de publication existants. Commencez par un brouillon privé et rendez-le public ou accessible par lien avant l’export. Configurez ou supprimez l’image et le lien du bouton.","Nouvelle newsletter","Rédigez votre newsletter ici.","Dans ce numéro","Ajoutez votre annonce.","En savoir plus","Seuls les panneaux compatibles avec les e-mails peuvent être ajoutés. Le contenu existant est conservé.","Créer un e-mail HTML"],
  it:["Crea una newsletter con immagini e testo e inviala come e-mail HTML.","La configurazione è gratuita. L’esportazione HTML richiede i permessi di pubblicazione esistenti. Inizia con una bozza privata e rendila pubblica o accessibile tramite link prima di esportarla. Configura o rimuovi l’immagine e il link del pulsante.","Nuova newsletter","Scrivi qui la newsletter.","In questo numero","Aggiungi il tuo annuncio.","Scopri di più","Si possono aggiungere solo pannelli compatibili con le e-mail. Il contenuto esistente viene conservato.","Crea e-mail HTML"]
 };
+
+// 2026-12-16 JST — NEWSLETTER publication entry; the original mail copy above
+// is retained for the independent HTML-mail PAGE and its existing export.
+// Description, private-BOOK setup note, HTML-mail PAGE creation label.
+export const newsletterBookCopy:Record<UiLocale,readonly [string,string,string]>={
+ ja:["ニュースレターを作り、購読者に新しい号を届ける。","設定は無料です。非公開のBOOKから始め、新しい号を作成して発行します。","HTMLメール用PAGEを作る"],
+ en:["Create a newsletter and publish new issues for your subscribers.","Setup is free. Start with a private BOOK, then create and publish issues.","Create an HTML email PAGE"],
+ ko:["뉴스레터를 만들고 구독자에게 새 호를 발행하세요.","설정은 무료입니다. 비공개 BOOK에서 시작해 새 호를 만들고 발행하세요.","HTML 이메일용 PAGE 만들기"],
+ "zh-CN":["创建新闻简报，为订阅者发布新一期。","设置免费。从私密 BOOK 开始，创建并发布新一期。","创建 HTML 邮件 PAGE"],
+ "zh-TW":["製作電子報，為訂閱者發行新一期。","設定免費。從私人 BOOK 開始，建立並發行新一期。","建立 HTML 郵件 PAGE"],
+ es:["Crea un boletín y publica nuevas ediciones para tus suscriptores.","La configuración es gratuita. Empieza con un BOOK privado y crea y publica ediciones.","Crear una PAGE para correo HTML"],
+ "pt-BR":["Crie um boletim e publique novas edições para seus assinantes.","A configuração é gratuita. Comece com um BOOK privado e crie e publique edições.","Criar uma PAGE para e-mail HTML"],
+ de:["Erstelle einen Newsletter und veröffentliche neue Ausgaben für deine Abonnenten.","Die Einrichtung ist kostenlos. Beginne mit einem privaten BOOK und erstelle und veröffentliche Ausgaben.","PAGE für HTML-E-Mail erstellen"],
+ fr:["Créez une newsletter et publiez de nouveaux numéros pour vos abonnés.","La configuration est gratuite. Commencez par un BOOK privé, puis créez et publiez des numéros.","Créer une PAGE pour e-mail HTML"],
+ it:["Crea una newsletter e pubblica nuovi numeri per i tuoi abbonati.","La configurazione è gratuita. Inizia con un BOOK privato, poi crea e pubblica i numeri.","Crea una PAGE per e-mail HTML"]
+};
