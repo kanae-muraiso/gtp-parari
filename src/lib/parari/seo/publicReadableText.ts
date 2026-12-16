@@ -1,3 +1,4 @@
+import { filterPanelAudience } from "../reader/filterPanelAudience";
 // src/lib/parari/seo/publicReadableText.ts
 // 2026-11-24 11:00 JST
 // PART: Derive search-readable text from publicly viewable SSOT
@@ -30,7 +31,7 @@ export function buildPublicReadableText(
   pageSlug?: string | null,
 ): PublicReadableText {
   try {
-  const document = buildViewerDocument({ content, workId, pageSlug });
+  const document = buildViewerDocument({ content:filterPanelAudience(content), workId, pageSlug });
   const paragraphs: string[] = [];
   let size = 0;
 

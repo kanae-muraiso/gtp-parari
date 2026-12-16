@@ -272,9 +272,7 @@ assert.match(quietMemo,/compact\?"contents"/);
 assert.match(quietInspector,/if\(compact\)return <>/);
 console.log("PASS: editor-only panel guides, overlay insertion, shared gaps, compact TEXT and unified control row.");
 
-const joinCode=ts.transpileModule(fs.readFileSync("src/lib/parari/ssot-v2/editorTextPanels.ts","utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
-const joinModule={exports:{}};
-new Function("exports",joinCode)(joinModule.exports);
+const joinModule={exports:require("../src/lib/parari/ssot-v2/editorTextPanels.ts")};
 const {joinAdjacentEditorTextPanels}=joinModule.exports;
 for(const [left,right,expected] of [["前半","後半","前半後半"],["**太字**","!!red|赤!!","**太字**!!red|赤!!"],["## 見出し","本文","## 見出し\n\n本文"],["一行目\n二行目","次","一行目\n二行目次"]]){
  const source="[PAGE]\ntitle: Test\n\n[T pstyle.width=75]\n"+left+"\n\n[T pstyle.width=75]\n"+right+"\n\n[IMAGE] https://example.com/a.png";

@@ -1,3 +1,4 @@
+import { hasPanelAudience } from "@/lib/parari/ssot-v2/panelAudience";
 // apps/tools/parari/src/app/api/my-shelf/route.ts
 // apps/tools/parari/src/app/api/my-shelf/route.ts
 // 2026-04-07 JST
@@ -312,7 +313,7 @@ export async function GET(request: Request) {
       const item: ShelfBook = {
         id: book.id,
         title: book.title ?? "",
-        content: protectedIds.has(book.id) && !entitledIds.has(book.id) ? "" : book.content ?? "",
+        content: (hasPanelAudience(book.content??"") && book.owner!==userId) || (protectedIds.has(book.id) && !entitledIds.has(book.id)) ? "" : book.content ?? "",
         is_public: Boolean(book.is_public),
         updated_at: book.updated_at ?? null,
         expires_at: book.expires_at ?? null,

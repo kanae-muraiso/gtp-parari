@@ -1,3 +1,4 @@
+import { filterPanelAudience } from "../reader/filterPanelAudience";
 import type { Metadata } from "next";
 
 export const SITE_NAME = "PARARI";
@@ -258,6 +259,7 @@ export function buildPublicWorkMetadata({
   brandImages,
   calendarImage,
 }: BuildPublicWorkMetadataInput): Metadata {
+  content=filterPanelAudience(content);
   const title = pickTitle(content, fallbackTitle);
   const description = pickDescription(content);
   const image =

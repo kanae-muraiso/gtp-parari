@@ -7,6 +7,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPageTocState } from "@/lib/parari/reader/readerToc";
 import { parseBlocks } from "@/lib/parari/ssot-v2/parseBlocks";
+import { PanelAudienceControls } from "@/components/parari/panels/shared/PanelAudienceControls";
+import { readPanelAudience, withPanelAudience, inheritPanelAudience, type PanelAudience } from "@/lib/parari/ssot-v2/panelAudience";
 import { serializeBlocks } from "@/lib/parari/ssot-v2/serializeBlocks";
 import { deleteEditorPanelSource, joinAdjacentEditorTextPanels, isImplicitEmptyTextPanel, editorRenderBlocks, insertEditorBlocks } from "@/lib/parari/ssot-v2/editorTextPanels";
 import type {
@@ -384,6 +386,7 @@ const waitForNextPaint = () =>
       if(!focusWriting||deletionVersion!==deletionVersionRef.current||index<1)return false;
       const previous=renderBlocks[index-1],current=renderBlocks[index];
       if(!previous||!current||previous.kind!=="text"||current.kind!=="text"||previous.id===EMPTY_TEXT_BLOCK_ID||current.id===EMPTY_TEXT_BLOCK_ID)return false;
+      if(readPanelAudience(previous.attrs)!==readPanelAudience(current.attrs))return false;
       const joined=joinAdjacentEditorTextPanels(value,previous,current,currentText);
       if(!joined)return false;
       if((previous.attrs??"").trim()!==(current.attrs??"").trim()&&!window.confirm(locale==="ja"?"前のTEXTのスタイルに合わせて結合しますか？":"Merge using the previous TEXT panel’s style?"))return false;
@@ -549,6 +552,11 @@ const waitForNextPaint = () =>
     );
   };
 
+  const replaceTextAudience = (blockId:string,next:PanelAudience) => {
+    const nextBlocks = blocks.map(block=>block.id===blockId&&block.kind==="text"?{...block,attrs:withPanelAudience(block.attrs,next)}:block);
+    onChange(normalizePageHeadersFromTitle(serializeBlocks(sanitizeBlocks(nextBlocks))));
+  };
+
   const replaceTextPanelStyle = (
     blockId: string,
     next: PanelVisualStyle,
@@ -607,7 +615,8 @@ const waitForNextPaint = () =>
 
     for (const block of blocks) {
       if (block.id === blockId) {
-        nextBlocks.push(...replacementBlocks);
+        const audience=readPanelAudience(block.attrs);
+        nextBlocks.push(...(audience==="public"?replacementBlocks:replacementBlocks.map(replacement=>inheritPanelAudience(replacement,audience==="invalid"?"paid":audience))));
       } else {
         nextBlocks.push(block);
       }
@@ -1102,7 +1111,7 @@ const waitForNextPaint = () =>
 
                                {block.kind === "text" ? (
                                  <div className={focusWriting?"relative w-full":"w-full"}>
-                                   {designBoundary&&<div className="mb-2 flex min-h-6 items-center text-xs font-semibold text-neutral-500"><span data-focus-panel-name>TEXT</span></div>}
+                                   {designBoundary&&<div className="mb-2 flex min-h-6 items-center justify-between text-xs font-semibold text-neutral-500"><span data-focus-panel-name>TEXT</span>{block.id!==EMPTY_TEXT_BLOCK_ID&&<PanelAudienceControls value={readPanelAudience(block.attrs)} onChange={next=>replaceTextAudience(block.id,next)}/>}</div>}
                                    {focusWriting&&block.kind==="text"&&block.id!==EMPTY_TEXT_BLOCK_ID&&renderBlocks.length>1&&<button type="button" aria-label={t("works.delete")+" TEXT"} title={t("works.delete")+" TEXT"} data-focus-text-delete className="absolute right-0 top-0 z-30 min-h-9 px-2 bg-white/90 rounded-sm text-xs text-neutral-400 opacity-0 transition-opacity group-hover/focus-text:opacity-100 group-focus-within/focus-text:opacity-100 focus-visible:opacity-100 hover:text-[#a36d77] [@media(pointer:coarse)]:opacity-100" onClick={()=>deleteBlock(block.id)}>{t("works.delete")}</button>}
                                    <PanelFrame
                                      style={textPanelStyle ?? undefined}
@@ -1165,7 +1174,7 @@ const waitForNextPaint = () =>
                                            : undefined
                                        }
                                        onExtractSelectionToPage={
-                                         mode === "page" && onExtractSelectionToPage
+                                         mode === "page" && onExtractSelectionToPage && readPanelAudience(block.attrs)==="public"
                                            ? async ({ selectedText }) => {
                                                await onExtractSelectionToPage({
                                                  selectedText,
@@ -1187,6 +1196,7 @@ const waitForNextPaint = () =>
                                       block={block}
                                       pageTocEntries={block.tag === "TOC" ? pageTocEntries : undefined}
                                       compactSpacing
+                                      audienceEnabled={focusWriting}
                                       focusMode={focusWriting?(focusState??"view"):undefined}
                                       focusShowBoundary={focusStates.showBoundaries}
                                       onFocusModeChange={focusWriting?next=>setFocusState(stableKey,next):undefined}

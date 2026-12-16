@@ -115,6 +115,28 @@ const req=(token=null)=>route.GET({nextUrl:new URL("https://test.invalid/api/wor
  // A paid entitlement is not a contribution membership.
  grant=true;r=await req("stranger");assert.notEqual(r.status,200);
  contributionActors.delete(writerId);grant=false;tokenUser=writerId;r=await req("writer");assert.equal(r.status,403);
+ // Ordinary PAGE and reference BOOK use the same server-side audience checks.
+ reset();
+ rows[1].content+="\n\n[T audience=subscriber]\nSUBSCRIBER_MARKER\n\n[ARTICLE audience=paid] PAID_MARKER\n[T]\nSECRET_CHILD\n[/ARTICLE]";
+ rows[1].visibility="public";
+ const share=load("src/app/api/works/share-read/route.ts");
+ const read=async(id,token,level)=>share.GET({nextUrl:new URL("https://test.invalid/api/works/share-read?id="+id+(level?"&audiencePreview="+level:"")),headers:new Headers(token?{authorization:"Bearer token"}:{})});
+ for(const id of [firstId,bookId]){
+  tokenUser="reader";
+  let r=await read(id,true,"paid"),j=await r.json();assert.equal(r.status,200);
+  assert.match(JSON.stringify(j.reader),/PUBLIC TEXT/);
+  assert.doesNotMatch(JSON.stringify(j),/SUBSCRIBER_MARKER|PAID_MARKER|SECRET_CHILD|audiencePreviewAvailable/,"reader cannot self-assign a level");
+  tokenUser=owner;
+  r=await read(id,true,"subscriber");j=await r.json();assert.equal(r.status,200);
+  assert.equal(j.audiencePreviewAvailable,true);assert.match(JSON.stringify(j.reader),/SUBSCRIBER_MARKER/);
+  assert.doesNotMatch(JSON.stringify(j.reader),/PAID_MARKER|SECRET_CHILD/);
+  r=await read(id,true,"paid");j=await r.json();assert.equal(r.status,200);
+  assert.match(JSON.stringify(j.reader),/PAID_MARKER/);assert.match(JSON.stringify(j.reader),/SECRET_CHILD/);
+  r=await read(id,true,"public");j=await r.json();assert.equal(r.status,200);
+  assert.doesNotMatch(JSON.stringify(j.reader),/SUBSCRIBER_MARKER|PAID_MARKER|SECRET_CHILD/);
+  assert.equal(j.book.content,null);
+ }
+ console.log("PASS: real share-read route: owner-only audience preview, direct PAGE and BOOK reference, reader query tampering denied.");
  console.log("PASS: authorized private contribution reader, verified author label, no unregistered PAGEs, revocation and source isolation.");
  console.log("PASS: BOOK/PAGE permissions, stale visibility, expiry, independent PAGE sale");
 })().catch(e=>{console.error(e);process.exitCode=1});

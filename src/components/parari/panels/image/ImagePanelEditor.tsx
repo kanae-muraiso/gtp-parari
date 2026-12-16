@@ -15,7 +15,7 @@ import type {
   ImageWidthMode,
 } from "./parseImagePanel";
 import { serializeImagePanel } from "./serializeImagePanel";
-import type { StockImageCategory } from "./stockImageGallery";
+import { PARARI_STOCK_GALLERY, type StockImageCategory } from "./stockImageGallery";
 
 const IMAGE_WIDTH_OPTIONS: { value: ImageWidthMode; label: string }[] = [
   { value: "full", label: "全幅 最大720px" },
@@ -79,7 +79,7 @@ export function ImagePanelEditor({
   data,
   onChangeRaw,
   sourceOnly = false,
-  stockGallery,
+  stockGallery = PARARI_STOCK_GALLERY,
 }: PanelEditorProps<ImagePanelData> & { sourceOnly?: boolean; stockGallery?: readonly StockImageCategory[] }) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [draftData, setDraftData] = useState<ImagePanelData>(data);
