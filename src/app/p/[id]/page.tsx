@@ -41,6 +41,7 @@ function PublicPageReader({id}:{id:string}) {
   const [contentLang,setContentLang]=React.useState<UiLocale|null>(null);
   const [localization,setLocalization]=React.useState<{availableLocales:UiLocale[];displayedLocale:UiLocale;sourceLocale:UiLocale;mode:string}|null>(null);
   const [audience,setAudience]=React.useState<PanelAudience|"owner">("owner");
+  const [newsletterTest,setNewsletterTest]=React.useState(false);
   const [canPreviewAudience,setCanPreviewAudience]=React.useState(false);
   const [loading, setLoading] = React.useState(true);
   const [book, setBook] = React.useState<BookRow | null>(null);
@@ -57,6 +58,7 @@ function PublicPageReader({id}:{id:string}) {
     const requestedSuffix=requested?"&contentLang="+encodeURIComponent(requested):"";
     const audienceSuffix=audience==="owner"?"":"&audiencePreview="+audience;
     const visitorSuffix="&visitorLang="+encodeURIComponent(getPreferredUiLocale());
+    const testSuffix=new URLSearchParams(window.location.search).get("newsletterTest")==="1"?"&newsletterTest=1":"";
     const showSaleOrNotFound = async () => {
       const response = await fetch(`/api/commerce/work-preview?workId=${encodeURIComponent(id)}`).catch(()=>null);
       const result = await response?.json().catch(()=>null);
@@ -78,7 +80,7 @@ function PublicPageReader({id}:{id:string}) {
       const { data: { session } } = await supabase.auth.getSession();
       if(!active)return;
       const response = await fetch(
-        `/api/works/share-read?id=${encodeURIComponent(id)}${requestedSuffix}${visitorSuffix}${audienceSuffix}`,
+        `/api/works/share-read?id=${encodeURIComponent(id)}${requestedSuffix}${visitorSuffix}${audienceSuffix}${testSuffix}`,
         {
           headers: session?.access_token
             ? { Authorization: `Bearer ${session.access_token}` }
@@ -99,6 +101,7 @@ function PublicPageReader({id}:{id:string}) {
       // The server has already resolved BOOK PAGE_REF permissions and
       // supplied the compiled reader. There is no client-side SSOT fetch.
       setHasPurchasedAccess(purchasedAccess);
+      setNewsletterTest(result.newsletterTest===true);
       setCanPreviewAudience(result.audiencePreviewAvailable===true);
       setCompiledReader(readable);
       const loc=result.localization;
@@ -130,6 +133,7 @@ function PublicPageReader({id}:{id:string}) {
 
   return (
     <>
+      {newsletterTest && <div role="status" className="mx-auto max-w-3xl px-4 py-2 text-center text-sm font-semibold bg-amber-50 text-amber-900">TEST • テスト発行（未発行）</div>}
       {hasPurchasedAccess ? (
         <div className="mx-auto max-w-[440px] px-2 pt-3">
           <div className="rounded-xl bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">
@@ -147,6 +151,7 @@ function PublicPageReader({id}:{id:string}) {
         contentLanguageControl={localization && localization.availableLocales.length>1 ? <select aria-label="Content language / 本文の言語" className="h-9 max-w-[140px] rounded-full border border-neutral-200 bg-white px-2 text-xs font-semibold text-neutral-700 sm:max-w-[180px]" value={localization.displayedLocale} onChange={e=>{const value=e.target.value;if(!isUiLocale(value))return;const url=new URL(window.location.href);url.searchParams.set("contentLang",value);window.history.replaceState(window.history.state,"",url);setContentLang(value);}}>{contentLanguageOptions(localization.sourceLocale,localization.availableLocales,uiLocale).map(l=><option key={l.code} value={l.code}>{l.label}</option>)}</select> : undefined}
         renderMode={book.render_mode ?? null}
         physicalPagination={book.physical_pagination ?? false}
+        newsletterTest={newsletterTest}
         bookId={book.id}
         ownerId={book.owner ?? null}
       />

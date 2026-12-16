@@ -38,6 +38,7 @@ type Props = {
   compiledReader?: CompiledReaderView | null;
   contentLanguageControl?: React.ReactNode;
   audienceControl?: React.ReactNode;
+  newsletterTest?: boolean;
 };
 
 export default function PublicViewerShell({
@@ -52,6 +53,7 @@ export default function PublicViewerShell({
   compiledReader = null,
   contentLanguageControl,
   audienceControl,
+  newsletterTest = false,
 }: Props) {
   const {t}=usePreferredUiLocale("ja");
   const [isOwner, setIsOwner] = React.useState(false);
@@ -115,20 +117,20 @@ export default function PublicViewerShell({
             <ParariBrandTopBar
               readerNavigation
               href="/"
-              actions={
+              actions={newsletterTest ? undefined : (
                 <BookSaveButton
                   bookId={bookId}
                   type="read_later"
                   idleLabel="あとで読む"
                   activeLabel="あとで読む済み"
                 />
-              }
+              )}
             />
           )}
 
           {isOwner && audienceControl}
-          <BookViewTracker key={bookId} bookId={bookId} />
-          <CompleteLibraryIntent workId={bookId} ownerId={ownerId} />
+          {!newsletterTest && <BookViewTracker key={bookId} bookId={bookId} />}
+          {!newsletterTest && <CompleteLibraryIntent workId={bookId} ownerId={ownerId} />}
           <ParariViewer
             key={`${bookId}:${pageSlug ?? ""}`}
             workId={bookId}
@@ -138,7 +140,7 @@ export default function PublicViewerShell({
             pageSlug={pageSlug}
             publicBasePath={publicBasePath}
             headerLogoUrl={headerLogoUrl}
-            endActions={<ReaderLibraryActions workId={bookId} ownerId={ownerId} />}
+            endActions={newsletterTest?undefined:<ReaderLibraryActions workId={bookId} ownerId={ownerId} />}
           />
         </>
       ) : null}

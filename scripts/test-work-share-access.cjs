@@ -13,12 +13,12 @@ const book = { id: UUID, title: "sample", content: "SECRET BODY", owner: "owner"
   is_public: false, visibility: "unlisted", slug: "short", stable_slug: "legacy-short",
   custom_slug: "my-custom", render_mode: "scroll", physical_pagination: false,
   is_deleted: false, expires_at: null };
-let rows, failSale, activeSale, entitlement, collaborator, userId, compiledReader, translationEnabled, translationRows, translationReads;
+let rows, failSale, activeSale, entitlement, collaborator, userId, compiledReader, translationEnabled, translationRows, translationReads, testGrant, readerOptions;
 
 function reset() {
   rows = [{...book}]; failSale = false; activeSale = false;
   entitlement = null; collaborator = false; userId = null;
-  translationEnabled=false; translationRows=[]; translationReads=0;
+  testGrant=false;readerOptions=null;translationEnabled=false; translationRows=[]; translationReads=0;
   compiledReader = {document:{format:"page",book:{title:"sample"}},blocksBySheetId:{"reader-page-1":[{kind:"text",text:"visible prose"}]}};
 }
 const admin = {
@@ -68,8 +68,9 @@ mod.require=name=>{
   if(name==="@/lib/parari/ssot-v2/panelAudience")return audienceModule.exports;
   if(name==="next/server") return {NextResponse:{json:(body,{status=200,headers={}}={})=>new Response(JSON.stringify(body),{status,headers})}};
   if(name==="@/lib/billing/supabaseAdmin") return {supabaseAdmin:admin};
+  if(name==="@/lib/parari/newsletter/issueOperationsServer")return {hasNewsletterTestGrant:async (_work,actor)=>testGrant&&actor==="recipient"};
   if(name==="@/lib/parari/reader/compileAuthorizedWork") return {
-    compileAuthorizedWork:async()=>({reader:compiledReader,missingPageIds:[],error:false})
+    compileAuthorizedWork:async(_work,_actor,options)=>{readerOptions=options;return {reader:compiledReader,missingPageIds:[],error:false}}
   };
   // This suite isolates the authorization route from the reader compiler;
   // the real translation field/edition logic has separate regression tests.
@@ -118,6 +119,11 @@ async function check(id, expected, token=null, expectsBody=false) {
   userId="owner";await check(UUID,200,"owner");
   userId="stranger";await check(UUID,404,"stranger");
   collaborator=true;await check(UUID,200,"stranger");
+  reset();rows[0].visibility="private";rows[0].content="[PAGE]\nauthoringSet: newsletter\noriginBookId: "+otherUUID;
+  testGrant=true;await check(UUID,404);userId="stranger";await check(UUID,404,"stranger");
+  userId="recipient";const test=await check(UUID,200,"recipient");
+  assert.equal(test.newsletterTest,true);assert.equal(readerOptions.newsletterTest,true);assert.match(test.reader.document.book.storageId,/newsletter-test/);
+  activeSale=true;await check(UUID,404,"recipient");activeSale=false;testGrant=false;await check(UUID,404,"recipient");
   reset();activeSale=true;
   await check(UUID,404);
   await check("legacy-short",404);

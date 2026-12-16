@@ -22,6 +22,7 @@ type ReaderOptions = {
   headerLogoUrl?: string | null;
   includePersonalLecture?: boolean;
   audiencePreview?: PanelAudience;
+  newsletterTest?: boolean;
 };
 type SourceWork = { id: string; owner: string; content: string | null; visibility?: string|null };
 export type AuthorizedReaderResult = {
@@ -48,9 +49,9 @@ export async function compileAuthorizedWork(
   // Free subscription is granted only by a server-verified BOOK relationship.
   // Login, account plans, unrelated memberships and caller-supplied roles never grant it.
   const owner = Boolean(userId && userId===work.owner);
-  const audience: ReaderAudience = owner ? options.audiencePreview??"owner" : "public";
+  const audience: ReaderAudience = options.newsletterTest ? "subscriber" : owner ? options.audiencePreview??"owner" : "public";
   let hasRestrictedPanels=hasPanelAudience(original);
-  const directGrant = !owner && userId && work.visibility!=="membership" && hasRestrictedPanels && issueNewsletterBook(original)
+  const directGrant = !options.newsletterTest && !owner && userId && work.visibility!=="membership" && hasRestrictedPanels && issueNewsletterBook(original)
     ? await hasNewsletterIssueGrant(work,userId) : false;
   const source=filterPanelAudience(original,directGrant?"subscriber":audience);
   const currentBookId=isReferenceBookSsot(original)?work.id:null;
@@ -60,6 +61,7 @@ export async function compileAuthorizedWork(
     const edits:{start:number;end:number}[]=[];
     for (const block of parseBlocks(source)) {
       if(block.kind!=="panel"||block.tag!=="SUBSCRIBE")continue;
+      if(options.newsletterTest){edits.push(block);continue;}
       const target=resolveSubscribeBook(parseSubscribePanel(block.raw),bookId);
       if(!target){edits.push(block);continue;}
       if(!userId)continue;

@@ -142,6 +142,7 @@ type Tab = typeof tabs[number]["id"];
 export default function LibraryV2Page() {
   const {t,locale}=usePreferredUiLocale("ja");
   const newsletter=subscribeCopy(locale);
+  const [testIssues,setTestIssues]=useState<{id:string;title:string;issueTitle:string;sentAt:string}[]>([]);
   const [subscriptions,setSubscriptions]=useState<NewsletterCard[]>([]);
   const [subscriptionMessage,setSubscriptionMessage]=useState("");
   const { studioEnabled, loading: experienceLoading } = useParariExperience();
@@ -173,6 +174,7 @@ export default function LibraryV2Page() {
     if (!session) {setMessage(t("library.loginNeeded"));return;}
     setMe(session.user.id);
     void newsletterRequest().then(({response,data})=>{if(response.ok){setSubscriptions(data.books);setSubscriptionMessage("");}else setSubscriptionMessage(newsletter.failure);}).catch(()=>setSubscriptionMessage(newsletter.failure));
+    void fetch("/api/newsletter/issues",{headers:{Authorization:"Bearer "+session.access_token},cache:"no-store"}).then(async res=>{if(res.ok){const data=await res.json();setTestIssues(data.tests??[]);}}).catch(()=>{setTestIssues([]);});
     const res = await fetch("/api/library-v2",{headers:{Authorization:"Bearer "+session.access_token}});
     if (!res.ok) {setMessage(t("shelf.loadFailed"));return;}
     const shelf = await res.json() as Shelf;
@@ -223,7 +225,8 @@ export default function LibraryV2Page() {
     try {
       const {data:{session}} = await supabase.auth.getSession();
       if (!session) { setMessage(t("library.loginNeeded")); return; }
-      const res = await fetch("/api/library-v2",{
+      void fetch("/api/newsletter/issues",{headers:{Authorization:"Bearer "+session.access_token},cache:"no-store"}).then(async res=>{if(res.ok){const data=await res.json();setTestIssues(data.tests??[]);}}).catch(()=>{setTestIssues([]);});
+    const res = await fetch("/api/library-v2",{
         method,headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token},
         body:JSON.stringify({action,...payload}),
       });
@@ -416,6 +419,10 @@ export default function LibraryV2Page() {
             {!message && authors.length===0 && <p className="text-sm text-neutral-500">{t("shelf.noAuthors")}</p>}</div>
           : tab==="subscriptions" ? <div className="space-y-4">
             {subscriptionMessage&&<p role="status" className="text-sm text-red-700">{subscriptionMessage}</p>}
+            {testIssues.length>0&&<section className="rounded-xl border border-amber-200 p-3">
+              <h2 className="mb-2 text-sm font-semibold">テスト発行（未発行）</h2>
+              {testIssues.map(issue=><a key={issue.id} href={`/p/${issue.id}?newsletterTest=1`} className="flex items-center gap-3 border-t border-neutral-100 py-3 text-sm"><span className="font-bold text-amber-800">TEST</span><span>{issue.title}　{issue.issueTitle}</span></a>)}
+            </section>}
             <ReadingShelfRow title={newsletter.shelf} items={subscriptions.filter(book=>book.available!==false).map(book=>({work:{id:book.id,owner:book.owner,title:book.title,content:null,cover_image:book.cover_image},date:book.created_at??null,author:""}))} emptyMessage={newsletter.empty} renderActions={work=>subscriptionCancel(work.id)}/>
             {subscriptions.filter(book=>book.available===false).map(book=><div key={book.id} className="rounded-lg border p-3 text-sm text-neutral-600">{newsletter.unavailable} {subscriptionCancel(book.id)}</div>)}
           </div>

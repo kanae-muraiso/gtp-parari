@@ -1,5 +1,6 @@
 "use client";
 
+import { NewsletterIssueOperations } from "@/components/parari/newsletter/NewsletterIssueOperations";
 import { WorkLimitsNotice, DraftRecovery } from "@/components/parari/WorkLimitsNotice";
 import React from "react";
 import { useCalendarPageExtension } from "@/components/parari/settings/LectureExtensionOption";
@@ -1251,6 +1252,7 @@ export default function ReferenceBookEditorPage() {
                     ) : null;
 
                     const issueControl = newsletterMode && work ? (isDraft ? <button type="button" disabled={issueControlsBlocked||!!publishingId} onClick={()=>void publishNewsletterIssue(work.id)} className="rounded-full bg-neutral-900 px-3 py-1.5 text-xs font-bold text-white disabled:opacity-40">{publishingId===work.id?"発行中…":"発行"}</button> : <button type="button" title="この号をコピーして次号を作成" aria-label={`この号から次号を作る：${getWorkTitle(work)}`} disabled={issueControlsBlocked||newsletterDrafts.length>0} onClick={()=>void createNewsletterIssue(work)} className="rounded-full border border-neutral-300 px-2.5 py-1 text-xs font-bold disabled:opacity-40">＋</button>) : null;
+                    const issueOperations=newsletterMode&&isDraft&&work&&book?<NewsletterIssueOperations bookId={book.id} bookRevision={book.revision} issueId={work.id} issueRevision={work.revision} disabled={issueControlsBlocked||!!publishingId}/>:null;
                     if (showAllPages) {
                       return (
                         <section id={`calendar-page-${entry.id}`} key={`page-${entry.id}`} aria-label={work ? getWorkTitle(work) : undefined}>
@@ -1262,6 +1264,7 @@ export default function ReferenceBookEditorPage() {
                                 <p role="status" className="px-3 text-xs text-neutral-500">保存中…</p>
                               ) : null}
                               {newsletterMode&&<div className="flex items-center justify-between mb-2 text-xs text-neutral-500"><span>{isDraft?"下書き":`${pageNumber} • 発行済み`}</span>{issueControl}</div>}
+                              {issueOperations}
                               <DeferredBookPage eager={isDraft || pageNumber === 1} title={getWorkTitle(work)}>
                                 {pageComposer}
                               </DeferredBookPage>
@@ -1371,6 +1374,7 @@ export default function ReferenceBookEditorPage() {
                           </div>
                         </div>
 
+                        {issueOperations}
                         {work && isOpen ? (
                           <div className="border-t border-neutral-200 bg-neutral-50 p-3 sm:p-4">
                             <div className="mb-3 flex items-center justify-between gap-3">
