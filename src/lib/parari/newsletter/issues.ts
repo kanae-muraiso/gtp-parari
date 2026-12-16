@@ -48,11 +48,15 @@ export function canEnableNewsletterBook(source: string): boolean {
 export function isNewsletterBook(source: string): boolean {
   return newsletterBookMode(source) === "newsletter";
 }
-// BOOK's existing generated cover/title/TOC sheets would precede the issue.
-// Disable them explicitly; the normal first PAGE renders its existing COVER.
+// STEP 2: BOOK presentation flags belong to the existing BOOK settings.
+// Only the new-book template sets defaults; conversion/save/publication preserve them.
 export function newsletterBookHeader(source: string, image?: string): string {
   if (!canEnableNewsletterBook(source)) throw new Error("NEWSLETTERには章扉のない通常のBOOKを使用してください。");
-  return writeFields(source, {mode:"newsletter",...(field(source,"authoringSet").toLowerCase()==="newsletter"?{authoringSet:null}:{}),cover:"false",titlePage:"false",toc:"false",...(image === undefined ? {} : {coverImage:image})});
+  return writeFields(source, {mode:"newsletter",...(field(source,"authoringSet").toLowerCase()==="newsletter"?{authoringSet:null}:{}),...(image === undefined ? {} : {coverImage:image})});
+}
+// The original BOOK design defaults to updating the cover from the latest issue.
+export function newsletterUsesLatestCover(source: string): boolean {
+  return !["false", "no", "0", "off"].includes(field(source, "latestCover").toLowerCase());
 }
 export function disableNewsletterBook(source: string): string {
   // Do not erase single/multi, diary or unknown purposes.
@@ -84,15 +88,15 @@ export function nextNewsletterIssueNumber(published: readonly IssuePage[]): numb
   return Math.max(published.length, ...published.map(page => issueNumber(page.content ?? ""))) + 1;
 }
 export function newsletterIssueLabel(number: number): string { return `第${number}号`; }
-function rewriteCover(source: string, number: number, date: string): string {
+function rewriteCover(source: string, number: number, date: string, publisher?: string): string {
   const cover=coverBlock(source);
   if (!cover) throw new Error("一般公開のCOVER PANELを1つ設定してください。");
   const {block,data}=cover;
   // Preserve existing panel attributes (pstyle etc.), typography and content.
-  const serialized=serializeCoverPanel({...data,issue:newsletterIssueLabel(number),date});
+  const serialized=serializeCoverPanel({...data,issue:newsletterIssueLabel(number),date,...(publisher ? {publisher} : {})});
   return source.slice(0, block.start) + block.raw.split(/\r?\n/,1)[0] + serialized.slice(serialized.indexOf("\n")) + source.slice(block.start + block.raw.trimEnd().length);
 }
-export function makeNewsletterDraft(source: string, bookId: string, number: number, sourceId?: string): string {
+export function makeNewsletterDraft(source: string, bookId: string, number: number, sourceId?: string, bookSource?: string): string {
   let next = pageTranslationSourceOnly(source);
   if (!/^\s*\[(PAGE|PAGEINFO)(?=[:\s\]])/i.test(next)) throw new Error("通常のPAGEを選んでください。");
   if (sourceId) next = withDerivedPageOrigin(next,sourceId) ?? next;
@@ -105,7 +109,8 @@ export function makeNewsletterDraft(source: string, bookId: string, number: numb
     const {lines,end}=headerLines(next);
     next=[...lines.slice(0,end),"",createCoverPanel(),"",...lines.slice(end)].join("\n");
   }
-  return rewriteCover(next,number,"");
+  // Only new drafts inherit the BOOK publisher; stamping a published issue never rewrites it.
+  return rewriteCover(next,number,"",bookSource && isNewsletterBook(bookSource) ? field(bookSource,"publisher") : undefined);
 }
 export function stampNewsletterIssue(source:string,number:number,date:string):string {
   // Existing translation records are reconciled by the normal PAGE update API.
@@ -134,5 +139,5 @@ export function publishedNewsletterBook(bookSource:string,page:IssuePage):string
   // The existing public metadata format expects an absolute image URL.
   // Bundled gallery images are saved in COVER as root-relative paths.
   const image=safeImage.startsWith("/") ? new URL(safeImage,"https://www.parari.app").href : safeImage;
-  return replaceBookOutline(newsletterBookHeader(bookSource,image),[{kind:"page",id:page.id},...outline]);
+  return replaceBookOutline(newsletterBookHeader(bookSource,newsletterUsesLatestCover(bookSource) ? image : undefined),[{kind:"page",id:page.id},...outline]);
 }

@@ -62,8 +62,9 @@ export function BookInfoPanelEditor({
   data,
   onChangeRaw,
   settingsExtra,
+  newsletterSettings = false,
   collapsedByDefault = false,
-}: PanelEditorProps<BookInfoPanelData> & { settingsExtra?: ReactNode; collapsedByDefault?: boolean }) {
+}: PanelEditorProps<BookInfoPanelData> & { settingsExtra?: ReactNode; collapsedByDefault?: boolean; newsletterSettings?: boolean }) {
   const {locale,t}=usePreferredUiLocale("ja");
   const copy=(key:Parameters<typeof bookInfoText>[1])=>bookInfoText(locale,key);
   const coverImageInputId = "bookinfo-cover-image-input";
@@ -300,6 +301,25 @@ export function BookInfoPanelEditor({
   const settings = (
     <>
       {settingsExtra}
+      {newsletterSettings && (
+        <div className="mb-4 space-y-3 rounded-2xl border border-amber-100 bg-white p-3">
+          <label className="block">
+            <span className="text-[11px] font-bold text-neutral-500">{copy("publisher")}</span>
+            <input
+              onKeyDown={stopTitleInputShortcutKeys}
+              value={getMetaValue(fields, ["publisher"], "")}
+              onChange={(event) => updateMeta("publisher", event.target.value)}
+              className="mt-1 w-full rounded-xl border border-amber-200 bg-white px-3 py-2 text-sm text-neutral-900 outline-none focus:border-amber-400"
+            />
+          </label>
+          <CheckboxField
+            checked={getBooleanMeta(fields, ["latestCover"], true)}
+            onChange={(checked) => updateBooleanMeta("latestCover", checked)}
+          >
+            {copy("latestCover")}
+          </CheckboxField>
+        </div>
+      )}
 
       {!isDetailEditing ? (
         <div className="mb-4 space-y-4">
