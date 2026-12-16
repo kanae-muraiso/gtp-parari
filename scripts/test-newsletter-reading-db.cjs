@@ -16,6 +16,8 @@ const {PGlite}=require("@electric-sql/pglite"),assert=require("node:assert/stric
  INSERT INTO parari_newsletter_subscriptions(book_id,user_id) VALUES('${book}','${owner}');`);
  const migration=fs.readdirSync("supabase/migrations").find(f=>f.endsWith("_newsletter_issue_reading.sql"));
  await db.exec(fs.readFileSync("supabase/migrations/"+migration,"utf8"));
+ const joinMigration=fs.readdirSync("supabase/migrations").find(f=>f.endsWith("_newsletter_join_reading.sql"));
+ await db.exec(fs.readFileSync("supabase/migrations/"+joinMigration,"utf8"));
  await db.exec("SET ROLE authenticated");
  await assert.rejects(db.query("SELECT * FROM parari_newsletter_issue_receipts"),/permission denied/);
  await assert.rejects(db.query("SELECT parari_record_newsletter_read($1,$2,$3,'open')",[book,issue,owner]),/permission denied/);
@@ -34,11 +36,15 @@ const {PGlite}=require("@electric-sql/pglite"),assert=require("node:assert/stric
  await db.exec("RESET ROLE");
  await db.query("INSERT INTO parari_newsletter_subscriptions(book_id,user_id) VALUES($1,$2)",[book,late]);
  await db.exec("SET ROLE service_role");
+ assert.equal((await receipts())[1].counted_at_publication,false);assert.equal((await receipts())[1].opened_at,null);
  assert.equal(await record(late,"confirm"),true);assert.equal((await receipts())[1].counted_at_publication,false);assert.equal((await cohort())[0].recipient_count,1);
+ await db.exec("RESET ROLE");
+ await db.query("INSERT INTO parari_newsletter_subscriptions(book_id,user_id) VALUES($1,$2)",[book,outsider]);
+ await db.exec("SET ROLE service_role");
  await db.query("UPDATE parari_books SET content=$1 WHERE id=$2",[`[BOOK] News\nauthoringSet: newsletter\n\n[PAGE_REF id=${next}]\n\n[PAGE_REF id=${issue}]`,book]);
- assert.deepEqual((await cohort()).map(r=>r.recipient_count),[1,2]);assert.equal((await receipts()).length,4);
+ assert.deepEqual((await cohort()).map(r=>r.recipient_count),[1,3]);assert.equal((await receipts()).length,6);assert.equal((await receipts())[2].counted_at_publication,false);assert.equal((await receipts())[2].opened_at,null);
  await db.query("UPDATE parari_books SET content=content||E'\n' WHERE id=$1",[book]);
- assert.equal((await receipts()).length,4);
+ assert.equal((await receipts()).length,6);
  await db.exec("RESET ROLE");
  await db.query("DELETE FROM parari_newsletter_subscriptions WHERE user_id=$1",[late]);
  await db.query("INSERT INTO commerce_products VALUES($1,'work',true,null)",[next]);
