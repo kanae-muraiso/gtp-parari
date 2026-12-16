@@ -48,7 +48,7 @@ function button(text,scope=document){return [...scope.querySelectorAll("button")
  await act(async()=>await wait(200));
  const select=document.querySelector('select[aria-label="購読対象のBOOK"]')??document.querySelector('select:has(option[value="'+bookId+'"])');
  assert.ok(select,"BOOK select");
- assert.equal(select.options[0].textContent,"このBOOK");assert.equal(select.value,"");
+ assert.equal(select.options[0].textContent,"この作品");assert.equal(select.value,"");
  await act(async()=>{select.value=bookId;select.dispatchEvent(new Event("change",{bubbles:true}));await wait(200)});
  assert.equal(parseSubscribePanel(parseBlocks(persisted).find(b=>b.tag==="SUBSCRIBE").raw).bookId,bookId);
  assert.match(persisted,/Outside text/);
