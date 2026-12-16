@@ -8,7 +8,7 @@
     "typecheck": "tsc --noEmit && npm run test:class-b-payment && npm run test:class-b-checkin && npm run test:class-b-quotas && npm run test:class-b-lab && npm run test:class-b-operations && npm run test:class-b-stripe && npm run test:class-b-square-payments && npm run test:class-b-signed-webhook",
     "test:panel-audience": "node scripts/test-panel-audience.cjs && node scripts/test-panel-audience-rls.cjs",
     "test:public-analytics": "node scripts/test-public-analytics.cjs",
-    "test:game": "node scripts/test-game-engine.mjs && node scripts/test-reversi.mjs && node scripts/test-gomoku.mjs && node scripts/test-game-panel.cjs",
+    "test:game": "node scripts/test-game-engine.mjs && node scripts/test-reversi.mjs && node scripts/test-gomoku.mjs && node scripts/test-solo-games.mjs && node scripts/test-puzzle-games.mjs && node scripts/test-game-panel.cjs && node scripts/test-solo-game-ui.cjs",
     "test:work-palette": "node scripts/test-work-palette.cjs",
     "test:page-translation-fields": "node scripts/test-page-translation-fields.cjs",
     "test:page-content-localization": "node scripts/test-page-content-localization.cjs",
