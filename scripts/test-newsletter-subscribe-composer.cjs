@@ -1,4 +1,6 @@
 // Standard PAGE SUBSCRIBE insertion, editing and reopening in a DOM.
+// Vercel sets NODE_ENV=production; React act is intentionally a test-only API.
+process.env.NODE_ENV="test";
 const path=require("node:path"),fs=require("node:fs"),Module=require("node:module"),assert=require("node:assert/strict");
 const root=process.cwd(),req=Module.createRequire(root+"/package.json");
 const {JSDOM}=req("jsdom"),ts=req("typescript");
