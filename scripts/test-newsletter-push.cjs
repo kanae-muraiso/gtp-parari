@@ -5,11 +5,16 @@ process.env.NEWSLETTER_PUSH_ORIGIN="https://preview.parari.app";
 process.env.NEWSLETTER_PUSH_PUBLIC_KEY=keys.publicKey;
 process.env.NEWSLETTER_PUSH_PRIVATE_KEY=keys.privateKey;
 process.env.VERCEL_ENV="preview";process.env.NEWSLETTER_PUSH_PREVIEW_CRON_SECRET="test-secret";
-let user=null,queries=[],sent=[];
+let user=null,queries=[],sent=[],providerStatus=201,deviceRow=null;
 const id="aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa",sid="bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb";
 const db={auth:{getUser:async()=>({data:{user},error:null})},rpc:async(name,args)=>{queries.push({name,args});if(name==="parari_register_newsletter_push")return {data:id,error:null};return {data:[],error:null};}};
+db.from=table=>{
+ const q={table,filters:[],action:null};
+ const chain={update:values=>{q.action="update";q.values=values;return chain;},delete:()=>{q.action="delete";return chain;},select:()=>chain,eq:(...args)=>{q.filters.push(args);return chain;},lt:(...args)=>{q.filters.push(args);return chain;},maybeSingle:async()=>{queries.push(q);return {data:deviceRow,error:null};},then:resolve=>{queries.push(q);return Promise.resolve({error:null}).then(resolve);}};
+ return chain;
+};
 const resolve=Module._resolveFilename;Module._resolveFilename=function(n,...a){return resolve.call(this,n.startsWith("@/")?path.join(root,"src",n.slice(2)):n,...a)};
-const load=Module._load;Module._load=function(n,...a){if(n==="server-only")return {};if(n==="@/lib/billing/supabaseAdmin")return {supabaseAdmin:db};if(n==="next/server")return {NextResponse:{json:(body,{status=200,headers}={})=>new Response(JSON.stringify(body),{status,headers})}};if(n==="web-push")return {...webpush,sendNotification:async(...args)=>{sent.push(args);return {statusCode:201}}};return load.call(this,n,...a)};
+const load=Module._load;Module._load=function(n,...a){if(n==="server-only")return {};if(n==="@/lib/billing/supabaseAdmin")return {supabaseAdmin:db};if(n==="next/server")return {NextResponse:{json:(body,{status=200,headers}={})=>new Response(JSON.stringify(body),{status,headers})}};if(n==="web-push")return {...webpush,sendNotification:async(...args)=>{sent.push(args);if(providerStatus>=400)throw {statusCode:providerStatus};return {statusCode:providerStatus}}};return load.call(this,n,...a)};
 for(const ext of [".ts",".tsx"])require.extensions[ext]=(m,f)=>m._compile(ts.transpileModule(fs.readFileSync(f,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText,f);
 const {validatedSubscription,validPushEndpoint,pushConfig,sendNewsletterPush}=require("../src/lib/parari/newsletter/pushServer.ts");
 const route=require("../src/app/api/newsletter/push/route.ts"),cron=require("../src/app/api/newsletter/push/run/route.ts");
@@ -41,5 +46,26 @@ function req(body,auth=token,origin="https://preview.parari.app"){return {nextUr
  // Real library builds an encrypted aes128gcm request with VAPID authorization.
  const details=webpush.generateRequestDetails(subscription,payload,opts);assert.equal(details.headers["Content-Encoding"],"aes128gcm");assert.match(details.headers.Authorization,/^vapid /i);assert(!details.body.includes(Buffer.from(payload)));
  const worker=fs.readFileSync("public/newsletter-push-sw.js","utf8");assert.doesNotMatch(worker,/addEventListener\(["']fetch/);assert.match(worker,/\/my\/notifications/);
- console.log("PASS: Web Push real encrypted request, safe endpoint and keys, owner/session registration, separate origin, cron authentication and generic payload.");
+ // Real test route returns the push service outcome for the authenticated, registered device.
+ const testId=crypto.randomUUID();
+ const body={action:"test",endpoint:device.endpoint,testId};
+ const initialCount=sent.length;
+ deviceRow=null;assert.equal((await route.POST(req(body))).status,429);assert.equal(sent.length,initialCount);
+ deviceRow={id,...device};const response=await route.POST(req(body));assert.equal(response.status,200);
+ assert.deepEqual(await response.json(),{ok:true,providerStatus:201,testId});
+ const claim=queries.at(-1);assert.equal(claim.action,"update");
+ assert.deepEqual(claim.filters.slice(0,4),[["user_id",id],["session_id",sid],["origin","https://preview.parari.app"],["endpoint",device.endpoint]]);
+ assert.equal(JSON.parse(sent.at(-1)[1]).testId,testId);assert.equal(sent.at(-1)[2].urgency,"high");
+ assert.equal(JSON.parse(payload).testId,undefined);assert.equal(opts.urgency,"normal");
+ providerStatus=503;const failed=await route.POST(req(body));assert.equal(failed.status,503);assert.deepEqual(await failed.json(),{ok:false,code:"delivery",providerStatus:503,testId});
+ providerStatus=410;const gone=await route.POST(req(body));assert.equal(gone.status,410);assert.equal((await gone.json()).providerStatus,410);assert.equal(queries.at(-1).action,"delete");
+ // Execute the actual worker and confirm test receipts distinguish display success/failure.
+ const vm=require("node:vm"),listeners={},receipts=[];let showFails=false,shown=0,skipWaiting=false;
+ vm.runInNewContext(worker,{URL,self:{addEventListener:(name,fn)=>{listeners[name]=fn;},skipWaiting:async()=>{skipWaiting=true;},registration:{showNotification:async()=>{shown++;if(showFails)throw Error("display");}},clients:{matchAll:async()=>[{url:"https://preview.parari.app/my/notifications",postMessage:message=>receipts.push(message)},{url:"https://preview.parari.app/my/works",postMessage:()=>assert.fail("unrelated tab")}]}}});
+ let waiting;listeners.install({waitUntil:p=>waiting=p});await waiting;assert(skipWaiting);
+ function push(data){listeners.push({data:{json:()=>data},waitUntil:p=>waiting=p});return waiting;}
+ await push({testId,body:"test"});assert.equal(shown,1);assert.equal(receipts[0].testId,testId);assert.equal(receipts[0].displayRequested,true);
+ await push({body:"new issue"});assert.equal(receipts.length,1);
+ showFails=true;await assert.rejects(push({testId}),/display/);assert.equal(receipts[1].displayRequested,false);
+ console.log("PASS: Web Push encryption, endpoint validation, owner/session authorization, origin isolation, rate limit, service result, and worker receipt (including display failure).");
 })().catch(e=>{console.error(e);process.exitCode=1});

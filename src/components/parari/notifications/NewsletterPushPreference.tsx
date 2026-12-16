@@ -6,8 +6,9 @@ const path="/api/newsletter/push";
 async function api(body?:object){
  const {data:{session}}=await supabase.auth.getSession();if(!session)throw Error("auth");
  const res=await fetch(path,{method:body?"POST":"GET",headers:{Authorization:"Bearer "+session.access_token,...(body?{"Content-Type":"application/json"}:{})},...(body?{body:JSON.stringify(body)}:{}),cache:"no-store"});
- const result=await res.json();if(!res.ok||!result.ok)throw Error(result.code||"request");return result;
+ const result=await res.json();if(!res.ok||!result.ok)throw Object.assign(Error(result.code||"request"),{providerStatus:result.providerStatus});return result;
 }
+function statusCode(value:unknown){return typeof value==="number"&&Number.isInteger(value)&&value>=100&&value<=599?value:null;}
 function decode(value:string):Uint8Array<ArrayBuffer>{
  const base64=value.replace(/-/g,"+").replace(/_/g,"/").padEnd(Math.ceil(value.length/4)*4,"=");
  return Uint8Array.from(atob(base64),s=>s.charCodeAt(0));
@@ -15,6 +16,24 @@ function decode(value:string):Uint8Array<ArrayBuffer>{
 export default function NewsletterPushPreference({locale,muted}:{locale:string;muted:boolean}){
  const ja=locale==="ja",label=(j:string,e:string)=>ja?j:e;
  const [ready,setReady]=useState(false),[enabled,setEnabled]=useState(false),[available,setAvailable]=useState(false),[supported,setSupported]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState(""),[denied,setDenied]=useState(false);
+ const [testResult,setTestResult]=useState<{phase:"sending"|"accepted"|"failed";code?:string;status?:number|null}|null>(null);
+ const [receipt,setReceipt]=useState<"received"|"display-failed"|null>(null),[waitingLong,setWaitingLong]=useState(false);
+ const testIdRef=useRef<string|null>(null);
+ useEffect(()=>{
+  if(!("serviceWorker" in navigator))return;
+  function receive(event:MessageEvent){
+   if(event.data?.type==="PARARI_PUSH_TEST_RECEIPT"&&testIdRef.current&&event.data.testId===testIdRef.current&&typeof event.data.displayRequested==="boolean"){
+    setReceipt(event.data.displayRequested?"received":"display-failed");
+   }
+  }
+  navigator.serviceWorker.addEventListener("message",receive);
+  return()=>navigator.serviceWorker.removeEventListener("message",receive);
+ },[]);
+ useEffect(()=>{
+  if(testResult?.phase!=="accepted"||receipt)return;
+  const timer=window.setTimeout(()=>setWaitingLong(true),15000);
+  return()=>window.clearTimeout(timer);
+ },[testResult,receipt]);
  const reg=useRef<ServiceWorkerRegistration|null>(null),key=useRef<string|null>(null);
  useEffect(()=>{
   let active=true;
@@ -66,14 +85,16 @@ export default function NewsletterPushPreference({locale,muted}:{locale:string;m
  }
  async function test(){
   if(busy||!enabled||!reg.current)return;
-  setBusy(true);setMessage("");
+  setBusy(true);setMessage("");setTestResult({phase:"sending"});setReceipt(null);setWaitingLong(false);
   try{
-   const sub=await reg.current.pushManager.getSubscription();if(!sub)throw Error();
-   await api({action:"test",endpoint:sub.endpoint});
-   setMessage(label("テスト通知を送信先サービスへ送信しました。端末の通知をご確認ください。","Test sent to the push service. Check your device notifications."));
+   const testId=crypto.randomUUID();testIdRef.current=testId;
+   const sub=await reg.current.pushManager.getSubscription();if(!sub)throw Error("device");
+   const result=await api({action:"test",endpoint:sub.endpoint,testId});
+   setTestResult({phase:"accepted",status:statusCode(result.providerStatus)});
   }catch(e){
-   if(e instanceof Error&&e.message==="expired")setEnabled(false);
-   setMessage(e instanceof Error&&e.message==="retry"?label("テスト通知は1分間に1回です。","Wait one minute between tests."):label("テストを送信できませんでした。端末の設定をご確認ください。","Test delivery failed. Check your device settings."));
+   const code=e instanceof Error?e.message:"request";
+   if(code==="expired")setEnabled(false);
+   setTestResult({phase:"failed",code,status:statusCode((e as {providerStatus?:unknown})?.providerStatus)});
   }finally{setBusy(false);}
  }
  return <div className="mt-4 border-t pt-4 text-sm">
@@ -84,9 +105,14 @@ export default function NewsletterPushPreference({locale,muted}:{locale:string;m
      {muted&&<p className="mt-2 text-xs text-neutral-600">{label("NEWSLETTER通知がOFFのため、新号の通知は停止しています。","NEWSLETTER notifications are off, so issue notifications are paused.")}</p>}
      <div className="mt-3 flex flex-wrap items-center gap-2">
        <button type="button" className="rounded-lg border px-3 py-2 disabled:opacity-40" disabled={busy||(!enabled&&denied)} onClick={()=>void toggle()}>{enabled?label("この端末の通知を解除","Disable on this device"):label("この端末で通知を受け取る","Enable on this device")}</button>
-       {enabled&&<button type="button" className="rounded-lg border px-3 py-2 disabled:opacity-40" disabled={busy} onClick={()=>void test()}>{label("テスト通知","Send test notification")}</button>}
+       {enabled&&<button type="button" className="rounded-lg border px-3 py-2 disabled:opacity-40" disabled={busy} onClick={()=>void test()}>{busy&&testResult?.phase==="sending"?label("送信中…","Sending…"):label("テスト通知","Send test notification")}</button>}
      </div>
    </>}
+   {testResult&&<div role="status" aria-live="polite" className="mt-3 rounded-lg border bg-neutral-50 px-3 py-3 text-sm">
+     <p className="font-semibold">{label("テスト通知の結果","Test notification result")}</p>
+     <p className="mt-2">{testResult.phase==="sending"?label("送信中…","Sending…"):testResult.phase==="accepted"?label("送信：配信サービスが受理しました。","Send: accepted by the push service."):testResult.code==="retry"?label("テスト通知は1分間に1回です。","Wait one minute between tests."):testResult.code==="expired"?label("送信：端末の登録が失効しました。再登録してください。","Send: device registration expired. Re-enable notifications."):label("送信：失敗しました。","Send: failed.")}{testResult.status?" (HTTP "+testResult.status+")":""}</p>
+     <p className="mt-1">{receipt==="received"?label("端末受信：ブラウザで受信し、通知表示を要求しました。","Device: browser received the push and requested notification display."):receipt==="display-failed"?label("端末受信：受信しましたが、通知表示の要求に失敗しました。","Device: received, but the notification display request failed."):waitingLong?label("端末受信：15秒経過しましたが、まだ受信確認がありません。","Device: no receipt confirmation after 15 seconds."):testResult.phase==="failed"?label("端末受信：未確認。","Device: not confirmed."):label("端末受信：確認待ち。この画面を開いたままお待ちください。","Device: waiting for receipt. Keep this page open.")}</p>
+   </div>}
    {message&&<p className="mt-2 text-xs text-neutral-600" role="status">{message}</p>}
  </div>;
 }

@@ -1,4 +1,5 @@
 // 2026-12-16 JST — reader's own device opt-in, opt-out and rate-limited test.
+import {randomUUID} from "node:crypto";
 import {NextRequest,NextResponse} from "next/server";
 import {supabaseAdmin as db} from "@/lib/billing/supabaseAdmin";
 import {newsletterUuid} from "@/lib/parari/newsletter/subscribeSsot";
@@ -47,13 +48,17 @@ export async function POST(req:NextRequest){
      const {data,error}=await owned().select("id").eq("user_id",user.user).eq("session_id",user.session).eq("origin",origin).eq("endpoint",b.endpoint).maybeSingle();
      if(error)throw error;return json({ok:true,enabled:!!data});
    }
+   const testId=typeof b.testId==="string"&&newsletterUuid.test(b.testId)?b.testId:randomUUID();
    // Claim one test per minute per registered device. Never a broadcast or a
    // publication; no effects on existing issue analytics.
    const {data,error}=await owned().update({last_test_at:new Date().toISOString()}).eq("user_id",user.user).eq("session_id",user.session).eq("origin",origin).eq("endpoint",b.endpoint)
      .lt("last_test_at",new Date(Date.now()-60_000).toISOString()).select("id,endpoint,p256dh,auth").maybeSingle();
    if(error)throw error;if(!data)return json({ok:false,code:"retry"},429);
-   const result=await sendNewsletterPush(data,"test",config!);
-   if(result==="expired"){await owned().delete().eq("id",data.id);return json({ok:false,code:"expired"},410);}
-   return result==="sent"?json({ok:true}):json({ok:false,code:"delivery"},503);
+   let providerStatus:number|null=null;
+   const result=await sendNewsletterPush(data,"test",config!,{id:testId,onResult:status=>{providerStatus=status;}});
+   // Log only transport outcome, never subscription endpoint, keys or reader data.
+   console.info("[newsletter-push-test]",JSON.stringify({result,providerStatus}));
+   if(result==="expired"){await owned().delete().eq("id",data.id);return json({ok:false,code:"expired",providerStatus,testId},410);}
+   return result==="sent"?json({ok:true,providerStatus,testId}):json({ok:false,code:"delivery",providerStatus,testId},503);
  }catch{return json({ok:false},503);}
 }

@@ -44,15 +44,17 @@ export function validatedSubscription(input:unknown):Device|null{
 export function equalSecret(a:string,b:string){
  const x=Buffer.from(a),y=Buffer.from(b);return x.length===y.length&&timingSafeEqual(x,y);
 }
-export async function sendNewsletterPush(device:Device,kind:"test"|"new"|"reminder",config:NonNullable<ReturnType<typeof pushConfig>>){
- if(!validatedSubscription({endpoint:device.endpoint,keys:{p256dh:device.p256dh,auth:device.auth}}))return "expired" as const;
+export async function sendNewsletterPush(device:Device,kind:"test"|"new"|"reminder",config:NonNullable<ReturnType<typeof pushConfig>>,test?:{id:string;onResult:(status:number|null)=>void}){
+ if(!validatedSubscription({endpoint:device.endpoint,keys:{p256dh:device.p256dh,auth:device.auth}})){test?.onResult(null);return "expired" as const;}
  const body=kind==="test"?"PARARIのプッシュ通知テストです。":kind==="new"?"新しいニュースレターが届きました。":"ニュースレターの読了確認をお忘れなく。";
  try{
-   await webpush.sendNotification({endpoint:device.endpoint,keys:{p256dh:device.p256dh,auth:device.auth}},
-     JSON.stringify({title:"PARARI",body}),{TTL:600,urgency:"normal",timeout:5000,vapidDetails:{subject:"https://parari.app",publicKey:config.publicKey,privateKey:config.privateKey}});
+   const response=await webpush.sendNotification({endpoint:device.endpoint,keys:{p256dh:device.p256dh,auth:device.auth}},
+     JSON.stringify({title:"PARARI",body,...(kind==="test"&&test?{testId:test.id}:{})}),{TTL:600,urgency:kind==="test"?"high":"normal",timeout:5000,vapidDetails:{subject:"https://parari.app",publicKey:config.publicKey,privateKey:config.privateKey}});
+   test?.onResult(response.statusCode);
    return "sent" as const;
  }catch(e){
    const status=(e as {statusCode?:number})?.statusCode;
+   test?.onResult(typeof status==="number"&&Number.isInteger(status)&&status>=100&&status<=599?status:null);
    return status===404||status===410?"expired" as const:"failed" as const;
  }
 }
