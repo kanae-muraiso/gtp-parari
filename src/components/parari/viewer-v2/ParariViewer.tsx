@@ -44,6 +44,7 @@ import {
 import {workPaletteStyle} from "@/lib/parari/ssot-v2/workPalette";
 import { buildViewerDocument, type ReaderBook, type ViewerDocumentInput } from "./buildViewerDocument";
 import { ReaderToolbar } from "./ReaderToolbar";
+import {NewsletterReadConfirm,useNewsletterReading} from "@/components/parari/newsletter/NewsletterReadingControls";
 import { WebPageFrame } from "./web/WebPageFrame";
 import { defaultReaderDisplayMode, readStoredReaderDisplayMode, readStoredReadingProgress, writeStoredReadingProgress, storeReaderDisplayMode, clearReadingProgress, type StoredReadingProgress, type ReaderDisplayMode } from "./readerProgress";
 
@@ -582,6 +583,19 @@ export function ParariViewer(props: ViewerDocumentInput & { endActions?: React.R
       book.sheets[0] ??
       null;
 
+  const {reading:issueReading,record:recordIssueRead}=useNewsletterReading(workId,props.compiledReader?.newsletterReading);
+  const activeIssue=currentSheet&&issueReading?.[currentSheet.id];
+  React.useEffect(()=>{
+    if(!currentSheet||!activeIssue||loadedBook!==book||!progressRestoredRef.current||activeIssue.status==="opened"||activeIssue.status==="confirmed"||showEndActions)return;
+    const sheetId=currentSheet.id;
+    const timer=window.setTimeout(()=>{void recordIssueRead(sheetId,"open");},350);
+    return ()=>window.clearTimeout(timer);
+  },[currentSheet,activeIssue,loadedBook,book,recordIssueRead,showEndActions,pagination.ready]);
+  const renderIssueEnd=(sheetId:string)=>{
+    const issue=issueReading?.[sheetId];
+    return issue?<NewsletterReadConfirm key={issue.issueId} status={issue.status} onConfirm={()=>recordIssueRead(sheetId,"confirm")}/>:null;
+  };
+
   const goToSheetId = React.useCallback(
     (sheetId: string) => {
       setAnchorSheetId(sheetId);
@@ -699,6 +713,7 @@ export function ParariViewer(props: ViewerDocumentInput & { endActions?: React.R
       >
         <ReaderToolbar
           contentLanguageControl={props.contentLanguageControl}
+          issueReading={issueReading}
           book={book}
           currentSheet={currentSheet}
           currentSheetId={currentSheet.id}
@@ -730,6 +745,7 @@ export function ParariViewer(props: ViewerDocumentInput & { endActions?: React.R
 
         {readingMode === "scroll" ? (
           <><ScrollReaderView
+            renderIssueEnd={renderIssueEnd}
             book={book}
             currentSheetId={anchorSheetId}
             onSelectSheet={goToSheetId}
@@ -776,6 +792,7 @@ export function ParariViewer(props: ViewerDocumentInput & { endActions?: React.R
                   rubyMode={rubyMode}
                 />
               )}
+              {pagedItems[currentItemIndex+1]?.sourceSheet.id!==currentSheet.id&&renderIssueEnd(currentSheet.id)}
             </section>
           </main>
         )}
@@ -862,6 +879,7 @@ function useImageAspectRatios(urls: string[]): Record<string, number> {
 
 function ScrollReaderView({
   book,
+  renderIssueEnd,
   currentSheetId,
   onSelectSheet,
   pageNumberBySheetId,
@@ -870,6 +888,7 @@ function ScrollReaderView({
   rubyMode,
 }: {
   book: ViewerBook;
+  renderIssueEnd?: (sheetId:string)=>React.ReactNode;
   currentSheetId: string;
   onSelectSheet: (sheetId: string) => void;
   pageNumberBySheetId: Record<string, number>;
@@ -895,6 +914,7 @@ function ScrollReaderView({
             dictionaryMode={dictionaryMode}
             rubyMode={rubyMode}
           />
+          {renderIssueEnd?.(sheet.id)}
         </section>
       ))}
     </main>

@@ -3,6 +3,8 @@
 // PART: One navigation and reading settings menu for every work format
 "use client";
 import React from "react";
+import type {IssueReadingMap} from "@/lib/parari/newsletter/readingStatus";
+import {NewsletterReadingDot} from "@/components/parari/newsletter/NewsletterReadingControls";
 import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
 import PublicLocaleSelect from "@/components/parari/settings/PublicLocaleSelect";
 import {translateReaderSheetLabel} from "./readerProgress";
@@ -12,6 +14,7 @@ import type { ReaderDictionaryMode, ReaderFontFamily, ReaderFontSize, ReaderRuby
 
 export function ReaderToolbar({
   contentLanguageControl,
+  issueReading,
   book,
   currentSheet,
   currentSheetId,
@@ -35,6 +38,7 @@ export function ReaderToolbar({
   onResetReadingProgress,
 }: {
   contentLanguageControl?: React.ReactNode;
+  issueReading?:IssueReadingMap;
   book: ViewerBook;
   currentSheet: BookSheet;
   currentSheetId: string;
@@ -103,6 +107,7 @@ export function ReaderToolbar({
           {menuOpen ? (
             <SheetMenu
               id={menuId}
+              issueReading={issueReading}
               book={book}
               currentSheetId={currentSheetId}
               onSelectSheet={onSelectSheet}
@@ -161,12 +166,14 @@ export function ReaderToolbar({
 
 function SheetMenu({
   id,
+  issueReading,
   book,
   currentSheetId,
   onSelectSheet,
   pageNumberBySheetId,
 }: {
   id: string;
+  issueReading?:IssueReadingMap;
   book: ViewerBook;
   currentSheetId: string;
   onSelectSheet: (sheetId: string) => void;
@@ -193,7 +200,7 @@ function SheetMenu({
                 : "text-neutral-700 hover:bg-neutral-100",
             ].join(" ")}
           >
-            <span className="truncate">{sheet.title}</span>
+            {issueReading?.[sheet.id]?<span className="flex min-w-0 items-center gap-2"><NewsletterReadingDot status={issueReading[sheet.id].status}/><span className="truncate">{sheet.title}</span></span>:<span className="truncate">{sheet.title}</span>}
             <span className="ml-3 shrink-0 text-[11px] opacity-70">
               {sheet.kind === "page" && pageNumberBySheetId[sheet.id]
                 ? pageNumberBySheetId[sheet.id]

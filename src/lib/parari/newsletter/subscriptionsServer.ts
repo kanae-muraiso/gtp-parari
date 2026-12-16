@@ -1,5 +1,6 @@
 // Server-side newsletter enrollment and reader grant. Never return the source.
 import "server-only";
+import {shelfReadingSignals} from "./readingStatusServer";
 import {supabaseAdmin} from "@/lib/billing/supabaseAdmin";
 import {isReferenceBookSsot,parseBookPageRefs} from "@/lib/parari/book/pageRefs";
 import {pageTranslationSourceOnly} from "@/lib/parari/i18n/pageTranslationSsot";
@@ -104,5 +105,7 @@ export async function listReaderNewsletterBooks(userId:string){
       }
     }
   }
-  return rows.map(row=>({...cards.get(row.book_id)??{id:row.book_id,owner:"",title:"",cover_image:null,available:false},created_at:row.created_at}));
+  // Operational status is optional; a temporary service failure must not hide subscriptions.
+  const signals=await shelfReadingSignals(userId,[...cards.keys()]).catch(()=>new Map());
+  return rows.map(row=>({...cards.get(row.book_id)??{id:row.book_id,owner:"",title:"",cover_image:null,available:false},created_at:row.created_at,readingStatus:signals.get(row.book_id)}));
 }
