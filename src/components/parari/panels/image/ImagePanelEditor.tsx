@@ -16,6 +16,7 @@ import type {
 } from "./parseImagePanel";
 import { serializeImagePanel } from "./serializeImagePanel";
 import { PARARI_STOCK_GALLERY, type StockImageCategory } from "./stockImageGallery";
+import { StockGalleryPicker } from "./StockGalleryPicker";
 
 const IMAGE_WIDTH_OPTIONS: { value: ImageWidthMode; label: string }[] = [
   { value: "full", label: "全幅 最大720px" },
@@ -96,7 +97,6 @@ export function ImagePanelEditor({
   const [imageLibraryLoading, setImageLibraryLoading] = useState(false);
   const [imageLibraryError, setImageLibraryError] = useState("");
   const [imagePickerStep, setImagePickerStep] = useState<"choose" | "library" | "gallery">("choose");
-  const [galleryCategory, setGalleryCategory] = useState(0);
   const [deletingImagePath, setDeletingImagePath] = useState<string | null>(null);
   const [checkingReferencePath, setCheckingReferencePath] = useState<string | null>(null);
   const [expandedReferencePath, setExpandedReferencePath] = useState<string | null>(null);
@@ -475,15 +475,7 @@ export function ImagePanelEditor({
               ) : imagePickerStep === "gallery" ? (
                 <>
                   <button type="button" onClick={()=>setImagePickerStep("choose")} className="mb-4 text-xs font-bold text-neutral-600 hover:underline">← 選択方法に戻る</button>
-                  <div role="group" aria-label="ギャラリーの分類" className="mb-4 flex flex-wrap gap-2">
-                    {stockGallery?.map((category,index)=><button type="button" key={category.name} aria-pressed={galleryCategory===index} onClick={()=>setGalleryCategory(index)} className={"rounded-full border px-3 py-2 text-xs "+(galleryCategory===index?"border-neutral-800 bg-neutral-800 text-white":"border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-100")}>{category.name}</button>)}
-                  </div>
-                  <div data-stock-gallery-grid className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
-                    {stockGallery?.[galleryCategory]?.images.map(image=><button type="button" key={image.src} onClick={()=>chooseStockImage(image.src)} className="overflow-hidden rounded-xl border border-neutral-200 bg-white text-left hover:border-neutral-500 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-neutral-400">
-                      <img src={image.src} alt="" loading="lazy" decoding="async" className="aspect-[2/1] w-full bg-neutral-50 object-contain"/>
-                      <span className="block px-2 py-2 text-xs text-neutral-700">{image.title}</span>
-                    </button>)}
-                  </div>
+                  <StockGalleryPicker stockGallery={stockGallery} onSelect={chooseStockImage}/>
                 </>
               ) : (
                 <>
