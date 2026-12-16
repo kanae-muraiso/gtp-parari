@@ -10,6 +10,8 @@ import LibraryV2Menu from "@/components/parari/navigation/LibraryV2Menu";
 import useParariExperience from "@/components/parari/hooks/useParariExperience";
 import { WORKSPACE_PALETTE } from "@/components/parari/navigation/workspacePalette";
 import { parseParari } from "@/lib/parariParse";
+import {newsletterRequest,type NewsletterCard} from "@/lib/parari/newsletter/subscriptionsClient";
+import {subscribeCopy} from "@/lib/parari/newsletter/subscribeCopy";
 import BookshelfAnnouncements from "@/components/parari/announcements/BookshelfAnnouncements";
 
 type Shelf = {
@@ -135,10 +137,13 @@ function ReadingShelfRow({title, items, emptyMessage, showDate, renderActions}: 
 }
 
 type Author = {user_id:string;username:string|null;display_name:string|null};
-const tabs = [{id:"mine",name:"shelf.mine"},{id:"authors",name:"shelf.authors"},{id:"history",name:"shelf.history"},{id:"shelves",name:"shelf.shelves"}] as const;
+const tabs = [{id:"mine",name:"shelf.mine"},{id:"authors",name:"shelf.authors"},{id:"history",name:"shelf.history"},{id:"subscriptions",name:"shelf.subscriptions"},{id:"shelves",name:"shelf.shelves"}] as const;
 type Tab = typeof tabs[number]["id"];
 export default function LibraryV2Page() {
   const {t,locale}=usePreferredUiLocale("ja");
+  const newsletter=subscribeCopy(locale);
+  const [subscriptions,setSubscriptions]=useState<NewsletterCard[]>([]);
+  const [subscriptionMessage,setSubscriptionMessage]=useState("");
   const { studioEnabled, loading: experienceLoading } = useParariExperience();
   const [tab,setTab] = useState<Tab>("authors");
   const visibleTabs = tabs.filter(item=>item.id!=="mine" || (!experienceLoading && studioEnabled));
@@ -167,6 +172,7 @@ export default function LibraryV2Page() {
     const {data:{session}} = await supabase.auth.getSession();
     if (!session) {setMessage(t("library.loginNeeded"));return;}
     setMe(session.user.id);
+    void newsletterRequest().then(({response,data})=>{if(response.ok){setSubscriptions(data.books);setSubscriptionMessage("");}else setSubscriptionMessage(newsletter.failure);}).catch(()=>setSubscriptionMessage(newsletter.failure));
     const res = await fetch("/api/library-v2",{headers:{Authorization:"Bearer "+session.access_token}});
     if (!res.ok) {setMessage(t("shelf.loadFailed"));return;}
     const shelf = await res.json() as Shelf;
@@ -288,6 +294,16 @@ export default function LibraryV2Page() {
       setBusy(false);
     }
   }
+  async function cancelSubscription(bookId:string){
+    if(busy)return;
+    setBusy(true);setSubscriptionMessage("");
+    try{
+      const {response}=await newsletterRequest("","DELETE",{bookId});
+      if(!response.ok)throw Error("subscription cancellation failed");
+      setSubscriptions(current=>current.filter(book=>book.id!==bookId));
+    }catch{setSubscriptionMessage(newsletter.failure);}finally{setBusy(false);}
+  }
+  function subscriptionCancel(id:string){return <button type="button" disabled={busy} className="mt-2 text-xs underline disabled:opacity-50" onClick={()=>void cancelSubscription(id)}>{newsletter.unsubscribe}</button>;}
   function shelfSelect(work:Work) {
     const options = personalShelves?.filter(shelf=>
       !personalShelfItems.some(item=>item.shelf_id===shelf.id && item.book_id===work.id));
@@ -375,11 +391,11 @@ export default function LibraryV2Page() {
         <BookshelfAnnouncements />
         <div className="flex flex-wrap gap-2" role="tablist" aria-label={t("shelf.display")}>
           {visibleTabs.map(item=><button type="button" role="tab" aria-selected={tab===item.id} key={item.id} onClick={()=>setTab(item.id)}
-            className={"rounded-full border px-3 py-2 text-sm "+(tab===item.id?WORKSPACE_PALETTE.library.tabActive:"bg-white text-neutral-800 hover:bg-emerald-50")}>{t(item.name)}</button>)}
+            className={"rounded-full border px-3 py-2 text-sm "+(tab===item.id?WORKSPACE_PALETTE.library.tabActive:"bg-white text-neutral-800 hover:bg-emerald-50")}>{item.id==="subscriptions"?newsletter.shelf:t(item.name as Exclude<typeof item.name,"shelf.subscriptions">)}</button>)}
         </div>
         {message && <p role="status" className="mt-5 text-sm text-neutral-600">{message}</p>}
         {shelfMessage && <p role="status" className="mt-3 text-sm text-neutral-600">{shelfMessage}</p>}
-        <div className="mt-4 flex flex-wrap items-center gap-2">
+        {tab!=="subscriptions"&&<div className="mt-4 flex flex-wrap items-center gap-2">
           <label htmlFor="library-category-filter" className="text-sm">{t("shelf.category")}</label>
           <select id="library-category-filter" value={categoryFilter} onChange={e=>setCategoryFilter(e.target.value)} className="rounded-lg border px-2 py-2 text-sm">
             <option value="">{t("works.all")}</option>
@@ -387,8 +403,8 @@ export default function LibraryV2Page() {
           </select>
           <button type="button" aria-expanded={showCategoryForm} aria-controls="library-create-category"
             onClick={()=>setShowCategoryForm(open=>!open)} className="rounded-lg border px-3 py-2 text-sm">{t("shelf.newCategory")}</button>
-        </div>
-        <form id="library-create-category" hidden={!showCategoryForm} onSubmit={addCategory}>
+        </div>}
+        <form id="library-create-category" hidden={!showCategoryForm||tab==="subscriptions"} onSubmit={addCategory}>
           <div className="mt-3 flex gap-2">
             <input aria-label={t("shelf.categoryName")} value={category} onChange={e=>setCategory(e.target.value)} maxLength={80}
               placeholder={t("shelf.categoryExample")} className="min-w-0 flex-1 rounded-lg border px-3 py-2" />
@@ -398,6 +414,11 @@ export default function LibraryV2Page() {
         <section className="mt-6">
           {tab==="authors" ? <div className="grid gap-3 sm:grid-cols-2">{visibleAuthors.map(a=><div key={a.user_id} className="rounded-xl border border-neutral-200 p-4"><Link href={a.username?"/"+encodeURIComponent(a.username)+"/library":"#"} className="font-medium underline">{a.display_name||a.username||t("shelf.author")}</Link>{categorySelect("author",a.user_id)}</div>)}
             {!message && authors.length===0 && <p className="text-sm text-neutral-500">{t("shelf.noAuthors")}</p>}</div>
+          : tab==="subscriptions" ? <div className="space-y-4">
+            {subscriptionMessage&&<p role="status" className="text-sm text-red-700">{subscriptionMessage}</p>}
+            <ReadingShelfRow title={newsletter.shelf} items={subscriptions.filter(book=>book.available!==false).map(book=>({work:{id:book.id,owner:book.owner,title:book.title,content:null,cover_image:book.cover_image},date:book.created_at??null,author:""}))} emptyMessage={newsletter.empty} renderActions={work=>subscriptionCancel(work.id)}/>
+            {subscriptions.filter(book=>book.available===false).map(book=><div key={book.id} className="rounded-lg border p-3 text-sm text-neutral-600">{newsletter.unavailable} {subscriptionCancel(book.id)}</div>)}
+          </div>
           : tab==="history" ? <div className="space-y-4">
               {activityError && <p role="status" className="text-sm text-neutral-600">{t("shelf.activityFailed")}</p>}
               <ReadingShelfRow title={t("library.later")} items={later} emptyMessage={t("shelf.laterEmpty")} renderActions={organizeWork} />

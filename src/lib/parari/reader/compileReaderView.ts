@@ -7,6 +7,7 @@
 // - 未対応パネルを検出したら null とし、機能欠落を起こす切替を防ぐ。
 
 import "server-only";
+import { parseSubscribePanel } from "@/lib/parari/newsletter/subscribeSsot";
 import { filterPanelAudience } from "./filterPanelAudience";
 import { pageTranslationSourceOnly } from "../i18n/pageTranslationSsot";
 import { parseLecture } from "@/lib/parari/lecture/lectureSsot";
@@ -54,7 +55,7 @@ export type SafeReaderBlock =
   | { kind: "qa"; type: "yesno" | "select" | "text" | "order"; question: string; options: { text: string; correct: boolean }[]; answer: string; guide: string; placeholder: string; style: PanelVisualStyle; gap: "default" | "zero" }
   | { kind: "image"; src: string; caption: string; link: string; imageWidth: ImageWidthMode; style: PanelVisualStyle; gap: "default" | "zero" }
   | { kind: "button"; label: string; url: string; variant?: string; align: ButtonAlign; width?: ButtonWidth; style: PanelVisualStyle; gap: "default" | "zero" }
-  | { kind: "panel"; tag: "VIDEO" | "VIDEO_MIXER" | "LECTURE" | "AUDIO" | "YOUTUBE" | "INSTAGRAM" | "APPLICATION" | "CALENDAR" | "MEMBERSHIP" | "FORM" | "MENU" | "MARKDOWN" | "ETTEXT" | "FORTUNE" | "GAME" | "COVER"; data: Record<string, unknown>; style: PanelVisualStyle; gap: "default" | "zero" }
+  | { kind: "panel"; tag: "VIDEO" | "VIDEO_MIXER" | "LECTURE" | "AUDIO" | "YOUTUBE" | "INSTAGRAM" | "APPLICATION" | "CALENDAR" | "MEMBERSHIP" | "SUBSCRIBE" | "FORM" | "MENU" | "MARKDOWN" | "ETTEXT" | "FORTUNE" | "GAME" | "COVER"; data: Record<string, unknown>; style: PanelVisualStyle; gap: "default" | "zero" }
   | { kind: "article"; title: string; blocks: SafeReaderBlock[]; style: PanelVisualStyle; gap: "default" | "zero" }
   | { kind: "carousel"; cards: { id: string; blocks: SafeReaderBlock[] }[]; style: PanelVisualStyle; gap: "default" | "zero" }
   | { kind: "toc"; variant?: TocVariant; style: PanelVisualStyle; gap: "default" | "zero" }
@@ -251,6 +252,9 @@ function compileBlocks(body: string, depth = 0, privateLectureOwnerId?: string):
         output.push({kind:"panel",tag:"FORM",...frame,data:{
           formId:parseFormPanel(contentRaw).formId,
         }});
+        break;
+      case "SUBSCRIBE":
+        output.push({kind:"panel",tag:"SUBSCRIBE",...frame,data:parseSubscribePanel(contentRaw)});
         break;
       case "MEMBERSHIP":
         output.push({kind:"panel",tag:"MEMBERSHIP",...frame,data:{

@@ -6,6 +6,7 @@ import type { PanelDefinition } from "./panelDefinitionTypes";
 import { accordionDefinition } from "./accordion/accordionDefinition";
 import { applicationDefinition } from "./application/applicationDefinition";
 import { calendarDefinition } from "./calendar/calendarDefinition";
+import { subscribeDefinition } from "./subscribe/subscribeDefinition";
 import { membershipDefinition } from "./membership/membershipDefinition";
 import { audioDefinition } from "./audio/audioDefinition";
 import { bookInfoDefinition } from "./bookinfo/bookInfoDefinition";
@@ -68,6 +69,7 @@ const panelDefinitions: Record<string, PanelDefinition<any>> = {
   APPLICATION: applicationDefinition,
   CALENDAR: calendarDefinition,
   MEMBERSHIP: membershipDefinition,
+  SUBSCRIBE: subscribeDefinition,
   CAROUSEL: carouselDefinition,
     
 };

@@ -112,7 +112,7 @@ export function SafeReaderBody({
         return Renderer ? <PanelFrame key={index} style={block.style} gap={block.gap} defaultWidth="panel">
           <Renderer
             block={{id:"reader-panel-"+index,kind:"panel",tag:block.tag,raw:"",start:0,end:0,implemented:true}}
-            data={block.data} />
+            data={block.data} interactiveReader />
         </PanelFrame> : null;
       }
       case "unknown":

@@ -57,6 +57,7 @@ export const DEFAULT_IMPLEMENTED_PANEL_TAGS = [
   "TABLE",
   "ARTICLE",
   "COVER",
+  "SUBSCRIBE",
   "TOC",
   "FORTUNE",
   "GAME",
