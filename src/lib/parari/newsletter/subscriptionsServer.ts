@@ -19,7 +19,7 @@ async function loadBook(bookId:string):Promise<Work|null>{
   const {data,error}=await supabaseAdmin.from("parari_books").select(workFields).eq("id",bookId).maybeSingle();
   if(error)throw error;
   if(!data||!publicBook(data))return null;
-  if((await protectedSaleWorkIds([bookId])).has(bookId))return null;
+  if((await protectedSaleWorkIds([data.id])).has(data.id))return null;
   return data;
 }
 // Author opts in by putting a public SUBSCRIBE panel on an issue that is
