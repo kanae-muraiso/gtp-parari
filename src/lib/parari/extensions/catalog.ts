@@ -10,5 +10,5 @@ export const extensionCatalog = [
  { id:"game", name:"GAME PANEL", path:"/game", ogp:"/game/opengraph-image", alt:"GAME PANEL by PARARI — Three classic games", descriptionKey:"extensions.game.description", languages:UI_LOCALES.map(x=>x.code) },
  { id:"fortune", name:"FORTUNE PANEL", path:"/fortune", ogp:"/fortune/opengraph-image", alt:"FORTUNE PANEL by PARARI — Nine interactive fortunes", descriptionKey:"extensions.fortune.description", languages:UI_LOCALES.map(x=>x.code) },
  { id:"multilingual", name:"MULTILINGUAL", path:"/multilingual", ogp:"/multilingual/opengraph-image", alt:"MULTILINGUAL by PARARI — One PAGE, ten languages", descriptionKey:"extensions.multilingual.description", languages:UI_LOCALES.map(x=>x.code) },
- { id:"newsletter", name:"NEWSLETTER", path:"/newsletter", ogp:"/newsletter/opengraph-image", alt:"NEWSLETTER by PARARI — Write once, deliver by email", descriptionKey:"extensions.newsletter.description", languages:UI_LOCALES.map(x=>x.code) },
+ { id:"newsletter", name:"NEWSLETTER", path:"/newsletter", ogp:"/newsletter/opengraph-image", alt:"NEWSLETTER by PARARI — Publish issues for subscribers", descriptionKey:"extensions.newsletter.description", languages:UI_LOCALES.map(x=>x.code) },
 ] as const;

@@ -1,5 +1,5 @@
 import {multilingualCopy} from "../extensions/multilingualCopy";
-import {newsletterCopy} from "../extensions/newsletterCopy";
+import {newsletterBookCopy} from "../extensions/newsletterCopy";
 import {gameDescriptions} from "./gameDescriptions";
 import {fortuneDescriptions} from "./fortuneDescriptions";
 import type {UiLocale} from "./locale";
@@ -18,5 +18,5 @@ export const dictionaries:Record<UiLocale,Partial<Record<MessageKey,string>>>={e
 for(const code of Object.keys(gameDescriptions) as UiLocale[]) dictionaries[code]={...dictionaries[code], "extensions.game.description":gameDescriptions[code]};
 for(const code of Object.keys(fortuneDescriptions) as UiLocale[]) dictionaries[code]={...dictionaries[code], 'extensions.fortune.description':fortuneDescriptions[code]};
 for(const code of Object.keys(multilingualCopy) as UiLocale[]) dictionaries[code]={...dictionaries[code], 'extensions.multilingual.description':multilingualCopy[code][0]};
-for(const code of Object.keys(newsletterCopy) as UiLocale[]) dictionaries[code]={...dictionaries[code], "extensions.newsletter.description":newsletterCopy[code][0]};
+for(const code of Object.keys(newsletterBookCopy) as UiLocale[]) dictionaries[code]={...dictionaries[code], "extensions.newsletter.description":newsletterBookCopy[code][0]};
 export function translate(locale:UiLocale,key:MessageKey):string{return dictionaries[locale][key]??dictionaries.en[key]??"";}

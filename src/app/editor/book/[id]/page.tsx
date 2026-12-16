@@ -4,7 +4,7 @@ import { NewsletterAnalytics } from "@/components/parari/newsletter/NewsletterAn
 import { NewsletterIssueOperations } from "@/components/parari/newsletter/NewsletterIssueOperations";
 import { WorkLimitsNotice, DraftRecovery } from "@/components/parari/WorkLimitsNotice";
 import React from "react";
-import { useCalendarPageExtension } from "@/components/parari/settings/LectureExtensionOption";
+import { useCalendarPageExtension, useNewsletterExtension } from "@/components/parari/settings/LectureExtensionOption";
 import { CalendarPageHeader, useCalendarPageLabels } from "@/components/parari/book/CalendarPageHeader";
 import { readCalendarStamp, writeCalendarStamp, localCalendarStamp, calendarTitle, sortCalendarOutline, type CalendarStamp } from "@/lib/parari/page/calendarPage";
 import dynamic from "next/dynamic";
@@ -58,6 +58,7 @@ type SaveState = "loading" | "idle" | "saving" | "saved" | "error";
 export default function ReferenceBookEditorPage() {
   const calendarLabels = useCalendarPageLabels();
   const calendarExtension = useCalendarPageExtension();
+  const newsletterExtension = useNewsletterExtension();
   const {t:diaryMsg}=usePreferredUiLocale("ja");
   const params = useParams<{ id: string }>();
   const workId = decodeURIComponent(params.id);
@@ -1097,7 +1098,7 @@ export default function ReferenceBookEditorPage() {
 
               {newsletterMode&&book&&<NewsletterAnalytics key={workId} bookId={workId} revision={book.revision}/>}
               {newsletterMode&&message&&<p role="status" className="mt-3 text-xs text-neutral-700">{message}</p>}
-              {canEnableNewsletterBook(completeBookSource)&&authoringSet!=="kindle"&&<label className="mt-3 flex items-center gap-2 text-xs text-neutral-700"><input type="checkbox" checked={newsletterMode} disabled={creatingPage||!!publishingId||issueControlsBlocked||newsletterDrafts.length>0} onChange={event=>{
+              {(newsletterMode||(!newsletterExtension.loading&&newsletterExtension.enabled))&&canEnableNewsletterBook(completeBookSource)&&authoringSet!=="kindle"&&<label className="mt-3 flex items-center gap-2 text-xs text-neutral-700"><input type="checkbox" checked={newsletterMode} disabled={creatingPage||!!publishingId||issueControlsBlocked||newsletterDrafts.length>0} onChange={event=>{
                 if(event.target.checked) scheduleSave(outline,newsletterBookHeader(bookHeader));
                 else scheduleSave(outline,writePanelSet(bookHeader,"standard"));
               }}/> NEWSLETTERとして運用する</label>}

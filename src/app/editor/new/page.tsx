@@ -18,8 +18,8 @@ import { useRouter,usePathname } from "next/navigation";
 import {rememberVideoHome} from "@/lib/parari/workspace/videoHome";
 import { supabase } from "@/lib/supabaseClient";
 import {useCalendarPageExtension,useExchangeDiaryExtension,useLectureExtension,useVideoMixerExtension,useCollaborationExtension,useFortuneExtension,useGameExtension,useMultilingualExtension,useNewsletterExtension} from "@/components/parari/settings/LectureExtensionOption";
-import {makeNewsletterTemplate} from "@/lib/parari/templates/newsletterTemplate";
-import {newsletterCopy} from "@/lib/parari/extensions/newsletterCopy";
+import {makeNewsletterBookTemplate} from "@/lib/parari/templates/newsletterTemplate";
+import {newsletterBookCopy} from "@/lib/parari/extensions/newsletterCopy";
 import {createGameConfig,serializeGamePanel} from "@/components/parari/panels/game/gameConfig";
 import {createFortunePanel} from "@/components/parari/panels/fortune/fortuneSsot";
 import {isExtensionId,extensionSetup,extensionStartHref} from "@/lib/parari/extensions/setup";
@@ -132,7 +132,7 @@ export default function EditorNewPage() {
           ...(template.id==="video-composition"?{videoComposition:true}:{}),
           ...(template.id==="lecture"?{lectureComposition:true}:{}),
           ...(template.id==="collaboration-book"?{collaborationComposition:true}:{}),
-          ...(template.id==="newsletter"?{privateWork:true}:{}),
+          ...((template.id==="newsletter"||template.id==="newsletter-book")?{privateWork:true}:{}),
           ...(template.id==="game"?{privateWork:true}:{}),
         },
       }),
@@ -374,7 +374,9 @@ export default function EditorNewPage() {
              {!game.loading&&game.enabled&&<button type="button" disabled={state.type==="creating"} onClick={()=>void createFromTemplate({id:"game",kind:"page",title:"GAME PANEL",description:msg("extensions.game.description"),initialTitle:"GAME PANEL",ssot:"[PAGE]\ntitle: GAME PANEL\nvisibility: private\n\n"+serializeGamePanel(createGameConfig())})} className={"rounded-2xl border bg-emerald-50 p-5 text-left hover:bg-emerald-100 disabled:opacity-50 "+(selectedExtension==="game"?"border-emerald-700 ring-2 ring-emerald-200":"border-emerald-200")}><span className="block font-bold">GAME PANEL</span><span className="mt-2 block text-sm text-neutral-600">{msg("extensions.game.description")}</span></button>}
              {!fortune.loading&&fortune.enabled&&<button type="button" disabled={state.type==="creating"} onClick={()=>void createFromTemplate({id:"fortune",kind:"page",title:"FORTUNE PANEL",description:msg("extensions.fortune.description"),initialTitle:"FORTUNE PANEL",ssot:"[PAGE]\ntitle: FORTUNE PANEL\nvisibility: private\n\n"+createFortunePanel()})} className={"rounded-2xl border bg-purple-50 p-5 text-left hover:bg-purple-100 disabled:opacity-50 "+(selectedExtension==="fortune"?"border-purple-700 ring-2 ring-purple-200":"border-purple-200")}><span className="block font-bold">FORTUNE PANEL</span><span className="mt-2 block text-sm text-neutral-600">{msg("extensions.fortune.description")}</span></button>}
              {!multilingual.loading&&multilingual.enabled&&<button type="button" disabled={state.type==="creating"} onClick={()=>void createFromTemplate({id:"multilingual",kind:"page",title:"MULTILINGUAL",description:msg("extensions.multilingual.description"),initialTitle:msg("create.newPage"),ssot:"[PAGE]\ntitle: "+msg("create.newPage")+"\nvisibility: private\nmultilingual: true\n\n[T]\n"+msg("create.bodyPrompt")})} className={"rounded-2xl border bg-emerald-50/50 p-5 text-left hover:bg-emerald-50 disabled:opacity-50 "+(selectedExtension==="multilingual"?"border-emerald-700 ring-2 ring-emerald-200":"border-emerald-200")}><span className="block font-bold">MULTILINGUAL</span><span className="mt-2 block text-sm text-neutral-600">{msg("extensions.multilingual.description")}</span></button>}
-              {!newsletter.loading&&newsletter.enabled&&<button type="button" disabled={state.type==="creating"} onClick={()=>void createFromTemplate(makeNewsletterTemplate(locale))} className={"rounded-2xl border bg-emerald-50/50 p-5 text-left hover:bg-emerald-50 disabled:opacity-50 "+(selectedExtension==="newsletter"?"border-emerald-700 ring-2 ring-emerald-200":"border-emerald-200")}><span className="block font-bold">NEWSLETTER</span><span className="mt-2 block text-sm text-neutral-600">{msg("extensions.newsletter.description")}</span><span className="mt-2 block text-xs leading-5 text-neutral-500">{newsletterCopy[locale][1]}</span></button>}
+             {!newsletter.loading&&newsletter.enabled&&<button type="button" disabled={state.type==="creating"} onClick={()=>void createFromTemplate(makeNewsletterBookTemplate(locale))} className={"rounded-2xl border bg-emerald-50/50 p-5 text-left hover:bg-emerald-50 disabled:opacity-50 "+(selectedExtension==="newsletter"?"border-emerald-700 ring-2 ring-emerald-200":"border-emerald-200")}>
+               <span className="block font-bold">NEWSLETTER</span><span className="mt-2 block text-sm text-neutral-600">{msg("extensions.newsletter.description")}</span><span className="mt-2 block text-xs leading-5 text-neutral-500">{newsletterBookCopy[locale][1]}</span>
+             </button>}
                {defaultParariTemplates.filter(template=>template.id==="lecture"&&!lecture.loading&&lecture.enabled).map(template=>{
                const id="lecture";
                return <button key={template.id} type="button" disabled={state.type==="creating"} onClick={()=>void createFromTemplate(template)} className={"rounded-2xl border bg-emerald-50/50 p-5 text-left hover:bg-emerald-50 disabled:opacity-50 "+(selectedExtension===id?"border-emerald-700 ring-2 ring-emerald-200":"border-emerald-200")}>
