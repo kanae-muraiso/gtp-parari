@@ -1,4 +1,6 @@
 // Real EMAIL renderer and API route; database/provider are isolated mocks.
+// React.act is development-only; this isolated test also runs in production builds.
+process.env.NODE_ENV = "development";
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
