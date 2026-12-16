@@ -503,6 +503,8 @@ export default {
   "reader.finished": "Terminato",
   "reader.previous": "Precedente",
   "reader.next": "Successivo",
+  "reader.newerIssue": "Numero più recente",
+  "reader.olderIssue": "Numero precedente",
   "reader.finishLink": "Termina lettura",
   "reader.cover": "Copertina",
   "reader.titlePage": "Frontespizio",

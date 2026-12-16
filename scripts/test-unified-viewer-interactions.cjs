@@ -42,6 +42,8 @@ const sources={
   page:`[PAGE]\ntitle: Test page\n\n[T]\n${text}\n\n[NOTICE] Important notice`,
   web:`[WEB]\ntitle: Test site\n\n[WEBPAGE]\npageType: top\ntitle: Home\nslug: home\nisHome: true\n\n[T]\n${text}\n[/WEBPAGE]\n\n[WEBPAGE]\npageType: fixed\ntitle: About\nslug: about\n\n[T]\nAbout original body.\n[/WEBPAGE]`,
 };
+sources.newsletter=`[BOOK]\ntitle: Newsletter fixture\ncover: false\ntitlePage: false\ntoc: false\n\n[PAGE] 第2号\n\n[T]\n${text}\n\n[T]\nLatest issue end marker.\n\n[PAGE] 第1号\n\n[T]\nOld issue end marker.`;
+sources.diary=`[BOOK]\ntitle: Diary fixture\ncover: false\ntitlePage: false\ntoc: false\ndiaryMode: personal\nrenderMode: scroll\ndefaultReadingMode: scroll\nphysicalPagination: false\n\n[PAGE] Today\n\n[T]\nToday diary text.\n\n[PAGE] Yesterday\n\n[T]\nYesterday diary text.`;
 sources.interactive=[
  "[PAGE] Interaction test","","[ACCORDION:success/warning pstyle.width=75] 開閉テスト","**展開本文**","",
  "[QA:yesno pstyle.width=75]","[Q] YesNo test","[A]","はい","いいえ","[ANS] はい","[GUIDE] 解説1","",
@@ -60,8 +62,15 @@ async function mount(format,pageSlug=null){
   if(compiledMode){
     assert.ok(compiledReader);
     assert.ok(compiledReader.document.book.sheets.every(s=>s.bodySsot===""));
+    // Server projection of an explicitly enabled reference BOOK, tested
+    // separately end-to-end by test-newsletter-subscriptions.cjs.
+    if(format==="newsletter"){
+      const book=compiledReader.document.book;
+      Object.assign(book,{newsletterMode:true,defaultReadingMode:"paged",physicalPagination:false});
+      compiledReader.newsletterReading=Object.fromEntries(book.pageSheets.map((sheet,index)=>[sheet.id,{issueId:`test-issue-${index}`,status:"confirmed"}]));
+    }
   }
-  await React.act(async()=>root.render(React.createElement(ParariViewer,{...options,content:compiledMode?"":sources[format],compiledReader})));
+  await React.act(async()=>root.render(React.createElement(ParariViewer,{...options,content:compiledMode?"":sources[format],compiledReader,...(format==="newsletter"?{endActions:React.createElement("button",null,"Library actions")}: {})})));
   await settle();
 }
 function findButton(label,scope=document){const b=[...scope.querySelectorAll('button')].find(x=>x.getAttribute('aria-label')===label || x.textContent.trim()===label);assert.ok(b,`Missing ${label}`);return b;}
@@ -126,6 +135,46 @@ async function keyEscape(){await React.act(async()=>document.dispatchEvent(new K
  assert.equal(document.body.textContent.includes('Paragraph 1.'),false);
  console.log('PASS interaction: WEB page navigation selects the requested body and preserves home links.');
  if(compiledMode){
+  window.localStorage.clear();window.localStorage.setItem("parari:ui-language","ja");width=318;
+  await mount("newsletter");
+  const footer=()=>document.querySelector("[data-parari-sheet-pager]");
+  assert.ok(footer());assert.equal(footer().classList.contains("fixed"),false);
+  assert.ok(document.querySelector("main").textContent.includes("Latest issue end marker."));
+  assert.ok(!document.querySelector("main").textContent.includes("Old issue end marker."));
+  assert.match(document.querySelector("main").textContent,/読了確認済み/);
+  assert.ok(document.querySelector("main").compareDocumentPosition(footer()) & Node.DOCUMENT_POSITION_FOLLOWING);
+  assert.equal(findButton("新しい号へ",footer()).disabled,true);
+  assert.equal(findButton("過去の号へ",footer()).disabled,false);
+  assert.match(footer().textContent,/1 \/ 2/);
+  assert.ok(!document.body.textContent.includes("Library actions"));
+  await click("過去の号へ",footer());
+  assert.match(document.querySelector("main").textContent,/Old issue end marker/);
+  assert.equal(findButton("過去の号へ",footer()).disabled,true);
+  assert.match(footer().textContent,/2 \/ 2/);
+  assert.ok(document.body.textContent.includes("Library actions"));
+  await click("新しい号へ",footer());
+  assert.match(document.querySelector("main").textContent,/Latest issue end marker/);
+  await click("目次を開く");
+  const menu=document.querySelector('[aria-label="作品の目次"]');
+  assert.ok(menu);
+  const old=[...menu.querySelectorAll("button")].find(b=>b.textContent.includes("第1号"));assert.ok(old);
+  await React.act(async()=>old.click());await settle();
+  assert.match(document.querySelector("main").textContent,/Old issue end marker/);
+  await mount("newsletter");
+  assert.match(document.querySelector("main").textContent,/Old issue end marker/);
+  assert.ok(!footer().classList.contains("fixed"));
+  // The existing reader menu can still explicitly choose a different display mode.
+  await option("表示方法","全文スクロール");
+  assert.equal(footer(),null);
+  assert.match(document.querySelector("main").textContent,/Latest issue end marker/);
+  assert.match(document.querySelector("main").textContent,/Old issue end marker/);
+  await option("表示方法","ページめくり");assert.ok(footer()?.classList.contains("fixed"));
+  await option("表示方法","PAGEスクロール");assert.ok(footer()&&!footer().classList.contains("fixed"));
+  // Ordinary DIARY still uses its existing continuous scrolling default.
+  await mount("diary");assert.equal(footer(),null);
+  assert.match(document.querySelector("main").textContent,/Today diary text/);
+  assert.match(document.querySelector("main").textContent,/Yesterday diary text/);
+  console.log("PASS: NEWSLETTER whole issue, read confirmation before inline pager, both directions, TOC, restore, existing library actions, unchanged DIARY.");
   await mount("interactive");
   const accordion=[...document.querySelectorAll("button")].find(b=>b.textContent.includes("開閉テスト"));
   assert.ok(accordion);assert.ok(!document.body.textContent.includes("展開本文"));

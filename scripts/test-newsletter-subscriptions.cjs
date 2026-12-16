@@ -69,6 +69,29 @@ const read=async(work,user,options)=>JSON.stringify((await compileAuthorizedWork
  assert.doesNotMatch(await read(rows[3],reader,{audiencePreview:"paid"}),/PAID_A/);
  assert.deepEqual((await (await route.GET(req(reader))).json()).books.map(b=>b.id),[bookA]);
  assert.deepEqual((await (await route.GET(req(other))).json()).books,[]);
+ // Only the saved reference BOOK mode affects reading presentation; it is
+ // independent of SUBSCRIBE panels, receipts, viewer login and visibility.
+ const baseReader=(await compileAuthorizedWork(rows[0],null)).reader;
+ assert.equal(baseReader.document.book.newsletterMode,undefined);
+ const originalBook=rows[0].content;
+ rows[0].content=originalBook.replace("title: Newsletter A","title: Newsletter A\nauthoringSet: newsletter\ncover: false\ntitlePage: false\ntoc: false");
+ const savedNewsletter=rows[0].content;
+ for(const uid of [null,reader,other,owner]){
+  const result=(await compileAuthorizedWork(rows[0],uid)).reader;
+  assert.equal(result.document.book.newsletterMode,true);
+  assert.equal(result.document.book.defaultReadingMode,"paged");
+  assert.equal(result.document.book.physicalPagination,false);
+  assert.equal(result.document.book.pageSheets.length,2);
+  assert.ok(result.document.book.sheets.every(sheet=>sheet.bodySsot===""));
+  assert.doesNotMatch(JSON.stringify(result),/PAGE_REF|authoringSet: newsletter/);
+ }
+ assert.equal(rows[0].content,savedNewsletter);
+ for(const mode of ["personal","exchange"]){
+  rows[0].content=savedNewsletter.replace("authoringSet: newsletter","authoringSet: newsletter\ndiaryMode: "+mode);
+  const result=(await compileAuthorizedWork(rows[0],null)).reader;
+  assert.equal(result.document.book.newsletterMode,undefined);
+ }
+ rows[0].content=originalBook;
  const oldBookContent=rows[0].content;
  rows[0].content=oldBookContent.replace('title: Newsletter A','title: Newsletter A\nauthoringSet: newsletter\ncoverImage: https://www.parari.app/newsletter/retro/1.webp');
  let shelf=(await (await route.GET(req(reader))).json()).books;

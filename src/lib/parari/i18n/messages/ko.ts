@@ -503,6 +503,8 @@ export default {
   "reader.finished": "읽기 완료",
   "reader.previous": "이전",
   "reader.next": "다음",
+  "reader.newerIssue": "더 새로운 호",
+  "reader.olderIssue": "이전 호",
   "reader.finishLink": "읽기 완료로",
   "reader.cover": "표지",
   "reader.titlePage": "속표지",

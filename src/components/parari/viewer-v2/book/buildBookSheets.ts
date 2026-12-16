@@ -43,6 +43,8 @@ export type ViewerBook = {
   sheets: BookSheet[];
   defaultReadingMode: ReadingMode;
   physicalPagination: boolean;
+  /** Display-only BOOK classification derived from the authorized, saved SSOT. */
+  newsletterMode?: true;
   chapterSheets: BookSheet[];
   pageSheets: BookSheet[];
 };
