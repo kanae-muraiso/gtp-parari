@@ -1,4 +1,5 @@
 import "server-only";
+import { filterPanelAudience } from "../reader/filterPanelAudience";
 import { supabaseAdmin } from "@/lib/billing/supabaseAdmin";
 import { parseBookPageRefs } from "@/lib/parari/book/pageRefs";
 import { protectedSaleWorkIds } from "@/lib/parari/sales/server";
@@ -22,7 +23,7 @@ async function isFreeOgWork(id:string):Promise<boolean> {
 }
 export async function getCalendarOgData(work:OgWork):Promise<CalendarOgData|null> {
  if(!isOgVisible(work)) return null;
- const content=work.content??"";
+ const content=filterPanelAudience(work.content??"");
  const direct=deriveCalendarOg(content,work.title);
  if(direct) return direct;
  if(!isCalendarBook(content)||!work.owner) return null;
@@ -37,7 +38,7 @@ export async function getCalendarOgData(work:OgWork):Promise<CalendarOgData|null
   // The public BOOK reader allows its same-owner referenced PAGEs even when a PAGE's
   // direct share URL is private. Only the presence of a dated PAGE contributes here;
   // no child title, timestamp, text or image is ever included in the BOOK OGP.
-  const hasDated=Boolean(data?.some(row=>!row.is_deleted&&(!row.expires_at||Date.parse(row.expires_at)>Date.now())&&!protectedIds.has(row.id)&&!!readCalendarStamp(row.content??"")));
+  const hasDated=Boolean(data?.some(row=>!row.is_deleted&&(!row.expires_at||Date.parse(row.expires_at)>Date.now())&&!protectedIds.has(row.id)&&!!readCalendarStamp(filterPanelAudience(row.content??""))));
   return deriveCalendarOg(content,work.title,hasDated);
  } catch { return null; }
 }

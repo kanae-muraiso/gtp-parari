@@ -1,3 +1,4 @@
+import { readPanelAudience } from "./panelAudience";
 import type { SsotBlock } from "./panelTypes";
 
 /** Explicit TEXT offsets refer to the body, not its header. */
@@ -59,6 +60,7 @@ export function insertFocusPanelAtMarker(markedRaw: string, marker: string, pane
  */
 export function joinAdjacentEditorTextPanels(source:string, previous:SsotBlock, current:SsotBlock, currentText?:string):{source:string;caretOffset:number}|null {
   if(previous.kind!=="text"||current.kind!=="text"||previous.end>current.start)return null;
+  if(readPanelAudience(previous.attrs)!==readPanelAudience(current.attrs))return null;
   const header=textPanelHeaderStart(source,current);
   if(header===null||header<previous.start)return null;
   // The intervening bytes must only be whitespace and the actual second TEXT header.

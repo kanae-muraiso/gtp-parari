@@ -1,3 +1,4 @@
+import { hasPanelAudience } from "@/lib/parari/ssot-v2/panelAudience";
 import { NextRequest, NextResponse } from "next/server";
 import { createHash } from "node:crypto";
 import { Resend } from "resend";
@@ -37,6 +38,7 @@ export async function POST(request: NextRequest) {
     const {data:sale,error:saleError} = await supabaseAdmin.from("commerce_products").select("id").eq("work_id",id).eq("product_type","work").eq("active",true).limit(1).maybeSingle();
     if (saleError) throw saleError;
     if (sale) return reply({message:"販売中の作品はHTMLメール出力できません。"},403);
+    if(hasPanelAudience(work.content))return reply({message:"閲覧範囲を設定した作品は、購読者別HTMLメール出力に対応するまで出力できません。"},422);
     const split = splitPageTranslationSsot(work.content);
     if (split.invalid) return reply({message:"作品の翻訳情報を確認できませんでした。"},422);
     // Never put translation drafts or raw SSOT in the email response.

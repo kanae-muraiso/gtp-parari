@@ -37,6 +37,7 @@ type Props = {
   publicReadableText?: PublicReadableText | null;
   compiledReader?: CompiledReaderView | null;
   contentLanguageControl?: React.ReactNode;
+  audienceControl?: React.ReactNode;
 };
 
 export default function PublicViewerShell({
@@ -50,6 +51,7 @@ export default function PublicViewerShell({
   publicReadableText = null,
   compiledReader = null,
   contentLanguageControl,
+  audienceControl,
 }: Props) {
   const {t}=usePreferredUiLocale("ja");
   const [isOwner, setIsOwner] = React.useState(false);
@@ -124,6 +126,7 @@ export default function PublicViewerShell({
             />
           )}
 
+          {isOwner && audienceControl}
           <BookViewTracker key={bookId} bookId={bookId} />
           <CompleteLibraryIntent workId={bookId} ownerId={ownerId} />
           <ParariViewer

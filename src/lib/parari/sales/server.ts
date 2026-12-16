@@ -1,4 +1,6 @@
 import "server-only";
+import { filterPanelAudience } from "../reader/filterPanelAudience";
+import { pageTranslationSourceOnly } from "../i18n/pageTranslationSsot";
 import { supabaseAdmin } from "@/lib/billing/supabaseAdmin";
 import { parseBookPageRefs, resolveBookPageRefs } from "@/lib/parari/book/pageRefs";
 import { isWebLikeSsot } from "@/components/parari/viewer-v2/web/webSsot";
@@ -12,7 +14,7 @@ export function saleWorkIsAvailable(work: {is_deleted:boolean|null;expires_at:st
 }
 
 export async function previewForWork(work: {owner:string;content:string|null}, count: number) {
-  const source = work.content ?? "";
+  const source = filterPanelAudience(pageTranslationSourceOnly(work.content ?? ""));
   if (isWebLikeSsot(source)) return null;
   const ids = [...new Set(parseBookPageRefs(source).slice(0,count).map(ref=>ref.id))];
   if (!ids.length) return buildWorkPreview(source,count);
@@ -26,7 +28,7 @@ export async function previewForWork(work: {owner:string;content:string|null}, c
   if (error) throw error;
   const pages = new Map(ids.map(id=>{
     const page = data?.find(row=>row.id===id);
-    const body = String(page?.content ?? "");
+    const body = filterPanelAudience(pageTranslationSourceOnly(String(page?.content ?? "")));
     if (!page || page.is_deleted || protectedIds.has(id) || isWebLikeSsot(body) || isBookLikeSsot(body)) {
       return [id,"[PAGE]\ntitle: 試し読み対象外"];
     }

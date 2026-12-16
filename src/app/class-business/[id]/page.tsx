@@ -1,3 +1,4 @@
+import { hasPanelAudience } from "@/lib/parari/ssot-v2/panelAudience";
 import { notFound } from "next/navigation";
 import { supabaseAdmin as db } from "@/lib/billing/supabaseAdmin";
 import { classIdPattern } from "@/lib/classes";
@@ -29,7 +30,7 @@ export default async function ClassBusinessPage({ params }: { params: Promise<{ 
       .maybeSingle() : null;
   if (page?.error) throw page.error;
   const publicPage = page?.data && !page.data.is_deleted &&
-    eligibleClassHomePage(page.data.content, id) &&
+    eligibleClassHomePage(page.data.content, id) && !hasPanelAudience(page.data.content??"") &&
     (page.data.visibility === "public" || (page.data.visibility == null && page.data.is_public === true))
       ? { id: page.data.id, title: page.data.title, content: page.data.content } : null;
   const standardPage = published.standardPage ? {

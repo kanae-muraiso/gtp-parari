@@ -3,6 +3,8 @@
 // PART: Authorization-aware BOOK/PAGE_REF reader compilation
 // Saved SSOT remains untouched, and source content never leaves the server.
 import "server-only";
+import { filterPanelAudience } from "./filterPanelAudience";
+import { hasPanelAudience, type PanelAudience, type ReaderAudience } from "../ssot-v2/panelAudience";
 import { pageTranslationSourceOnly } from "../i18n/pageTranslationSsot";
 import { supabaseAdmin } from "@/lib/billing/supabaseAdmin";
 import { protectedSaleWorkIds } from "@/lib/parari/sales/server";
@@ -16,12 +18,14 @@ type ReaderOptions = {
   publicBasePath?: string;
   headerLogoUrl?: string | null;
   includePersonalLecture?: boolean;
+  audiencePreview?: PanelAudience;
 };
 type SourceWork = { id: string; owner: string; content: string | null };
 export type AuthorizedReaderResult = {
   reader: CompiledReaderView | null;
   missingPageIds: string[];
   error: boolean;
+  hasRestrictedPanels?: boolean;
 };
 
 function ensurePageSsot(content: string, title: string): string {
@@ -37,7 +41,13 @@ export async function compileAuthorizedWork(
   userId: string | null,
   options: ReaderOptions = {},
 ): Promise<AuthorizedReaderResult> {
-  const source = pageTranslationSourceOnly(String(work.content ?? ""));
+  const original = pageTranslationSourceOnly(String(work.content ?? ""));
+  // No subscription system is connected yet. Never infer grant from login,
+  // purchase of a work, account plan, or a caller-supplied audience.
+  const owner = Boolean(userId && userId===work.owner);
+  const audience: ReaderAudience = owner ? options.audiencePreview??"owner" : "public";
+  let hasRestrictedPanels=hasPanelAudience(original);
+  const source=filterPanelAudience(original,audience);
   if(isContributionBook(source)){
     if(!userId)return {reader:null,missingPageIds:[],error:true};
     // The RPC independently rechecks the private BOOK and actual collaborator grant.
@@ -47,8 +57,8 @@ export async function compileAuthorizedWork(
     const entries=new Map(snapshot.entries.map(e=>[e.id,e]));
     const refs=parseBookPageRefs(snapshot.source);
     const ordered=refs.flatMap(ref=>{const entry=entries.get(ref.id);return entry?[entry]:[];});
-    const contents=new Map(ordered.map(entry=>[entry.id,pageTranslationSourceOnly(entry.content)]));
-    const merged=resolveBookPageRefs(snapshot.source,contents);
+    const contents=new Map(ordered.map(entry=>[entry.id,filterPanelAudience(pageTranslationSourceOnly(entry.content),"public")]));
+    const merged=resolveBookPageRefs(filterPanelAudience(snapshot.source,audience),contents);
     const reader=compileReaderView(merged,work.id,{...options,privateLectureOwnerId:undefined});
     if(!reader)return {reader:null,missingPageIds:[],error:true};
     // The safe projection may not contain raw SSOT or unverified names.
@@ -59,7 +69,7 @@ export async function compileAuthorizedWork(
   }
   const refs = parseBookPageRefs(source);
   if (!refs.length) {
-    return { reader: compileReaderView(source, work.id, { ...options, privateLectureOwnerId: options.includePersonalLecture && userId && userId === work.owner ? userId : undefined }), missingPageIds: [], error: false };
+    return { reader: compileReaderView(source, work.id, { ...options, privateLectureOwnerId: options.includePersonalLecture && userId && userId === work.owner ? userId : undefined }), missingPageIds: [], error: false, hasRestrictedPanels };
   }
   const uniqueIds = [...new Set(refs.map(ref => ref.id))];
   if (uniqueIds.length > 300) return { reader: null, missingPageIds: uniqueIds, error: true };
@@ -81,10 +91,11 @@ export async function compileAuthorizedWork(
   for (const page of pages ?? []) {
     if (page.is_deleted === true || protectedIds.has(page.id) ||
         (page.expires_at && Date.parse(page.expires_at) <= Date.now())) continue;
-    pageContentById.set(page.id, ensurePageSsot(String(page.content ?? ""), String(page.title ?? "")));
+    hasRestrictedPanels ||= hasPanelAudience(String(page.content??""));
+    pageContentById.set(page.id, ensurePageSsot(filterPanelAudience(pageTranslationSourceOnly(String(page.content??"")),audience), String(page.title ?? "")));
   }
   const missingPageIds = uniqueIds.filter(id => !pageContentById.has(id));
   const merged = resolveBookPageRefs(source, pageContentById);
-  return { reader: compileReaderView(merged, work.id, options), missingPageIds, error: false };
+  return { reader: compileReaderView(merged, work.id, options), missingPageIds, error: false, hasRestrictedPanels };
 }
 

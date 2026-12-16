@@ -10,6 +10,7 @@ import { UI_LOCALES, isUiLocale, normalizeUiLocale } from "@/lib/parari/i18n/loc
 import { resolveOpeningLanguage } from "@/lib/parari/i18n/pageViewerLanguage";
 import type { PageTranslationEdition } from "@/lib/parari/i18n/pageContentLocale";
 
+import { hasPanelAudience, type PanelAudience } from "@/lib/parari/ssot-v2/panelAudience";
 import { createHash } from "node:crypto";
 import { parseBlocks } from "@/lib/parari/ssot-v2/parseBlocks";
 import { getMetaValue, parseMetaFields } from "@/components/parari/panels/shared/metaFields";
@@ -95,7 +96,9 @@ export async function GET(request: NextRequest) {
   }
   // The server may resolve referenced PAGEs, but only after it verifies
   // the parent work and each separately sold PAGE. Never return source SSOT.
-  const compiled = await compileAuthorizedWork(work, userId, { includePersonalLecture: isOwner });
+  const requestedAudience=request.nextUrl.searchParams.get("audiencePreview");
+  const audiencePreview:PanelAudience|undefined=isOwner && (requestedAudience==="public"||requestedAudience==="subscriber"||requestedAudience==="paid")?requestedAudience:undefined;
+  const compiled = await compileAuthorizedWork(work, userId, { includePersonalLecture: isOwner && !audiencePreview, audiencePreview });
   if (compiled.error) {
     return NextResponse.json({ ok: false }, { status: 503, headers });
   }
@@ -106,7 +109,7 @@ export async function GET(request: NextRequest) {
   // Never expose the SSOT envelope, draft translations, or a second public route.
   let reader=compiled.reader;
   let localization:null|{availableLocales:string[];displayedLocale:string|null;sourceLocale:string|null;mode:string}=null;
-  if(reader.document.format==="page") {
+  if(reader.document.format==="page" && !hasPanelAudience(work.content??"")) {
     try {
       const footer=readPageTranslationFooter(work.content??"");
       if(footer){
@@ -168,7 +171,7 @@ export async function GET(request: NextRequest) {
     }catch{ /* Translation failure must never prevent reading the original. */ }
   }
   return NextResponse.json({
-    ok: true, reader, localization, missingPageIds: compiled.missingPageIds, book: {
+    ok: true, reader, localization, ...(isOwner&&compiled.hasRestrictedPanels?{audiencePreviewAvailable:true}:{}), missingPageIds: compiled.missingPageIds, book: {
       id: work.id, title: work.title, content: null, owner: work.owner,
       is_public: work.is_public, visibility: work.visibility,
       slug: work.slug, stable_slug: work.stable_slug,

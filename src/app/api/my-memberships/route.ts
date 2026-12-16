@@ -1,3 +1,4 @@
+import { hasPanelAudience } from "@/lib/parari/ssot-v2/panelAudience";
 // src/app/api/my-memberships/route.ts
 // 2026/08/18 JST
 //
@@ -265,6 +266,7 @@ export async function GET(
 
       current.push({
         ...book,
+          content: hasPanelAudience(book.content??"") ? "" : book.content,
         membership_added_at:
           row.created_at ?? null,
       });

@@ -23,6 +23,8 @@ import type {
 } from "../panels/panelDefinitionTypes";
 import { getPanelDefinition, hasPanelDefinition } from "../panels/registry";
 import { PanelFrame } from "../panels/shared/PanelFrame";
+import { PanelAudienceControls } from "../panels/shared/PanelAudienceControls";
+import { applyPanelAudienceToRaw, readPanelAudience, supportsPanelAudience, stripPanelAudienceAttrs, type PanelAudience } from "@/lib/parari/ssot-v2/panelAudience";
 import { PanelStyleControls } from "../panels/shared/PanelStyleControls";
 import { getBooleanMeta, getMetaValue, parseMetaFields } from "../panels/shared/metaFields";
 import {
@@ -56,6 +58,7 @@ type PanelBlockCardProps = {
   renderNestedPanelViewer?: NestedPanelViewerRenderer;
   pageTocEntries?: PageTocEntry[];
   compactSpacing?: boolean;
+  audienceEnabled?: boolean;
   focusMode?: "view" | "edit";
   focusShowBoundary?: boolean;
   onFocusModeChange?: (next:"view"|"edit")=>void;
@@ -80,6 +83,7 @@ export function PanelBlockCard({
   renderNestedPanelViewer,
   pageTocEntries,
   compactSpacing = false,
+  audienceEnabled = false,
   focusMode,
   focusShowBoundary = false,
   onFocusModeChange,
@@ -108,14 +112,14 @@ export function PanelBlockCard({
     [block.attrs, block.tag, block.variant],
   );
   const contentRaw = useMemo(
-    () => stripPanelVisualStyleFromRaw(block.raw),
+    () => applyPanelAudienceToRaw(stripPanelVisualStyleFromRaw(block.raw), "public"),
     [block.raw],
   );
   const contentBlock = useMemo(
     () => ({
       ...block,
       raw: contentRaw,
-      attrs: stripPanelStyleAttrs(block.attrs),
+      attrs: stripPanelAudienceAttrs(stripPanelStyleAttrs(block.attrs)),
     }),
     [block, contentRaw],
   );
@@ -152,12 +156,15 @@ export function PanelBlockCard({
       </div>
     ):undefined;
 
+    const audience = readPanelAudience(block.attrs);
+    const keepAudience = (raw:string) => audience === "invalid" ? block.raw : applyPanelAudienceToRaw(raw, audience);
+    const audienceControl = audienceEnabled && supportsPanelAudience(block) ? <PanelAudienceControls value={audience} onChange={(next:PanelAudience)=>onChangeRaw(applyPanelAudienceToRaw(block.raw,next))}/> : null;
     const handleEditorChangeRaw = (
       nextRaw: string,
       options?: { structural?: boolean },
     ) => {
       onChangeRaw(
-        block.tag==="VIDEO_MIXER"?nextRaw:applyPanelVisualStyleToRaw(nextRaw, panelStyle),
+        block.tag==="VIDEO_MIXER"?nextRaw:keepAudience(applyPanelVisualStyleToRaw(nextRaw, panelStyle)),
         options,
       );
     };
@@ -185,7 +192,7 @@ export function PanelBlockCard({
 
     const handleStyleChange = (nextStyle: PanelVisualStyle) => {
       onChangeRaw(
-        applyPanelVisualStyleToRaw(contentRaw, nextStyle),
+        keepAudience(applyPanelVisualStyleToRaw(contentRaw, nextStyle)),
       );
     };
 
@@ -338,7 +345,7 @@ export function PanelBlockCard({
                                     : panelFrameClass(block.tag, "edit"),
                                 ].join(" ")}
                               >
-              {focusMode==="edit"&&!isPageInfoPanel(block.tag)&&<div className="mb-2 flex flex-wrap items-center justify-end gap-3"><span data-focus-panel-name className="mr-auto text-xs font-semibold text-neutral-500">{displayPanelTag(block.tag)}</span>{canStyle&&<PanelStyleControls compact value={panelStyle} onChange={handleStyleChange} allowWidth={canChangeWidthForPanel(block.tag)} allowTextSpacing={canChangeTextSpacingForPanel(block.tag)}/>}{hasMounted&&onDelete&&<button type="button" onClick={onDelete} className="px-1 py-1 text-xs text-neutral-400 hover:text-[#a36d77]">削除</button>}{focusActions}</div>}
+              {focusMode==="edit"&&!isPageInfoPanel(block.tag)&&<div className="mb-2 flex flex-wrap items-center justify-end gap-3"><span data-focus-panel-name className="mr-auto text-xs font-semibold text-neutral-500">{displayPanelTag(block.tag)}</span>{audienceControl}{canStyle&&<PanelStyleControls compact value={panelStyle} onChange={handleStyleChange} allowWidth={canChangeWidthForPanel(block.tag)} allowTextSpacing={canChangeTextSpacingForPanel(block.tag)}/>}{hasMounted&&onDelete&&<button type="button" onClick={onDelete} className="px-1 py-1 text-xs text-neutral-400 hover:text-[#a36d77]">削除</button>}{focusActions}</div>}
               <div className={focusMode||isDirectEditPanel(block.tag) ? "hidden" : "mb-2 flex flex-wrap items-center justify-between gap-2"}>
                 <button
                   type="button"
@@ -366,6 +373,7 @@ export function PanelBlockCard({
                 </button>
 
                 <div className="flex shrink-0 flex-wrap items-center gap-1.5 text-[11px] text-neutral-500">
+                  {audienceControl}
                   <button
                     type="button"
                     onClick={() => setMode("view")}

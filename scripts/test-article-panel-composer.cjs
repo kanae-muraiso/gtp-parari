@@ -109,6 +109,29 @@ function button(text,scope=document){return [...scope.querySelectorAll("button")
  await act(async()=>{rootReact.render(React.createElement(Page));await wait(30)});
  assert.equal(document.querySelector('article input[aria-label="記事タイトル"]').value,"新しい記事");assert.match(document.querySelector("article").textContent,/Nested article text updated/);assert.match(document.body.textContent,/Existing outside TEXT updated/);
  console.log("PASS: reconstruct normal PAGE from the persisted source state (DB not used).");
+ await click(document.querySelector('[data-focus-panel-mode="edit"]'));
+ const audienceChange=async(el,value)=>{assert.ok(el);await act(async()=>{el.value=value;el.dispatchEvent(new Event("change",{bubbles:true}));await wait(50)});};
+ const parent=document.querySelector('article').closest('[data-design-panel-boundary]');
+ const parentSelect=[...parent.querySelectorAll('[data-panel-audience]')].find(el=>!el.closest('article'));
+ await audienceChange(parentSelect,"paid");
+ assert.match(persisted,/\[ARTICLE[^\]]*audience=paid[^\]]*\]/);
+ const outsideSelect=[...document.querySelectorAll('[data-panel-audience]')].find(el=>!el.closest('article')&&el.closest('[data-design-panel-boundary]')?.querySelector('[data-focus-panel-name]')?.textContent==="TEXT");
+ await audienceChange(outsideSelect,"subscriber");
+ assert.match(persisted,/\[T[^\]]*audience=subscriber[^\]]*\]/);
+ // Changing article title/body through the usual editor must not drop its access restriction.
+ const restrictedEditor=document.querySelector("article [contenteditable=true]").__lexicalEditor;
+ await act(async()=>{restrictedEditor.update(()=>{$getRoot().clear().append($createParagraphNode().append($createTextNode("Restricted article edit")));},{discrete:true});await wait(50)});
+ assert.match(persisted,/\[ARTICLE[^\]]*audience=paid[^\]]*\][\s\S]*Restricted article edit/);
+ await click(document.querySelector(selector));
+ assert.equal(document.querySelectorAll('[data-panel-audience]').length,0);
+ await act(async()=>rootReact.unmount());
+ rootReact=createRoot(document.querySelector("#root"));
+ await act(async()=>{rootReact.render(React.createElement(Page));await wait(30)});
+ await click(document.querySelector('[data-focus-panel-mode="edit"]'));
+ assert.ok([...document.querySelectorAll('[data-panel-audience]')].some(el=>el.value==="paid"));
+ assert.ok([...document.querySelectorAll('[data-panel-audience]')].some(el=>el.value==="subscriber"));
+ console.log("PASS: design audience settings round-trip with ARTICLE body editing and ordinary TEXT, hidden in WYSIWYG.");
+
  await act(async()=>rootReact.unmount());
  // ARTICLE-free pages still use the standard editor, and the existing CAROUSEL
  // preserves its established card editor instead of opting in implicitly.

@@ -1,3 +1,4 @@
+import { hasPanelAudience } from "@/lib/parari/ssot-v2/panelAudience";
 import { createHash } from "node:crypto";
 import { classAdmissionMail } from "@/lib/classAdmissionMail";
 import { NextRequest, NextResponse } from "next/server";
@@ -97,7 +98,7 @@ export async function GET(request: NextRequest) {
         const work=await db.from("parari_books").select("id,content,visibility,is_public,is_deleted,owner")
           .eq("id",binding.data.work_id).eq("owner",school.owner_user_id).maybeSingle();
         if(work.error)throw work.error;
-        if(work.data && !work.data.is_deleted && eligibleClassEventPage(work.data.content,id) &&
+        if(work.data && !work.data.is_deleted && eligibleClassEventPage(work.data.content,id) && !hasPanelAudience(work.data.content??"") &&
           (work.data.visibility==="public" || (work.data.visibility==null&&work.data.is_public===true)))
           authoredPage={id:work.data.id,content:work.data.content};
       }
