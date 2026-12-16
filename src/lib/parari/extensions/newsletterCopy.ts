@@ -15,16 +15,16 @@ export const newsletterCopy:Record<UiLocale,readonly [string,string,string,strin
 
 // 2026-12-16 JST — NEWSLETTER publication entry; the original mail copy above
 // is retained for the independent HTML-mail PAGE and its existing export.
-// Description, private-BOOK setup note, HTML-mail PAGE creation label.
+// Description, private-BOOK setup note, authoring panel-set help.
 export const newsletterBookCopy:Record<UiLocale,readonly [string,string,string]>={
- ja:["ニュースレターを作り、購読者に新しい号を届ける。","設定は無料です。非公開のBOOKから始め、新しい号を作成して発行します。","HTMLメール用PAGEを作る"],
- en:["Create a newsletter and publish new issues for your subscribers.","Setup is free. Start with a private BOOK, then create and publish issues.","Create an HTML email PAGE"],
- ko:["뉴스레터를 만들고 구독자에게 새 호를 발행하세요.","설정은 무료입니다. 비공개 BOOK에서 시작해 새 호를 만들고 발행하세요.","HTML 이메일용 PAGE 만들기"],
- "zh-CN":["创建新闻简报，为订阅者发布新一期。","设置免费。从私密 BOOK 开始，创建并发布新一期。","创建 HTML 邮件 PAGE"],
- "zh-TW":["製作電子報，為訂閱者發行新一期。","設定免費。從私人 BOOK 開始，建立並發行新一期。","建立 HTML 郵件 PAGE"],
- es:["Crea un boletín y publica nuevas ediciones para tus suscriptores.","La configuración es gratuita. Empieza con un BOOK privado y crea y publica ediciones.","Crear una PAGE para correo HTML"],
- "pt-BR":["Crie um boletim e publique novas edições para seus assinantes.","A configuração é gratuita. Comece com um BOOK privado e crie e publique edições.","Criar uma PAGE para e-mail HTML"],
- de:["Erstelle einen Newsletter und veröffentliche neue Ausgaben für deine Abonnenten.","Die Einrichtung ist kostenlos. Beginne mit einem privaten BOOK und erstelle und veröffentliche Ausgaben.","PAGE für HTML-E-Mail erstellen"],
- fr:["Créez une newsletter et publiez de nouveaux numéros pour vos abonnés.","La configuration est gratuite. Commencez par un BOOK privé, puis créez et publiez des numéros.","Créer une PAGE pour e-mail HTML"],
- it:["Crea una newsletter e pubblica nuovi numeri per i tuoi abbonati.","La configurazione è gratuita. Inizia con un BOOK privato, poi crea e pubblica i numeri.","Crea una PAGE per e-mail HTML"]
+ ja:["ニュースレターを作り、購読者に新しい号を届ける。","設定は無料です。非公開のBOOKから始め、新しい号を作成して発行します。","NEWSLETTER向けのパネルを表示します。既存の内容はそのまま残ります。"],
+ en:["Create a newsletter and publish new issues for your subscribers.","Setup is free. Start with a private BOOK, then create and publish issues.","Show panels for NEWSLETTER. Existing content is retained."],
+ ko:["뉴스레터를 만들고 구독자에게 새 호를 발행하세요.","설정은 무료입니다. 비공개 BOOK에서 시작해 새 호를 만들고 발행하세요.","NEWSLETTER용 패널을 표시합니다. 기존 내용은 유지됩니다."],
+ "zh-CN":["创建新闻简报，为订阅者发布新一期。","设置免费。从私密 BOOK 开始，创建并发布新一期。","显示 NEWSLETTER 专用面板。现有内容保持不变。"],
+ "zh-TW":["製作電子報，為訂閱者發行新一期。","設定免費。從私人 BOOK 開始，建立並發行新一期。","顯示 NEWSLETTER 專用面板。現有內容保持不變。"],
+ es:["Crea un boletín y publica nuevas ediciones para tus suscriptores.","La configuración es gratuita. Empieza con un BOOK privado y crea y publica ediciones.","Muestra los paneles para NEWSLETTER. El contenido existente se conserva."],
+ "pt-BR":["Crie um boletim e publique novas edições para seus assinantes.","A configuração é gratuita. Comece com um BOOK privado e crie e publique edições.","Mostra os painéis para NEWSLETTER. O conteúdo existente é preservado."],
+ de:["Erstelle einen Newsletter und veröffentliche neue Ausgaben für deine Abonnenten.","Die Einrichtung ist kostenlos. Beginne mit einem privaten BOOK und erstelle und veröffentliche Ausgaben.","Zeige die Panels für NEWSLETTER. Bestehende Inhalte bleiben erhalten."],
+ fr:["Créez une newsletter et publiez de nouveaux numéros pour vos abonnés.","La configuration est gratuite. Commencez par un BOOK privé, puis créez et publiez des numéros.","Affiche les panneaux pour NEWSLETTER. Le contenu existant est conservé."],
+ it:["Crea una newsletter e pubblica nuovi numeri per i tuoi abbonati.","La configurazione è gratuita. Inizia con un BOOK privato, poi crea e pubblica i numeri.","Mostra i pannelli per NEWSLETTER. Il contenuto esistente viene conservato."]
 };

@@ -96,14 +96,18 @@ const create=fs.readFileSync(path.join(root,"src/app/editor/new/page.tsx"),"utf8
 assert.match(create,/\(template.id==="newsletter"\|\|template.id==="newsletter-book"\)\?\{privateWork:true\}/);
 assert.match(create,/!newsletter.loading&&newsletter.enabled/);
 assert.match(create,/makeNewsletterBookTemplate\(locale\)/);
- assert.match(create,/makeNewsletterTemplate\(locale\)/);
- assert.ok(create.indexOf("createFromTemplate(makeNewsletterBookTemplate(locale))")<create.indexOf("createFromTemplate(makeNewsletterTemplate(locale))"));
+ assert.doesNotMatch(create,/makeNewsletterTemplate\(locale\)/);
+ assert.doesNotMatch(create,/newsletterBookCopy\[locale\]\[2\]/);
  assert.match(create,/template.kind === "book"\s*\? `\/editor\/book\/\$\{result.id\}`/);
  const bookEditor=fs.readFileSync(path.join(root,"src/app/editor/book/[id]/page.tsx"),"utf8");
  assert.match(bookEditor,/newsletterMode\|\|\(!newsletterExtension.loading&&newsletterExtension.enabled\)/);
  assert.match(bookEditor,/newsletterMode\s*\? void createNewsletterIssue\(\)/);
 assert.match(fs.readFileSync(path.join(root,"src/components/parari/settings/LectureExtensionOption.tsx"),"utf8"),/checked=\{newsletter.enabled\}/);
-assert.match(fs.readFileSync(path.join(root,"src/components/parari/works/MyWorksList.tsx"),"utf8"),/canExportPublishing&&readPanelSet\(work.content\?\?""\)==="newsletter"/);
+const worksList=fs.readFileSync(path.join(root,"src/components/parari/works/MyWorksList.tsx"),"utf8");
+assert.doesNotMatch(worksList,/newsletterCopy\[locale\]\[8\]|my\/email-preview|HTMLメール|HTML email/);
+assert.ok(fs.existsSync(path.join(root,"src/app/my/email-preview/page.tsx")));
+assert.ok(fs.existsSync(path.join(root,"src/app/api/email/export/route.ts")));
+assert.doesNotMatch(fs.readFileSync(path.join(root,"src/app/newsletter/page.tsx"),"utf8"),/newsletterCopy\[locale\]|mail\[0\]/);
 console.log("NEWSLETTER package: ten locales, private publication BOOK, first draft, legacy email PAGE/HTML projection and activation wiring passed.");
 
 // Exercise the actual New Work component (not a separate test view), with
@@ -135,17 +139,12 @@ async function testCreationUI(){
  let container=createRoot(document.getElementById("root"));
  try{
   await React.act(async()=>container.render(React.createElement(EditorNew)));
-  assert.equal(button("NEWSLETTER"),undefined);assert.equal(button(newsletterBookCopy.ja[2]),undefined);
+  assert.equal(button("NEWSLETTER"),undefined);assert.equal(button("HTMLメール用PAGEを作る"),undefined);
   enabled=true;await React.act(async()=>container.render(React.createElement(EditorNew)));
-  assert.ok(button("NEWSLETTER"));assert.ok(button(newsletterBookCopy.ja[2]));
+  assert.ok(button("NEWSLETTER"));assert.equal(button("HTMLメール用PAGEを作る"),undefined);
   await React.act(async()=>button("NEWSLETTER").click());
   assert.equal(requests.length,1);assert.equal(requests[0].template.kind,"book");assert.equal(requests[0].template.privateWork,true);assert.ok(isNewsletterBook(requests[0].template.ssot));assert.deepEqual(destinations,["/editor/book/created-1"]);
-  // A real navigation remounts the New Work view.
-  await React.act(async()=>container.unmount());container=createRoot(document.getElementById("root"));
-  await React.act(async()=>container.render(React.createElement(EditorNew)));
-  await React.act(async()=>button(newsletterBookCopy.ja[2]).click());
-  assert.equal(requests.length,2);assert.equal(requests[1].template.kind,"page");assert.equal(requests[1].template.privateWork,true);assert.equal(requests[1].template.ssot,makeNewsletterTemplate("ja").ssot);assert.equal(destinations[1],"/writing/created-2?mode=editing");
-  console.log("PASS: actual New Work component, opt-in visibility, primary private BOOK and existing HTML-mail PAGE creation/navigation.");
+  console.log("PASS: actual New Work component, opt-in visibility, private BOOK creation/navigation, legacy HTML-mail creation hidden.");
  }finally{await React.act(async()=>container.unmount());global.fetch=originalFetch;dom.window.close();}
 }
 testCreationUI().catch(error=>{console.error(error);process.exitCode=1});

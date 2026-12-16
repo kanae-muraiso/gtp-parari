@@ -3,7 +3,7 @@
 // PART: Fixed authoring sets and export notices; never removes saved content.
 "use client";
 import { usePreferredUiLocale } from "@/components/parari/settings/PreferredUiLocale";
-import { newsletterCopy } from "@/lib/parari/extensions/newsletterCopy";
+import { newsletterBookCopy } from "@/lib/parari/extensions/newsletterCopy";
 import { PANEL_SETS, inspectPanelIssues, type PanelSet } from "@/lib/parari/authoring/panelSets";
 
 export function PanelSetControls({ value, source, onChange }: { value: PanelSet; source: string; onChange?: (value: PanelSet) => void }) {
@@ -17,7 +17,7 @@ export function PanelSetControls({ value, source, onChange }: { value: PanelSet;
       </select>
     </label> : <p>BOOKの設定：{PANEL_SETS[value].label}</p>}
     {value === "kindle" ? <p className="mt-2 text-xs leading-5 text-neutral-500">出版向けのパネルを表示しています。既存の内容はそのまま編集できます。強調・リスト・リンクは簡素化し、開閉パネルは展開します。参照PAGEを含む最終確認はEPUB出力時に行います。</p> : null}
-    {value === "newsletter" ? <p className="mt-2 text-xs leading-5 text-neutral-500">{newsletterCopy[locale][7]}</p> : null}
+    {value === "newsletter" ? <p className="mt-2 text-xs leading-5 text-neutral-500">{newsletterBookCopy[locale][2]}</p> : null}
     {issues.length ? <ul className="mt-3 space-y-2 text-xs">{issues.map((issue, index) => <li key={index} className={issue.blocking ? "text-red-700" : "text-amber-800"}>{issue.location}（{issue.tag}）：{issue.message}</li>)}</ul> : null}
   </div>;
 }
