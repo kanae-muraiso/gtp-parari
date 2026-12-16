@@ -107,8 +107,13 @@ for(const src of stockUrls){
   assert.equal(blocks[1].tag,"COVER");
   assert.equal(blocks[1].data.coverImage,src);
   assert.equal(blocks[2].text,"Body");
+  const imageBlocks=reader("[PAGE] Gallery IMAGE fixture\n\n[IMAGE]\nurl: "+src+"\ncaption: Gallery\n\n[T]\nBody").blocksBySheetId["reader-page-1"];
+  assert.equal(imageBlocks[1].kind,"image");
+  assert.equal(imageBlocks[1].src,src);
+  assert.equal(imageBlocks[1].caption,"Gallery");
+  assert.equal(imageBlocks[2].text,"Body");
 }
-console.log("PASS: all 68 restored gallery files and ordinary COVER URL projection");
+console.log("PASS: all 68 restored gallery files and ordinary IMAGE/COVER URL projection");
 
 // The existing one-line TOC marker is now selectable in the shared authoring
 // registry. Preserve the legacy implicit body and keep generated entries out of SSOT.

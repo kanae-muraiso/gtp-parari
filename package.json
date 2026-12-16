@@ -61,6 +61,7 @@
     "test:notification": "node scripts/test-notification.cjs",
     "test:email-export": "node scripts/test-email-export.cjs",
     "test:image-text-composition": "node scripts/test-image-text-composition.cjs",
+    "test:image-stock-gallery": "node scripts/test-image-stock-gallery.cjs",
     "test:newsletter-package": "node scripts/test-newsletter-package.cjs"
   },
   "dependencies": {
