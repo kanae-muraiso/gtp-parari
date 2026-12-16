@@ -1213,13 +1213,15 @@ export default function ReferenceBookEditorPage() {
 
                     const work =
                       pages.find((page) => page.id === entry.id) ?? null;
-                    const pageNumber =
+                    const isDraft=newsletterMode&&newsletterDraftIds.has(entry.id);
+                    // Drafts are prepended only in the author view; published
+                    // PAGE numbers must still come from the ordinary outline.
+                    const pageNumber = isDraft ? 0 :
                       outline
-                        .slice(0, index + 1)
+                        .slice(0, index - newsletterDrafts.length + 1)
                         .filter((candidate) => candidate.kind === "page")
                         .length;
 
-                    const isDraft=newsletterMode&&newsletterDraftIds.has(entry.id);
                     const isOpen = openPageId === entry.id;
                     const pageState = pageSaveState[entry.id] ?? "idle";
                     const pageComposer = work && (showAllPages || isOpen) ? (
@@ -1260,7 +1262,7 @@ export default function ReferenceBookEditorPage() {
                                 <p role="status" className="px-3 text-xs text-neutral-500">保存中…</p>
                               ) : null}
                               {newsletterMode&&<div className="flex items-center justify-between mb-2 text-xs text-neutral-500"><span>{isDraft?"下書き":`${pageNumber} • 発行済み`}</span>{issueControl}</div>}
-                              <DeferredBookPage eager={pageNumber === 1} title={getWorkTitle(work)}>
+                              <DeferredBookPage eager={isDraft || pageNumber === 1} title={getWorkTitle(work)}>
                                 {pageComposer}
                               </DeferredBookPage>
                             </>
