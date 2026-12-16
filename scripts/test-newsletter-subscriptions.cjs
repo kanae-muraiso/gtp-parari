@@ -59,6 +59,8 @@ const read=async(work,user,options)=>JSON.stringify((await compileAuthorizedWork
  assert.equal((await route.POST(req(reader,"",{bookId:bookA}))).status,200);assert.equal(subscriptions.length,1);
  assert.match(await read(rows[3],reader),/SUB_A/);assert.doesNotMatch(await read(rows[3],reader),/PAID_A/);
  assert.doesNotMatch(await read(rows[3],other),/SUB_A|PAID_A/);
+ assert.match(await read(rows[3],other,{newsletterTest:true}),/SUB_A/);
+ assert.doesNotMatch(await read(rows[3],other,{newsletterTest:true}),/PAID_A|Join here/);
  assert.match(await read(rows[0],reader),/SUB_A/);assert.match(await read(rows[0],reader),/SUB_B/);assert.doesNotMatch(await read(rows[0],reader),/PAID_A|PAID_B/);
  // A BOOK's subscription gates its actual PAGEs, not the target of an invitation inside them.
  assert.doesNotMatch(await read(rows[3],reader),/Join here/);

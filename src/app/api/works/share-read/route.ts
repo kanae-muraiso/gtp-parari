@@ -35,7 +35,7 @@ export async function GET(request: NextRequest) {
   // Use the privileged key ONLY inside this server route. Never return hidden
   // rows or entire result sets to a browser.
   let query = supabaseAdmin.from("parari_books")
-    .select("id,title,content,owner,is_public,visibility,slug,stable_slug,custom_slug,render_mode,physical_pagination,entry_mode,updated_at,is_deleted,expires_at,created_at");
+    .select("id,title,content,owner,is_public,visibility,slug,stable_slug,custom_slug,render_mode,physical_pagination,entry_mode,updated_at,is_deleted,expires_at,created_at,revision");
   query = byId
     ? query.eq("id", identifier)
     : query.or(["slug", "stable_slug", "custom_slug"]
@@ -70,7 +70,10 @@ export async function GET(request: NextRequest) {
   if (saleError) {
     return NextResponse.json({ ok: false }, { status: 503, headers });
   }
-  let authorized = ((publicWork || unlistedWithBearer) && !activeSale) || isOwner;
+  // Test grants are revision-bound and only unlock the existing private PAGE reader.
+  const newsletterTest = Boolean(userId && work.visibility === "private" && !activeSale && /^authoringSet:[ \t]*newsletter[ \t]*$/im.test(work.content??"") && (!isOwner || request.nextUrl.searchParams.get("newsletterTest")==="1") &&
+    await (await import("@/lib/parari/newsletter/issueOperationsServer")).hasNewsletterTestGrant(work,userId));
+  let authorized = ((publicWork || unlistedWithBearer) && !activeSale) || isOwner || newsletterTest;
   let hasPurchasedAccess = false;
 
   if (!authorized && userId) {
@@ -98,7 +101,7 @@ export async function GET(request: NextRequest) {
   // the parent work and each separately sold PAGE. Never return source SSOT.
   const requestedAudience=request.nextUrl.searchParams.get("audiencePreview");
   const audiencePreview:PanelAudience|undefined=isOwner && (requestedAudience==="public"||requestedAudience==="subscriber"||requestedAudience==="paid")?requestedAudience:undefined;
-  const compiled = await compileAuthorizedWork(work, userId, { includePersonalLecture: isOwner && !audiencePreview, audiencePreview });
+  const compiled = await compileAuthorizedWork(work, userId, { includePersonalLecture: isOwner && !audiencePreview && !newsletterTest, audiencePreview, newsletterTest });
   if (compiled.error) {
     return NextResponse.json({ ok: false }, { status: 503, headers });
   }
@@ -170,8 +173,9 @@ export async function GET(request: NextRequest) {
       }
     }catch{ /* Translation failure must never prevent reading the original. */ }
   }
+  if(newsletterTest)reader={...reader,document:{...reader.document,book:{...reader.document.book,storageId:"newsletter-test:"+work.id,restoreLegacyProgress:false}}};
   return NextResponse.json({
-    ok: true, reader, localization, ...(isOwner&&compiled.hasRestrictedPanels?{audiencePreviewAvailable:true}:{}), missingPageIds: compiled.missingPageIds, book: {
+    ok: true, reader, localization, newsletterTest, ...(isOwner&&!newsletterTest&&compiled.hasRestrictedPanels?{audiencePreviewAvailable:true}:{}), missingPageIds: compiled.missingPageIds, book: {
       id: work.id, title: work.title, content: null, owner: work.owner,
       is_public: work.is_public, visibility: work.visibility,
       slug: work.slug, stable_slug: work.stable_slug,
