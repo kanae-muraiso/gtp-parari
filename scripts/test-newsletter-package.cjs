@@ -34,9 +34,9 @@ function loader(mocks={}) {
 
 const load=loader();
 const {makeNewsletterTemplate,makeNewsletterBookTemplate}=load("src/lib/parari/templates/newsletterTemplate.ts");
-const {newsletterCopy,newsletterBookCopy}=load("src/lib/parari/extensions/newsletterCopy.ts");
+const {newsletterCopy,newsletterBookCopy,newsletterIntroCopy}=load("src/lib/parari/extensions/newsletterCopy.ts");
 const {UI_LOCALES}=load("src/lib/parari/i18n/locale.ts");
-const {extensionSetup,isExtensionId,extensionCreationHref}=load("src/lib/parari/extensions/setup.ts");
+const {extensionSetup,isExtensionId,extensionStartHref,extensionCreationHref}=load("src/lib/parari/extensions/setup.ts");
 const {extensionCatalog}=load("src/lib/parari/extensions/catalog.ts");
 const {translate}=load("src/lib/parari/i18n/messages.ts");
 const {readPanelSet,writePanelSet,panelInSet}=load("src/lib/parari/authoring/panelSets.ts");
@@ -55,6 +55,7 @@ for(const {code} of UI_LOCALES) {
  assert.equal(c.length,9);assert.ok(c.every(x=>x.trim()));
  const bookCopy=newsletterBookCopy[code],book=makeNewsletterBookTemplate(code);
  assert.equal(bookCopy.length,3);assert.ok(bookCopy.every(x=>x.trim()));
+ const intro=newsletterIntroCopy[code];assert.ok(intro.start.trim()&&intro.heading.trim());assert.equal(intro.steps.length,3);assert.ok(intro.steps.every(x=>x.trim()));
  assert.equal(translate(code,"extensions.newsletter.description"),bookCopy[0]);
  assert.equal(book.kind,"book");assert.equal(book.id,"newsletter-book");assert.equal(book.initialTitle,c[2]);
  assert.ok(isReferenceBookSsot(book.ssot));assert.ok(isNewsletterBook(book.ssot));
@@ -147,4 +148,31 @@ async function testCreationUI(){
   console.log("PASS: actual New Work component, opt-in visibility, private BOOK creation/navigation, legacy HTML-mail creation hidden.");
  }finally{await React.act(async()=>container.unmount());global.fetch=originalFetch;dom.window.close();}
 }
-testCreationUI().catch(error=>{console.error(error);process.exitCode=1});
+// Exercise the real public catalog and NEWSLETTER landing page for each locale.
+async function testPublicOnboarding(){
+ const {renderToStaticMarkup}=require("react-dom/server");
+ const uiLoad=loader({
+  "@/lib/parari/i18n/server":{requestUiLocale:async lang=>lang},
+  "@/lib/supabaseClient":{supabase:{auth:{getSession:async()=>({data:{session:null}})}}},
+  "@/components/parari/settings/PublicLocaleSelect":{default:()=>null,__esModule:true},
+ });
+ const catalog=uiLoad("src/app/extension/page.tsx").default;
+ const landing=uiLoad("src/app/newsletter/page.tsx").default;
+ for(const {code} of UI_LOCALES){
+  const props={searchParams:Promise.resolve({lang:code})};
+  const cards=new JSDOM(renderToStaticMarkup(await catalog(props))).window.document;
+  const card=cards.querySelector('a[aria-label="NEWSLETTER"]');
+  assert.equal(card.getAttribute("href"),"/newsletter?lang="+encodeURIComponent(code));
+  assert.ok(card.textContent.includes(newsletterBookCopy[code][0]));
+  const doc=new JSDOM(renderToStaticMarkup(await landing(props))).window.document;
+  const intro=newsletterIntroCopy[code];
+  const cta=[...doc.querySelectorAll("a")].find(a=>a.textContent.includes(intro.start));
+  assert.equal(cta.getAttribute("href"),extensionStartHref("newsletter",code));
+  assert.equal(doc.querySelector("h2").textContent,intro.heading);
+  assert.deepEqual([...doc.querySelectorAll("ol li")].map(li=>li.textContent),[...intro.steps]);
+  assert.ok(!doc.body.textContent.includes(newsletterCopy[code][0]));
+  assert.ok(!doc.body.textContent.includes(newsletterCopy[code][8]));
+ }
+ console.log("PASS: actual EXTENSIONS catalog and NEWSLETTER landing in ten locales, new onboarding copy and shared activation links.");
+}
+(async()=>{await testPublicOnboarding();await testCreationUI();})().catch(error=>{console.error(error);process.exitCode=1});
