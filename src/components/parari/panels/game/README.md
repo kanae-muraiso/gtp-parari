@@ -23,3 +23,9 @@ Status: GAME registered in SSOT parser, panel registry, editor and compiled read
 7. Publish only after owner verification.
 
 Engine-only test: node scripts/test-game-engine.mjs
+
+## Six-game extension (2026-12-16)
+- Adds solo 15 puzzle (solvable 4×4 board), memory pairs (4/6/8 pairs) and number merge (4×4, target 2048, continue afterward).
+- Existing GAME version 1, panel/editor/compiled reader and shared publication quota unchanged. The mode selector is omitted for solo games; number merge has no difficulty selector. Solo modes ignore the saved duel mode; switching back preserves it.
+- Gameplay is local and ephemeral. No new dependency, database update, or account-specific game permissions. Initial boards are deterministic from panel ID for SSR/hydration consistency; replay generates a fresh board. Custom images and vocabulary pairs are deferred.
+- New engine tests: node scripts/test-solo-games.mjs; SSOT/reader/quota tests cover all six types.
