@@ -74,7 +74,7 @@ const read=async(work,user,options)=>JSON.stringify((await compileAuthorizedWork
  const baseReader=(await compileAuthorizedWork(rows[0],null)).reader;
  assert.equal(baseReader.document.book.newsletterMode,undefined);
  const originalBook=rows[0].content;
- rows[0].content=originalBook.replace("title: Newsletter A","title: Newsletter A\nauthoringSet: newsletter\ncover: false\ntitlePage: false\ntoc: false");
+ rows[0].content=originalBook.replace("title: Newsletter A","title: Newsletter A\nmode: newsletter\ncover: false\ntitlePage: false\ntoc: false");
  const savedNewsletter=rows[0].content;
  for(const uid of [null,reader,other,owner]){
   const result=(await compileAuthorizedWork(rows[0],uid)).reader;
@@ -83,17 +83,17 @@ const read=async(work,user,options)=>JSON.stringify((await compileAuthorizedWork
   assert.equal(result.document.book.physicalPagination,false);
   assert.equal(result.document.book.pageSheets.length,2);
   assert.ok(result.document.book.sheets.every(sheet=>sheet.bodySsot===""));
-  assert.doesNotMatch(JSON.stringify(result),/PAGE_REF|authoringSet: newsletter/);
+  assert.doesNotMatch(JSON.stringify(result),/PAGE_REF|mode: newsletter/);
  }
  assert.equal(rows[0].content,savedNewsletter);
  for(const mode of ["personal","exchange"]){
-  rows[0].content=savedNewsletter.replace("authoringSet: newsletter","authoringSet: newsletter\ndiaryMode: "+mode);
+  rows[0].content=savedNewsletter.replace("mode: newsletter","mode: newsletter\ndiaryMode: "+mode);
   const result=(await compileAuthorizedWork(rows[0],null)).reader;
   assert.equal(result.document.book.newsletterMode,undefined);
  }
  rows[0].content=originalBook;
  const oldBookContent=rows[0].content;
- rows[0].content=oldBookContent.replace('title: Newsletter A','title: Newsletter A\nauthoringSet: newsletter\ncoverImage: https://www.parari.app/newsletter/retro/1.webp');
+ rows[0].content=oldBookContent.replace('title: Newsletter A','title: Newsletter A\nmode: newsletter\ncoverImage: https://www.parari.app/newsletter/retro/1.webp');
  let shelf=(await (await route.GET(req(reader))).json()).books;
  assert.equal(shelf[0].cover_image,'https://www.parari.app/newsletter/retro/1.webp');
  assert.doesNotMatch(JSON.stringify(shelf),/PAGE_REF|authoringSet|content/);

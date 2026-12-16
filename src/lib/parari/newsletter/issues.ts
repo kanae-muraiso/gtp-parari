@@ -2,7 +2,6 @@
 // PAGE_REF is the published list. Private draft PAGEs use existing originBookId
 // and authoringSet fields, never a second manuscript or public draft reference.
 import { isReferenceBookSsot, parseBookOutline, replaceBookOutline } from "@/lib/parari/book/pageRefs";
-import { writePanelSet } from "@/lib/parari/authoring/panelSets";
 import { parseBlocks } from "@/lib/parari/ssot-v2/parseBlocks";
 import { readPanelAudience } from "@/lib/parari/ssot-v2/panelAudience";
 import { parseCoverPanel, serializeCoverPanel, createCoverPanel } from "@/components/parari/panels/cover/coverSsot";
@@ -23,22 +22,41 @@ function field(source: string, name: string): string {
   const { lines, end } = headerLines(source);
   return lines.slice(1, end).find(line => line.split(":", 1)[0].trim().toLowerCase() === name.toLowerCase())?.split(":").slice(1).join(":").trim() ?? "";
 }
-function writeFields(source: string, fields: Record<string, string>): string {
+function writeFields(source: string, fields: Record<string, string | null>): string {
   const { lines, end } = headerLines(source);
   const keys = Object.keys(fields).map(k => k.toLowerCase());
-  return [lines[0], ...lines.slice(1, end).filter(line => !keys.includes(line.split(":", 1)[0].trim().toLowerCase())), ...Object.entries(fields).map(([k,v]) => `${k}: ${v.replace(/[\r\n]+/g," ")}`), ...lines.slice(end)].join("\n");
+  return [lines[0], ...lines.slice(1, end).filter(line => !keys.includes(line.split(":", 1)[0].trim().toLowerCase())), ...Object.entries(fields).flatMap(([k,v]) => v === null ? [] : [`${k}: ${v.replace(/[\r\n]+/g," ")}`]), ...lines.slice(end)].join("\n");
+}
+// BOOK purpose is a header field, not a panel set. PAGE authoringSet remains
+// the existing issue-draft / HTML email marker. Reject ambiguous or unrelated
+// BOOK modes, including the structural single/multi values in old BOOKs.
+function newsletterBookMode(source: string): "ordinary" | "newsletter" | "ineligible" {
+  if (!isReferenceBookSsot(source) || !/^\s*\[(BOOK|BOOKINFO)(?=[:\s\]])[^\]\r\n]*\]/i.test(source)
+      || readDiaryMode(source) || isContributionBook(source)
+      || parseBookOutline(source).some(entry => entry.kind !== "page")) return "ineligible";
+  const { lines, end } = headerLines(source);
+  const modes = lines.slice(1).filter(line => /^[ \t]*mode[ \t]*:/i.test(line));
+  // A purpose must belong to the contiguous BOOK header, never a later region.
+  if (lines.slice(1).some(line => /^[ \t]*(?:diaryMode[ \t]*:|collaborationMode[ \t]*:[ \t]*contributions[ \t]*$|authoringSet[ \t]*:[ \t]*kindle[ \t]*$)/i.test(line))
+      || lines.slice(end).some(line => /^[ \t]*mode[ \t]*:/i.test(line))) return "ineligible";
+  if (!modes.length) return "ordinary";
+  return modes.length === 1 && field(source, "mode").toLowerCase() === "newsletter" ? "newsletter" : "ineligible";
 }
 export function canEnableNewsletterBook(source: string): boolean {
-  return isReferenceBookSsot(source) && !readDiaryMode(source) && !isContributionBook(source) && parseBookOutline(source).every(entry => entry.kind === "page");
+  return newsletterBookMode(source) !== "ineligible";
 }
 export function isNewsletterBook(source: string): boolean {
-  return canEnableNewsletterBook(source) && field(source, "authoringSet") === "newsletter";
+  return newsletterBookMode(source) === "newsletter";
 }
 // BOOK's existing generated cover/title/TOC sheets would precede the issue.
 // Disable them explicitly; the normal first PAGE renders its existing COVER.
 export function newsletterBookHeader(source: string, image?: string): string {
   if (!canEnableNewsletterBook(source)) throw new Error("NEWSLETTERには章扉のない通常のBOOKを使用してください。");
-  return writeFields(writePanelSet(source, "newsletter"), {cover:"false",titlePage:"false",toc:"false",...(image === undefined ? {} : {coverImage:image})});
+  return writeFields(source, {mode:"newsletter",...(field(source,"authoringSet").toLowerCase()==="newsletter"?{authoringSet:null}:{}),cover:"false",titlePage:"false",toc:"false",...(image === undefined ? {} : {coverImage:image})});
+}
+export function disableNewsletterBook(source: string): string {
+  // Do not erase single/multi, diary or unknown purposes.
+  return isNewsletterBook(source) ? writeFields(source, {mode:null}) : source;
 }
 export type IssuePage = { id: string; content: string | null; visibility?: string | null };
 export function isNewsletterDraft(page: IssuePage, bookId: string, publishedIds: ReadonlySet<string>): boolean {

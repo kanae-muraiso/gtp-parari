@@ -20,13 +20,14 @@ const migration=s=>fs.readFileSync("supabase/migrations/"+fs.readdirSync("supaba
  CREATE TABLE public.messages(id uuid,thread_id uuid,sender_user_id uuid);
  GRANT SELECT,UPDATE ON public.parari_books TO service_role; GRANT SELECT ON commerce_products,parari_newsletter_subscriptions,parari_notification_preferences,parari_notification_recipients,parari_notifications,parari_contribution_books,parari_book_contributions,parari_work_collaborators,message_threads,messages TO service_role;
  INSERT INTO auth.users VALUES('${owner}'),('${reader}'),('${late}'),('${other}'); INSERT INTO auth.sessions VALUES('${session}');
- INSERT INTO parari_books(id,owner,content,visibility) VALUES('${book}','${owner}','[BOOK] News\nauthoringSet: newsletter\n\n','public'),
+ INSERT INTO parari_books(id,owner,content,visibility) VALUES('${book}','${owner}','[BOOK] News\nmode: newsletter\n\n','public'),
  ('${first}','${owner}','[PAGE] 1\nauthoringSet: newsletter\noriginBookId: ${book}\n\n[COVER]','private'),
  ('${second}','${owner}','[PAGE] 2\nauthoringSet: newsletter\noriginBookId: ${book}\n\n[COVER]','private'),
  ('${third}','${owner}','[PAGE] 3\nauthoringSet: newsletter\noriginBookId: ${book}\n\n[COVER]','private'),
  ('${fourth}','${owner}','[PAGE] 4\nauthoringSet: newsletter\noriginBookId: ${book}\n\n[COVER]','private');
  INSERT INTO parari_newsletter_subscriptions(book_id,user_id) VALUES('${book}','${reader}');`);
  await db.exec(migration("newsletter_issue_reading"));await db.exec(migration("newsletter_join_reading"));await db.exec(migration("newsletter_web_push"));
+ await db.exec(fs.readFileSync("database-migrations/supabase/migrations/"+fs.readdirSync("database-migrations/supabase/migrations/").find(f=>f.endsWith("_book_mode_newsletter.sql")),"utf8"));
  const scalar=async(q,params=[])=>Object.values((await db.query(q,params)).rows[0])[0];
  const q=async(q,params=[])=> (await db.query(q,params)).rows;
  const endpoint="https://fcm.googleapis.com/fcm/send/token";
@@ -38,7 +39,7 @@ const migration=s=>fs.readFileSync("supabase/migrations/"+fs.readdirSync("supaba
  const register=()=>scalar("select parari_register_newsletter_push($1,$2,$3,$4,$5,$6)",[reader,session,origin,endpoint,"A".repeat(87),"B".repeat(22)]);
  const device=await register();assert.equal(await register(),device);
  let refs=[];
- const pub=async id=>{refs.unshift(id);await q("update parari_books set content=$1 where id=$2",["[BOOK] News\nauthoringSet: newsletter\n\n"+refs.map(id=>"[PAGE_REF id="+id+"]").join("\n"),book]);};
+ const pub=async id=>{refs.unshift(id);await q("update parari_books set content=$1 where id=$2",["[BOOK] News\nmode: newsletter\n\n"+refs.map(id=>"[PAGE_REF id="+id+"]").join("\n"),book]);};
  const inbox=who=>q("select * from parari_visible_notifications($1)",[who]);
  const claim=(o=origin)=>q("select * from parari_claim_newsletter_push($1,20)",[o]);
  const still=(c)=>scalar("select parari_newsletter_push_still_due($1,$2,$3)",[c.id,c.attempt,origin]);
