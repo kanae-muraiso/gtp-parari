@@ -29,6 +29,13 @@ function req(body,auth=token,origin="https://preview.parari.app"){return {nextUr
  assert.equal((await route.POST(req({action:"enable",subscription:sub,user_id:"forged",session_id:"forged"}))).status,200);
  assert.equal(queries[0].args.p_user,id);assert.equal(queries[0].args.p_session,sid);
  assert.equal((await cron.GET(req(null,"bad"))).status,401);
+ const expired=String(Math.floor(Date.now()/1000)-120);
+ const signed=(stamp,secret)=>({headers:new Headers({"x-parari-push-timestamp":stamp,"x-parari-push-signature":crypto.createHmac("sha256",secret).update("newsletter-push:"+stamp).digest("hex")})});
+ assert.equal((await cron.GET(signed(expired,"test-secret"))).status,401);
+ const stamp=String(Math.floor(Date.now()/1000));assert.equal((await cron.GET(signed(stamp,"wrong"))).status,401);
+ // A valid signature reaches the disabled/config branch, not the worker, in this isolated transport test.
+ const saved=process.env.NEWSLETTER_PUSH_ORIGIN;delete process.env.NEWSLETTER_PUSH_ORIGIN;
+ assert.equal((await cron.GET(signed(stamp,"test-secret"))).status,200);process.env.NEWSLETTER_PUSH_ORIGIN=saved;
  const device=validatedSubscription(sub);assert.equal(await sendNewsletterPush(device,"new",pushConfig()),"sent");
  const [subscription,payload,opts]=sent[0];assert.equal(subscription.endpoint,sub.endpoint);assert.doesNotMatch(payload,/bookId|issueId|userId|endpoint|PAGE_REF/);
  // Real library builds an encrypted aes128gcm request with VAPID authorization.
