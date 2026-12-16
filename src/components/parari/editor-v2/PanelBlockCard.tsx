@@ -158,7 +158,7 @@ export function PanelBlockCard({
 
     const audience = readPanelAudience(block.attrs);
     const keepAudience = (raw:string) => audience === "invalid" ? block.raw : applyPanelAudienceToRaw(raw, audience);
-    const audienceControl = audienceEnabled && supportsPanelAudience(block) ? <PanelAudienceControls value={audience} onChange={(next:PanelAudience)=>onChangeRaw(applyPanelAudienceToRaw(block.raw,next))}/> : null;
+    const audienceControl = audienceEnabled && supportsPanelAudience(block) ? <PanelAudienceControls value={audience} fixedNonSubscriber={block.tag==="SUBSCRIBE"} onChange={(next:PanelAudience)=>onChangeRaw(applyPanelAudienceToRaw(block.raw,next))}/> : null;
     const handleEditorChangeRaw = (
       nextRaw: string,
       options?: { structural?: boolean },

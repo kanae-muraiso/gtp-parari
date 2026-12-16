@@ -13,15 +13,15 @@ const copy:Record<UiLocale,readonly string[]>={
  it:["Iscriviti gratuitamente","Iscritto","Annulla iscrizione","Ricevi gli ultimi numeri nella tua libreria.","Iscrizioni","Nessuna iscrizione attiva.","BOOK della newsletter","Iscrizioni non disponibili.","Operazione non riuscita. Riprova.","Accedi per iscriverti","Limite di iscritti raggiunto."],
 };
 const settings:Record<UiLocale,readonly string[]>={
- ja:["この作品","ボタンの文言","案内文"],
- en:["This work","Button label","Description"],
- ko:["이 작품","버튼 문구","안내문"],
- "zh-CN":["本作品","按钮文字","说明"],
- "zh-TW":["這部作品","按鈕文字","說明"],
- es:["Esta obra","Texto del botón","Descripción"],
- "pt-BR":["Esta obra","Texto do botão","Descrição"],
- de:["Dieses Werk","Schaltflächentext","Beschreibung"],
- fr:["Cette œuvre","Texte du bouton","Description"],
- it:["Quest’opera","Testo del pulsante","Descrizione"],
+ ja:["この作品","ボタンの文言","案内文","閲覧範囲：非購読者のみ","旧設定を非購読者のみに戻す"],
+ en:["This work","Button label","Description","Audience: Non-subscribers only","Reset legacy audience to non-subscribers only"],
+ ko:["이 작품","버튼 문구","안내문","열람 범위: 비구독자만","기존 설정을 비구독자만으로 변경"],
+ "zh-CN":["本作品","按钮文字","说明","阅读范围：仅未订阅者","将旧设置改为仅未订阅者"],
+ "zh-TW":["這部作品","按鈕文字","說明","閱讀範圍：僅未訂閱者","將舊設定改為僅未訂閱者"],
+ es:["Esta obra","Texto del botón","Descripción","Público: solo no suscriptores","Cambiar la configuración anterior a solo no suscriptores"],
+ "pt-BR":["Esta obra","Texto do botão","Descrição","Público: apenas não assinantes","Redefinir a configuração anterior para não assinantes"],
+ de:["Dieses Werk","Schaltflächentext","Beschreibung","Sichtbarkeit: nur Nichtabonnenten","Alte Einstellung auf Nichtabonnenten zurücksetzen"],
+ fr:["Cette œuvre","Texte du bouton","Description","Public : non-abonnés uniquement","Rétablir les non-abonnés uniquement"],
+ it:["Quest’opera","Testo del pulsante","Descrizione","Pubblico: solo non iscritti","Ripristina la visibilità ai soli non iscritti"],
 };
-export function subscribeCopy(locale:UiLocale){const [thisBook,buttonLabel,descriptionLabel]=settings[locale]??settings.en;const [subscribe,subscribed,unsubscribe,description,shelf,empty,choose,unavailable,failure,login,limit]=copy[locale]??copy.en;return {subscribe,subscribed,unsubscribe,description,shelf,empty,choose,unavailable,failure,login,limit,thisBook,buttonLabel,descriptionLabel};}
+export function subscribeCopy(locale:UiLocale){const [thisBook,buttonLabel,descriptionLabel,nonSubscribersOnly,resetSubscriptionAudience]=settings[locale]??settings.en;const [subscribe,subscribed,unsubscribe,description,shelf,empty,choose,unavailable,failure,login,limit]=copy[locale]??copy.en;return {subscribe,subscribed,unsubscribe,description,shelf,empty,choose,unavailable,failure,login,limit,thisBook,buttonLabel,descriptionLabel,nonSubscribersOnly,resetSubscriptionAudience};}

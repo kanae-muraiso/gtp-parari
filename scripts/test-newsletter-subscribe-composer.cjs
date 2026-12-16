@@ -48,6 +48,10 @@ function button(text,scope=document){return [...scope.querySelectorAll("button")
  await act(async()=>await wait(200));
  const select=document.querySelector('select[aria-label="購読対象のBOOK"]')??document.querySelector('select:has(option[value="'+bookId+'"])');
  assert.ok(select,"BOOK select");
+ const audienceHeader=()=>[...document.querySelectorAll("[data-focus-panel-name]")].find(el=>el.textContent==="SUBSCRIBE").parentElement;
+ assert.equal(audienceHeader().querySelector("[data-panel-audience]"),null);
+ assert.equal(audienceHeader().querySelector("[data-fixed-panel-audience]").textContent,"閲覧範囲：非購読者のみ");
+ assert.ok(document.querySelector("select[data-panel-audience]"),"ordinary nested TEXT retains its audience control");
  assert.equal(select.options[0].textContent,"この作品");assert.equal(select.value,"");
  await act(async()=>{select.value=bookId;select.dispatchEvent(new Event("change",{bubbles:true}));await wait(200)});
  assert.equal(parseSubscribePanel(parseBlocks(persisted).find(b=>b.tag==="SUBSCRIBE").raw).bookId,bookId);
@@ -72,6 +76,21 @@ function button(text,scope=document){return [...scope.querySelectorAll("button")
  assert.equal(sub.data.buttonLabel,"読者になる");
  assert.match(JSON.stringify(sub.data.blocks),/Invitation text/);
  assert.doesNotMatch(JSON.stringify(sub),/bodySsot|\[SUBSCRIBE\]|\[T\]/);
+ await act(async()=>reactRoot.unmount());
+ // Do not silently widen the visibility of an older preview's restricted panel.
+ persisted=persisted.replace(/\[SUBSCRIBE(?=\s|\])/,"[SUBSCRIBE audience=subscriber");
+ const restricted=persisted;
+ reactRoot=createRoot(document.querySelector("#root"));
+ await act(async()=>{reactRoot.render(React.createElement(Page));await wait(100)});
+ await click(document.querySelector('[data-focus-panel-mode="edit"]'));
+ await act(async()=>await wait(100));
+ assert.equal(persisted,restricted);
+ assert.equal(audienceHeader().querySelector("[data-panel-audience]"),null);
+ await click(audienceHeader().querySelector("[data-reset-subscription-audience]"));
+ assert.doesNotMatch(persisted,/audience=subscriber/);
+ assert.match(persisted,/Invitation text/);
+ assert.match(persisted,/Outside text/);
+ assert.ok(audienceHeader().querySelector("[data-fixed-panel-audience]"));
  await act(async()=>reactRoot.unmount());
  // The same compiled reader is used on a public slug. Verify the live
  // status lookup controls the entire frame, not just the button.
