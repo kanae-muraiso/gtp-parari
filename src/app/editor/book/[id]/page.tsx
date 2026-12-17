@@ -1260,6 +1260,8 @@ export default function ReferenceBookEditorPage() {
                     const pageComposer = work && (showAllPages || isOpen) ? (
                       <PagePanelComposer
                         bookPage
+                        focusWriting
+                        focusPrefix={<WorkLimitsNotice source={withPageInfo(work)} compact />}
                         renderCalendarPageHeader={calendarHeaderFor(work)}
                         hideLeadingInsertSlot={showAllPages}
                         authoringSet={authoringSet}
@@ -1312,7 +1314,7 @@ export default function ReferenceBookEditorPage() {
                       <div
                         id={`calendar-page-${entry.id}`}
                         key={`page-${entry.id}`}
-                        className="overflow-hidden rounded-2xl border border-neutral-200 bg-white"
+                        className="rounded-2xl border border-neutral-200 bg-white"
                       >
                         <div className="flex items-center gap-3 px-4 py-3">
                           <div className="w-7 shrink-0 text-center text-xs font-bold text-neutral-400">
@@ -1408,11 +1410,8 @@ export default function ReferenceBookEditorPage() {
 
                         {issueOperations}
                         {work && isOpen ? (
-                          <div className="border-t border-neutral-200 bg-neutral-50 p-3 sm:p-4">
-                            <div className="mb-3 flex items-center justify-between gap-3">
-                              <div className="text-[10px] font-bold tracking-[0.14em] text-neutral-400">
-                                PAGE EDITING
-                              </div>
+                          <div className="rounded-b-2xl border-t border-neutral-200 bg-white p-3 sm:p-4">
+                            <div className="mb-2 flex items-center justify-end gap-3">
                               <a
                                 href={`/writing/${work.id}?mode=editing`}
                                 className="text-[10px] font-bold text-neutral-400 hover:text-neutral-700"
@@ -1421,10 +1420,7 @@ export default function ReferenceBookEditorPage() {
                               </a>
                             </div>
 
-                            <div className="rounded-2xl bg-white p-2 ring-1 ring-neutral-200 sm:p-3">
-                              <WorkLimitsNotice source={String(work.content ?? "")} />
-                              {pageComposer}
-                            </div>
+                            {pageComposer}
                           </div>
                         ) : null}
                       </div>
@@ -1512,10 +1508,11 @@ export default function ReferenceBookEditorPage() {
                       ? "PAGE本文を保存しました。"
                       : "PAGE本文の変更は自動保存されます。"}
                 </p>
-                <WorkLimitsNotice source={work.content ?? ""} />
                 <PagePanelComposer
                   key={id}
                   bookPage
+                  focusWriting
+                  focusPrefix={<WorkLimitsNotice source={withPageInfo(work)} compact />}
                   renderCalendarPageHeader={calendarHeaderFor(work)}
                   authoringSet={authoringSet}
                   value={withPageInfo(work)}
