@@ -6,21 +6,21 @@ import {isReferenceBookSsot,parseBookPageRefs} from "@/lib/parari/book/pageRefs"
 import {pageTranslationSourceOnly} from "@/lib/parari/i18n/pageTranslationSsot";
 import {bookIncludesIssue,issueNewsletterBook,issueEnablesBook,newsletterUuid} from "./subscribeSsot";
 import {protectedSaleWorkIds} from "@/lib/parari/sales/server";
-import {isNewsletterBook,newsletterBookCoverImage,newsletterAllowsFreeSubscription} from "./issues";
+import {isNewsletterBook,newsletterBookCoverImage,newsletterAllowsFreeSubscription,newsletterSubscriptionVisibility} from "./issues";
 import {safeParariUrl} from "@/lib/parari/security/safeParariUrl";
 
 export const subscriptionTable="parari_newsletter_subscriptions";
 const workFields="id,owner,title,content,visibility,is_deleted,expires_at";
 type Work={id:string;owner:string;title:string|null;content:string|null;visibility:string|null;is_deleted:boolean|null;expires_at:string|null};
 function active(work:Work){return !work.is_deleted&&(!work.expires_at||Date.parse(work.expires_at)>Date.now());}
-function publicBook(work:Work){return active(work)&&work.visibility==="public"&&isReferenceBookSsot(work.content??"");}
+function subscribableBook(work:Work){return active(work)&&newsletterSubscriptionVisibility(work.content??"",work.visibility)&&isReferenceBookSsot(work.content??"");}
 function validIssue(page:Work,bookId:string){return active(page)&&page.visibility!=="membership"&&issueEnablesBook(pageTranslationSourceOnly(page.content??""),bookId);}
 const idsOf=(source:string)=>[...new Set(parseBookPageRefs(source).map(ref=>ref.id.toLowerCase()).filter(id=>newsletterUuid.test(id)))];
 async function loadBook(bookId:string):Promise<Work|null>{
   if(!newsletterUuid.test(bookId))return null;
   const {data,error}=await supabaseAdmin.from("parari_books").select(workFields).eq("id",bookId).maybeSingle();
   if(error)throw error;
-  if(!data||!publicBook(data)||!newsletterAllowsFreeSubscription(data.content??""))return null;
+  if(!data||!subscribableBook(data)||!newsletterAllowsFreeSubscription(data.content??""))return null;
   if((await protectedSaleWorkIds([data.id])).has(data.id))return null;
   return data;
 }
@@ -45,7 +45,7 @@ export async function isNewsletterSubscribed(userId:string,bookId:string):Promis
 }
 // This is invoked only AFTER ordinary work access has been authorized.
 // A PAGE may belong to several BOOKs; only its explicitly named, same-owner,
-// currently public containing BOOK can lend this reader a free subscription grant.
+// currently accessible containing BOOK can lend this reader a free subscription grant.
 export async function hasNewsletterIssueGrant(issue:{id:string;owner:string;content:string|null},userId:string,expectedBookId?:string):Promise<boolean>{
   try{
     const bookId=issueNewsletterBook(pageTranslationSourceOnly(issue.content??""));
@@ -89,20 +89,24 @@ export async function listReaderNewsletterBooks(userId:string){
     // Recheck current BOOK policy even when the public metadata card has an
     // image. The same header can supply missing newsletter cover images.
     // No source is returned.
-    const checkedIds=(data??[]).map(row=>row.id);
+    // Only the authenticated reader's own subscription IDs are queried.
+    // Unlisted works stay out of the public metadata view and discovery.
+    const checkedIds=ids;
     if(checkedIds.length){
       const [{data:books,error:bookError},protectedIds]=await Promise.all([
-        supabaseAdmin.from("parari_books").select(workFields).in("id",checkedIds).eq("visibility","public"),
+        supabaseAdmin.from("parari_books").select(workFields).in("id",checkedIds).in("visibility",["public","unlisted"]),
         protectedSaleWorkIds(checkedIds),
       ]);
       if(bookError)throw bookError;
       for(const id of checkedIds)if(!(books??[]).some(book=>book.id===id))cards.delete(id);
       for(const book of books??[]){
-        if(!publicBook(book)||protectedIds.has(book.id)||!newsletterAllowsFreeSubscription(book.content??"")){cards.delete(book.id);continue;}
+        if(!subscribableBook(book)||protectedIds.has(book.id)||!newsletterAllowsFreeSubscription(book.content??"")){cards.delete(book.id);continue;}
         const source=book.content??"";
         if(!isNewsletterBook(source))continue;
         const card=cards.get(book.id);
-        if(card&&card.owner===book.owner&&!card.cover_image)card.cover_image=newsletterBookCoverImage(source);
+        if(book.visibility==="unlisted"){
+          cards.set(book.id,{id:book.id,owner:book.owner,title:book.title||"BOOK",cover_image:newsletterBookCoverImage(source),available:true});
+        }else if(card&&card.owner===book.owner&&!card.cover_image)card.cover_image=newsletterBookCoverImage(source);
       }
     }
   }

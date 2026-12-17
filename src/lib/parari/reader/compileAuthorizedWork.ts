@@ -3,7 +3,7 @@
 // PART: Authorization-aware BOOK/PAGE_REF reader compilation
 // Saved SSOT remains untouched, and source content never leaves the server.
 import "server-only";
-import {isNewsletterBook,newsletterAllowsFreeSubscription,readNewsletterReaderPolicy} from "@/lib/parari/newsletter/issues";
+import {isNewsletterBook,newsletterAllowsFreeSubscription,newsletterSubscriptionVisibility,readNewsletterReaderPolicy} from "@/lib/parari/newsletter/issues";
 import {readerReceipts} from "@/lib/parari/newsletter/readingStatusServer";
 import {issueStatus} from "@/lib/parari/newsletter/readingStatus";
 import { hasNewsletterIssueGrant, bookSubscriberGrant, isNewsletterSubscribed } from "@/lib/parari/newsletter/subscriptionsServer";
@@ -145,7 +145,7 @@ export async function compileAuthorizedWork(
   const reader=applyNewsletterReadingMode(compileReaderView(merged, work.id, options));
   // Bind real PAGE_REF IDs to projected sheets only after saved SSOT authorization.
   // Never infer issue identity from generated page numbers or titles.
-  if(reader&&userId&&!options.newsletterTest&&!options.audiencePreview&&work.visibility==="public"&&newsletterBook&&newsletterAllowsFreeSubscription(original)){
+  if(reader&&userId&&!options.newsletterTest&&!options.audiencePreview&&newsletterSubscriptionVisibility(original,work.visibility)&&newsletterBook&&newsletterAllowsFreeSubscription(original)){
     try{
       if(await isNewsletterSubscribed(userId,work.id)){
         const ordered=refs.filter(ref=>pageContentById.has(ref.id));
