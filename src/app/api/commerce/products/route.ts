@@ -22,6 +22,8 @@ import { MAX_PREVIEW_PAGES } from "@/lib/parari/sales/workPreview";
 import { readSellerDisclosure, sellerDisclosureReady } from "@/lib/parari/sales/sellerDisclosure";
 import { isWebLikeSsot } from "@/components/parari/viewer-v2/web/webSsot";
 
+import {isNewsletterBook,newsletterAllowsPaidSubscription} from "@/lib/parari/newsletter/issues";
+import {getSquareEnvironment} from "@/lib/square/config";
 export const runtime = "nodejs";
 
 function bearerToken(request: NextRequest): string | null {
@@ -244,6 +246,10 @@ export async function POST(request: NextRequest) {
           { status: 403 },
         );
       }
+      if(productType==="work"&&active&&newsletterAllowsPaidSubscription(work.content??""))return NextResponse.json({ok:false,message:"NEWSLETTERは定期購読商品で販売してください。"},{status:400});
+      if (productType==="recurring" && active && (!isNewsletterBook(work.content??"") || !newsletterAllowsPaidSubscription(work.content??"") || !["public","unlisted"].includes(work.visibility??"") || process.env.VERCEL_ENV==="preview"&&getSquareEnvironment()!=="sandbox")) {
+        return NextResponse.json({ok:false,message:"有料NEWSLETTERの設定とSquareの接続環境を確認してください。"},{status:400});
+      }
       workVisibility = work.visibility === "public" || work.is_public ? "public" : "unlisted";
       if (productType === "work" && body?.listingVisibility != null && isWebLikeSsot(work.content ?? "")) {
         return NextResponse.json({ok:false,message:"試し読み販売はBOOKとPAGEが対象です。"},{status:400});
@@ -259,7 +265,7 @@ export async function POST(request: NextRequest) {
         .select("id,active")
         .eq("owner_user_id", user.id)
         .eq("work_id", workId)
-        .eq("product_type", "work")
+        .eq("product_type", productType)
         .order("created_at", {
           ascending: false,
         })
@@ -327,7 +333,7 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      if (data.product_type === "work" && (productType !== "work" || data.work_id !== workId)) {
+      if ((data.product_type === "work" || data.work_id && data.product_type==="recurring" || productType==="recurring"&&workId) && (data.product_type!==productType || data.work_id !== workId)) {
         return NextResponse.json({ok:false,message:"登録済み商品の販売作品は変更できません。"},{status:400});
       }
       existing = data;

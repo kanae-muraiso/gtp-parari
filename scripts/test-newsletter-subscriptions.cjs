@@ -5,14 +5,16 @@ const panel=id=>"[SUBSCRIBE]\nbookId: "+id+"\ndescription: Join here";
 const issue=(id,label)=>"[PAGE]\ntitle: "+label+"\n\n[T]\nPUBLIC_"+label+"\n\n[T audience=subscriber]\nSUB_"+label+"\n\n[T audience=paid]\nPAID_"+label+"\n\n"+panel(id)+"\n\n[T]\nEND_"+label;
 const book=(id,title,refs,visibility="public")=>({id,owner,title,visibility,is_deleted:false,expires_at:null,content:"[BOOK]\ntitle: "+title+"\n"+refs.map(x=>"[PAGE_REF id="+x+"]").join("\n")});
 const rows=[book(bookA,"Newsletter A",[issueA,issueB]),book(bookB,"Newsletter B",[issueB,issueA]),book(bookPrivate,"SECRET BOOK",[issueA],"private"),{id:issueA,owner,title:"Issue A",visibility:"public",is_deleted:false,content:issue(bookA,"A")},{id:issueB,owner,title:"Issue B",visibility:"public",is_deleted:false,content:issue(bookB,"B")}];
-let subscriptions=[],receipts=[],saleIds=new Set(),dbDown=false;
+// 2026-12-17 JST — isolated mock for checkout gate ON/OFF, independent of Vercel build env.
+let subscriptions=[],receipts=[],products=[],saleIds=new Set(),dbDown=false,paidReaders=new Set();
+Object.assign(process.env,{PARARI_NEWSLETTER_PAID_CHECKOUT_ENABLED:"false",SQUARE_APPLICATION_ID:"fixture",SQUARE_APPLICATION_SECRET:"fixture",SQUARE_TOKEN_ENCRYPTION_KEY:"fixture",SQUARE_WEBHOOK_SIGNATURE_KEY:"fixture",SQUARE_ENVIRONMENT:"sandbox",VERCEL_ENV:"preview"});
 const db={
  auth:{getUser:async token=>({data:{user:[reader,other,owner].includes(token)?{id:token}:null},error:null})},
- rpc:async(name,args)=>{assert.equal(name,"parari_join_newsletter");if(!subscriptions.some(r=>r.book_id===args.p_book_id&&r.user_id===args.p_user_id))subscriptions.push({book_id:args.p_book_id,user_id:args.p_user_id,created_at:"2026-12-16"});return{data:true,error:null};},
+ rpc:async(name,args)=>{if(name==="parari_newsletter_paid_grant")return {data:paidReaders.has(args.p_book+":"+args.p_user),error:null};assert.equal(name,"parari_join_newsletter");if(!subscriptions.some(r=>r.book_id===args.p_book_id&&r.user_id===args.p_user_id))subscriptions.push({book_id:args.p_book_id,user_id:args.p_user_id,created_at:"2026-12-16"});return{data:true,error:null};},
  from(table){
-   let data=table==="parari_books"?rows:table==="parari_newsletter_subscriptions"?subscriptions:table==="parari_newsletter_issue_receipts"?receipts:table==="parari_public_work_cards"?rows.filter(r=>r.visibility==="public").map(r=>({id:r.id,owner:r.owner,title:r.title,cover_image:null})):[];
+   let data=table==="parari_books"?rows:table==="parari_newsletter_subscriptions"?subscriptions:table==="parari_newsletter_issue_receipts"?receipts:table==="commerce_products"?products:table==="parari_public_work_cards"?rows.filter(r=>r.visibility==="public").map(r=>({id:r.id,owner:r.owner,title:r.title,cover_image:null})):[];
    let remove=false;
-   const q={select(){return q},eq(k,v){data=data.filter(r=>r[k]===v);return q},in(k,v){data=data.filter(r=>v.includes(r[k]));return q},or(){return q},order(){return q},range(a,b){data=data.slice(a,b+1);return q},delete(){remove=true;return q},maybeSingle:async()=>({data:data[0]??null,error:dbDown&&table==="parari_newsletter_subscriptions"?{message:"fail"}:null}),then(resolve,reject){if(remove)subscriptions=subscriptions.filter(r=>!data.includes(r));return Promise.resolve({data,error:null}).then(resolve,reject);}};return q;
+   const q={select(){return q},eq(k,v){data=data.filter(r=>r[k]===v);return q},in(k,v){data=data.filter(r=>v.includes(r[k]));return q},not(k,op,v){assert.equal(op,"is");data=data.filter(r=>r[k]!==v);return q},is(k,v){data=data.filter(r=>r[k]===v);return q},limit(n){data=data.slice(0,n);return q},or(){return q},order(){return q},range(a,b){data=data.slice(a,b+1);return q},delete(){remove=true;return q},maybeSingle:async()=>({data:data[0]??null,error:dbDown&&table==="parari_newsletter_subscriptions"?{message:"fail"}:null}),then(resolve,reject){if(remove)subscriptions=subscriptions.filter(r=>!data.includes(r));return Promise.resolve({data,error:null}).then(resolve,reject);}};return q;
  }
 };
 const resolve=Module._resolveFilename;Module._resolveFilename=function(name,...args){return resolve.call(this,name.startsWith("@/")?path.join(root,"src",name.slice(2)):name,...args)};
@@ -101,6 +103,65 @@ const read=async(work,user,options)=>JSON.stringify((await compileAuthorizedWork
   assert.doesNotMatch(await read(rows[3],reader),/SUB_A|PAID_A/);
   assert.match(await read(rows[0],owner),/SUB_A/);
  }
+ // Paid-only denies ordinary enrollment. A verified paid grant sees both tiers
+ // across every issue, and must remain specific to the authorised book.
+ rows[0].content=policySource("subscription: paid");
+ const product={id:"product-a",owner_user_id:owner,work_id:bookA,product_type:"recurring",billing_interval:"monthly",active:true,square_plan_variation_id:"plan-a",amount:500,currency:"JPY"};
+ products=[product];
+ const offer=async()=>await (await route.GET(req("", "?bookId="+bookA))).json();
+ assert.equal((await offer()).available,false); // operations gate off
+ process.env.PARARI_NEWSLETTER_PAID_CHECKOUT_ENABLED="true";
+ assert.equal((await offer()).available,true);
+ assert.equal((await offer()).paidProduct.id,product.id);
+ assert.equal((await offer()).paidProduct.amount,500);
+ assert.equal((await offer()).paidProduct.currency,"JPY");
+ process.env.SQUARE_ENVIRONMENT="production"; // preview must never offer live checkout
+ assert.equal((await offer()).available,false);
+ // Production pilot fails closed for wrong environment, absent/wrong seller,
+ // public BOOK, other amounts or currencies; the prior Sandbox workflow remains unchanged.
+ process.env.VERCEL_ENV="production";
+ process.env.SQUARE_ENVIRONMENT="sandbox";
+ assert.equal((await offer()).available,false);
+ process.env.SQUARE_ENVIRONMENT="production";
+ delete process.env.PARARI_NEWSLETTER_PAID_TEST_OWNER_ID;
+ assert.equal((await offer()).available,false);
+ process.env.PARARI_NEWSLETTER_PAID_TEST_OWNER_ID=other;
+ assert.equal((await offer()).available,false);
+ process.env.PARARI_NEWSLETTER_PAID_TEST_OWNER_ID=owner;
+ const priorVisibility=rows[0].visibility;
+ rows[0].visibility="public";products=[{...product,amount:100}];
+ assert.equal((await offer()).available,false);
+ rows[0].visibility="unlisted";products=[product];
+ assert.equal((await offer()).available,false);
+ products=[{...product,amount:100,currency:"USD"}];
+ assert.equal((await offer()).available,false);
+ products=[{...product,amount:100}];
+ assert.equal((await offer()).paidProduct.amount,100);
+ rows[0].visibility=priorVisibility;
+ delete process.env.PARARI_NEWSLETTER_PAID_TEST_OWNER_ID;
+ process.env.VERCEL_ENV="preview";
+ process.env.SQUARE_ENVIRONMENT="sandbox";
+ products=[{...product,active:false}];assert.equal((await offer()).available,false);
+ products=[{...product,owner_user_id:other}];assert.equal((await offer()).available,false);
+ products=[{...product,square_plan_variation_id:null}];assert.equal((await offer()).available,false);
+ products=[product,{...product,id:"duplicate"}];assert.equal((await offer()).available,false);
+ products=[];assert.equal((await offer()).available,false);
+ // Leave the gate ON for remaining tests to exercise the original runtime failure.
+ paidReaders.add(bookA+":"+reader);
+ assert.match(await read(rows[0],reader),/PAID_A/);
+ assert.match(await read(rows[0],reader),/PAID_B/);
+ assert.match(await read(rows[3],reader),/PAID_A/);
+ assert.doesNotMatch(await read(rows[1],reader),/PAID_A|PAID_B/);
+ assert.doesNotMatch(await read(rows[0],other),/PAID_A|SUB_A/);
+ assert.equal((await route.POST(req(other,"",{bookId:bookA}))).status,404);
+ rows[0].content=policySource("subscription: both");
+ assert.match(await read(rows[0],reader),/PAID_A/);
+ paidReaders.clear();
+ assert.match(await read(rows[0],reader),/SUB_A/);
+ assert.doesNotMatch(await read(rows[0],reader),/PAID_A/);
+ rows[0].content=policySource("subscription: paid");
+ assert.doesNotMatch(await read(rows[0],reader),/SUB_A|PAID_A/);
+ console.log("PASS: paid, free and both; paid grant scoped to book; expired paid-only denies; mixed falls back to free.");
  rows[0].content=policySource("newsletterMode: general\nsubscription: free\nsubscriptionAccess: everyone\narchiveAccess: all\nreadConfirmation: open\nnotification: all\nreminder: manual");
  assert.equal(newsletterAllowsFreeSubscription(rows[0].content),true);assert.match(await read(rows[0],reader),/SUB_A/);
  receipts=[{book_id:bookA,user_id:reader,issue_id:issueA,opened_at:"2026-12-17",confirmed_at:null}];
@@ -174,7 +235,7 @@ const read=async(work,user,options)=>JSON.stringify((await compileAuthorizedWork
  assert.equal((await (await route.GET(req("", "?bookId="+bookA))).json()).available,false); // ordinary BOOK
  rows[0].content=safeBook;
  const invite=await (await route.GET(req("", "?bookId="+bookA))).json();
- assert.deepEqual(invite,{available:true,subscribed:false,book:{id:bookA,title:"Newsletter A"}});
+ assert.deepEqual(invite,{available:true,subscribed:false,free:true,paid:false,paidProduct:null,book:{id:bookA,title:"Newsletter A"}});
  assert.match(await read(rows[0],null),/PROMO_A/);
  assert.doesNotMatch(await read(rows[0],other),/SUB_A|PAID_A/);
  assert.equal((await route.POST(req(reader,"",{bookId:bookA}))).status,200);
@@ -212,3 +273,15 @@ const read=async(work,user,options)=>JSON.stringify((await compileAuthorizedWork
  console.log("PASS: link-only NEWSLETTER enrollment, subscriber shelf, private/membership/paid denial, read status and cancellation.");
  console.log("PASS: SSOT, authenticated registration/cancellation, owner-only book selection, subscription list, direct PAGE and BOOK grant, unrelated books/users and paid panels denied, fail-closed and unchanged SSOT.");
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+const {fullyPaidNewsletterInvoice,newsletterPaidExpiry}=require("../src/lib/parari/newsletter/squarePaymentProof.ts");
+const proof={status:"PAID",subscription_id:"sub",primary_recipient:{customer_id:"customer"},updated_at:"2026-12-17T10:00:00Z",payment_requests:[{computed_amount_money:{amount:500,currency:"JPY"},total_completed_amount_money:{amount:500,currency:"JPY"}}]};
+assert.equal(fullyPaidNewsletterInvoice(proof,"sub","customer",500,"JPY"),true);
+for(const status of ["UNPAID","PARTIALLY_PAID","REFUNDED","PARTIALLY_REFUNDED","PAYMENT_PENDING"])assert.equal(fullyPaidNewsletterInvoice({...proof,status},"sub","customer",500,"JPY"),false);
+assert.equal(fullyPaidNewsletterInvoice(proof,"sub","other",500,"JPY"),false);
+assert.equal(fullyPaidNewsletterInvoice(proof,"sub","customer",501,"JPY"),false);
+assert.equal(fullyPaidNewsletterInvoice(proof,"sub","customer",500,"USD"),false);
+assert.equal(newsletterPaidExpiry("2027-01-31","Asia/Tokyo"),"2027-01-31T15:00:00.000Z");
+assert.equal(newsletterPaidExpiry("2027-02-31","Asia/Tokyo"),null);
+assert.equal(newsletterPaidExpiry("2027-01-31","not-a-zone"),null);
+console.log("PASS: Square proof rejects partial, refunded, unpaid, forged customer/price, invalid time; JST expiration.");

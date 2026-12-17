@@ -1,12 +1,13 @@
 // Server-side newsletter enrollment and reader grant. Never return the source.
 import "server-only";
+import {getSquareEnvironment,newsletterSquareCheckoutReady} from "@/lib/square/config";
 import {shelfReadingSignals} from "./readingStatusServer";
 import {supabaseAdmin} from "@/lib/billing/supabaseAdmin";
 import {isReferenceBookSsot,parseBookPageRefs} from "@/lib/parari/book/pageRefs";
 import {pageTranslationSourceOnly} from "@/lib/parari/i18n/pageTranslationSsot";
 import {bookIncludesIssue,issueNewsletterBook,issueEnablesBook,newsletterUuid} from "./subscribeSsot";
 import {protectedSaleWorkIds} from "@/lib/parari/sales/server";
-import {isNewsletterBook,newsletterBookCoverImage,newsletterAllowsFreeSubscription,newsletterSubscriptionVisibility} from "./issues";
+import {isNewsletterBook,newsletterBookCoverImage,newsletterAllowsFreeSubscription,newsletterAllowsPaidSubscription,newsletterAllowsSubscription,newsletterSubscriptionVisibility} from "./issues";
 import {safeParariUrl} from "@/lib/parari/security/safeParariUrl";
 
 export const subscriptionTable="parari_newsletter_subscriptions";
@@ -20,7 +21,7 @@ async function loadBook(bookId:string):Promise<Work|null>{
   if(!newsletterUuid.test(bookId))return null;
   const {data,error}=await supabaseAdmin.from("parari_books").select(workFields).eq("id",bookId).maybeSingle();
   if(error)throw error;
-  if(!data||!subscribableBook(data)||!newsletterAllowsFreeSubscription(data.content??""))return null;
+  if(!data||!subscribableBook(data)||!newsletterAllowsSubscription(data.content??""))return null;
   if((await protectedSaleWorkIds([data.id])).has(data.id))return null;
   return data;
 }
@@ -43,24 +44,65 @@ export async function isNewsletterSubscribed(userId:string,bookId:string):Promis
   if(error)throw error;
   return !!data;
 }
-// This is invoked only AFTER ordinary work access has been authorized.
-// A PAGE may belong to several BOOKs; only its explicitly named, same-owner,
-// currently accessible containing BOOK can lend this reader a free subscription grant.
-export async function hasNewsletterIssueGrant(issue:{id:string;owner:string;content:string|null},userId:string,expectedBookId?:string):Promise<boolean>{
+// Paid access comes exclusively from a verified, finite commerce entitlement.
+export async function newsletterPaidGrant(book:Work,userId:string):Promise<boolean>{
+  if(!newsletterAllowsPaidSubscription(book.content??""))return false;
+  const {data,error}=await supabaseAdmin.rpc("parari_newsletter_paid_grant",{p_book:book.id,p_user:userId});
+  if(error)throw error;
+  return data===true;
+}
+export async function newsletterReaderAudience(book:Work,userId:string):Promise<"public"|"subscriber"|"paid">{
+  if(await newsletterPaidGrant(book,userId))return "paid";
+  return newsletterAllowsFreeSubscription(book.content??"")&&await isNewsletterSubscribed(userId,book.id)?"subscriber":"public";
+}
+export async function newsletterPaidOffer(book:Work){
+  if(!newsletterAllowsPaidSubscription(book.content??"")||!newsletterSquareCheckoutReady())return null;
+  // First production pilot: fail closed, restrict live checkout to the configured
+  // seller's unlisted BOOK and exactly JPY 100/month until real billing is verified.
+  // This is an operational gate, not a new SSOT field or an entitlement rule.
+  const live=getSquareEnvironment()==="production";
+  if(process.env.VERCEL_ENV==="production"&&!live)return null;
+  if(live&&(!process.env.PARARI_NEWSLETTER_PAID_TEST_OWNER_ID||
+    book.owner!==process.env.PARARI_NEWSLETTER_PAID_TEST_OWNER_ID||book.visibility!=="unlisted"))return null;
+  const {data,error}=await supabaseAdmin.from("commerce_products").select("id,amount,currency")
+    .eq("owner_user_id",book.owner).eq("work_id",book.id).eq("product_type","recurring")
+    .eq("billing_interval","monthly").eq("active",true).not("square_plan_variation_id","is",null).limit(2);
+  if(error)throw error;
+  const offer=data?.length===1?data[0]:null;
+  if(live&&(!offer||offer.currency!=="JPY"||Number(offer.amount)!==100))return null;
+  return offer;
+}
+// Invoked only AFTER ordinary work access is authorized. Explicit same-owner
+// containing BOOK relationship is required; login alone never grants access.
+export async function newsletterIssueAudience(issue:{id:string;owner:string;content:string|null},userId:string,expectedBookId?:string):Promise<"public"|"subscriber"|"paid">{
   try{
     const bookId=issueNewsletterBook(pageTranslationSourceOnly(issue.content??""));
-    if(!bookId||(expectedBookId&&bookId!==expectedBookId))return false;
-    if(!await isNewsletterSubscribed(userId,bookId))return false;
+    if(!bookId||(expectedBookId&&bookId!==expectedBookId))return "public";
     const book=await loadBook(bookId);
-    return Boolean(book&&book.owner===issue.owner&&bookIncludesIssue(book.content??"",issue.id));
-  }catch{return false;}
+    return book&&book.owner===issue.owner&&bookIncludesIssue(book.content??"",issue.id)?await newsletterReaderAudience(book,userId):"public";
+  }catch{return "public";}
+}
+export async function newsletterBookAudience(book:{id:string;owner:string;content:string|null},userId:string):Promise<"public"|"subscriber"|"paid">{
+  try{
+    if(!isReferenceBookSsot(book.content??""))return "public";
+    const available=await availableNewsletterBook(book.id);
+    return available&&available.owner===book.owner?await newsletterReaderAudience(available,userId):"public";
+  }catch{return "public";}
+}
+// Compatibility for existing callers that only need a subscriber boolean.
+export async function hasNewsletterIssueGrant(issue:{id:string;owner:string;content:string|null},userId:string,expectedBookId?:string):Promise<boolean>{
+  return (await newsletterIssueAudience(issue,userId,expectedBookId))!=="public";
 }
 export async function bookSubscriberGrant(book:{id:string;owner:string;content:string|null},userId:string):Promise<boolean>{
-  try{
-    if(!isReferenceBookSsot(book.content??"")||!await isNewsletterSubscribed(userId,book.id))return false;
-    const available=await availableNewsletterBook(book.id);
-    return Boolean(available&&available.owner===book.owner);
-  }catch{return false;}
+  return (await newsletterBookAudience(book,userId))!=="public";
+}
+export async function newsletterInvitationState(userId:string,bookId:string):Promise<"hide"|"upgrade"|"show">{
+  const book=await loadBook(bookId);
+  if(!book)return "hide";
+  const audience=await newsletterReaderAudience(book,userId);
+  if(audience==="paid")return "hide";
+  if(audience==="subscriber")return await newsletterPaidOffer(book)?"upgrade":"hide";
+  return "show";
 }
 export async function listAuthorNewsletterBooks(userId:string){
   const result:{id:string;title:string;owner:string;cover_image:null}[]=[];
@@ -100,7 +142,7 @@ export async function listReaderNewsletterBooks(userId:string){
       if(bookError)throw bookError;
       for(const id of checkedIds)if(!(books??[]).some(book=>book.id===id))cards.delete(id);
       for(const book of books??[]){
-        if(!subscribableBook(book)||protectedIds.has(book.id)||!newsletterAllowsFreeSubscription(book.content??"")){cards.delete(book.id);continue;}
+        if(!subscribableBook(book)||protectedIds.has(book.id)||!newsletterAllowsSubscription(book.content??"")||await newsletterReaderAudience(book,userId)==="public"){cards.delete(book.id);continue;}
         const source=book.content??"";
         if(!isNewsletterBook(source))continue;
         const card=cards.get(book.id);

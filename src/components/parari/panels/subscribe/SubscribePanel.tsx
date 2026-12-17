@@ -48,14 +48,14 @@ export function SubscribePanelEditor({data,block,onChangeRaw,renderNestedPanelEd
 // unavailable, or already subscribed. The authoring preview never performs enrollment.
 export function SubscribeReaderGate({bookId,buttonLabel,children}:{bookId:string;buttonLabel:string;children:(button:ReactNode)=>ReactNode}){
   const {locale}=usePreferredUiLocale("ja"),c=subscribeCopy(locale);
-  const [state,setState]=useState<{bookId:string;available:boolean;subscribed:boolean;loggedIn:boolean}|null>(null);
+  const [state,setState]=useState<{bookId:string;available:boolean;subscribed:boolean;loggedIn:boolean;free:boolean;paid:boolean;paidProduct:{id:string;amount:number|string;currency:string}|null}|null>(null);
   const [busy,setBusy]=useState(false),[message,setMessage]=useState("");
   useEffect(()=>{let live=true;setState(null);setMessage("");
-    if(bookId)void newsletterRequest("?bookId="+encodeURIComponent(bookId)).then(({response,data:result,session})=>{if(live)setState({bookId,available:response.ok&&result.available===true,subscribed:response.ok&&result.subscribed===true,loggedIn:!!session});}).catch(()=>{if(live)setState(null);});
+    if(bookId)void newsletterRequest("?bookId="+encodeURIComponent(bookId)).then(({response,data:result,session})=>{if(live)setState({bookId,available:response.ok&&result.available===true,subscribed:response.ok&&result.subscribed===true,loggedIn:!!session,free:result.free!==false,paid:result.paid===true,paidProduct:result.paidProduct??null});}).catch(()=>{if(live)setState(null);});
     return()=>{live=false;};
   },[bookId]);
   async function join(){
-    if(!bookId||busy||!state?.available||state.subscribed)return;
+    if(!bookId||busy||!state?.available||!state.free||state.subscribed)return;
     if(!state.loggedIn){window.location.href="/login?returnTo="+encodeURIComponent(window.location.pathname+window.location.search);return;}
     setBusy(true);setMessage("");
     try{
@@ -66,8 +66,9 @@ export function SubscribeReaderGate({bookId,buttonLabel,children}:{bookId:string
       else window.location.reload();
     }catch{setMessage(c.failure);}finally{setBusy(false);}
   }
-  if(!state||state.bookId!==bookId||!state.available||state.subscribed)return null;
-  return <>{children(<><button type="button" className={btn} onClick={()=>void join()} disabled={busy}>{state.loggedIn?(buttonLabel||c.subscribe):c.login}</button>
+  if(!state||state.bookId!==bookId||!state.available||state.paid||state.subscribed&&!state.paidProduct)return null;
+  return <>{children(<>{state.free&&!state.subscribed&&<button type="button" className={btn} onClick={()=>void join()} disabled={busy}>{state.loggedIn?(buttonLabel||c.subscribe):c.login}</button>}
+    {state.paidProduct&&<a className={btn+" inline-block mx-1"} href={"/buy/"+encodeURIComponent(state.paidProduct.id)}>{locale==="ja"?"有料で購読する":"Paid subscription"} · {new Intl.NumberFormat(locale,{style:"currency",currency:state.paidProduct.currency}).format(Number(state.paidProduct.amount))}{locale==="ja"?"/月":"/month"}</a>}
     {message&&<p role="status" className="text-xs text-red-700">{message}</p>}</>)}</>;
 }
 export function SubscribePanelRenderer({data,renderNestedPanelViewer}:PanelRendererProps<SubscribePanelData>){

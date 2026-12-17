@@ -1113,6 +1113,7 @@ export default function ReferenceBookEditorPage() {
                     settingsExtra={
                       <>
                       <BookWritingHint mode={diaryMode==="personal"?"personal":"book"}/>
+                      {newsletterMode&&<a href={"/my/sales?workId="+encodeURIComponent(workId)+"&newsletter=1"} className="block text-xs underline text-neutral-700">有料購読の商品・料金設定</a>}
                       {!newsletterMode&&<PanelSetControls
                         value={authoringSet}
                         source={bookHeader}

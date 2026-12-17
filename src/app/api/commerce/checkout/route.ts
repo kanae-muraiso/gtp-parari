@@ -21,6 +21,8 @@ import {
 
 import { saleWorkIsAvailable } from "@/lib/parari/sales/server";
 
+import {availableNewsletterBook,newsletterPaidOffer,newsletterPaidGrant} from "@/lib/parari/newsletter/subscriptionsServer";
+import {newsletterSquareCheckoutReady} from "@/lib/square/config";
 export const runtime = "nodejs";
 
 function bearerToken(request: NextRequest): string | null {
@@ -134,7 +136,14 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (product.work_id) {
+    if(product.work_id&&product.billing_interval==="monthly"){
+      const book=await availableNewsletterBook(product.work_id);
+      if(!book||book.owner!==product.owner_user_id||(await newsletterPaidOffer(book))?.id!==product.id||!newsletterSquareCheckoutReady()){
+        return NextResponse.json({ok:false,message:"現在、有料購読の申込を受け付けていません。"},{status:409});
+      }
+      if(await newsletterPaidGrant(book,user.id))return NextResponse.json({ok:true,alreadyOwned:true,url:`${appUrl()}/p/${product.work_id}`});
+    }
+    if (product.work_id && product.billing_interval!=="monthly") {
       if (product.listing_visibility) {
         const {data:work} = await supabaseAdmin.from("parari_books").select("is_deleted,expires_at")
           .eq("id",product.work_id).maybeSingle();

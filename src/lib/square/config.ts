@@ -97,3 +97,10 @@ export function squarePlatformConfigured(): boolean {
     process.env.SQUARE_WEBHOOK_SIGNATURE_KEY?.trim()
   );
 }
+
+// NEWSLETTER paid checkout is explicitly enabled only after the webhook
+// (including invoice.refunded) and environment have been verified.
+export function newsletterSquareCheckoutReady():boolean {
+  return process.env.PARARI_NEWSLETTER_PAID_CHECKOUT_ENABLED==="true"&&squarePlatformConfigured()&&
+    (process.env.VERCEL_ENV!=="preview"||getSquareEnvironment()==="sandbox");
+}

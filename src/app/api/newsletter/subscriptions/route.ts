@@ -1,7 +1,8 @@
 import {NextRequest,NextResponse} from "next/server";
 import {supabaseAdmin} from "@/lib/billing/supabaseAdmin";
 import {newsletterUuid} from "@/lib/parari/newsletter/subscribeSsot";
-import {availableNewsletterBook,isNewsletterSubscribed,listAuthorNewsletterBooks,listReaderNewsletterBooks,subscriptionTable} from "@/lib/parari/newsletter/subscriptionsServer";
+import {availableNewsletterBook,newsletterReaderAudience,newsletterPaidOffer,listAuthorNewsletterBooks,listReaderNewsletterBooks,subscriptionTable} from "@/lib/parari/newsletter/subscriptionsServer";
+import {newsletterAllowsFreeSubscription} from "@/lib/parari/newsletter/issues";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
 const headers={"Cache-Control":"private, no-store",Vary:"Authorization"};
@@ -19,8 +20,10 @@ export async function GET(request:NextRequest){
     if(request.nextUrl.searchParams.get("author")==="1")return user?json({books:await listAuthorNewsletterBooks(user.id)}):json({ok:false},401);
     if(!bookId)return user?json({books:await listReaderNewsletterBooks(user.id)}):json({ok:false},401);
     if(!newsletterUuid.test(bookId))return json({available:false,subscribed:false},400);
-    const [book,subscribed]=await Promise.all([availableNewsletterBook(bookId),user?isNewsletterSubscribed(user.id,bookId):Promise.resolve(false)]);
-    return json({available:!!book,subscribed,book:book?{id:book.id,title:book.title||"BOOK"}:null});
+    const book=await availableNewsletterBook(bookId);
+    const audience=book&&user?await newsletterReaderAudience(book,user.id):"public";
+    const free=!!book&&newsletterAllowsFreeSubscription(book.content??""),paidProduct=book?await newsletterPaidOffer(book):null;
+    return json({available:!!book&&(free||!!paidProduct),subscribed:audience!=="public",paid:audience==="paid",free,paidProduct,book:book?{id:book.id,title:book.title||"BOOK"}:null});
   }catch{return json({ok:false},503);}
 }
 export async function POST(request:NextRequest){
@@ -29,7 +32,7 @@ export async function POST(request:NextRequest){
     const body=await request.json().catch(()=>null),id=body?.bookId;
     if(typeof id!=="string"||!newsletterUuid.test(id))return json({ok:false},400);
     const book=await availableNewsletterBook(id);
-    if(!book)return json({ok:false},404);
+    if(!book||!newsletterAllowsFreeSubscription(book.content??""))return json({ok:false},404);
     // The reader is the verified actor, never supplied by the caller.
     const {data,error}=await supabaseAdmin.rpc("parari_join_newsletter",{p_book_id:book.id,p_user_id:user.id});
     if(error)throw error;
@@ -42,7 +45,15 @@ export async function DELETE(request:NextRequest){
     const user=await actor(request);if(!user)return json({ok:false},401);
     const body=await request.json().catch(()=>null),id=body?.bookId;
     if(typeof id!=="string"||!newsletterUuid.test(id))return json({ok:false},400);
-    // Cancellation is always allowed for your own row, even if the book is closed.
+    // A paid purchase must be cancelled through the established Square management path.
+    const {data:products,error:productError}=await supabaseAdmin.from("commerce_products").select("id").eq("work_id",id).eq("product_type","recurring").eq("billing_interval","monthly");
+    if(productError)throw productError;
+    if(products?.length){
+      const {data:subscriptions,error:subscriptionError}=await supabaseAdmin.from("commerce_subscriptions").select("id").in("product_id",products.map(p=>p.id)).eq("buyer_user_id",user.id).in("status",["ACTIVE","PENDING","PAYMENT_FAILED"]).is("canceled_at",null).limit(1);
+      if(subscriptionError)throw subscriptionError;
+      if(subscriptions?.length)return json({ok:false,code:"paid",manageUrl:"/my/purchases"},409);
+    }
+    // Cancellation is always allowed for your own free row, even if the book is closed.
     const {error}=await supabaseAdmin.from(subscriptionTable).delete().eq("user_id",user.id).eq("book_id",id);
     if(error)throw error;
     return json({ok:true,subscribed:false});

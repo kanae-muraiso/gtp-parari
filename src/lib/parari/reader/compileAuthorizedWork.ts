@@ -3,11 +3,11 @@
 // PART: Authorization-aware BOOK/PAGE_REF reader compilation
 // Saved SSOT remains untouched, and source content never leaves the server.
 import "server-only";
-import {isNewsletterBook,newsletterAllowsFreeSubscription,newsletterSubscriptionVisibility,readNewsletterReaderPolicy} from "@/lib/parari/newsletter/issues";
+import {isNewsletterBook,newsletterAllowsSubscription,newsletterSubscriptionVisibility,readNewsletterReaderPolicy} from "@/lib/parari/newsletter/issues";
 import {readerReceipts} from "@/lib/parari/newsletter/readingStatusServer";
 import {issueStatus} from "@/lib/parari/newsletter/readingStatus";
-import { hasNewsletterIssueGrant, bookSubscriberGrant, isNewsletterSubscribed } from "@/lib/parari/newsletter/subscriptionsServer";
-import { issueNewsletterBook, parseSubscribePanel, resolveSubscribeBook } from "@/lib/parari/newsletter/subscribeSsot";
+import { newsletterIssueAudience, newsletterBookAudience, newsletterInvitationState } from "@/lib/parari/newsletter/subscriptionsServer";
+import { issueNewsletterBook, parseSubscribePanel, resolveSubscribeBook, serializeSubscribePanel } from "@/lib/parari/newsletter/subscribeSsot";
 import { filterPanelAudience } from "./filterPanelAudience";
 import { hasPanelAudience, type PanelAudience, type ReaderAudience } from "../ssot-v2/panelAudience";
 import { pageTranslationSourceOnly } from "../i18n/pageTranslationSsot";
@@ -66,13 +66,13 @@ export async function compileAuthorizedWork(
   const audience: ReaderAudience = options.newsletterTest ? "subscriber" : owner ? options.audiencePreview??"owner" : "public";
   let hasRestrictedPanels=hasPanelAudience(original);
   const directGrant = !options.newsletterTest && !owner && userId && work.visibility!=="membership" && hasRestrictedPanels && issueNewsletterBook(original)
-    ? await hasNewsletterIssueGrant(work,userId) : false;
-  const source=filterPanelAudience(original,directGrant?"subscriber":audience);
+    ? await newsletterIssueAudience(work,userId) : "public";
+  const source=filterPanelAudience(original,directGrant!=="public"?directGrant:audience);
   const currentBookId=isReferenceBookSsot(original)?work.id:null;
-  const states = new Map<string,Promise<boolean>>();
+  const states = new Map<string,Promise<"hide"|"upgrade"|"show">>();
   async function hideSubscribed(source:string,bookId:string|null):Promise<string> {
     if(!/^[ \t]*\[SUBSCRIBE(?=[:\s\]])/im.test(source))return source;
-    const edits:{start:number;end:number}[]=[];
+    const edits:{start:number;end:number;replacement?:string}[]=[];
     for (const block of parseBlocks(source)) {
       if(block.kind!=="panel"||block.tag!=="SUBSCRIBE")continue;
       if(options.newsletterTest){edits.push(block);continue;}
@@ -84,10 +84,17 @@ export async function compileAuthorizedWork(
         if(target===bookId&&options.audiencePreview!=="public")edits.push(block);
         continue;
       }
-      if(!states.has(target))states.set(target,isNewsletterSubscribed(userId,target).catch(()=>true));
-      if(await states.get(target))edits.push(block);
+      if(!states.has(target))states.set(target,newsletterInvitationState(userId,target).catch(()=>"hide" as const));
+      const state=await states.get(target);
+      if(state==="hide")edits.push(block);
+      // Free subscribers see the upgrade action, never the non-subscriber
+      // promotional manuscript or nested TEXT. The saved SSOT is untouched.
+      else if(state==="upgrade"){
+        const safe=serializeSubscribePanel({...parseSubscribePanel(block.raw),description:"",bodySsot:""});
+        edits.push({...block,replacement:block.raw.split(/\r?\n/,1)[0]+safe.slice(safe.indexOf("\n"))+"\n\n"});
+      }
     }
-    for(const e of edits.reverse())source=source.slice(0,e.start)+source.slice(e.end);
+    for(const e of edits.reverse())source=source.slice(0,e.start)+(e.replacement??"")+source.slice(e.end);
     return source;
   }
   if(isContributionBook(source)){
@@ -131,13 +138,13 @@ export async function compileAuthorizedWork(
   }
   const pageContentById = new Map<string, string>();
   const bookGrant = !owner && userId && currentBookId && (pages??[]).some(page=>hasPanelAudience(page.content??""))
-    ? await bookSubscriberGrant(work,userId) : false;
+    ? await newsletterBookAudience(work,userId) : "public";
   for (const page of pages ?? []) {
     if (page.is_deleted === true || protectedIds.has(page.id) ||
         (page.expires_at && Date.parse(page.expires_at) <= Date.now())) continue;
     hasRestrictedPanels ||= hasPanelAudience(String(page.content??""));
     const pageSource=pageTranslationSourceOnly(String(page.content??""));
-    const pageAudience=bookGrant&&page.visibility!=="membership"?"subscriber":audience;
+    const pageAudience=bookGrant!=="public"&&page.visibility!=="membership"?bookGrant:audience;
     pageContentById.set(page.id, ensurePageSsot(await hideSubscribed(filterPanelAudience(pageSource,pageAudience),currentBookId), String(page.title ?? "")));
   }
   const missingPageIds = uniqueIds.filter(id => !pageContentById.has(id));
@@ -145,9 +152,9 @@ export async function compileAuthorizedWork(
   const reader=applyNewsletterReadingMode(compileReaderView(merged, work.id, options));
   // Bind real PAGE_REF IDs to projected sheets only after saved SSOT authorization.
   // Never infer issue identity from generated page numbers or titles.
-  if(reader&&userId&&!options.newsletterTest&&!options.audiencePreview&&newsletterSubscriptionVisibility(original,work.visibility)&&newsletterBook&&newsletterAllowsFreeSubscription(original)){
+  if(reader&&userId&&!options.newsletterTest&&!options.audiencePreview&&newsletterSubscriptionVisibility(original,work.visibility)&&newsletterBook&&newsletterAllowsSubscription(original)){
     try{
-      if(await isNewsletterSubscribed(userId,work.id)){
+      if(await newsletterBookAudience(work,userId)!=="public"){
         const ordered=refs.filter(ref=>pageContentById.has(ref.id));
         if(ordered.length===reader.document.book.pageSheets.length){
           const receipts=await readerReceipts(work.id,userId);
