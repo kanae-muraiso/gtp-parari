@@ -94,7 +94,7 @@ export function writeNewsletterIssueSchedule(source:string,mode:NewsletterPublis
 // explicit unsupported or ambiguous access policy must not grant free access.
 export const NEWSLETTER_READER_OPTIONS = {
   newsletterMode:["general"],
-  subscription:["free"],
+  subscription:["free","paid","both"],
   subscriptionAccess:["everyone"],
   archiveAccess:["all"],
   notification:["all","publication","none"],
@@ -114,8 +114,10 @@ export function readNewsletterReaderPolicy(source:string) {
     return [key,key==="newsletterMode"&&value===""?"general":value];
   })) as Record<NewsletterReaderField,string|null>;
   const supported=(key:NewsletterReaderField)=> (NEWSLETTER_READER_OPTIONS[key] as readonly string[]).includes(values[key]??"");
-  const freeAccess=(["newsletterMode","subscription","subscriptionAccess","archiveAccess"] as const).every(supported);
-  return {values,freeAccess,readConfirmation:values.readConfirmation==="open"?"open" as const:"button" as const,
+  const accessSupported=(["newsletterMode","subscription","subscriptionAccess","archiveAccess"] as const).every(supported);
+  const freeAccess=accessSupported&&(values.subscription==="free"||values.subscription==="both");
+  const paidAccess=accessSupported&&(values.subscription==="paid"||values.subscription==="both");
+  return {values,freeAccess,paidAccess,readConfirmation:values.readConfirmation==="open"?"open" as const:"button" as const,
     notification:supported("notification")?values.notification:"none",
     automaticReminder:supported("notification")&&supported("readConfirmation")&&values.notification==="all"&&values.reminder==="automatic"};
 }
@@ -123,6 +125,12 @@ export function newsletterAllowsFreeSubscription(source:string):boolean {
   // Preserve the ordinary reference BOOK/SUBSCRIBE route. These policies only
   // apply when the existing BOOK mode identifies NEWSLETTER.
   return !isNewsletterBook(source)||readNewsletterReaderPolicy(source).freeAccess;
+}
+export function newsletterAllowsPaidSubscription(source:string):boolean {
+  return isNewsletterBook(source)&&readNewsletterReaderPolicy(source).paidAccess;
+}
+export function newsletterAllowsSubscription(source:string):boolean {
+  return newsletterAllowsFreeSubscription(source)||newsletterAllowsPaidSubscription(source);
 }
 export function writeNewsletterReaderPolicy(source:string,key:NewsletterReaderField,value:string):string {
   if(!isNewsletterBook(source)||!(NEWSLETTER_READER_OPTIONS[key] as readonly string[]).includes(value))throw new Error("NEWSLETTERの設定を確認してください。");

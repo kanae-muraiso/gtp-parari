@@ -535,6 +535,9 @@ export async function retrieveSquareSubscription(input: {
   customerId: string;
   planVariationId: string;
   status: string | null;
+  invoiceIds: string[];
+  chargedThroughDate: string | null;
+  timezone: string | null;
 }> {
   const result = await squareRequest<{
     subscription?: {
@@ -542,6 +545,9 @@ export async function retrieveSquareSubscription(input: {
       customer_id?: string;
       plan_variation_id?: string;
       status?: string;
+      invoice_ids?: string[];
+      charged_through_date?: string;
+      timezone?: string;
     };
   }>(
     `/v2/subscriptions/${encodeURIComponent(input.subscriptionId)}`,
@@ -567,9 +573,26 @@ export async function retrieveSquareSubscription(input: {
       subscription.plan_variation_id,
     status:
       subscription.status ?? null,
+    invoiceIds:subscription.invoice_ids??[],
+    chargedThroughDate:subscription.charged_through_date??null,
+    timezone:subscription.timezone??null,
   };
 }
 
+
+export type SquareSubscriptionInvoice = {
+  id?:string; subscription_id?:string; status?:string; updated_at?:string;
+  primary_recipient?:{customer_id?:string};
+  payment_requests?:{
+    computed_amount_money?:{amount?:number;currency?:string};
+    total_completed_amount_money?:{amount?:number;currency?:string};
+  }[];
+};
+export async function retrieveSquareSubscriptionInvoice(input:{accessToken:string;invoiceId:string}):Promise<SquareSubscriptionInvoice>{
+  const result=await squareRequest<{invoice?:SquareSubscriptionInvoice}>(`/v2/invoices/${encodeURIComponent(input.invoiceId)}`,{accessToken:input.accessToken});
+  if(!result.invoice||result.invoice.id!==input.invoiceId)throw new Error("Square invoice was not found");
+  return result.invoice;
+}
 
 export async function cancelSquareSubscription(input: {
   accessToken: string;

@@ -309,7 +309,7 @@ export function BookInfoPanelEditor({
 
   const readerPolicy=readNewsletterReaderPolicy(draftRaw);
   const readerOptions={
-    newsletterMode:["newsletterGeneral"],subscription:["newsletterFree"],subscriptionAccess:["newsletterEveryone"],
+    newsletterMode:["newsletterGeneral"],subscription:["newsletterFree","newsletterPaid","newsletterBoth"],subscriptionAccess:["newsletterEveryone"],
     archiveAccess:["newsletterArchiveAll"],notification:["newsletterNotifyAll","newsletterNotifyPublication","newsletterNone"],
     readConfirmation:["newsletterReadOpen","newsletterReadButton"],reminder:["frequencyManual","newsletterAutomatic","newsletterNone"],
   } as const;
@@ -352,7 +352,7 @@ export function BookInfoPanelEditor({
           <div className="grid grid-cols-2 gap-3">
             {(["newsletterMode","subscription","subscriptionAccess","archiveAccess"] as const).map(renderReaderField)}
           </div>
-          <p className="text-[11px] text-neutral-500">{copy("newsletterFreeHint")}</p>
+          <p className="text-[11px] text-neutral-500">{copy(readerPolicy.paidAccess?"newsletterPaidHint":"newsletterFreeHint")}</p>
           <div className="grid grid-cols-2 gap-3">
             {(["notification","readConfirmation","reminder"] as const).map(renderReaderField)}
           </div>

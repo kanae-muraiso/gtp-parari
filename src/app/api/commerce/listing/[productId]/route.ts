@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/billing/supabaseAdmin";
 import { canReadPurchasedWork, previewForWork, saleWorkFields, saleWorkIsAvailable } from "@/lib/parari/sales/server";
 
+import {availableNewsletterBook,newsletterPaidOffer,newsletterPaidGrant} from "@/lib/parari/newsletter/subscriptionsServer";
+
 const headers = {"Cache-Control":"private, no-store",Vary:"Authorization"};
 const unavailable = () => NextResponse.json({message:"この販売ページは現在利用できません。"},{status:404,headers});
 
@@ -14,7 +16,14 @@ export async function GET(request: NextRequest,{params}: {params:Promise<{produc
 
   let preview = null;
   let canRead = false;
-  if (product.work_id) {
+  if(product.work_id&&product.billing_interval==="monthly"){
+    const book=await availableNewsletterBook(product.work_id);
+    if(!book)return unavailable();
+    const token=request.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
+    const user=token?(await supabaseAdmin.auth.getUser(token)).data.user:null;
+    canRead=!!user&&(user.id===book.owner||await newsletterPaidGrant(book,user.id));
+    if(!canRead&&(await newsletterPaidOffer(book))?.id!==product.id)return unavailable();
+  }else if (product.work_id) {
     const {data:work} = await supabaseAdmin.from("parari_books").select(saleWorkFields).eq("id",product.work_id).maybeSingle();
     if (!work || work.is_deleted) return unavailable();
     const token = request.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1] ?? "";

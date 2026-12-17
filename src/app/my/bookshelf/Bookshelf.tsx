@@ -310,7 +310,8 @@ export default function LibraryV2Page() {
     if(busy)return;
     setBusy(true);setSubscriptionMessage("");
     try{
-      const {response}=await newsletterRequest("","DELETE",{bookId});
+      const {response,data}=await newsletterRequest("","DELETE",{bookId});
+      if(data.code==="paid"){window.location.href="/my/purchases";return;}
       if(!response.ok)throw Error("subscription cancellation failed");
       setSubscriptions(current=>current.filter(book=>book.id!==bookId));
     }catch{setSubscriptionMessage(newsletter.failure);}finally{setBusy(false);}

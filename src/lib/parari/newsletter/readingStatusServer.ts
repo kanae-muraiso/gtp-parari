@@ -2,14 +2,14 @@
 import "server-only";
 import {supabaseAdmin as db} from "@/lib/billing/supabaseAdmin";
 import {parseBookPageRefs} from "@/lib/parari/book/pageRefs";
-import {isNewsletterBook,newsletterAllowsFreeSubscription,newsletterSubscriptionVisibility,readNewsletterReaderPolicy} from "./issues";
+import {isNewsletterBook,newsletterAllowsSubscription,newsletterSubscriptionVisibility,readNewsletterReaderPolicy} from "./issues";
 import {newsletterUuid} from "./subscribeSsot";
 import {issueStatus,publicationSignal,type ReadingReceipt,type IssueReadStatus} from "./readingStatus";
 import {protectedSaleWorkIds} from "@/lib/parari/sales/server";
 const table="parari_newsletter_issue_receipts";
 type Book={id:string;owner:string;content:string|null;visibility?:string|null;is_deleted?:boolean|null;expires_at?:string|null};
 const active=(w:Book)=>!w.is_deleted&&(!w.expires_at||Date.parse(w.expires_at)>Date.now());
-const eligibleBook=(w:Book)=>active(w)&&isNewsletterBook(w.content??"")&&newsletterSubscriptionVisibility(w.content??"",w.visibility)&&newsletterAllowsFreeSubscription(w.content??"");
+const eligibleBook=(w:Book)=>active(w)&&isNewsletterBook(w.content??"")&&newsletterSubscriptionVisibility(w.content??"",w.visibility)&&newsletterAllowsSubscription(w.content??"");
 function refsOf(book:Book){return [...new Set(parseBookPageRefs(book.content??"").map(r=>r.id).filter(id=>newsletterUuid.test(id)))];}
 export async function readerReceipts(bookId:string,userId:string){
  const {data,error}=await db.from(table).select("issue_id,opened_at,confirmed_at").eq("book_id",bookId).eq("user_id",userId);

@@ -22,6 +22,7 @@ import {
   refundSquarePayment,
   retrieveSquareCustomer,
   retrieveSquareSubscription,
+  retrieveSquareSubscriptionInvoice,
 } from "@/lib/square/api";
 import {
   getSquareWebhookNotificationUrl,
@@ -30,6 +31,8 @@ import {
 import {
   getUsableSquareConnection,
 } from "@/lib/square/connection";
+
+import {fullyPaidNewsletterInvoice,newsletterPaidExpiry} from "@/lib/parari/newsletter/squarePaymentProof";
 
 export const runtime = "nodejs";
 
@@ -665,7 +668,7 @@ async function ensureCommerceSubscription(
     } = await supabaseAdmin
       .from("commerce_products")
       .select(
-        "id,owner_user_id",
+        "id,owner_user_id,work_id,product_type,billing_interval",
       )
       .eq(
         "square_plan_variation_id",
@@ -743,12 +746,13 @@ async function ensureCommerceSubscription(
         "created_at",
         { ascending: false },
       )
-      .limit(1);
+      .limit(product.work_id&&product.product_type==="recurring"&&product.billing_interval==="monthly"?2:1);
 
     if (checkoutError) {
       throw checkoutError;
     }
 
+    if(product.work_id&&product.product_type==="recurring"&&product.billing_interval==="monthly"&&(checkouts?.length??0)>1)throw new Error("Ambiguous newsletter checkout");
     checkout =
       ((checkouts?.[0] ??
         null) as
@@ -780,6 +784,9 @@ async function ensureCommerceSubscription(
     );
   }
 
+  const {data:checkoutProduct,error:checkoutProductError}=await supabaseAdmin.from("commerce_products").select("work_id,product_type,billing_interval").eq("id",checkout.product_id).maybeSingle();
+  if(checkoutProductError)throw checkoutProductError;
+  if(checkoutProduct?.work_id&&checkoutProduct.product_type==="recurring"&&checkoutProduct.billing_interval==="monthly"&&checkout.status!=="pending")throw new Error("Newsletter checkout already bound");
   const connection =
     await getUsableSquareConnection(
       checkout.owner_user_id,
@@ -973,6 +980,26 @@ async function handleInvoicePaymentMade(
   }
   const amountMinor =
     toMinorUnits(amount, currency);
+  const {data:product,error:productError}=await supabaseAdmin.from("commerce_products")
+    .select("work_id,product_type,billing_interval,owner_user_id").eq("id",subscription.product_id).maybeSingle();
+  if(productError)throw productError;
+  const newsletterProduct=product?.product_type==="recurring"&&product.billing_interval==="monthly"&&!!product.work_id;
+  let paidProof:{expiry:string;versionAt:string}|null=null;
+  if(newsletterProduct&&product){
+    const connection=await getUsableSquareConnection(subscription.owner_user_id);
+    if(!event.merchant_id||connection.merchantId!==event.merchant_id||product.owner_user_id!==subscription.owner_user_id)throw new Error("Newsletter merchant mismatch");
+    const remote=await retrieveSquareSubscription({accessToken:connection.accessToken,subscriptionId:invoice.subscription_id});
+    const proof=await retrieveSquareSubscriptionInvoice({accessToken:connection.accessToken,invoiceId:invoice.id});
+    if(remote.id!==invoice.subscription_id||remote.customerId!==subscription.provider_customer_id||proof.subscription_id!==remote.id||proof.primary_recipient?.customer_id!==remote.customerId)throw new Error("Newsletter subscription mismatch");
+    if(proof.status!=="PAID")return true; // partial or refunded is never a grant
+    if(!fullyPaidNewsletterInvoice(proof,remote.id,remote.customerId,amountMinor,currency))throw new Error("Newsletter invoice amount mismatch");
+    if(!remote.invoiceIds.includes(invoice.id))throw new Error("Square has not reconciled the invoice yet");
+    if(remote.invoiceIds[0]===invoice.id){
+      const expiry=newsletterPaidExpiry(remote.chargedThroughDate,remote.timezone);
+      if(!expiry)throw new Error("Could not confirm paid billing period");
+      if(Date.parse(expiry)>Date.now())paidProof={expiry,versionAt:proof.updated_at!};
+    }
+  }
   const feeMinor =
     Math.min(
       amountMinor,
@@ -1029,13 +1056,14 @@ async function handleInvoicePaymentMade(
     await supabaseAdmin
       .from("commerce_subscriptions")
       .update({
-        status: "ACTIVE",
+        status: newsletterProduct&&!paidProof?subscription.status:"ACTIVE",
         provider_customer_id:
           invoice.primary_recipient
             ?.customer_id ??
           subscription.provider_customer_id ??
           null,
         last_payment_at:
+          newsletterProduct&&subscription.last_payment_at&&Date.parse(subscription.last_payment_at)>Date.parse(event.created_at??"")?subscription.last_payment_at:
           event.created_at ??
           new Date().toISOString(),
         updated_at:
@@ -1046,7 +1074,44 @@ async function handleInvoicePaymentMade(
   if (subscriptionUpdateError) {
     throw subscriptionUpdateError;
   }
+  if(paidProof){
+    const {error}=await supabaseAdmin.rpc("parari_apply_newsletter_payment",{
+      p_subscription:invoice.subscription_id,p_expiry:paidProof.expiry,p_version_at:paidProof.versionAt,p_paid:true,
+    });
+    if(error)throw error;
+  }
 
+  return true;
+}
+
+async function handleNewsletterInvoiceRefund(event:SquareWebhookEvent):Promise<boolean>{
+  const invoice=event.data?.object?.invoice;
+  if(!invoice?.id||!invoice.subscription_id)return false;
+  const {data:subscription,error}=await supabaseAdmin.from("commerce_subscriptions").select("id,product_id,owner_user_id,provider_customer_id").eq("provider_subscription_id",invoice.subscription_id).maybeSingle();
+  if(error)throw error;
+  if(!subscription)return false;
+  const {data:product,error:productError}=await supabaseAdmin.from("commerce_products").select("work_id,product_type,owner_user_id,billing_interval").eq("id",subscription.product_id).maybeSingle();
+  if(productError)throw productError;
+  if(!product?.work_id||product.product_type!=="recurring"||product.billing_interval!=="monthly")return false;
+  const connection=await getUsableSquareConnection(subscription.owner_user_id);
+  if(!event.merchant_id||event.merchant_id!==connection.merchantId||product.owner_user_id!==subscription.owner_user_id)throw new Error("Newsletter refund merchant mismatch");
+  const remote=await retrieveSquareSubscription({accessToken:connection.accessToken,subscriptionId:invoice.subscription_id});
+  const proof=await retrieveSquareSubscriptionInvoice({accessToken:connection.accessToken,invoiceId:invoice.id});
+  if(remote.id!==invoice.subscription_id||remote.customerId!==subscription.provider_customer_id||proof.subscription_id!==remote.id||proof.primary_recipient?.customer_id!==remote.customerId||!Number.isFinite(Date.parse(proof.updated_at??"")))throw new Error("Newsletter refund verification failed");
+  if(proof.status!=="REFUNDED"&&proof.status!=="PARTIALLY_REFUNDED")return true;
+  // The most recent settled invoice (including a refund racing its payment)
+  // alone can revoke the current period. Never extend access on a refund.
+  const {data:ledger,error:ledgerError}=await supabaseAdmin.from("commerce_platform_fee_ledger").select("provider_charge_id").eq("subscription_id",subscription.id).in("provider_charge_id",remote.invoiceIds.slice(0,100));
+  if(ledgerError)throw ledgerError;
+  const settledIds=new Set((ledger??[]).map(row=>row.provider_charge_id));
+  if(remote.invoiceIds[0]===invoice.id||remote.invoiceIds.find(id=>settledIds.has(id))===invoice.id){
+    const {error:revokeError}=await supabaseAdmin.rpc("parari_apply_newsletter_payment",{p_subscription:remote.id,p_expiry:null,p_version_at:proof.updated_at,p_paid:false});
+    if(revokeError)throw revokeError;
+  }
+  if(proof.status==="REFUNDED"){
+    const {error:feeError}=await supabaseAdmin.from("commerce_platform_fee_ledger").update({status:"waived"}).eq("subscription_id",subscription.id).eq("provider_charge_id",invoice.id).eq("status","open");
+    if(feeError)throw feeError;
+  }
   return true;
 }
 
@@ -1297,6 +1362,8 @@ export async function POST(
         await handleInvoicePaymentMade(
           event,
         );
+    } else if (eventType==="invoice.refunded") {
+      handled=await handleNewsletterInvoiceRefund(event);
     } else if (
       eventType ===
       "invoice.scheduled_charge_failed"
