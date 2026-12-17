@@ -5,14 +5,16 @@ const panel=id=>"[SUBSCRIBE]\nbookId: "+id+"\ndescription: Join here";
 const issue=(id,label)=>"[PAGE]\ntitle: "+label+"\n\n[T]\nPUBLIC_"+label+"\n\n[T audience=subscriber]\nSUB_"+label+"\n\n[T audience=paid]\nPAID_"+label+"\n\n"+panel(id)+"\n\n[T]\nEND_"+label;
 const book=(id,title,refs,visibility="public")=>({id,owner,title,visibility,is_deleted:false,expires_at:null,content:"[BOOK]\ntitle: "+title+"\n"+refs.map(x=>"[PAGE_REF id="+x+"]").join("\n")});
 const rows=[book(bookA,"Newsletter A",[issueA,issueB]),book(bookB,"Newsletter B",[issueB,issueA]),book(bookPrivate,"SECRET BOOK",[issueA],"private"),{id:issueA,owner,title:"Issue A",visibility:"public",is_deleted:false,content:issue(bookA,"A")},{id:issueB,owner,title:"Issue B",visibility:"public",is_deleted:false,content:issue(bookB,"B")}];
-let subscriptions=[],receipts=[],saleIds=new Set(),dbDown=false,paidReaders=new Set();
+// 2026-12-17 JST — isolated mock for checkout gate ON/OFF, independent of Vercel build env.
+let subscriptions=[],receipts=[],products=[],saleIds=new Set(),dbDown=false,paidReaders=new Set();
+Object.assign(process.env,{PARARI_NEWSLETTER_PAID_CHECKOUT_ENABLED:"false",SQUARE_APPLICATION_ID:"fixture",SQUARE_APPLICATION_SECRET:"fixture",SQUARE_TOKEN_ENCRYPTION_KEY:"fixture",SQUARE_WEBHOOK_SIGNATURE_KEY:"fixture",SQUARE_ENVIRONMENT:"sandbox",VERCEL_ENV:"preview"});
 const db={
  auth:{getUser:async token=>({data:{user:[reader,other,owner].includes(token)?{id:token}:null},error:null})},
  rpc:async(name,args)=>{if(name==="parari_newsletter_paid_grant")return {data:paidReaders.has(args.p_book+":"+args.p_user),error:null};assert.equal(name,"parari_join_newsletter");if(!subscriptions.some(r=>r.book_id===args.p_book_id&&r.user_id===args.p_user_id))subscriptions.push({book_id:args.p_book_id,user_id:args.p_user_id,created_at:"2026-12-16"});return{data:true,error:null};},
  from(table){
-   let data=table==="parari_books"?rows:table==="parari_newsletter_subscriptions"?subscriptions:table==="parari_newsletter_issue_receipts"?receipts:table==="parari_public_work_cards"?rows.filter(r=>r.visibility==="public").map(r=>({id:r.id,owner:r.owner,title:r.title,cover_image:null})):[];
+   let data=table==="parari_books"?rows:table==="parari_newsletter_subscriptions"?subscriptions:table==="parari_newsletter_issue_receipts"?receipts:table==="commerce_products"?products:table==="parari_public_work_cards"?rows.filter(r=>r.visibility==="public").map(r=>({id:r.id,owner:r.owner,title:r.title,cover_image:null})):[];
    let remove=false;
-   const q={select(){return q},eq(k,v){data=data.filter(r=>r[k]===v);return q},in(k,v){data=data.filter(r=>v.includes(r[k]));return q},or(){return q},order(){return q},range(a,b){data=data.slice(a,b+1);return q},delete(){remove=true;return q},maybeSingle:async()=>({data:data[0]??null,error:dbDown&&table==="parari_newsletter_subscriptions"?{message:"fail"}:null}),then(resolve,reject){if(remove)subscriptions=subscriptions.filter(r=>!data.includes(r));return Promise.resolve({data,error:null}).then(resolve,reject);}};return q;
+   const q={select(){return q},eq(k,v){data=data.filter(r=>r[k]===v);return q},in(k,v){data=data.filter(r=>v.includes(r[k]));return q},not(k,op,v){assert.equal(op,"is");data=data.filter(r=>r[k]!==v);return q},is(k,v){data=data.filter(r=>r[k]===v);return q},limit(n){data=data.slice(0,n);return q},or(){return q},order(){return q},range(a,b){data=data.slice(a,b+1);return q},delete(){remove=true;return q},maybeSingle:async()=>({data:data[0]??null,error:dbDown&&table==="parari_newsletter_subscriptions"?{message:"fail"}:null}),then(resolve,reject){if(remove)subscriptions=subscriptions.filter(r=>!data.includes(r));return Promise.resolve({data,error:null}).then(resolve,reject);}};return q;
  }
 };
 const resolve=Module._resolveFilename;Module._resolveFilename=function(name,...args){return resolve.call(this,name.startsWith("@/")?path.join(root,"src",name.slice(2)):name,...args)};
@@ -104,6 +106,24 @@ const read=async(work,user,options)=>JSON.stringify((await compileAuthorizedWork
  // Paid-only denies ordinary enrollment. A verified paid grant sees both tiers
  // across every issue, and must remain specific to the authorised book.
  rows[0].content=policySource("subscription: paid");
+ const product={id:"product-a",owner_user_id:owner,work_id:bookA,product_type:"recurring",billing_interval:"monthly",active:true,square_plan_variation_id:"plan-a",amount:500,currency:"JPY"};
+ products=[product];
+ const offer=async()=>await (await route.GET(req("", "?bookId="+bookA))).json();
+ assert.equal((await offer()).available,false); // operations gate off
+ process.env.PARARI_NEWSLETTER_PAID_CHECKOUT_ENABLED="true";
+ assert.equal((await offer()).available,true);
+ assert.equal((await offer()).paidProduct.id,product.id);
+ assert.equal((await offer()).paidProduct.amount,500);
+ assert.equal((await offer()).paidProduct.currency,"JPY");
+ process.env.SQUARE_ENVIRONMENT="production"; // preview must never offer live checkout
+ assert.equal((await offer()).available,false);
+ process.env.SQUARE_ENVIRONMENT="sandbox";
+ products=[{...product,active:false}];assert.equal((await offer()).available,false);
+ products=[{...product,owner_user_id:other}];assert.equal((await offer()).available,false);
+ products=[{...product,square_plan_variation_id:null}];assert.equal((await offer()).available,false);
+ products=[product,{...product,id:"duplicate"}];assert.equal((await offer()).available,false);
+ products=[];assert.equal((await offer()).available,false);
+ // Leave the gate ON for remaining tests to exercise the original runtime failure.
  paidReaders.add(bookA+":"+reader);
  assert.match(await read(rows[0],reader),/PAID_A/);
  assert.match(await read(rows[0],reader),/PAID_B/);
