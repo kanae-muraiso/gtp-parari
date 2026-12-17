@@ -1,7 +1,8 @@
 // 2026-11-09 JST — PART: Read-only inspection of saved BOOK manuscripts.
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import {useOutsideClick} from "@/components/parari/hooks/useOutsideClick";
 import { resolveBookPageRefs } from "@/lib/parari/book/pageRefs";
 
 type View = "expanded" | "source";
@@ -9,13 +10,18 @@ type View = "expanded" | "source";
 export function BookSsotInspector({
   source,
   savedPages,
+  compact = false,
 }: {
   source: string;
   savedPages?: Map<string, string>;
+  compact?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<View>("expanded");
   const [copyMessage, setCopyMessage] = useState("");
+  const triggerRef=useRef<HTMLButtonElement>(null);
+  const bodyRef=useRef<HTMLDivElement>(null);
+  useOutsideClick(triggerRef,()=>setOpen(false),bodyRef,compact&&open);
   const content =
     open && view === "expanded" && savedPages
       ? resolveBookPageRefs(source, savedPages, { forInspection: true })
@@ -30,16 +36,9 @@ export function BookSsotInspector({
     }
   }
 
-  return (
-    <details
-      className="mb-6 rounded-3xl border border-neutral-200 bg-white p-4 shadow-sm"
-      onToggle={(event) => setOpen(event.currentTarget.open)}
-    >
-      <summary className="cursor-pointer text-sm font-bold text-neutral-700">
-        編集オプション · SSOTを確認
-      </summary>
-      {open ? (
-        <div className="mt-4">
+  const body = (
+    <>{open ? (
+        <div ref={bodyRef} className={compact?"order-last mb-2 max-h-[50vh] w-full basis-full overflow-auto border-y border-neutral-200 py-2":"mt-4"}>
           <div className="flex flex-wrap items-center gap-2">
             {([
               ["expanded", "展開した全文"],
@@ -80,7 +79,21 @@ export function BookSsotInspector({
           />
           <p role="status" className="mt-1 text-xs text-neutral-600">{copyMessage}</p>
         </div>
-      ) : null}
+      ) : null}</>
+  );
+  if(compact) return <div className="contents">
+    <button type="button" ref={triggerRef} aria-expanded={open} onClick={()=>setOpen(v=>!v)} className="min-h-7 px-1 text-xs text-neutral-500 hover:text-neutral-800">{open?"▾":"▸"} SSOT</button>
+    {body}
+  </div>;
+  return (
+    <details
+      className="mb-6 rounded-3xl border border-neutral-200 bg-white p-4 shadow-sm"
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+    >
+      <summary className="cursor-pointer text-sm font-bold text-neutral-700">
+        編集オプション · SSOTを確認
+      </summary>
+      {body}
     </details>
   );
 }

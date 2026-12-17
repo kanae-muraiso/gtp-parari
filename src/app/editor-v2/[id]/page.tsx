@@ -1413,6 +1413,7 @@ export default function BookPanelSequenceEditorPage() {
                   <PagePanelComposer
                     key={modernBookUi?"inline-book-modern":"classic"}
                     focusWriting={modernBookUi}
+                    inlineBookToolbar={modernBookUi}
                     focusToolbar={modernBookUi&&canEdit&&canSetWorkPalette(ssot)?<WorkPalettePicker value={readWorkPalette(ssot)} locale={locale} align="left" onChange={palette=>handleSsotChange(writeWorkPalette(latestSsotRef.current,palette))}/>:undefined}
                     focusPrefix={modernBookUi?<><WorkLimitsNotice source={ssot} compact/>{canEdit&&ssotControl}</>:undefined}
                     value={ssot}

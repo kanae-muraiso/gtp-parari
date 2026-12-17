@@ -9,7 +9,8 @@ assert.doesNotMatch(rich,/SafeMarkdownPastePlugin|onSafeMarkdownInsert|identifyP
 assert.doesNotMatch(writing,/onSafeMarkdownInsert/);
 assert.doesNotMatch(editing,/onSafeMarkdownInsert/);
 assert.match(composer,/codeInsertEnabled/);
-assert.match(composer,/getItem\("parari:code-insert-enabled"\)/);
+const focusToolbar=fs.readFileSync("src/components/parari/mvp/FocusEditorToolbar.tsx","utf8");
+assert.match(focusToolbar,/getItem\("parari:code-insert-enabled"\)/);
 assert.match(composer,/item.tag==="MARKDOWN"&&!codeInsertEnabled/);
 assert.match(composer,/\{ tag: "MARKDOWN", label: "コード挿入" \}/);
 assert.match(panel,/<option value="markdown">Markdown<\/option>/);
@@ -88,7 +89,7 @@ const focusCard=fs.readFileSync("src/components/parari/editor-v2/PanelBlockCard.
 const focusSlot=fs.readFileSync("src/components/parari/mvp/PanelInsertSlot.tsx","utf8");
 assert.match(writingPage,/setFocusWriting\(usesStandardPageEditor\(loadedSsot,requestedMode,fromVideo\)\)/);
 assert.match(writingPage,/focusWriting=\{focusActive\}/);
-assert.match(composer,/focusWriting&&block.kind==="panel"&&!focusState/);
+assert.match(composer,/focusWriting&&block.kind==="panel"&&block!==toolbarBook&&!focusState/);
 assert.match(composer,/flex flex-wrap items-start gap-x-1/);
 assert.match(composer,/editorRenderBlocks\(meaningfulBlocks, createEmptyTextBlock\)/);
 assert.doesNotMatch(composer,/\.\.\.meaningfulBlocks,createEmptyTextBlock\(\)/);
@@ -245,9 +246,10 @@ assert.equal(focusPanelMode(modes,b),"view");
 modes=allFocusPanelModes(null);
 assert.equal(focusPanelMode(modes,a),null);
 assert.equal(focusPanelMode(modes,b),null);
-assert.match(composer,/focusWriting&&!embeddedFocus&&<div[^>]*data-focus-toolbar/);
+assert.match(composer,/focusWriting&&!inheritedFocus&&<FocusEditorToolbar>/);
+assert.match(focusToolbar,/<div[^>]*data-focus-toolbar/);
 assert.match(composer,/focusPanelMode\(focusStates,stableKey\)/);
-assert.match(composer,/block.kind==="panel"\?\[focusPanelMode/);
+assert.match(composer,/block.kind==="panel"&&block!==toolbarBook\?\[focusPanelMode/);
 assert.match(writingPage,/focusToolbar=\{focusActive/);
 const bulkControls=fs.readFileSync("src/components/parari/mvp/FocusPanelControls.tsx","utf8");
 assert.match(bulkControls,/\["view","edit",null\]/);
@@ -267,7 +269,7 @@ assert.match(focusSlot,/data-focus-insert-boundary className=\{"absolute inset-x
 assert.match(focusSlot,/group-hover:opacity-100 group-focus-visible:opacity-100 \[@media\(pointer:coarse\)\]:opacity-100/);
 assert.match(composer,/compactFocus=\{wysiwygText\}/);
 assert.match(editing,/minHeightClassName="min-h-\[1lh\]" writingRunway/);
-assert.match(composer,/data-focus-toolbar>\{focusToolbar\}<FocusPanelControls.*?\/>\{focusWriting&&focusPrefix\}/);
+assert.match(composer,/<FocusEditorToolbar>.*?\{focusToolbar\}<FocusPanelControls.*?\/>\{focusWriting&&focusPrefix\}/);
 assert.match(quietMemo,/compact\?"contents"/);
 assert.match(quietInspector,/if\(compact\)return <>/);
 console.log("PASS: editor-only panel guides, overlay insertion, shared gaps, compact TEXT and unified control row.");
@@ -324,8 +326,8 @@ assert.match(composer,/compactFocus=\{wysiwygText\}/);
 assert.match(bulkControls,/data-focus-guides/);
 console.log("PASS: WYSWYG enters without guides, repeats toggle guides only, and other modes reset them.");
 
-assert.match(composer,/sticky top-\[var\(--parari-focus-topbar-height,54px\)\]/);
-assert.match(composer,/observer.observe\(header\)/);
+assert.match(focusToolbar,/sticky top-\[var\(--parari-focus-topbar-height,54px\)\]/);
+assert.match(focusToolbar,/observer.observe\(header\)/);
 assert.match(quietTop,/data-focus-owner-topbar/);
 assert.match(quietMemo,/min-h-7/);
 assert.match(quietInspector,/min-h-7/);
@@ -452,7 +454,7 @@ checkInlineBookAutosave().catch(error=>{console.error(error);process.exitCode=1;
 
 
 // The original three presentation modes remain available; default to WYSWYG.
-assert.match(composer,/useState\(\(\)=>embeddedFocus\s*\?\s*\{\.\.\.allFocusPanelModes\(embeddedFocus.mode\),showBoundaries:embeddedFocus.showBoundaries\}\s*:\s*allFocusPanelModes\("view"\)\)/);
+assert.match(composer,/useState\(\(\)=>inheritedFocus\s*\?\s*\{\.\.\.allFocusPanelModes\(inheritedFocus.mode\),showBoundaries:inheritedFocus.showBoundaries\}\s*:\s*allFocusPanelModes\("view"\)\)/);
 assert.match(bulkControls,/ja:\["WYSWYG表示","設計表示","折りたたみ"\]/);
 const initialExpanded=allFocusPanelModes("view");
 assert.equal(initialExpanded.showBoundaries,false);
@@ -495,6 +497,6 @@ assert.match(composer,/data-folded-panel-trigger[^>]*onClick=\{\(\)=>setFocusSta
 
 
 // Design-only editor boundaries use the folded PANEL label accent, not SSOT styles.
-assert.match(composer,/const designBoundary=focusWriting&&\(block.kind==="panel"\?focusState==="edit":focusStates.defaultMode==="edit"\)/);
+assert.match(composer,/const designBoundary=focusWriting&&block!==toolbarBook&&\(block.kind==="panel"\?focusState==="edit":focusStates.defaultMode==="edit"\)/);
 assert.match(composer,/data-design-panel-boundary=\{designBoundary\?true:undefined\}/);
 assert.match(composer,/designBoundary\?" rounded-md border border-\[#cbdceb\] p-2 mb-2":""/);

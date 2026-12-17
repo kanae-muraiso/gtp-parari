@@ -18,6 +18,11 @@ import type {
 import {useLectureExtension,useFortuneExtension,useGameExtension} from "@/components/parari/settings/LectureExtensionOption";
 import {allFocusPanelModes,focusPanelMode,overrideFocusPanelMode,selectAllFocusPanelMode,type FocusPanelMode} from "@/lib/parari/ssot-v2/focusPanelModes";
 import {FocusPanelControls} from "./FocusPanelControls";
+import {FocusEditorToolbar,useCodeInsertion} from "./FocusEditorToolbar";
+import {BookEditorSettings,BookEditorTitle} from "@/components/parari/panels/bookinfo/BookEditorSettings";
+import {BookInfoPanelEditor} from "@/components/parari/panels/bookinfo/BookInfoPanelEditor";
+import {bookInfoDefinition} from "@/components/parari/panels/bookinfo/bookInfoDefinition";
+import {getMetaValue,parseMetaFields} from "@/components/parari/panels/shared/metaFields";
 import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
 
 import { VideoMixerPanelEditor } from "@/components/parari/panels/videoMixer/VideoMixerPanel";
@@ -53,6 +58,8 @@ import { PanelSetControls } from "@/components/parari/editor-v2/PanelSetControls
 
 type PagePanelComposerProps = {
   bookPage?: boolean;
+  /** The legacy inline BOOK retains its single manuscript and save path. */
+  inlineBookToolbar?: boolean;
   focusWriting?: boolean;
   /** Only nested SUBSCRIBE content inherits the fixed reader audience. */
   fixedNonSubscriberAudience?: boolean;
@@ -62,6 +69,15 @@ type PagePanelComposerProps = {
     panelKey: string;
     reportModes: (panelKey: string, modes: readonly FocusPanelMode[] | null) => void;
   };
+  /** A BOOK toolbar controls its mounted PAGEs without replacing their editors. */
+  sharedFocus?: {
+    mode: FocusPanelMode;
+    showBoundaries: boolean;
+    version: number;
+    panelKey: string;
+    reportModes: (panelKey: string, modes: readonly FocusPanelMode[] | null) => void;
+  };
+  sharedCodeInsertion?: boolean;
   focusPrefix?: ReactNode;
   focusToolbar?: ReactNode;
   pageLocalizationEligible?: boolean;
@@ -234,9 +250,12 @@ function normalizePageHeadersFromTitle(ssot: string): string {
 
 export function PagePanelComposer({
   bookPage = false,
+  inlineBookToolbar = false,
   focusWriting = false,
   fixedNonSubscriberAudience = false,
   embeddedFocus,
+  sharedFocus,
+  sharedCodeInsertion,
   focusPrefix,
   focusToolbar,
   pageLocalizationEligible = false,
@@ -272,10 +291,19 @@ export function PagePanelComposer({
     (Boolean(authoringSet) || /^\s*\[(BOOK|PAGE)\b/.test(value));
   const [structureVersion, setStructureVersion] = useState(0);
   const [joinCaret,setJoinCaret]=useState<{version:number;index:number;offset:number}|null>(null);
-  const [focusStates,setFocusStates]=useState(()=>embeddedFocus
-    ? {...allFocusPanelModes(embeddedFocus.mode),showBoundaries:embeddedFocus.showBoundaries}
+  const inheritedFocus=embeddedFocus??sharedFocus;
+  const [focusStates,setFocusStates]=useState(()=>inheritedFocus
+    ? {...allFocusPanelModes(inheritedFocus.mode),showBoundaries:inheritedFocus.showBoundaries}
     : allFocusPanelModes("view"));
   const [focusCommandVersion,setFocusCommandVersion]=useState(0);
+  const appliedSharedVersion=useRef(sharedFocus?.version);
+  const sharedVersion=sharedFocus?.version, sharedMode=sharedFocus?.mode, sharedGuides=sharedFocus?.showBoundaries;
+  useEffect(()=>{
+    if(sharedVersion===undefined||appliedSharedVersion.current===sharedVersion)return;
+    appliedSharedVersion.current=sharedVersion;
+    setFocusStates({...allFocusPanelModes(sharedMode??null),showBoundaries:!!sharedGuides});
+    setFocusCommandVersion(version=>version+1);
+  },[sharedVersion,sharedMode,sharedGuides]);
   const [nestedFocusModes,setNestedFocusModes]=useState<Record<string,readonly FocusPanelMode[]>>({});
   const reportNestedFocusModes=useCallback((key:string,modes:readonly FocusPanelMode[]|null)=>{
     setNestedFocusModes(previous=>{
@@ -288,22 +316,12 @@ export function PagePanelComposer({
       return {...previous,[key]:modes};
     });
   },[]);
-  const focusToolbarRef=useRef<HTMLDivElement>(null);
-  useEffect(()=>{
-    if(!focusWriting)return;
-    const header=document.querySelector<HTMLElement>("[data-focus-owner-topbar]");
-    const toolbar=focusToolbarRef.current;
-    if(!header||!toolbar)return;
-    const update=()=>toolbar.parentElement?.style.setProperty("--parari-focus-topbar-height",`${header.getBoundingClientRect().height}px`);
-    update();
-    const observer=new ResizeObserver(update);observer.observe(header);return()=>observer.disconnect();
-  },[focusWriting]);
   const setFocusState=(key:string,next:FocusPanelMode)=>setFocusStates(prev=>overrideFocusPanelMode(prev,key,next));
   const deletionVersionRef = useRef(0);
   const deletionVersion = deletionVersionRef.current;
-  const [codeInsertEnabled,setCodeInsertEnabled]=useState(false);
-  useEffect(()=>{try{setCodeInsertEnabled(window.localStorage.getItem("parari:code-insert-enabled")==="true");}catch{}},[]);
-  const toggleCodeInsertion=(enabled:boolean)=>{setCodeInsertEnabled(enabled);try{window.localStorage.setItem("parari:code-insert-enabled",String(enabled));}catch{}};
+  const codeInsertion=useCodeInsertion();
+  const codeInsertEnabled=sharedCodeInsertion??codeInsertion.enabled;
+  const toggleCodeInsertion=codeInsertion.toggle;
   const [isMutating, setIsMutating] = useState(false);
   const isMutatingRef = useRef(false);
   const videoBlocks=parseBlocks(value).filter(b=>b.kind!=="text"||b.raw.replace(/[\u200B\uFEFF]/g,"").trim());
@@ -386,6 +404,9 @@ const waitForNextPaint = () =>
     const isSerializedSame = serialized === value;
 
     const renderBlocks = editorRenderBlocks(meaningfulBlocks, createEmptyTextBlock);
+    const firstBlock=renderBlocks[0];
+    const toolbarBook=inlineBookToolbar&&focusWriting&&firstBlock?.kind==="panel"&&/^(BOOK|BOOKINFO)$/.test(firstBlock.tag)?firstBlock:null;
+    const toolbarBookData=toolbarBook?bookInfoDefinition.parse(toolbarBook.raw.replace(/^(\s*\[)BOOKINFO(?=[:\s\]])/i,"$1BOOK"),toolbarBook):null;
     const pageTocEntries = meaningfulBlocks.some(block => block.kind === "panel" && block.tag === "TOC")
       ? createPageTocState(meaningfulBlocks, "parari-editor-toc").entries : undefined;
     const joinPreviousText=(index:number,currentText:string):boolean=>{
@@ -402,7 +423,7 @@ const waitForNextPaint = () =>
       onChange(joined.source);
       return true;
     };
-    const focusPanelKeys=renderBlocks.flatMap((block,index)=>block.kind==="panel"?[`${structureVersion}-${block.kind}-${index}`]:[]);
+    const focusPanelKeys=renderBlocks.flatMap((block,index)=>block.kind==="panel"&&block!==toolbarBook?[`${structureVersion}-${block.kind}-${index}`]:[]);
     const nestedModesInUse=focusPanelKeys.flatMap(key=>nestedFocusModes[key]??[]);
     const setAllFocusStates=(next:FocusPanelMode)=>{
       setFocusStates(prev=>next==="view"&&nestedModesInUse.some(mode=>mode!=="view")
@@ -410,10 +431,10 @@ const waitForNextPaint = () =>
         : selectAllFocusPanelMode(prev,next,focusPanelKeys));
       setFocusCommandVersion(version=>version+1);
     };
-    const focusModesInUse=renderBlocks.flatMap((block,index)=>block.kind==="panel"?[focusPanelMode(focusStates,`${structureVersion}-${block.kind}-${index}`)]:[]);
+    const focusModesInUse=renderBlocks.flatMap((block,index)=>block.kind==="panel"&&block!==toolbarBook?[focusPanelMode(focusStates,`${structureVersion}-${block.kind}-${index}`)]:[]);
     // The one PAGE-level toolbar also reflects individually opened embedded panels.
-    const reportModes=embeddedFocus?.reportModes;
-    const embeddedPanelKey=embeddedFocus?.panelKey;
+    const reportModes=inheritedFocus?.reportModes;
+    const embeddedPanelKey=inheritedFocus?.panelKey;
     useEffect(()=>{
       if(embeddedPanelKey&&reportModes)reportModes(embeddedPanelKey,[...focusModesInUse,...nestedModesInUse]);
     });
@@ -1054,7 +1075,8 @@ const waitForNextPaint = () =>
   }
   return (
     <div data-embedded-focus={embeddedFocus?true:undefined} className={`relative space-y-0 ${bookPage && !focusWriting ? "[&_[data-page-info-title]]:text-lg" : ""}`}>
-      {focusWriting&&!embeddedFocus&&<div ref={focusToolbarRef} className="sticky top-[var(--parari-focus-topbar-height,54px)] z-[70] mb-1 flex flex-wrap items-start gap-x-2 border-b border-neutral-100 bg-white text-xs text-neutral-500" data-focus-toolbar>{focusToolbar}<FocusPanelControls locale={locale} modesInUse={[...focusModesInUse,...nestedModesInUse]} defaultMode={focusStates.defaultMode} showBoundaries={focusStates.showBoundaries} onChange={setAllFocusStates} settings={<><label className="flex items-center gap-2 px-1 py-1"><input type="checkbox" checked={codeInsertEnabled} onChange={e=>toggleCodeInsertion(e.target.checked)}/> {t("editor.codeInsert")}</label>{showPanelSetControls&&<PanelSetControls value={panelSet} source={value} onChange={authoringSet?undefined:next=>onChange(writePanelSet(value,next))}/>}</>}/>{focusWriting&&focusPrefix}</div>}
+      {focusWriting&&!inheritedFocus&&<FocusEditorToolbar>{toolbarBook&&toolbarBookData&&<BookEditorSettings><BookInfoPanelEditor settingsOnly block={toolbarBook} data={toolbarBookData} onChangeRaw={raw=>replaceBlockRaw(toolbarBook.id,raw)}/></BookEditorSettings>}{focusToolbar}<FocusPanelControls locale={locale} modesInUse={[...focusModesInUse,...nestedModesInUse]} defaultMode={focusStates.defaultMode} showBoundaries={focusStates.showBoundaries} onChange={setAllFocusStates} settings={<><label className="flex items-center gap-2 px-1 py-1"><input type="checkbox" checked={codeInsertEnabled} onChange={e=>toggleCodeInsertion(e.target.checked)}/> {t("editor.codeInsert")}</label>{showPanelSetControls&&<PanelSetControls value={panelSet} source={value} onChange={authoringSet?undefined:next=>onChange(writePanelSet(value,next))}/>}</>}/>{focusWriting&&focusPrefix}</FocusEditorToolbar>}
+      {toolbarBookData&&<BookEditorTitle title={getMetaValue(parseMetaFields(toolbarBookData.raw),["title"],t("create.newBook"))}/>}
       {!focusWriting&&mode==="page" ? <details className="mb-1 text-right text-xs text-neutral-500"><summary className="inline-flex cursor-pointer select-none px-2 py-1">{t("editor.options")}</summary><label className="mt-1 flex items-center justify-end gap-2 rounded-lg bg-neutral-50 px-3 py-2"><input type="checkbox" checked={codeInsertEnabled} onChange={e=>toggleCodeInsertion(e.target.checked)}/> {t("editor.codeInsert")}</label></details> : null}
       {!focusWriting&&showPanelSetControls ? <PanelSetControls value={panelSet} source={value} onChange={authoringSet ? undefined : next => onChange(writePanelSet(value, next))} /> : null}
                    {isMutating ? (
@@ -1102,22 +1124,22 @@ const waitForNextPaint = () =>
                      {renderBlocks.map((block, index) => {
                          const stableKey = `${structureVersion}-${block.kind}-${index}`;
                          const focusState=focusPanelMode(focusStates,stableKey);
-                         const folded=focusWriting&&block.kind==="panel"&&!focusState;
+                         const folded=focusWriting&&block.kind==="panel"&&block!==toolbarBook&&!focusState;
                          const wysiwygText=focusWriting&&block.kind==="text"&&(focusStates.defaultMode==="view"||focusModesInUse.includes("view"));
                          const boundarySlot=focusWriting&&!folded;
-                         const designBoundary=focusWriting&&(block.kind==="panel"?focusState==="edit":focusStates.defaultMode==="edit");
+                         const designBoundary=focusWriting&&block!==toolbarBook&&(block.kind==="panel"?focusState==="edit":focusStates.defaultMode==="edit");
                          const textPanelStyle =
                            block.kind === "text"
                              ? parsePanelVisualStyle(block.attrs)
                              : null;
-                         const focusGap=boundarySlot?resolveGapClass(block.kind==="text"?(textPanelStyle?.gap??"default"):resolvePanelVisualStyle(block.tag,block.attrs,block.variant).gap,block.kind==="panel"?resolvePanelGap(block):"default"):"";
+                         const focusGap=boundarySlot&&block!==toolbarBook?resolveGapClass(block.kind==="text"?(textPanelStyle?.gap??"default"):resolvePanelVisualStyle(block.tag,block.attrs,block.variant).gap,block.kind==="panel"?resolvePanelGap(block):"default"):"";
 
                        return (
                          <div key={stableKey} data-design-panel-boundary={designBoundary?true:undefined} className={focusWriting?(folded?"inline-flex min-h-9 items-center":(block.kind==="text"?"group/focus-text ":"")+"relative flow-root w-full min-w-0 "+focusGap+(designBoundary?" rounded-md border border-[#cbdceb] p-2 mb-2":"")):"contents"}>
                          {folded&&block.kind==="panel"&&<div className="inline-flex min-h-9 items-center gap-1 text-xs text-neutral-400">
                            <button type="button" aria-expanded={false} data-folded-panel-trigger className="min-h-9 rounded-sm px-1 text-[#526f91] hover:bg-[#eef3f8] hover:text-[#314d70] focus-visible:outline focus-visible:outline-[#526f91]" onClick={()=>setFocusState(stableKey,"view")}>▸ {isPageInfoBlock(block)?"PAGE":block.tag==="IMAGE"?"PICT":block.tag}</button>
                          </div>}
-                         {!folded&&<>
+                         {!folded&&block!==toolbarBook&&<>
 
 
                                {block.kind === "text" ? (
@@ -1225,6 +1247,7 @@ const waitForNextPaint = () =>
                                                 key={inheritFocus&&focusWriting?focusCommandVersion:undefined}
                                                 focusWriting={Boolean(inheritFocus&&focusWriting)}
                                                 embeddedFocus={inheritFocus&&focusWriting?{mode:focusState,showBoundaries:focusStates.showBoundaries,panelKey:stableKey,reportModes:reportNestedFocusModes}:undefined}
+                                                sharedCodeInsertion={sharedCodeInsertion}
                                                 value={nestedValue}
                                                 onChange={nestedOnChange}
                                                 textPlaceholder={t("panel.cardBody")}
