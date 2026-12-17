@@ -316,7 +316,7 @@ export function PagePanelComposer({
       CONTENT_INSERT_ITEMS.filter((item) => {
         if(hasMixer)return false;
         if(item.tag==="VIDEO_MIXER")return canSelectMixer&&panelInSet(item.tag,panelSet);
-        if(item.tag==="ARTICLE"||item.tag==="TOC"||item.tag==="COVER"||item.tag==="SUBSCRIBE")return focusWriting&&!bookPage&&mode==="page"&&panelInSet(item.tag,panelSet);
+        if(item.tag==="ARTICLE"||item.tag==="TOC"||item.tag==="COVER"||item.tag==="SUBSCRIBE")return focusWriting&&mode==="page"&&panelInSet(item.tag,panelSet);
         if(item.tag==="GAME")return gameAvailable&&!bookPage&&mode==="page"&&panelInSet(item.tag,panelSet);
         if(item.tag==="FORTUNE")return !fortuneLoading&&fortuneEnabled&&panelInSet(item.tag,panelSet);
          if(item.tag==="LECTURE")return lectureEnabled&&!bookPage&&mode==="page"&&panelInSet(item.tag,panelSet);
@@ -722,6 +722,9 @@ const waitForNextPaint = () =>
         });
         return;
       }
+      // A referenced PAGE has its own SSOT; the BOOK outline owns page/chapter structure.
+      if (bookPage && ["BOOK", "CHAPTER", "PAGE", "BLANK_PAGE"].includes(tag)) return;
+
       // BOOKINFOは作品内に1つだけ、先頭にのみ挿入できる。
       if (tag === "BOOK") {
         if (insertIndex !== 0 || hasBookInfo) {
@@ -1050,7 +1053,7 @@ const waitForNextPaint = () =>
     </div>;
   }
   return (
-    <div data-embedded-focus={embeddedFocus?true:undefined} className={`relative space-y-0 ${bookPage ? "[&_[data-page-info-title]]:text-lg" : ""}`}>
+    <div data-embedded-focus={embeddedFocus?true:undefined} className={`relative space-y-0 ${bookPage && !focusWriting ? "[&_[data-page-info-title]]:text-lg" : ""}`}>
       {focusWriting&&!embeddedFocus&&<div ref={focusToolbarRef} className="sticky top-[var(--parari-focus-topbar-height,54px)] z-[70] mb-1 flex flex-wrap items-start gap-x-2 border-b border-neutral-100 bg-white text-xs text-neutral-500" data-focus-toolbar>{focusToolbar}<FocusPanelControls locale={locale} modesInUse={[...focusModesInUse,...nestedModesInUse]} defaultMode={focusStates.defaultMode} showBoundaries={focusStates.showBoundaries} onChange={setAllFocusStates} settings={<><label className="flex items-center gap-2 px-1 py-1"><input type="checkbox" checked={codeInsertEnabled} onChange={e=>toggleCodeInsertion(e.target.checked)}/> {t("editor.codeInsert")}</label>{showPanelSetControls&&<PanelSetControls value={panelSet} source={value} onChange={authoringSet?undefined:next=>onChange(writePanelSet(value,next))}/>}</>}/>{focusWriting&&focusPrefix}</div>}
       {!focusWriting&&mode==="page" ? <details className="mb-1 text-right text-xs text-neutral-500"><summary className="inline-flex cursor-pointer select-none px-2 py-1">{t("editor.options")}</summary><label className="mt-1 flex items-center justify-end gap-2 rounded-lg bg-neutral-50 px-3 py-2"><input type="checkbox" checked={codeInsertEnabled} onChange={e=>toggleCodeInsertion(e.target.checked)}/> {t("editor.codeInsert")}</label></details> : null}
       {!focusWriting&&showPanelSetControls ? <PanelSetControls value={panelSet} source={value} onChange={authoringSet ? undefined : next => onChange(writePanelSet(value, next))} /> : null}
@@ -1133,7 +1136,8 @@ const waitForNextPaint = () =>
                                        onBackspaceAtStart={focusWriting&&renderBlocks[index-1]?.kind==="text"?raw=>joinPreviousText(index,raw):undefined}
                                        joinCaretOffset={joinCaret?.version===structureVersion&&joinCaret.index===index?joinCaret.offset:undefined}
                                        lastText={index===renderBlocks.length-1}
-                                       framed={bookPage}
+                                       framed={bookPage && !focusWriting}
+                                       allowInlineStructure={!bookPage}
                                        toolbarControls={textPanelStyle ? (
                                          <PanelStyleControls
                                            compact
@@ -1277,7 +1281,7 @@ const waitForNextPaint = () =>
                                         ]
                                       : onSplitPageToBook
                                       ? STANDALONE_PAGE_STRUCTURE_ITEMS
-                                      : STRUCTURE_INSERT_ITEMS
+                                      : bookPage ? [] : STRUCTURE_INSERT_ITEMS
                                 }
                                  onSelect={(tag) => {
                                    void runLockedMutation(() => insertPanelAt(index + 1, tag));

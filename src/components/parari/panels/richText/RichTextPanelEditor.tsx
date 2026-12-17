@@ -45,6 +45,8 @@ import { panelInSet, type PanelSet } from "@/lib/parari/authoring/panelSets";
 
 type RichTextPanelEditorProps = {
   framed?: boolean;
+  /** Referenced PAGEs use BOOK outline callbacks, never inline structure tags. */
+  allowInlineStructure?: boolean;
   focusWriting?: boolean;
   lastText?: boolean;
   compactFocus?: boolean;
@@ -98,6 +100,7 @@ const DEFAULT_PANELIZE_ACTIONS: Array<{
 
 export function RichTextPanelEditor({
   framed = false,
+  allowInlineStructure = true,
   focusWriting = false,
   lastText = false,
   compactFocus = false,
@@ -124,7 +127,8 @@ export function RichTextPanelEditor({
   const [englishMenuContainer, setEnglishMenuContainer] = useState<HTMLDivElement | null>(null);
   const englishAuthoring = useEnglishAuthoring();
 
-  const availablePanelizeActions = panelizeActions.filter(action => panelInSet(action.tag, panelSet)).map(action=>({...action,label:translatePanelLabel(locale,action.label)}));
+  const availablePanelizeActions = panelizeActions.filter(action => panelInSet(action.tag, panelSet) &&
+    (allowInlineStructure || (action.tag !== "CHAPTER" && (action.tag !== "PAGE" || Boolean(onSplitPageAtCursor || onExtractSelectionToPage))))).map(action=>({...action,label:translatePanelLabel(locale,action.label)}));
   const resolvedPanelizeActions = onExtractSelectionToPage
     ? availablePanelizeActions.map((action) =>
         action.tag === "PAGE"
@@ -134,6 +138,10 @@ export function RichTextPanelEditor({
     : availablePanelizeActions;
 
   const handlePanelizeSelection = (payload: RichTextPanelizePayload) => {
+    if (!allowInlineStructure && (payload.tag === "CHAPTER" ||
+      (payload.tag === "PAGE" && (payload.selected.trim() ? !onExtractSelectionToPage : !onSplitPageAtCursor)))) {
+      return;
+    }
     if (
       payload.tag === "PAGE" &&
       onSplitPageAtCursor &&
