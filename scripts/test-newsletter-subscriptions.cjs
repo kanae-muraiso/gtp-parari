@@ -166,5 +166,49 @@ const read=async(work,user,options)=>JSON.stringify((await compileAuthorizedWork
  assert.doesNotMatch(await read(rows[1],reader),/PROMO_A/);
  assert.match(await read(rows[1],reader),/SUB_A/);
  assert.match(rows[3].content,/PROMO_A/);
+ // Unlisted NEWSLETTERs use the same public invitation, actor and reader flow,
+ // but only their subscribers get a shelf card; ordinary BOOKs are unchanged.
+ await route.DELETE(req(reader,"",{bookId:bookA}));
+ await route.DELETE(req(reader,"",{bookId:bookB}));
+ rows[0].visibility="unlisted";
+ assert.equal((await (await route.GET(req("", "?bookId="+bookA))).json()).available,false); // ordinary BOOK
+ rows[0].content=safeBook;
+ const invite=await (await route.GET(req("", "?bookId="+bookA))).json();
+ assert.deepEqual(invite,{available:true,subscribed:false,book:{id:bookA,title:"Newsletter A"}});
+ assert.match(await read(rows[0],null),/PROMO_A/);
+ assert.doesNotMatch(await read(rows[0],other),/SUB_A|PAID_A/);
+ assert.equal((await route.POST(req(reader,"",{bookId:bookA}))).status,200);
+ assert.match(await read(rows[0],reader),/SUB_A/);
+ assert.doesNotMatch(await read(rows[0],reader),/PROMO_A|PAID_A/);
+ assert.deepEqual((await (await route.GET(req(other))).json()).books,[]);
+ const unlistedShelf=await (await route.GET(req(reader))).json();
+ assert.equal(unlistedShelf.books[0].id,bookA);
+ assert.equal(unlistedShelf.books[0].available,true);
+ assert.equal(unlistedShelf.books[0].cover_image,"https://www.parari.app/newsletter/retro/2.webp");
+ assert.equal(unlistedShelf.books[0].readingStatus,"unopened");
+ assert.doesNotMatch(JSON.stringify(unlistedShelf),/PAGE_REF|authoringSet|content/);
+ assert.ok(Object.values((await compileAuthorizedWork(rows[0],reader)).reader.newsletterReading).some(r=>r.issueId===issueA&&r.status==="unopened"));
+ receipts=[{book_id:bookA,user_id:reader,issue_id:issueA,opened_at:"2026-12-17",confirmed_at:null}];
+ assert.equal((await (await route.GET(req(reader))).json()).books[0].readingStatus,"opened");
+ for(const visibility of ["private","membership",null]){
+   rows[0].visibility=visibility;
+   assert.equal((await (await route.GET(req(other,"?bookId="+bookA))).json()).available,false);
+   assert.equal((await route.POST(req(other,"",{bookId:bookA}))).status,404);
+   const hidden=(await (await route.GET(req(reader))).json()).books[0];
+   assert.equal(hidden.available,false);assert.equal(hidden.title,"");assert.equal(hidden.cover_image,null);
+   assert.doesNotMatch(await read(rows[0],reader),/SUB_A|PAID_A/);
+ }
+ rows[0].visibility="unlisted";
+ saleIds.add(bookA);
+ assert.equal((await route.POST(req(other,"",{bookId:bookA}))).status,404);
+ assert.equal((await (await route.GET(req(reader))).json()).books[0].available,false);
+ saleIds.clear();
+ rows[0].content=safeBook.replace("mode: newsletter","mode: newsletter\nsubscriptionAccess: invited");
+ assert.equal((await route.POST(req(other,"",{bookId:bookA}))).status,404);
+ rows[0].content=safeBook;
+ assert.equal((await route.DELETE(req(reader,"",{bookId:bookA}))).status,200);
+ assert.deepEqual((await (await route.GET(req(reader))).json()).books,[]);
+ assert.equal(rows[0].content,safeBook);
+ console.log("PASS: link-only NEWSLETTER enrollment, subscriber shelf, private/membership/paid denial, read status and cancellation.");
  console.log("PASS: SSOT, authenticated registration/cancellation, owner-only book selection, subscription list, direct PAGE and BOOK grant, unrelated books/users and paid panels denied, fail-closed and unchanged SSOT.");
 })().catch(e=>{console.error(e);process.exitCode=1});

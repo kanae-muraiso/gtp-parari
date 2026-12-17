@@ -30,6 +30,7 @@ const migration=s=>fs.readFileSync("supabase/migrations/"+fs.readdirSync("supaba
  await db.exec(migration("newsletter_issue_reading"));await db.exec(migration("newsletter_join_reading"));await db.exec(migration("newsletter_web_push"));
  await db.exec(fs.readFileSync("database-migrations/supabase/migrations/"+fs.readdirSync("database-migrations/supabase/migrations/").find(f=>f.endsWith("_book_mode_newsletter.sql")),"utf8"));
  await db.exec(fs.readFileSync("database-migrations/supabase/migrations/"+fs.readdirSync("database-migrations/supabase/migrations/").find(f=>f.endsWith("_newsletter_reader_policy.sql")),"utf8"));
+ await db.exec(fs.readFileSync("database-migrations/supabase/migrations/"+fs.readdirSync("database-migrations/supabase/migrations/").find(f=>f.endsWith("_newsletter_unlisted_subscriptions.sql")),"utf8"));
  const scalar=async(q,params=[])=>Object.values((await db.query(q,params)).rows[0])[0];
  const q=async(q,params=[])=> (await db.query(q,params)).rows;
  const endpoint="https://fcm.googleapis.com/fcm/send/token";
@@ -109,6 +110,33 @@ const migration=s=>fs.readFileSync("supabase/migrations/"+fs.readdirSync("supaba
  assert.equal(await scalar("select parari_newsletter_free_policy(content) from parari_books where id=$1",[book]),true);
  assert.equal(await scalar("select parari_join_newsletter($1,$2)",[book,other]),true);
  console.log("PASS: SSOT access policy, no notification backfill, first-only limits, open vs confirmed, manual reminders, send-time opt-out and unsupported access denied.");
+ // Unlisted books must establish current receipts and future notifications
+ // through the same SQL RPCs, and never notify someone who has not subscribed.
+ await q("update parari_books set visibility='unlisted' where id=$1",[book]);
+ await q("delete from parari_newsletter_subscriptions where book_id=$1 and user_id=$2",[book,late]);
+ await q("delete from parari_newsletter_subscriptions where book_id=$1 and user_id=$2",[book,other]);
+ await appendIssue(extra(7));
+ assert.equal(await scalar("select parari_join_newsletter($1,$2)",[book,late]),true);
+ assert.equal(await scalar("select counted_at_publication from parari_newsletter_issue_receipts where book_id=$1 and issue_id=$2 and user_id=$3",[book,extra(7),late]),false);
+ assert.equal(await scalar("select parari_record_newsletter_read($1,$2,$3,'open')",[book,extra(7),late]),true);
+ assert.equal(await scalar("select parari_record_newsletter_read($1,$2,$3,'confirm')",[book,extra(7),late]),true);
+ assert.equal((await inbox(other)).length,0);
+ await appendIssue(extra(8));
+ assert.equal((await inbox(late)).some(n=>n.page_id===extra(8)),true);
+ assert.equal((await inbox(other)).length,0);
+ assert.equal(await scalar("select parari_newsletter_notification_eligible($1,$2,$3)",[book,extra(8),reader]),true);
+ for(const scope of ["private","membership",null]){
+   await q("update parari_books set visibility=$2 where id=$1",[book,scope]);
+   await assert.rejects(scalar("select parari_join_newsletter($1,$2)",[book,other]),/Newsletter unavailable/);
+   assert.equal(await scalar("select parari_record_newsletter_read($1,$2,$3,'open')",[book,extra(8),reader]),false);
+   assert.equal(await scalar("select parari_newsletter_notification_eligible($1,$2,$3)",[book,extra(8),reader]),false);
+   assert.equal((await inbox(late)).length,0);
+ }
+ await q("update parari_books set visibility='unlisted' where id=$1",[book]);
+ await setPolicy("subscription: paid");
+ await assert.rejects(scalar("select parari_join_newsletter($1,$2)",[book,other]),/Newsletter unavailable/);
+ assert.equal(await scalar("select parari_newsletter_notification_eligible($1,$2,$3)",[book,extra(8),reader]),false);
+ console.log("PASS: unlisted enrollment, initial/latest receipts, notifications only to subscribers, closed scope and paid policy rejected.");
  await db.exec("reset role");await q("delete from auth.sessions where id=$1",[session]);await db.exec("set role service_role");assert.equal(await scalar("select count(*)::int from parari_newsletter_push_devices"),0);
  console.log("PASS: canonical publication, actual cohort, notification visibility, opt-out, session removal, origin isolation, 24-hour/3-attempt claims, late subscribe, confirmation, unsubscribe, private work, no direct client access.");
  }finally{await db.close()}

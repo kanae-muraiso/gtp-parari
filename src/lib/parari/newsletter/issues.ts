@@ -149,6 +149,11 @@ export function canEnableNewsletterBook(source: string): boolean {
 export function isNewsletterBook(source: string): boolean {
   return newsletterBookMode(source) === "newsletter";
 }
+// Unlisted NEWSLETTERs are link-accessible, not discoverable. Ordinary BOOK
+// enrollment keeps its existing public-only behavior; all other scopes fail closed.
+export function newsletterSubscriptionVisibility(source:string,visibility?:string|null):boolean {
+  return visibility==="public" || visibility==="unlisted" && isNewsletterBook(source);
+}
 // STEP 2: BOOK presentation flags belong to the existing BOOK settings.
 // Only the new-book template sets defaults; conversion/save/publication preserve them.
 export function newsletterBookHeader(source: string, image?: string): string {
