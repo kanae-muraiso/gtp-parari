@@ -317,6 +317,23 @@ export default function LibraryV2Page() {
     }catch{setSubscriptionMessage(newsletter.failure);}finally{setBusy(false);}
   }
   function subscriptionCancel(id:string){return <button type="button" disabled={busy} className="mt-2 text-xs underline disabled:opacity-50" onClick={()=>void cancelSubscription(id)}>{newsletter.unsubscribe}</button>;}
+  function subscriptionActions(id:string){
+    const card=subscriptions.find(book=>book.id===id);
+    const tier=card?.subscriptionTier,billing=card?.monthlyBilling;
+    let monthlyPrice:string|null=null;
+    if(tier==="paid"&&billing){
+      try{monthlyPrice=newsletter.monthlyPrice.replace("{price}",()=>new Intl.NumberFormat(locale,{style:"currency",currency:billing.currency}).format(billing.amount));}catch{/* optional price */}
+    }
+    return <>
+      {(tier==="free"||tier==="paid")&&<div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span className={"rounded-full px-2 py-0.5 text-xs font-medium "+(tier==="paid"?"bg-emerald-100 text-emerald-900":"bg-neutral-100 text-neutral-700")}>
+          {tier==="paid"?newsletter.paidSubscription:newsletter.freeSubscription}
+        </span>
+        {monthlyPrice&&<span className="text-xs text-neutral-600">{monthlyPrice}</span>}
+      </div>}
+      {subscriptionCancel(id)}
+    </>;
+  }
   function shelfSelect(work:Work) {
     const options = personalShelves?.filter(shelf=>
       !personalShelfItems.some(item=>item.shelf_id===shelf.id && item.book_id===work.id));
@@ -433,7 +450,7 @@ export default function LibraryV2Page() {
               <h2 className="mb-2 text-sm font-semibold">テスト発行（未発行）</h2>
               {testIssues.map(issue=><a key={issue.id} href={`/p/${issue.id}?newsletterTest=1`} className="flex items-center gap-3 border-t border-neutral-100 py-3 text-sm"><span className="font-bold text-amber-800">TEST</span><span>{issue.title}　{issue.issueTitle}</span></a>)}
             </section>}
-            <ReadingShelfRow title={newsletter.shelf} items={subscriptions.filter(book=>book.available!==false).map(book=>({work:{id:book.id,owner:book.owner,title:book.title,content:null,cover_image:book.cover_image},date:book.created_at??null,author:""}))} emptyMessage={newsletter.empty} renderActions={work=>subscriptionCancel(work.id)} renderBadge={work=><NewsletterReadingDot status={subscriptions.find(book=>book.id===work.id)?.readingStatus}/>}/>
+            <ReadingShelfRow title={newsletter.shelf} items={subscriptions.filter(book=>book.available!==false).map(book=>({work:{id:book.id,owner:book.owner,title:book.title,content:null,cover_image:book.cover_image},date:book.created_at??null,author:""}))} emptyMessage={newsletter.empty} renderActions={work=>subscriptionActions(work.id)} renderBadge={work=><NewsletterReadingDot status={subscriptions.find(book=>book.id===work.id)?.readingStatus}/>}/>
             {subscriptions.filter(book=>book.available===false).map(book=><div key={book.id} className="rounded-lg border p-3 text-sm text-neutral-600">{newsletter.unavailable} {subscriptionCancel(book.id)}</div>)}
           </div>
           : tab==="history" ? <div className="space-y-4">

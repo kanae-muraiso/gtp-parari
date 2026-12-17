@@ -6,15 +6,15 @@ const issue=(id,label)=>"[PAGE]\ntitle: "+label+"\n\n[T]\nPUBLIC_"+label+"\n\n[T
 const book=(id,title,refs,visibility="public")=>({id,owner,title,visibility,is_deleted:false,expires_at:null,content:"[BOOK]\ntitle: "+title+"\n"+refs.map(x=>"[PAGE_REF id="+x+"]").join("\n")});
 const rows=[book(bookA,"Newsletter A",[issueA,issueB]),book(bookB,"Newsletter B",[issueB,issueA]),book(bookPrivate,"SECRET BOOK",[issueA],"private"),{id:issueA,owner,title:"Issue A",visibility:"public",is_deleted:false,content:issue(bookA,"A")},{id:issueB,owner,title:"Issue B",visibility:"public",is_deleted:false,content:issue(bookB,"B")}];
 // 2026-12-17 JST — isolated mock for checkout gate ON/OFF, independent of Vercel build env.
-let subscriptions=[],receipts=[],products=[],saleIds=new Set(),dbDown=false,paidReaders=new Set();
+let subscriptions=[],receipts=[],products=[],entitlements=[],contracts=[],saleIds=new Set(),dbDown=false,paidReaders=new Set();
 Object.assign(process.env,{PARARI_NEWSLETTER_PAID_CHECKOUT_ENABLED:"false",SQUARE_APPLICATION_ID:"fixture",SQUARE_APPLICATION_SECRET:"fixture",SQUARE_TOKEN_ENCRYPTION_KEY:"fixture",SQUARE_WEBHOOK_SIGNATURE_KEY:"fixture",SQUARE_ENVIRONMENT:"sandbox",VERCEL_ENV:"preview"});
 const db={
  auth:{getUser:async token=>({data:{user:[reader,other,owner].includes(token)?{id:token}:null},error:null})},
  rpc:async(name,args)=>{if(name==="parari_newsletter_paid_grant")return {data:paidReaders.has(args.p_book+":"+args.p_user),error:null};assert.equal(name,"parari_join_newsletter");if(!subscriptions.some(r=>r.book_id===args.p_book_id&&r.user_id===args.p_user_id))subscriptions.push({book_id:args.p_book_id,user_id:args.p_user_id,created_at:"2026-12-16"});return{data:true,error:null};},
  from(table){
-   let data=table==="parari_books"?rows:table==="parari_newsletter_subscriptions"?subscriptions:table==="parari_newsletter_issue_receipts"?receipts:table==="commerce_products"?products:table==="parari_public_work_cards"?rows.filter(r=>r.visibility==="public").map(r=>({id:r.id,owner:r.owner,title:r.title,cover_image:null})):[];
+   let data=table==="parari_books"?rows:table==="parari_newsletter_subscriptions"?subscriptions:table==="parari_newsletter_issue_receipts"?receipts:table==="commerce_products"?products:table==="commerce_entitlements"?entitlements:table==="commerce_subscriptions"?contracts:table==="parari_public_work_cards"?rows.filter(r=>r.visibility==="public").map(r=>({id:r.id,owner:r.owner,title:r.title,cover_image:null})):[];
    let remove=false;
-   const q={select(){return q},eq(k,v){data=data.filter(r=>r[k]===v);return q},in(k,v){data=data.filter(r=>v.includes(r[k]));return q},not(k,op,v){assert.equal(op,"is");data=data.filter(r=>r[k]!==v);return q},is(k,v){data=data.filter(r=>r[k]===v);return q},limit(n){data=data.slice(0,n);return q},or(){return q},order(){return q},range(a,b){data=data.slice(a,b+1);return q},delete(){remove=true;return q},maybeSingle:async()=>({data:data[0]??null,error:dbDown&&table==="parari_newsletter_subscriptions"?{message:"fail"}:null}),then(resolve,reject){if(remove)subscriptions=subscriptions.filter(r=>!data.includes(r));return Promise.resolve({data,error:null}).then(resolve,reject);}};return q;
+   const q={select(){return q},eq(k,v){data=data.filter(r=>r[k]===v);return q},in(k,v){data=data.filter(r=>v.includes(r[k]));return q},not(k,op,v){assert.equal(op,"is");data=data.filter(r=>r[k]!==v);return q},is(k,v){data=data.filter(r=>r[k]===v);return q},lte(k,v){data=data.filter(r=>r[k]<=v);return q},gt(k,v){data=data.filter(r=>r[k]>v);return q},limit(n){data=data.slice(0,n);return q},or(){return q},order(){return q},range(a,b){data=data.slice(a,b+1);return q},delete(){remove=true;return q},maybeSingle:async()=>({data:data[0]??null,error:dbDown&&table==="parari_newsletter_subscriptions"?{message:"fail"}:null}),then(resolve,reject){if(remove)subscriptions=subscriptions.filter(r=>!data.includes(r));return Promise.resolve({data,error:null}).then(resolve,reject);}};return q;
  }
 };
 const resolve=Module._resolveFilename;Module._resolveFilename=function(name,...args){return resolve.call(this,name.startsWith("@/")?path.join(root,"src",name.slice(2)):name,...args)};
@@ -154,13 +154,39 @@ const read=async(work,user,options)=>JSON.stringify((await compileAuthorizedWork
  assert.doesNotMatch(await read(rows[1],reader),/PAID_A|PAID_B/);
  assert.doesNotMatch(await read(rows[0],other),/PAID_A|SUB_A/);
  assert.equal((await route.POST(req(other,"",{bookId:bookA}))).status,404);
+ assert.equal((await (await route.GET(req(reader))).json()).books[0].subscriptionTier,"paid");
  rows[0].content=policySource("subscription: both");
  assert.match(await read(rows[0],reader),/PAID_A/);
+ // Shelf uses the exact same current paid-grant check as the reader.
+ // Price comes from this reader's matching finite entitlement and contract,
+ // not a changed offer, an unrelated reader or a mere subscription row.
+ products=[{...product,amount:900,active:false}];
+ entitlements=[{product_id:product.id,user_id:reader,work_id:null,status:"active",source_subscription_id:"paid-contract",starts_at:"2020-01-01T00:00:00Z",expires_at:"2090-01-01T00:00:00Z"}];
+ const contract={product_id:product.id,owner_user_id:owner,buyer_user_id:reader,provider:"square",provider_subscription_id:"paid-contract",billing_amount:100,billing_currency:"JPY",last_payment_at:"2026-12-17T00:00:00Z"};
+ contracts=[{...contract,buyer_user_id:other,billing_amount:200},contract];
+ const shelfCard=async (token=reader)=>(await (await route.GET(req(token))).json()).books.find(b=>b.id===bookA);
+ const paidShelf=await shelfCard();
+ assert.equal(paidShelf.subscriptionTier,"paid");assert.deepEqual(paidShelf.monthlyBilling,{amount:100,currency:"JPY"});
+ assert.doesNotMatch(JSON.stringify(paidShelf),/paid-contract|billing_amount|PAGE_REF|content/);
+ assert.equal(await shelfCard(other),undefined);
+ rows[0].visibility="unlisted";
+ assert.equal((await shelfCard()).subscriptionTier,"paid");
+ rows[0].visibility=priorVisibility;
+ contracts=[{...contract,provider_subscription_id:"wrong-contract"}];
+ assert.equal((await shelfCard()).subscriptionTier,"paid");assert.equal((await shelfCard()).monthlyBilling,undefined);
+ contracts=[contract];
  paidReaders.clear();
+ assert.equal((await shelfCard()).subscriptionTier,"free");assert.equal((await shelfCard()).monthlyBilling,undefined);
  assert.match(await read(rows[0],reader),/SUB_A/);
  assert.doesNotMatch(await read(rows[0],reader),/PAID_A/);
  rows[0].content=policySource("subscription: paid");
+ assert.equal((await shelfCard()).available,false);assert.equal((await shelfCard()).subscriptionTier,undefined);
  assert.doesNotMatch(await read(rows[0],reader),/SUB_A|PAID_A/);
+ products=[];entitlements=[];contracts=[];
+ const {subscribeCopy}=require("../src/lib/parari/newsletter/subscribeCopy.ts");
+ for(const locale of ["ja","en","ko","zh-CN","zh-TW","es","pt-BR","de","fr","it"]){const labels=subscribeCopy(locale);assert.ok(labels.freeSubscription&&labels.paidSubscription&&labels.monthlyPrice.includes("{price}"));assert.notEqual(labels.freeSubscription,labels.paidSubscription);}
+ assert.equal(subscribeCopy("ja").paidSubscription,"有料購読中");
+ console.log("PASS: verified free/paid shelf labels, unique original contract price, no private identifiers, public/unlisted, downgrade/expiry, ten languages.");
  console.log("PASS: paid, free and both; paid grant scoped to book; expired paid-only denies; mixed falls back to free.");
  rows[0].content=policySource("newsletterMode: general\nsubscription: free\nsubscriptionAccess: everyone\narchiveAccess: all\nreadConfirmation: open\nnotification: all\nreminder: manual");
  assert.equal(newsletterAllowsFreeSubscription(rows[0].content),true);assert.match(await read(rows[0],reader),/SUB_A/);

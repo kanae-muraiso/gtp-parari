@@ -13,6 +13,7 @@ import {safeParariUrl} from "@/lib/parari/security/safeParariUrl";
 export const subscriptionTable="parari_newsletter_subscriptions";
 const workFields="id,owner,title,content,visibility,is_deleted,expires_at";
 type Work={id:string;owner:string;title:string|null;content:string|null;visibility:string|null;is_deleted:boolean|null;expires_at:string|null};
+type ShelfCard={id:string;owner:string;title:string;cover_image:string|null;available:boolean;subscriptionTier?:"free"|"paid";monthlyBilling?:{amount:number;currency:string}};
 function active(work:Work){return !work.is_deleted&&(!work.expires_at||Date.parse(work.expires_at)>Date.now());}
 function subscribableBook(work:Work){return active(work)&&newsletterSubscriptionVisibility(work.content??"",work.visibility)&&isReferenceBookSsot(work.content??"");}
 function validIssue(page:Work,bookId:string){return active(page)&&page.visibility!=="membership"&&issueEnablesBook(pageTranslationSourceOnly(page.content??""),bookId);}
@@ -114,6 +115,36 @@ export async function listAuthorNewsletterBooks(userId:string){
   }
   return result;
 }
+// 2026-12-18 JST — Optional display-only price from the reader's verified
+// contract, not the current sale offer (which may have been changed/stopped).
+// The existing paid-grant RPC alone determines access and the paid badge.
+async function addShelfBilling(userId:string,cards:ShelfCard[]){
+  if(!cards.length)return;
+  const byBook=new Map(cards.map(card=>[card.id,card]));
+  const {data:products,error:productError}=await supabaseAdmin.from("commerce_products")
+    .select("id,work_id,owner_user_id").in("work_id",cards.map(card=>card.id))
+    .eq("product_type","recurring").eq("billing_interval","monthly");
+  if(productError)throw productError;
+  const valid=(products??[]).filter(p=>byBook.get(p.work_id)?.owner===p.owner_user_id);
+  if(!valid.length)return;
+  const ids=valid.map(p=>p.id),now=new Date().toISOString();
+  const [{data:grants,error:grantError},{data:contracts,error:contractError}]=await Promise.all([
+    supabaseAdmin.from("commerce_entitlements").select("product_id,source_subscription_id")
+      .eq("user_id",userId).in("product_id",ids).is("work_id",null).eq("status","active").lte("starts_at",now).gt("expires_at",now),
+    supabaseAdmin.from("commerce_subscriptions").select("product_id,owner_user_id,provider_subscription_id,billing_amount,billing_currency,last_payment_at")
+      .eq("buyer_user_id",userId).eq("provider","square").in("product_id",ids),
+  ]);
+  if(grantError||contractError)throw grantError??contractError;
+  for(const card of cards){
+    const productIds=new Set(valid.filter(p=>p.work_id===card.id).map(p=>p.id));
+    const matching=(contracts??[]).filter(c=>productIds.has(c.product_id)&&c.owner_user_id===card.owner&&!!c.last_payment_at&&!!c.provider_subscription_id&&
+      (grants??[]).some(g=>g.product_id===c.product_id&&g.source_subscription_id===c.provider_subscription_id));
+    // Never guess a price when there is no unique matching paid contract.
+    if(matching.length!==1)continue;
+    const amount=Number(matching[0].billing_amount),currency=String(matching[0].billing_currency??"");
+    if(Number.isFinite(amount)&&amount>0&&/^[A-Z]{3}$/.test(currency))card.monthlyBilling={amount,currency};
+  }
+}
 export async function listReaderNewsletterBooks(userId:string){
   const rows:{book_id:string;created_at:string}[]=[];
   for(let offset=0;;offset+=200){
@@ -121,7 +152,7 @@ export async function listReaderNewsletterBooks(userId:string){
     if(error)throw error;
     rows.push(...(data??[]));if((data??[]).length<200)break;
   }
-  const cards=new Map<string,{id:string;owner:string;title:string;cover_image:string|null;available:boolean}>();
+  const cards=new Map<string,ShelfCard>();
   for(let i=0;i<rows.length;i+=100){
     const ids=rows.slice(i,i+100).map(x=>x.book_id);
     // Existing metadata-only public view keeps private/PANEL SSOT out of responses.
@@ -142,16 +173,25 @@ export async function listReaderNewsletterBooks(userId:string){
       if(bookError)throw bookError;
       for(const id of checkedIds)if(!(books??[]).some(book=>book.id===id))cards.delete(id);
       for(const book of books??[]){
-        if(!subscribableBook(book)||protectedIds.has(book.id)||!newsletterAllowsSubscription(book.content??"")||await newsletterReaderAudience(book,userId)==="public"){cards.delete(book.id);continue;}
+        if(!subscribableBook(book)||protectedIds.has(book.id)||!newsletterAllowsSubscription(book.content??"")){cards.delete(book.id);continue;}
+        const audience=await newsletterReaderAudience(book,userId);
+        if(audience==="public"){cards.delete(book.id);continue;}
         const source=book.content??"";
         if(!isNewsletterBook(source))continue;
         const card=cards.get(book.id);
+        const subscriptionTier=audience==="paid"?"paid":"free";
         if(book.visibility==="unlisted"){
-          cards.set(book.id,{id:book.id,owner:book.owner,title:book.title||"BOOK",cover_image:newsletterBookCoverImage(source),available:true});
-        }else if(card&&card.owner===book.owner&&!card.cover_image)card.cover_image=newsletterBookCoverImage(source);
+          cards.set(book.id,{id:book.id,owner:book.owner,title:book.title||"BOOK",cover_image:newsletterBookCoverImage(source),available:true,subscriptionTier});
+        }else if(card&&card.owner===book.owner){
+          card.subscriptionTier=subscriptionTier;
+          if(!card.cover_image)card.cover_image=newsletterBookCoverImage(source);
+        }
       }
     }
   }
+  const paidCards=[...cards.values()].filter(card=>card.subscriptionTier==="paid");
+  // Price is optional, so a billing metadata outage must not hide the shelf.
+  for(let i=0;i<paidCards.length;i+=100)await addShelfBilling(userId,paidCards.slice(i,i+100)).catch(()=>{});
   // Operational status is optional; a temporary service failure must not hide subscriptions.
   const signals=await shelfReadingSignals(userId,[...cards.keys()]).catch(()=>new Map());
   return rows.map(row=>({...cards.get(row.book_id)??{id:row.book_id,owner:"",title:"",cover_image:null,available:false},created_at:row.created_at,readingStatus:signals.get(row.book_id)}));

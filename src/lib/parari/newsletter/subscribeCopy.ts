@@ -24,4 +24,17 @@ const settings:Record<UiLocale,readonly string[]>={
  fr:["Cette œuvre","Texte du bouton","Description","Public : non-abonnés uniquement","Rétablir les non-abonnés uniquement"],
  it:["Quest’opera","Testo del pulsante","Descrizione","Pubblico: solo non iscritti","Ripristina la visibilità ai soli non iscritti"],
 };
-export function subscribeCopy(locale:UiLocale){const [thisBook,buttonLabel,descriptionLabel,nonSubscribersOnly,resetSubscriptionAudience]=settings[locale]??settings.en;const [subscribe,subscribed,unsubscribe,description,shelf,empty,choose,unavailable,failure,login,limit]=copy[locale]??copy.en;return {subscribe,subscribed,unsubscribe,description,shelf,empty,choose,unavailable,failure,login,limit,thisBook,buttonLabel,descriptionLabel,nonSubscribersOnly,resetSubscriptionAudience};}
+// 2026-12-18 JST — reader shelf labels; the reading dot remains independent.
+const shelfStatus:Record<UiLocale,readonly [string,string,string]>={
+ ja:["無料購読中","有料購読中","月額{price}"],
+ en:["Free subscription","Paid subscription","{price}/month"],
+ ko:["무료 구독 중","유료 구독 중","월 {price}"],
+ "zh-CN":["免费订阅中","付费订阅中","每月{price}"],
+ "zh-TW":["免費訂閱中","付費訂閱中","每月{price}"],
+ es:["Suscripción gratuita","Suscripción de pago","{price}/mes"],
+ "pt-BR":["Assinatura gratuita","Assinatura paga","{price}/mês"],
+ de:["Kostenloses Abo","Bezahltes Abo","{price}/Monat"],
+ fr:["Abonnement gratuit","Abonnement payant","{price}/mois"],
+ it:["Abbonamento gratuito","Abbonamento a pagamento","{price}/mese"],
+};
+export function subscribeCopy(locale:UiLocale){const [thisBook,buttonLabel,descriptionLabel,nonSubscribersOnly,resetSubscriptionAudience]=settings[locale]??settings.en;const [subscribe,subscribed,unsubscribe,description,shelf,empty,choose,unavailable,failure,login,limit]=copy[locale]??copy.en;const [freeSubscription,paidSubscription,monthlyPrice]=shelfStatus[locale]??shelfStatus.en;return {subscribe,subscribed,unsubscribe,description,shelf,empty,choose,unavailable,failure,login,limit,thisBook,buttonLabel,descriptionLabel,nonSubscribersOnly,resetSubscriptionAudience,freeSubscription,paidSubscription,monthlyPrice};}
