@@ -65,7 +65,8 @@ export function BookInfoPanelEditor({
   settingsExtra,
   newsletterSettings = false,
   collapsedByDefault = false,
-}: PanelEditorProps<BookInfoPanelData> & { settingsExtra?: ReactNode; collapsedByDefault?: boolean; newsletterSettings?: boolean }) {
+  settingsOnly = false,
+}: PanelEditorProps<BookInfoPanelData> & { settingsExtra?: ReactNode; collapsedByDefault?: boolean; newsletterSettings?: boolean; settingsOnly?: boolean }) {
   const {locale,t}=usePreferredUiLocale("ja");
   const copy=(key:Parameters<typeof bookInfoText>[1])=>bookInfoText(locale,key);
   const coverImageInputId = "bookinfo-cover-image-input";
@@ -812,6 +813,8 @@ export function BookInfoPanelEditor({
       </div>
     </>
   );
+
+  if (settingsOnly) return <div className="space-y-3">{settings}</div>;
 
   if (collapsedByDefault) {
     return (
