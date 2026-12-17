@@ -183,7 +183,18 @@ async function main(){
  assert.equal(selectByLabel('発行曜日').value,'sunday');
  await changeSelect(selectByLabel('発行曜日'),'friday');
  assert.equal(readNewsletterBookSchedule(editedHeader).day,'friday');
- assert.match(editedHeader,/^timezone: Asia\/Tokyo$/m);
+ assert.match(editedHeader,/^timezone: Asia\/Tokyo$/m); await renderSettings(editedHeader,true);
+ assert.equal(selectByLabel('購読料金').value,'free');
+ assert.equal(selectByLabel('既読の判定').value,'button');
+ await changeSelect(selectByLabel('通知'),'publication');
+ await renderSettings(editedHeader,true);
+ await changeSelect(selectByLabel('既読の判定'),'open');
+ await renderSettings(editedHeader,true);
+ await changeSelect(selectByLabel('再通知'),'manual');
+ assert.match(editedHeader,/^notification: publication$/m);
+ assert.match(editedHeader,/^readConfirmation: open$/m);
+ assert.match(editedHeader,/^reminder: manual$/m);
+
  const savedSettings=replaceBookOutline(editedHeader,[{kind:'page',id:'five'},{kind:'page',id:'one'}]);
  reset([row('settings-book',nl),row('five',second),row('one',first)]);
  assert.equal((await save('settings-book',savedSettings)).status,200);
@@ -192,9 +203,10 @@ async function main(){
  assert.equal(inputByLabel('目次').checked,false);
  assert.equal(inputByLabel('発行者').value,'Book Publisher');
  assert.equal(selectByLabel('発行周期').value,'weekly');assert.equal(selectByLabel('発行曜日').value,'friday');
+ assert.equal(selectByLabel('通知').value,'publication');assert.equal(selectByLabel('既読の判定').value,'open');assert.equal(selectByLabel('再通知').value,'manual');
  await renderSettings(regular,false);
  assert.equal(inputByLabel('発行者'),undefined);
- assert.equal(selectByLabel('発行周期'),undefined);
+ assert.equal(selectByLabel('発行周期'),undefined);assert.equal(selectByLabel('購読料金'),undefined);assert.equal(selectByLabel('通知'),undefined);
  assert.equal(inputByLabel('最新号の表紙画像を使用する'),undefined);
  assert.equal(inputByLabel('目次').checked,true);
  console.log('PASS: real BOOK settings component, normal save API, reload, and NEWSLETTER-only controls.');

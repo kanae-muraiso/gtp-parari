@@ -89,6 +89,45 @@ export function writeNewsletterIssueSchedule(source:string,mode:NewsletterPublis
     (mode==="scheduled"&&parseNewsletterJstMinute(dueJst)===null)) throw new Error("発行方法と日本時間の日時を確認してください。");
   return writeFields(source,{publishMode:mode,publishAt:mode==="scheduled"?dueJst+":00+09:00":null,timezone:"Asia/Tokyo"});
 }
+// STEP 4: the original BOOK policy, read only from the contiguous SSOT header.
+// Missing fields on existing newsletters retain their previous behavior. An
+// explicit unsupported or ambiguous access policy must not grant free access.
+export const NEWSLETTER_READER_OPTIONS = {
+  newsletterMode:["general"],
+  subscription:["free"],
+  subscriptionAccess:["everyone"],
+  archiveAccess:["all"],
+  notification:["all","publication","none"],
+  readConfirmation:["open","button"],
+  reminder:["manual","automatic","none"],
+} as const;
+export type NewsletterReaderField=keyof typeof NEWSLETTER_READER_OPTIONS;
+const newsletterReaderDefaults:Record<NewsletterReaderField,string>={
+  newsletterMode:"general",subscription:"free",subscriptionAccess:"everyone",archiveAccess:"all",
+  notification:"all",readConfirmation:"button",reminder:"automatic",
+};
+export function readNewsletterReaderPolicy(source:string) {
+  const {lines,end}=headerLines(source);
+  const values=Object.fromEntries(Object.keys(NEWSLETTER_READER_OPTIONS).map(key=>{
+    const matches=lines.slice(1,end).filter(line=>line.split(":",1)[0].trim().toLowerCase()===key.toLowerCase());
+    const value=matches.length===0?newsletterReaderDefaults[key as NewsletterReaderField]:matches.length===1?matches[0].slice(matches[0].indexOf(":")+1).trim():null;
+    return [key,key==="newsletterMode"&&value===""?"general":value];
+  })) as Record<NewsletterReaderField,string|null>;
+  const supported=(key:NewsletterReaderField)=> (NEWSLETTER_READER_OPTIONS[key] as readonly string[]).includes(values[key]??"");
+  const freeAccess=(["newsletterMode","subscription","subscriptionAccess","archiveAccess"] as const).every(supported);
+  return {values,freeAccess,readConfirmation:values.readConfirmation==="open"?"open" as const:"button" as const,
+    notification:supported("notification")?values.notification:"none",
+    automaticReminder:supported("notification")&&supported("readConfirmation")&&values.notification==="all"&&values.reminder==="automatic"};
+}
+export function newsletterAllowsFreeSubscription(source:string):boolean {
+  // Preserve the ordinary reference BOOK/SUBSCRIBE route. These policies only
+  // apply when the existing BOOK mode identifies NEWSLETTER.
+  return !isNewsletterBook(source)||readNewsletterReaderPolicy(source).freeAccess;
+}
+export function writeNewsletterReaderPolicy(source:string,key:NewsletterReaderField,value:string):string {
+  if(!isNewsletterBook(source)||!(NEWSLETTER_READER_OPTIONS[key] as readonly string[]).includes(value))throw new Error("NEWSLETTERの設定を確認してください。");
+  return writeFields(source,{[key]:value});
+}
 // BOOK purpose is a header field, not a panel set. PAGE authoringSet remains
 // the existing issue-draft / HTML email marker. Reject ambiguous or unrelated
 // BOOK modes, including the structural single/multi values in old BOOKs.

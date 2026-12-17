@@ -6,7 +6,7 @@ import {isReferenceBookSsot,parseBookPageRefs} from "@/lib/parari/book/pageRefs"
 import {pageTranslationSourceOnly} from "@/lib/parari/i18n/pageTranslationSsot";
 import {bookIncludesIssue,issueNewsletterBook,issueEnablesBook,newsletterUuid} from "./subscribeSsot";
 import {protectedSaleWorkIds} from "@/lib/parari/sales/server";
-import {isNewsletterBook,newsletterBookCoverImage} from "./issues";
+import {isNewsletterBook,newsletterBookCoverImage,newsletterAllowsFreeSubscription} from "./issues";
 import {safeParariUrl} from "@/lib/parari/security/safeParariUrl";
 
 export const subscriptionTable="parari_newsletter_subscriptions";
@@ -20,7 +20,7 @@ async function loadBook(bookId:string):Promise<Work|null>{
   if(!newsletterUuid.test(bookId))return null;
   const {data,error}=await supabaseAdmin.from("parari_books").select(workFields).eq("id",bookId).maybeSingle();
   if(error)throw error;
-  if(!data||!publicBook(data))return null;
+  if(!data||!publicBook(data)||!newsletterAllowsFreeSubscription(data.content??""))return null;
   if((await protectedSaleWorkIds([data.id])).has(data.id))return null;
   return data;
 }
@@ -86,22 +86,23 @@ export async function listReaderNewsletterBooks(userId:string){
     const {data,error}=await supabaseAdmin.from("parari_public_work_cards").select("id,owner,title,cover_image").in("id",ids);
     if(error)throw error;
     for(const row of data??[])cards.set(row.id,{id:row.id,owner:row.owner,title:row.title||"BOOK",cover_image:safeParariUrl(row.cover_image??"","image")||null,available:true});
-    // The legacy view's image regex is not reliable for all saved coverImage
-    // values. For newsletter mode only, read the explicit BOOK header server
-    // side, rechecking public access and sale protection. No source is returned.
-    const missing=(data??[]).filter(row=>!safeParariUrl(row.cover_image??"","image")).map(row=>row.id);
-    if(missing.length){
+    // Recheck current BOOK policy even when the public metadata card has an
+    // image. The same header can supply missing newsletter cover images.
+    // No source is returned.
+    const checkedIds=(data??[]).map(row=>row.id);
+    if(checkedIds.length){
       const [{data:books,error:bookError},protectedIds]=await Promise.all([
-        supabaseAdmin.from("parari_books").select(workFields).in("id",missing).eq("visibility","public"),
-        protectedSaleWorkIds(missing),
+        supabaseAdmin.from("parari_books").select(workFields).in("id",checkedIds).eq("visibility","public"),
+        protectedSaleWorkIds(checkedIds),
       ]);
       if(bookError)throw bookError;
+      for(const id of checkedIds)if(!(books??[]).some(book=>book.id===id))cards.delete(id);
       for(const book of books??[]){
-        if(!publicBook(book)||protectedIds.has(book.id)){cards.delete(book.id);continue;}
+        if(!publicBook(book)||protectedIds.has(book.id)||!newsletterAllowsFreeSubscription(book.content??"")){cards.delete(book.id);continue;}
         const source=book.content??"";
         if(!isNewsletterBook(source))continue;
         const card=cards.get(book.id);
-        if(card&&card.owner===book.owner)card.cover_image=newsletterBookCoverImage(source);
+        if(card&&card.owner===book.owner&&!card.cover_image)card.cover_image=newsletterBookCoverImage(source);
       }
     }
   }

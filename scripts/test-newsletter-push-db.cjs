@@ -18,7 +18,7 @@ const migration=s=>fs.readFileSync("supabase/migrations/"+fs.readdirSync("supaba
  CREATE TABLE public.parari_work_collaborators(work_id uuid,user_id uuid,role text);
  CREATE TABLE public.message_threads(id uuid,user_a_id uuid,user_b_id uuid);
  CREATE TABLE public.messages(id uuid,thread_id uuid,sender_user_id uuid);
- GRANT SELECT,UPDATE ON public.parari_books TO service_role; GRANT SELECT ON commerce_products,parari_newsletter_subscriptions,parari_notification_preferences,parari_notification_recipients,parari_notifications,parari_contribution_books,parari_book_contributions,parari_work_collaborators,message_threads,messages TO service_role;
+ GRANT SELECT,UPDATE ON public.parari_books TO service_role; GRANT INSERT,DELETE ON parari_newsletter_subscriptions TO service_role; GRANT SELECT ON commerce_products,parari_newsletter_subscriptions,parari_notification_preferences,parari_notification_recipients,parari_notifications,parari_contribution_books,parari_book_contributions,parari_work_collaborators,message_threads,messages TO service_role;
  INSERT INTO auth.users VALUES('${owner}'),('${reader}'),('${late}'),('${other}'); INSERT INTO auth.sessions VALUES('${session}');
  INSERT INTO parari_books(id,owner,content,visibility) VALUES('${book}','${owner}','[BOOK] News\nmode: newsletter\n\n','public'),
  ('${first}','${owner}','[PAGE] 1\nauthoringSet: newsletter\noriginBookId: ${book}\n\n[COVER]','private'),
@@ -26,20 +26,26 @@ const migration=s=>fs.readFileSync("supabase/migrations/"+fs.readdirSync("supaba
  ('${third}','${owner}','[PAGE] 3\nauthoringSet: newsletter\noriginBookId: ${book}\n\n[COVER]','private'),
  ('${fourth}','${owner}','[PAGE] 4\nauthoringSet: newsletter\noriginBookId: ${book}\n\n[COVER]','private');
  INSERT INTO parari_newsletter_subscriptions(book_id,user_id) VALUES('${book}','${reader}');`);
+ await db.exec(migration("newsletter_free_subscriptions").slice(migration("newsletter_free_subscriptions").indexOf("CREATE FUNCTION public.parari_join_newsletter")));
  await db.exec(migration("newsletter_issue_reading"));await db.exec(migration("newsletter_join_reading"));await db.exec(migration("newsletter_web_push"));
  await db.exec(fs.readFileSync("database-migrations/supabase/migrations/"+fs.readdirSync("database-migrations/supabase/migrations/").find(f=>f.endsWith("_book_mode_newsletter.sql")),"utf8"));
+ await db.exec(fs.readFileSync("database-migrations/supabase/migrations/"+fs.readdirSync("database-migrations/supabase/migrations/").find(f=>f.endsWith("_newsletter_reader_policy.sql")),"utf8"));
  const scalar=async(q,params=[])=>Object.values((await db.query(q,params)).rows[0])[0];
  const q=async(q,params=[])=> (await db.query(q,params)).rows;
  const endpoint="https://fcm.googleapis.com/fcm/send/token";
  await db.exec("set role authenticated");
  await assert.rejects(q("select * from parari_newsletter_push_devices"),/permission denied/);
+ await assert.rejects(q("select parari_newsletter_free_policy('test')"),/permission denied/);
  await assert.rejects(q("select * from parari_newsletter_push_deliveries"),/permission denied/);
  await assert.rejects(q("select * from parari_claim_newsletter_push($1,20)",[origin]),/permission denied/);
  await db.exec("reset role; set role service_role");
  const register=()=>scalar("select parari_register_newsletter_push($1,$2,$3,$4,$5,$6)",[reader,session,origin,endpoint,"A".repeat(87),"B".repeat(22)]);
  const device=await register();assert.equal(await register(),device);
- let refs=[];
- const pub=async id=>{refs.unshift(id);await q("update parari_books set content=$1 where id=$2",["[BOOK] News\nmode: newsletter\n\n"+refs.map(id=>"[PAGE_REF id="+id+"]").join("\n"),book]);};
+ let refs=[],policy="";
+ const saveBook=()=>q("update parari_books set content=$1 where id=$2",["[BOOK] News\nmode: newsletter\n"+policy+"\n"+refs.map(id=>"[PAGE_REF id="+id+"]").join("\n"),book]);
+ const setPolicy=async fields=>{policy=fields?fields+"\n":"";await saveBook();};
+ const pub=async id=>{refs.unshift(id);await saveBook();};
+ const appendIssue=async id=>{await db.exec("reset role");await q("insert into parari_books(id,owner,content,visibility) values($1,$2,$3,'private')",[id,owner,"[PAGE] Additional\nauthoringSet: newsletter\noriginBookId: "+book+"\n\n[COVER]"]);await db.exec("set role service_role");await pub(id);};
  const inbox=who=>q("select * from parari_visible_notifications($1)",[who]);
  const claim=(o=origin)=>q("select * from parari_claim_newsletter_push($1,20)",[o]);
  const still=(c)=>scalar("select parari_newsletter_push_still_due($1,$2,$3)",[c.id,c.attempt,origin]);
@@ -66,6 +72,43 @@ const migration=s=>fs.readFileSync("supabase/migrations/"+fs.readdirSync("supaba
  await db.exec("reset role");await q("update parari_books set visibility='public' where id=$1",[book]);await q("delete from parari_newsletter_subscriptions where book_id=$1 and user_id=$2",[book,reader]);await db.exec("set role service_role");assert.equal(await still(c),false);assert.equal((await inbox(reader)).length,0);
  await db.exec("reset role");await q("insert into parari_newsletter_subscriptions(book_id,user_id) values($1,$2)",[book,reader]);await q("insert into parari_notification_preferences values($1,'newsletter',false)",[reader]);await db.exec("set role service_role");
  await pub(fourth);assert.equal((await claim()).length,0);
+ // New SSOT policies are applied to actual trigger/claim/still-due functions.
+ await db.exec("reset role");await q("delete from parari_notification_preferences where user_id=$1 and source='newsletter'",[reader]);await db.exec("set role service_role");
+ const extra=i=>"f0000000-0000-4000-8000-"+String(i).padStart(12,"0");
+ await setPolicy("subscription: free\nsubscriptionAccess: everyone\narchiveAccess: all\nnewsletterMode: general\nnotification: none");
+ await appendIssue(extra(1));assert.equal((await claim()).length,0);assert.equal((await inbox(reader)).length,0);
+ const n0=await scalar("select count(*)::int from parari_newsletter_push_deliveries where issue_id=$1",[extra(1)]);assert.equal(n0,0);
+ await setPolicy("notification: publication\nreminder: automatic\nreadConfirmation: button");await appendIssue(extra(2));
+ assert.equal((await inbox(reader)).some(n=>n.page_id===extra(1)),false); // no backfill
+ [c]=await claim();assert.equal(c.attempt,1);assert.equal(await still(c),true);await due(c.id);assert.equal((await claim()).length,0);
+ // Switching to all later cannot turn a first-only delivery into a reminder.
+ await q("update parari_newsletter_push_deliveries set due_at=now()+interval '24 hours' where id=$1",[c.id]);
+ await setPolicy("notification: all\nreminder: automatic\nreadConfirmation: button");
+ assert.equal(await scalar("select expires_at<now()+interval '25 hours' from parari_newsletter_push_deliveries where id=$1",[c.id]),true);
+ assert.equal(await scalar("select expires_at<due_at from parari_newsletter_push_deliveries where id=$1",[c.id]),true);assert.equal((await claim()).length,0);
+ await appendIssue(extra(3));
+ let claims=await claim();c=claims.find(x=>x.attempt===1);assert.ok(c);assert.equal(await still(c),true);
+ await setPolicy("notification: none");assert.equal(await still(c),false);
+ await setPolicy("notification: all\nreminder: automatic\nreadConfirmation: open");
+ await appendIssue(extra(4));[c]=await claim();assert.ok(c);assert.equal(await still(c),true);
+ assert.equal(await scalar("select parari_record_newsletter_read($1,$2,$3,'open')",[book,extra(4),reader]),true);
+ assert.equal(await still(c),false);
+ assert.equal(await scalar("select confirmed_at is null from parari_newsletter_issue_receipts where book_id=$1 and issue_id=$2 and user_id=$3",[book,extra(4),reader]),true);
+ await setPolicy("notification: all\nreminder: manual\nreadConfirmation: button");
+ await appendIssue(extra(5));[c]=await claim();assert.ok(c);await due(c.id);assert.equal((await claim()).length,0);
+ // Unsupported policies deny subscription, reading grants and new deliveries.
+ for(const fields of ["subscription: paid","subscriptionAccess: invited","archiveAccess: latest","newsletterMode: customer","subscription: free\nsubscription: paid"]){
+   await setPolicy(fields);
+   assert.equal(await scalar("select parari_newsletter_free_policy(content) from parari_books where id=$1",[book]),false);
+   await assert.rejects(scalar("select parari_join_newsletter($1,$2)",[book,other]),/Newsletter unavailable/);
+   assert.equal(await scalar("select parari_record_newsletter_read($1,$2,$3,'open')",[book,extra(5),reader]),false);
+   assert.equal((await inbox(reader)).length,0);assert.equal((await claim()).length,0);
+ }
+ await appendIssue(extra(6));assert.equal(await scalar("select recipient_count from parari_newsletter_issue_publications where book_id=$1 and issue_id=$2",[book,extra(6)]),0);
+ await setPolicy("subscription: free\nsubscriptionAccess: everyone\narchiveAccess: all\nnewsletterMode: general");
+ assert.equal(await scalar("select parari_newsletter_free_policy(content) from parari_books where id=$1",[book]),true);
+ assert.equal(await scalar("select parari_join_newsletter($1,$2)",[book,other]),true);
+ console.log("PASS: SSOT access policy, no notification backfill, first-only limits, open vs confirmed, manual reminders, send-time opt-out and unsupported access denied.");
  await db.exec("reset role");await q("delete from auth.sessions where id=$1",[session]);await db.exec("set role service_role");assert.equal(await scalar("select count(*)::int from parari_newsletter_push_devices"),0);
  console.log("PASS: canonical publication, actual cohort, notification visibility, opt-out, session removal, origin isolation, 24-hour/3-attempt claims, late subscribe, confirmation, unsubscribe, private work, no direct client access.");
  }finally{await db.close()}

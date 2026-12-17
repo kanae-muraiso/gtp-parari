@@ -2,14 +2,14 @@
 import "server-only";
 import {supabaseAdmin as db} from "@/lib/billing/supabaseAdmin";
 import {parseBookPageRefs} from "@/lib/parari/book/pageRefs";
-import {isNewsletterBook} from "./issues";
+import {isNewsletterBook,newsletterAllowsFreeSubscription,readNewsletterReaderPolicy} from "./issues";
 import {newsletterUuid} from "./subscribeSsot";
 import {issueStatus,publicationSignal,type ReadingReceipt,type IssueReadStatus} from "./readingStatus";
 import {protectedSaleWorkIds} from "@/lib/parari/sales/server";
 const table="parari_newsletter_issue_receipts";
 type Book={id:string;owner:string;content:string|null;visibility?:string|null;is_deleted?:boolean|null;expires_at?:string|null};
 const active=(w:Book)=>!w.is_deleted&&(!w.expires_at||Date.parse(w.expires_at)>Date.now());
-const eligibleBook=(w:Book)=>active(w)&&w.visibility==="public"&&isNewsletterBook(w.content??"");
+const eligibleBook=(w:Book)=>active(w)&&w.visibility==="public"&&isNewsletterBook(w.content??"")&&newsletterAllowsFreeSubscription(w.content??"");
 function refsOf(book:Book){return [...new Set(parseBookPageRefs(book.content??"").map(r=>r.id).filter(id=>newsletterUuid.test(id)))];}
 export async function readerReceipts(bookId:string,userId:string){
  const {data,error}=await db.from(table).select("issue_id,opened_at,confirmed_at").eq("book_id",bookId).eq("user_id",userId);
@@ -46,7 +46,7 @@ export async function shelfReadingSignals(userId:string,bookIds:string[]):Promis
    for(const book of newsletters){
      if(protectedIds.has(book.id))continue;
      const ids=refsOf(book).filter(id=>availablePages.get(id)===book.owner);
-     const signal=publicationSignal(ids.map(id=>issueStatus(id,ids[0],receipts.get(book.id+":"+id))));
+     const signal=publicationSignal(ids.map(id=>issueStatus(id,ids[0],receipts.get(book.id+":"+id),readNewsletterReaderPolicy(book.content??"").readConfirmation)));
      if(signal)result.set(book.id,signal);
    }
  }
