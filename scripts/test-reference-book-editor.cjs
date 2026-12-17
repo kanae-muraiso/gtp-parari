@@ -4,7 +4,7 @@ const path=require("node:path"),fs=require("node:fs"),Module=require("node:modul
 const root=process.cwd(),req=Module.createRequire(root+"/package.json");
 const {JSDOM}=req("jsdom"),ts=req("typescript");
 const dom=new JSDOM('<!doctype html><div id="root"></div>',{url:"https://editor.test/editor/book/book?lang=ja",pretendToBeVisual:true});
-for(const key of ["window","document","Node","Text","HTMLElement","Element","Event","MouseEvent","KeyboardEvent","MutationObserver","NodeFilter","DOMParser","Range","InputEvent"])global[key]=dom.window[key];
+for(const key of ["window","document","Node","Text","HTMLElement","HTMLAnchorElement","Element","Event","MouseEvent","KeyboardEvent","MutationObserver","NodeFilter","DOMParser","Range","InputEvent"])global[key]=dom.window[key];
 global.self=window;Object.defineProperty(global,"navigator",{value:window.navigator,configurable:true});global.getComputedStyle=window.getComputedStyle;global.IS_REACT_ACT_ENVIRONMENT=true;
 global.requestAnimationFrame=window.requestAnimationFrame.bind(window);global.cancelAnimationFrame=window.cancelAnimationFrame.bind(window);
 global.ResizeObserver=class{observe(){}disconnect(){}};window.ResizeObserver=global.ResizeObserver;window.scrollTo=()=>{};
@@ -21,7 +21,7 @@ const resolve=Module._resolveFilename;Module._resolveFilename=function(name,...a
 const load=Module._load;Module._load=function(name,...args){if(name==="@/lib/supabaseClient")return{supabase:client};if(name==="server-only")return {};
  if(name==="next/navigation")return {useParams:()=>({id:activeBook}),useRouter:()=>({push(){},replace(){},prefetch(){}}),usePathname:()=>"/editor/book/"+activeBook,useSearchParams:()=>new URLSearchParams()};
  if(name==="next/dynamic")return {__esModule:true,default:()=>function DynamicDesk(props){return req("react").createElement(req("./src/components/parari/book/BookPaperDesk.tsx").BookPaperDesk,props)}};
- if(name.endsWith("navigation/ParticipationProvider")||name==="./ParticipationProvider")return {useParticipations:()=>({origin:null})};
+ if(name.endsWith("navigation/ParticipationProvider")||name==="./ParticipationProvider")return {useParticipations:()=>({origin:null}),useParticipationLeaveGuard:()=>{}};
  if(name==="@/components/parari/notifications/NotificationBell")return {__esModule:true,default:()=>null};
  if(name==="@/components/parari/newsletter/NewsletterAnalytics")return {NewsletterAnalytics:()=>null};
  if(name==="@/components/parari/newsletter/NewsletterIssueOperations")return {NewsletterIssueOperations:()=>null};
@@ -29,6 +29,7 @@ const load=Module._load;Module._load=function(name,...args){if(name==="@/lib/sup
 for(const ext of [".ts",".tsx"])require.extensions[ext]=(m,f)=>m._compile(ts.transpileModule(fs.readFileSync(f,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText,f);
 const React=req("react"),{createRoot}=req("react-dom/client"),{act}=React;
 const BookEditor=req("./src/app/editor/book/[id]/page.tsx").default;
+const InlineBookEditor=req("./src/app/editor-v2/[id]/page.tsx").default;
 const {PagePanelComposer}=req("./src/components/parari/mvp/PagePanelComposer.tsx");
 const {parseBlocks}=req("./src/lib/parari/ssot-v2/parseBlocks.ts");
 const {parseArticlePanel}=req("./src/components/parari/panels/article/articleSsot.ts");
@@ -54,6 +55,9 @@ global.fetch=async(url,init)=>{
   rows.set(row.id,{...row,content:data.content,title:data.title,revision:row.revision+1});
   return Response.json({ok:true,revision:row.revision+1});
  }
+ if(url==="/api/collaboration/lock/claim")return Response.json({ok:true,acquired:true,lockRequired:false});
+ if(url==="/api/internal/admin-status")return Response.json({isAdmin:false});
+ if(url==="/api/english/authoring")return Response.json({allowed:false,enabled:false});
  if(url==="/api/works/limits")return Response.json({ok:true,limits:getPlanEntitlements("free")});
  return Response.json({ok:false},{status:404});
 };
@@ -203,5 +207,50 @@ async function changeText(scope,value){const editor=scope.querySelector("[conten
  assert.equal(parseBlocks(current).some(b=>b.tag==="PAGE_REF"),false);
  await unmount();
  console.log("PASS: inline legacy BOOK settings entry, shared toolbar, original inline PAGEs, old image, body and unknown metadata preserved.");
+ // Exercise the actual old inline BOOK entrypoint, including the explicit
+ // recovery URL and the return action. Auth/lock and saves use the adapter above.
+ put("legacy-inline","Legacy title",legacy);
+ const writesBeforeRecovery=writes.length;
+ async function mountInline(id,query){
+  activeBook=id;
+  window.history.replaceState(null,"","/editor-v2/"+id+query);
+  rootReact=createRoot(document.querySelector("#root"));
+  await act(async()=>{rootReact.render(React.createElement(InlineBookEditor));await wait(150)});
+  await until(()=>document.querySelector("main")&&!document.body.textContent.includes("BOOK作品を読み込んでいます"),"inline BOOK route loaded");
+ }
+ await mountInline("legacy-inline","?lang=ja");
+ await until(()=>document.querySelector("[data-focus-toolbar]"),"ordinary legacy BOOK uses standard editor");
+ assert.ok(button("▸ BOOK"));
+ assert.ok(!button("標準エディタ")); // already in standard mode
+ assert.doesNotMatch(document.body.textContent,/従来の編集表示|Classic editor/);
+ await unmount();
+ await mountInline("legacy-inline","?mode=legacy&lang=ja");
+ await until(()=>button("標準エディタ"),"explicit recovery opens retained classic editor");
+ assert.equal(document.querySelectorAll("[data-focus-toolbar]").length,0);
+ assert.doesNotMatch(document.body.textContent,/従来の編集表示|Classic editor/);
+ await click(button("標準エディタ"));
+ await until(()=>document.querySelector("[data-focus-toolbar]"),"return to standard editor");
+ assert.equal(new URL(window.location.href).searchParams.get("mode"),null);
+ assert.equal(new URL(window.location.href).searchParams.get("lang"),"ja");
+ assert.ok(button("▸ BOOK"));
+ assert.doesNotMatch(document.body.textContent,/従来の編集表示|Classic editor/);
+ assert.match(document.body.textContent,/Ordinary legacy body/);
+ assert.match(document.body.textContent,/Second legacy body/);
+ await act(async()=>await wait(1000));
+ assert.equal(writes.length,writesBeforeRecovery,"opening recovery and returning must not save");
+ assert.equal(rows.get("legacy-inline").content,legacy);
+ await unmount();
+ await mountInline("legacy-inline","?lang=ja");
+ await until(()=>document.querySelector("[data-focus-toolbar]"),"normal reload remains in standard editor");
+ assert.ok(!button("標準エディタ"));
+ await unmount();
+ put("legacy-denied","Private legacy",legacy);
+ rows.get("legacy-denied").owner="other-user";
+ await mountInline("legacy-denied","?mode=legacy");
+ await until(()=>document.body.textContent.includes("この作品を編集する権限がありません"),"recovery retains existing permission check");
+ assert.ok(!button("標準エディタ"));
+ assert.equal(writes.length,writesBeforeRecovery);
+ await unmount();
+ console.log("PASS: actual inline BOOK entry defaults to standard; explicit legacy recovery, standard return, URL preservation, unchanged SSOT and permission denial.");
  dom.window.close();
 })().catch(e=>{console.error(e);dom.window.close();process.exitCode=1;});
