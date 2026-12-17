@@ -596,7 +596,7 @@ export function ParariViewer(props: ViewerDocumentInput & { endActions?: React.R
   },[currentSheet,activeIssue,loadedBook,book,recordIssueRead,showEndActions,pagination.ready]);
   const renderIssueEnd=(sheetId:string)=>{
     const issue=issueReading?.[sheetId];
-    return issue?<NewsletterReadConfirm key={issue.issueId} status={issue.status} onConfirm={()=>recordIssueRead(sheetId,"confirm")}/>:null;
+    return issue&&issue.confirmation!=="open"?<NewsletterReadConfirm key={issue.issueId} status={issue.status} onConfirm={()=>recordIssueRead(sheetId,"confirm")}/>:null;
   };
 
   const goToSheetId = React.useCallback(

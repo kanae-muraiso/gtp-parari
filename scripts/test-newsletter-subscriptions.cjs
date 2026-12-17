@@ -5,12 +5,12 @@ const panel=id=>"[SUBSCRIBE]\nbookId: "+id+"\ndescription: Join here";
 const issue=(id,label)=>"[PAGE]\ntitle: "+label+"\n\n[T]\nPUBLIC_"+label+"\n\n[T audience=subscriber]\nSUB_"+label+"\n\n[T audience=paid]\nPAID_"+label+"\n\n"+panel(id)+"\n\n[T]\nEND_"+label;
 const book=(id,title,refs,visibility="public")=>({id,owner,title,visibility,is_deleted:false,expires_at:null,content:"[BOOK]\ntitle: "+title+"\n"+refs.map(x=>"[PAGE_REF id="+x+"]").join("\n")});
 const rows=[book(bookA,"Newsletter A",[issueA,issueB]),book(bookB,"Newsletter B",[issueB,issueA]),book(bookPrivate,"SECRET BOOK",[issueA],"private"),{id:issueA,owner,title:"Issue A",visibility:"public",is_deleted:false,content:issue(bookA,"A")},{id:issueB,owner,title:"Issue B",visibility:"public",is_deleted:false,content:issue(bookB,"B")}];
-let subscriptions=[],saleIds=new Set(),dbDown=false;
+let subscriptions=[],receipts=[],saleIds=new Set(),dbDown=false;
 const db={
  auth:{getUser:async token=>({data:{user:[reader,other,owner].includes(token)?{id:token}:null},error:null})},
  rpc:async(name,args)=>{assert.equal(name,"parari_join_newsletter");if(!subscriptions.some(r=>r.book_id===args.p_book_id&&r.user_id===args.p_user_id))subscriptions.push({book_id:args.p_book_id,user_id:args.p_user_id,created_at:"2026-12-16"});return{data:true,error:null};},
  from(table){
-   let data=table==="parari_books"?rows:table==="parari_newsletter_subscriptions"?subscriptions:table==="parari_public_work_cards"?rows.filter(r=>r.visibility==="public").map(r=>({id:r.id,owner:r.owner,title:r.title,cover_image:null})):[];
+   let data=table==="parari_books"?rows:table==="parari_newsletter_subscriptions"?subscriptions:table==="parari_newsletter_issue_receipts"?receipts:table==="parari_public_work_cards"?rows.filter(r=>r.visibility==="public").map(r=>({id:r.id,owner:r.owner,title:r.title,cover_image:null})):[];
    let remove=false;
    const q={select(){return q},eq(k,v){data=data.filter(r=>r[k]===v);return q},in(k,v){data=data.filter(r=>v.includes(r[k]));return q},or(){return q},order(){return q},range(a,b){data=data.slice(a,b+1);return q},delete(){remove=true;return q},maybeSingle:async()=>({data:data[0]??null,error:dbDown&&table==="parari_newsletter_subscriptions"?{message:"fail"}:null}),then(resolve,reject){if(remove)subscriptions=subscriptions.filter(r=>!data.includes(r));return Promise.resolve({data,error:null}).then(resolve,reject);}};return q;
  }
@@ -85,6 +85,34 @@ const read=async(work,user,options)=>JSON.stringify((await compileAuthorizedWork
   assert.ok(result.document.book.sheets.every(sheet=>sheet.bodySsot===""));
   assert.doesNotMatch(JSON.stringify(result),/PAGE_REF|mode: newsletter/);
  }
+ // Explicit unsupported policies never silently grant free registration/reading.
+ const {readNewsletterReaderPolicy,newsletterAllowsFreeSubscription}=require("../src/lib/parari/newsletter/issues.ts");
+ const {issueStatus}=require("../src/lib/parari/newsletter/readingStatus.ts");
+ const policySource=fields=>savedNewsletter.replace("mode: newsletter","mode: newsletter\n"+fields);
+ assert.equal(readNewsletterReaderPolicy(savedNewsletter).readConfirmation,"button");
+ assert.equal(readNewsletterReaderPolicy(savedNewsletter).automaticReminder,true);
+ for(const fields of ["subscription: paid","subscriptionAccess: invited","archiveAccess: previous","newsletterMode: customer","subscription: free\nsubscription: both"]){
+  rows[0].content=policySource(fields);assert.equal(newsletterAllowsFreeSubscription(rows[0].content),false);
+  assert.equal((await route.POST(req(other,"",{bookId:bookA}))).status,404);
+  assert.equal((await (await route.GET(req(reader,"?bookId="+bookA))).json()).available,false);
+  const unavailable=(await (await route.GET(req(reader))).json()).books.find(b=>b.id===bookA);assert.equal(unavailable.available,false);
+  assert.doesNotMatch(await read(rows[0],reader),/SUB_A|SUB_B|PAID_A|PAID_B/);
+  assert.match(await read(rows[0],reader),/PUBLIC_A/);
+  assert.doesNotMatch(await read(rows[3],reader),/SUB_A|PAID_A/);
+  assert.match(await read(rows[0],owner),/SUB_A/);
+ }
+ rows[0].content=policySource("newsletterMode: general\nsubscription: free\nsubscriptionAccess: everyone\narchiveAccess: all\nreadConfirmation: open\nnotification: all\nreminder: manual");
+ assert.equal(newsletterAllowsFreeSubscription(rows[0].content),true);assert.match(await read(rows[0],reader),/SUB_A/);
+ receipts=[{book_id:bookA,user_id:reader,issue_id:issueA,opened_at:"2026-12-17",confirmed_at:null}];
+ let opened=Object.values((await compileAuthorizedWork(rows[0],reader)).reader.newsletterReading).find(x=>x.issueId===issueA);
+ assert.equal(opened.confirmation,"open");assert.equal(opened.status,"confirmed");assert.equal(receipts[0].confirmed_at,null);
+ rows[0].content=rows[0].content.replace("readConfirmation: open","readConfirmation: button");
+ opened=Object.values((await compileAuthorizedWork(rows[0],reader)).reader.newsletterReading).find(x=>x.issueId===issueA);
+ assert.equal(opened.status,"opened");assert.equal(opened.confirmation,"button");
+ assert.equal(issueStatus(issueA,issueA,receipts[0],"open"),"confirmed");
+ assert.equal(readNewsletterReaderPolicy(rows[0].content).automaticReminder,false);
+ rows[0].content=savedNewsletter;receipts=[];
+ console.log("PASS: authoritative BOOK policy, unsupported access denied, public text unchanged, open vs button without modifying history.");
  assert.equal(rows[0].content,savedNewsletter);
  for(const mode of ["personal","exchange"]){
   rows[0].content=savedNewsletter.replace("mode: newsletter","mode: newsletter\ndiaryMode: "+mode);

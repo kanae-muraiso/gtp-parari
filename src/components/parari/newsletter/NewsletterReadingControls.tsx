@@ -31,7 +31,7 @@ export function useNewsletterReading(bookId:string|undefined,initial:IssueReadin
        const current=old?.[sheetId];
        if(!current||current.issueId!==issue.issueId)return old;
        if(current.status==="confirmed")return old;
-       return {...old,[sheetId]:{...current,status:action==="confirm"?"confirmed":"opened"}};
+       return {...old,[sheetId]:{...current,status:action==="confirm"||current.confirmation==="open"?"confirmed":"opened"}};
      });
      return true;
    }catch{return false;}finally{pending.current.delete(key);}

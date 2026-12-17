@@ -1,11 +1,11 @@
 // 2026-12-16 JST — reader-only operational state, not saved manuscript.
 import type {UiLocale} from "@/lib/parari/i18n/locale";
 export type IssueReadStatus="unopened"|"opened"|"confirmed"|"backnumber";
-export type IssueReading={issueId:string;status:IssueReadStatus};
+export type IssueReading={issueId:string;status:IssueReadStatus;confirmation?:"open"|"button"};
 export type IssueReadingMap=Record<string,IssueReading>;
 export type ReadingReceipt={issue_id:string;opened_at:string|null;confirmed_at:string|null};
-export function issueStatus(id:string,latest:string|undefined,receipt?:ReadingReceipt):IssueReadStatus {
-  return receipt?.confirmed_at?"confirmed":receipt?.opened_at?"opened":receipt||id===latest?"unopened":"backnumber";
+export function issueStatus(id:string,latest:string|undefined,receipt?:ReadingReceipt,confirmation:"open"|"button"="button"):IssueReadStatus {
+  return receipt?.confirmed_at||confirmation==="open"&&receipt?.opened_at?"confirmed":receipt?.opened_at?"opened":receipt||id===latest?"unopened":"backnumber";
 }
 export function publicationSignal(statuses:IssueReadStatus[]):IssueReadStatus|undefined{
   return statuses.includes("unopened")?"unopened":statuses.includes("opened")?"opened":undefined;

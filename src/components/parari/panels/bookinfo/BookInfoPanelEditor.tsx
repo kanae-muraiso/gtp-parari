@@ -9,7 +9,7 @@
 
 import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
 import {bookInfoText} from "@/lib/parari/i18n/bookInfoCopy";
-import { NEWSLETTER_PUBLISH_DAYS, readNewsletterBookSchedule, writeNewsletterBookSchedule, type NewsletterFrequency, type NewsletterPublishDay } from "@/lib/parari/newsletter/issues";
+import { NEWSLETTER_PUBLISH_DAYS, readNewsletterBookSchedule, writeNewsletterBookSchedule, type NewsletterFrequency, type NewsletterPublishDay, NEWSLETTER_READER_OPTIONS, readNewsletterReaderPolicy, writeNewsletterReaderPolicy, type NewsletterReaderField } from "@/lib/parari/newsletter/issues";
 import { heicTo, isHeic } from "heic-to";
 import { supabase } from "@/lib/supabaseClient";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -306,6 +306,28 @@ export function BookInfoPanelEditor({
     commitRaw(nextRaw);
   };
 
+  const readerPolicy=readNewsletterReaderPolicy(draftRaw);
+  const readerOptions={
+    newsletterMode:["newsletterGeneral"],subscription:["newsletterFree"],subscriptionAccess:["newsletterEveryone"],
+    archiveAccess:["newsletterArchiveAll"],notification:["newsletterNotifyAll","newsletterNotifyPublication","newsletterNone"],
+    readConfirmation:["newsletterReadOpen","newsletterReadButton"],reminder:["frequencyManual","newsletterAutomatic","newsletterNone"],
+  } as const;
+  const renderReaderField=(key:NewsletterReaderField)=>{
+    const allowed:readonly string[]=NEWSLETTER_READER_OPTIONS[key];
+    const current=readerPolicy.values[key];
+    const supported=current!==null&&allowed.includes(current);
+    return <label key={key} className="block">
+      <span className="text-[11px] font-bold text-neutral-500">{copy(key)}</span>
+      <select value={supported?current:"__unsupported"} onChange={event=>{
+        const nextRaw=writeNewsletterReaderPolicy(draftRaw,key,event.target.value);
+        setDraftRaw(nextRaw);commitRaw(nextRaw);
+      }} className="mt-1 w-full rounded-xl border border-amber-200 bg-white px-3 py-2 text-sm">
+        {!supported&&<option value="__unsupported" disabled>{copy("newsletterUnsupported")}{current?": "+current:""}</option>}
+        {allowed.map((value,index)=><option key={value} value={value}>{copy(readerOptions[key][index])}</option>)}
+      </select>
+    </label>;
+  };
+
   const settings = (
     <>
       {settingsExtra}
@@ -326,6 +348,14 @@ export function BookInfoPanelEditor({
           >
             {copy("latestCover")}
           </CheckboxField>
+          <div className="grid grid-cols-2 gap-3">
+            {(["newsletterMode","subscription","subscriptionAccess","archiveAccess"] as const).map(renderReaderField)}
+          </div>
+          <p className="text-[11px] text-neutral-500">{copy("newsletterFreeHint")}</p>
+          <div className="grid grid-cols-2 gap-3">
+            {(["notification","readConfirmation","reminder"] as const).map(renderReaderField)}
+          </div>
+          <p className="text-[11px] text-neutral-500">{copy("newsletterReminderHint")}</p>
           <label className="block">
             <span className="text-[11px] font-bold text-neutral-500">{copy("frequency")}</span>
             <select value={newsletterSchedule.frequency} onChange={event=>updateNewsletterSchedule(event.target.value as NewsletterFrequency,newsletterSchedule.day,newsletterSchedule.time)}
