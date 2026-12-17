@@ -309,7 +309,7 @@ function SalesManagement() {
         throw new Error("商品名と正しい金額を入力してください。");
       }
 
-      if (mode === "work" && !workId) {
+      if ((mode === "work" || requestedNewsletter) && !workId) {
         throw new Error("販売する作品を選んでください。");
       }
 
@@ -511,8 +511,8 @@ function SalesManagement() {
             <div className="mt-6 grid grid-cols-2 gap-2 rounded-2xl bg-slate-100 p-1">
               <button
                 type="button"
-                disabled={Boolean(editingProduct) || previewing}
-                disabled={!!editingProduct||requestedNewsletter} onClick={() => setMode("work")}
+                disabled={Boolean(editingProduct) || previewing || requestedNewsletter}
+                onClick={() => setMode("work")}
                 className={`rounded-xl px-3 py-2 text-sm font-bold ${mode === "work" ? "bg-white shadow-sm" : "text-slate-500"}`}
               >
                 作品
@@ -520,7 +520,7 @@ function SalesManagement() {
               <button
                 type="button"
                 disabled={Boolean(editingProduct) || previewing}
-                disabled={!!editingProduct} onClick={() => setMode("monthly")}
+                onClick={() => setMode("monthly")}
                 className={`rounded-xl px-3 py-2 text-sm font-bold ${mode === "monthly" ? "bg-white shadow-sm" : "text-slate-500"}`}
               >
                 月謝・定期
@@ -651,7 +651,7 @@ function SalesManagement() {
               <button
                 type="button"
                 disabled={
-                  saving || previewing || (mode === "work" && (!canSample || invalidCount)) ||
+                  saving || previewing || (requestedNewsletter && !workId) || (mode === "work" && (!canSample || invalidCount)) ||
                   (mode === "monthly" &&
                     !canRecurring)
                 }
@@ -665,7 +665,7 @@ function SalesManagement() {
                   : editingProduct ? "販売設定を保存" : "販売を開始"}
               </button>
               {editingProduct && <button type="button" className="text-sm underline" onClick={()=>{
-                setEditingProduct(null);selectWork();setDescription("");setAmount("");
+                setEditingProduct(null);selectWork(requestedNewsletter?works.find(w=>w.id===requestedWorkId):undefined);setDescription("");setAmount("");
               }}>編集をやめる</button>}
             </div>
           </section>
