@@ -1,5 +1,5 @@
 import {supabase} from "@/lib/supabaseClient";
-export type NewsletterCard={id:string;title:string;cover_image:string|null;owner:string;created_at?:string;available?:boolean;readingStatus?:import("./readingStatus").IssueReadStatus};
+export type NewsletterCard={id:string;title:string;cover_image:string|null;owner:string;created_at?:string;available?:boolean;readingStatus?:import("./readingStatus").IssueReadStatus;subscriptionTier?:"free"|"paid";monthlyBilling?:{amount:number;currency:string}};
 const endpoint="/api/newsletter/subscriptions";
 export async function newsletterRequest(query="",method="GET",body?:object){
   const {data:{session}}=await supabase.auth.getSession();
