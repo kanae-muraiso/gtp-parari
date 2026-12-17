@@ -1,5 +1,12 @@
 import type {UiLocale} from "./locale";
 export const bookInfoCopy = {
+ "frequency": ["発行周期","Publication frequency","발행 주기","发行周期","發行週期","Frecuencia de publicación","Frequência de publicação","Erscheinungsrhythmus","Fréquence de publication","Frequenza di pubblicazione"],
+ "frequencyManual": ["手動","Manual","수동","手动","手動","Manual","Manual","Manuell","Manuelle","Manuale"],
+ "frequencyWeekly": ["毎週","Weekly","매주","每周","每週","Semanal","Semanal","Wöchentlich","Hebdomadaire","Settimanale"],
+ "publishDay": ["発行曜日","Publication weekday","발행 요일","发行星期","發行星期","Día de publicación","Dia de publicação","Wochentag","Jour de publication","Giorno di pubblicazione"],
+ "publishTime": ["発行時刻（JST）","Publication time (JST)","발행 시각 (JST)","发行时间（JST）","發行時間（JST）","Hora de publicación (JST)","Hora de publicação (JST)","Uhrzeit (JST)","Heure de publication (JST)","Ora di pubblicazione (JST)"],
+ "scheduleHint": ["日本時間。各号の予約候補に使います。自動発行はしません。","Japan time. Suggests a schedule for each issue; no automatic publication.","일본 시간. 각 호의 예약 후보이며 자동 발행하지 않습니다.","日本时间。用于建议每期的预约时间，不会自动发行。","日本時間。用於建議每期的預約時間，不會自動發行。","Hora de Japón. Sugiere la fecha de cada número; no publica automáticamente.","Horário do Japão. Sugere a data de cada edição; não publica automaticamente.","Japanische Zeit. Terminvorschlag je Ausgabe; keine automatische Veröffentlichung.","Heure du Japon. Propose une date par numéro, sans publication automatique.","Ora del Giappone. Propone una data per numero, senza pubblicazione automatica."],
+
  "publisher": [
   "発行者", "Publisher", "발행자", "发行人", "發行人", "Editor", "Editor", "Herausgeber", "Éditeur", "Editore"
  ],

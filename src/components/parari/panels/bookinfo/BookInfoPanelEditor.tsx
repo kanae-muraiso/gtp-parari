@@ -9,6 +9,7 @@
 
 import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
 import {bookInfoText} from "@/lib/parari/i18n/bookInfoCopy";
+import { NEWSLETTER_PUBLISH_DAYS, readNewsletterBookSchedule, writeNewsletterBookSchedule, type NewsletterFrequency, type NewsletterPublishDay } from "@/lib/parari/newsletter/issues";
 import { heicTo, isHeic } from "heic-to";
 import { supabase } from "@/lib/supabaseClient";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -298,6 +299,13 @@ export function BookInfoPanelEditor({
     }
   };
 
+  const newsletterSchedule = readNewsletterBookSchedule(draftRaw);
+  const updateNewsletterSchedule = (frequency:NewsletterFrequency, day:NewsletterPublishDay, time:string) => {
+    const nextRaw=writeNewsletterBookSchedule(draftRaw,frequency,day,time);
+    setDraftRaw(nextRaw);
+    commitRaw(nextRaw);
+  };
+
   const settings = (
     <>
       {settingsExtra}
@@ -318,6 +326,29 @@ export function BookInfoPanelEditor({
           >
             {copy("latestCover")}
           </CheckboxField>
+          <label className="block">
+            <span className="text-[11px] font-bold text-neutral-500">{copy("frequency")}</span>
+            <select value={newsletterSchedule.frequency} onChange={event=>updateNewsletterSchedule(event.target.value as NewsletterFrequency,newsletterSchedule.day,newsletterSchedule.time)}
+              className="mt-1 w-full rounded-xl border border-amber-200 bg-white px-3 py-2 text-sm">
+              <option value="manual">{copy("frequencyManual")}</option>
+              <option value="weekly">{copy("frequencyWeekly")}</option>
+            </select>
+          </label>
+          {newsletterSchedule.frequency==="weekly"&&<div className="grid grid-cols-2 gap-3">
+            <label className="block">
+              <span className="text-[11px] font-bold text-neutral-500">{copy("publishDay")}</span>
+              <select value={newsletterSchedule.day} onChange={event=>updateNewsletterSchedule("weekly",event.target.value as NewsletterPublishDay,newsletterSchedule.time)}
+                className="mt-1 w-full rounded-xl border border-amber-200 bg-white px-3 py-2 text-sm">
+                {NEWSLETTER_PUBLISH_DAYS.map((day,index)=><option key={day} value={day}>{new Intl.DateTimeFormat(locale,{weekday:"long",timeZone:"UTC"}).format(new Date(Date.UTC(2026,0,4+index)))}</option>)}
+              </select>
+            </label>
+            <label className="block">
+              <span className="text-[11px] font-bold text-neutral-500">{copy("publishTime")}</span>
+              <input type="time" step={60} required value={newsletterSchedule.time} onChange={event=>{if(/^\d{2}:\d{2}$/.test(event.target.value))updateNewsletterSchedule("weekly",newsletterSchedule.day,event.target.value);}}
+                className="mt-1 w-full rounded-xl border border-amber-200 bg-white px-3 py-2 text-sm"/>
+            </label>
+            <p className="col-span-2 text-[11px] text-neutral-500">{copy("scheduleHint")}</p>
+          </div>}
         </div>
       )}
 

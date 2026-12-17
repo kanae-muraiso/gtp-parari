@@ -62,7 +62,7 @@ for(const {code} of UI_LOCALES) {
  assert.match(book.ssot,/visibility: private/);assert.ok(book.ssot.includes("sourceLocale: "+code));
  const settings=parseBookSettings(book.ssot);
  assert.equal(settings.cover,false);assert.equal(settings.titlePage,false);assert.equal(settings.toc,true);
- assert.match(book.ssot,/^publisher: *$/m);assert.match(book.ssot,/^latestCover: true$/m);
+ assert.match(book.ssot,/^publisher: *$/m);assert.match(book.ssot,/^latestCover: true$/m);assert.match(book.ssot,/^frequency: weekly$/m);assert.match(book.ssot,/^publishDay: sunday$/m);assert.match(book.ssot,/^publishTime: 08:00$/m);assert.match(book.ssot,/^timezone: Asia\/Tokyo$/m);
  assert.deepEqual(parseBookPageRefs(book.ssot),[]);
  const first=makeNewsletterDraft("[PAGE]\ntitle: First\n\n[T]\n", "new-book",nextNewsletterIssueNumber([]));
  assert.ok(isNewsletterDraft({id:"issue-1",content:first,visibility:"private"},"new-book",new Set()));
