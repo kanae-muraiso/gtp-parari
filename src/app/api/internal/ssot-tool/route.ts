@@ -1,4 +1,4 @@
-// 2026-12-15 JST | Internal tool delivery. Keep private HTML out of public assets.
+// 2026-12-17 JST | Internal tool delivery. Keep private HTML out of public assets.
 import { createHash } from "node:crypto";
 import { brotliDecompressSync } from "node:zlib";
 import type { NextRequest } from "next/server";
@@ -7,10 +7,10 @@ import { authenticateInternalAdmin } from "@/lib/auth/internalAdmin";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-// Private standalone build d5ff437b. Encode HTML with Brotli, then base64.
+// Private SSOT contract build a9ee9124 (STEP 5). Encode HTML with Brotli, then base64.
 // Pin its digest before rendering the trusted document on the application origin.
 const digest =
-  "84730f17df960ecef26905e80004589d4a0a6c3cafa4820fc41d74e39abd67c8";
+  "6a02b36538f00533658c87eef682b46193f665741826e7705431bd1d2591b4d9";
 const headers = {
   "Cache-Control": "private, no-store",
   "X-Robots-Tag": "noindex, nofollow, noarchive",
