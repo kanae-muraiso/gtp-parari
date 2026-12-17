@@ -118,8 +118,18 @@ const routeGet=(params="")=>route.GET(new Request("https://editor.test/api/galle
  assert.ok(galleryGrid(dialog).querySelector('img[src="'+PARARI_STOCK_GALLERY[0].images[0].src+'"]'));
  const live=button("素材 100",galleryGrid(dialog));assert.ok(live);assert.equal(live.querySelector("img").getAttribute("src"),origin+uid(100)+"/thumb.webp");
  await click(live);
- let blocks=parseBlocks(persisted),imgBlock=blocks.find(b=>b.tag==="IMAGE");
  const image=origin+uid(100)+"/image.webp";
+ // IMAGE commits through PagePanelComposer's locked mutation, which waits for
+ // a paint and a timer. A fixed 30 ms after clicking is not a save barrier.
+ const readSavedImage=()=>{
+   const block=parseBlocks(persisted).find(b=>b.tag==="IMAGE");
+   return block?parseImagePanel(block.raw,block).url:null;
+ };
+ const deadline=performance.now()+5000;
+ while(readSavedImage()!==image&&performance.now()<deadline){
+   await act(async()=>await wait(20));
+ }
+ let blocks=parseBlocks(persisted),imgBlock=blocks.find(b=>b.tag==="IMAGE");
  assert.equal(parseImagePanel(imgBlock.raw,imgBlock).url,image);
  assert.equal(parseImagePanel(imgBlock.raw,imgBlock).caption,"Original caption");
  // Existing canvas dialogs receive the full public source URL, not the thumbnail.
