@@ -117,6 +117,29 @@ const read=async(work,user,options)=>JSON.stringify((await compileAuthorizedWork
  assert.equal((await offer()).paidProduct.currency,"JPY");
  process.env.SQUARE_ENVIRONMENT="production"; // preview must never offer live checkout
  assert.equal((await offer()).available,false);
+ // Production pilot fails closed for wrong environment, absent/wrong seller,
+ // public BOOK, other amounts or currencies; the prior Sandbox workflow remains unchanged.
+ process.env.VERCEL_ENV="production";
+ process.env.SQUARE_ENVIRONMENT="sandbox";
+ assert.equal((await offer()).available,false);
+ process.env.SQUARE_ENVIRONMENT="production";
+ delete process.env.PARARI_NEWSLETTER_PAID_TEST_OWNER_ID;
+ assert.equal((await offer()).available,false);
+ process.env.PARARI_NEWSLETTER_PAID_TEST_OWNER_ID=other;
+ assert.equal((await offer()).available,false);
+ process.env.PARARI_NEWSLETTER_PAID_TEST_OWNER_ID=owner;
+ const priorVisibility=rows[0].visibility;
+ rows[0].visibility="public";products=[{...product,amount:100}];
+ assert.equal((await offer()).available,false);
+ rows[0].visibility="unlisted";products=[product];
+ assert.equal((await offer()).available,false);
+ products=[{...product,amount:100,currency:"USD"}];
+ assert.equal((await offer()).available,false);
+ products=[{...product,amount:100}];
+ assert.equal((await offer()).paidProduct.amount,100);
+ rows[0].visibility=priorVisibility;
+ delete process.env.PARARI_NEWSLETTER_PAID_TEST_OWNER_ID;
+ process.env.VERCEL_ENV="preview";
  process.env.SQUARE_ENVIRONMENT="sandbox";
  products=[{...product,active:false}];assert.equal((await offer()).available,false);
  products=[{...product,owner_user_id:other}];assert.equal((await offer()).available,false);

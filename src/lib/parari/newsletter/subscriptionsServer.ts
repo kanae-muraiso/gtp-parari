@@ -1,6 +1,6 @@
 // Server-side newsletter enrollment and reader grant. Never return the source.
 import "server-only";
-import {newsletterSquareCheckoutReady} from "@/lib/square/config";
+import {getSquareEnvironment,newsletterSquareCheckoutReady} from "@/lib/square/config";
 import {shelfReadingSignals} from "./readingStatusServer";
 import {supabaseAdmin} from "@/lib/billing/supabaseAdmin";
 import {isReferenceBookSsot,parseBookPageRefs} from "@/lib/parari/book/pageRefs";
@@ -57,11 +57,20 @@ export async function newsletterReaderAudience(book:Work,userId:string):Promise<
 }
 export async function newsletterPaidOffer(book:Work){
   if(!newsletterAllowsPaidSubscription(book.content??"")||!newsletterSquareCheckoutReady())return null;
+  // First production pilot: fail closed, restrict live checkout to the configured
+  // seller's unlisted BOOK and exactly JPY 100/month until real billing is verified.
+  // This is an operational gate, not a new SSOT field or an entitlement rule.
+  const live=getSquareEnvironment()==="production";
+  if(process.env.VERCEL_ENV==="production"&&!live)return null;
+  if(live&&(!process.env.PARARI_NEWSLETTER_PAID_TEST_OWNER_ID||
+    book.owner!==process.env.PARARI_NEWSLETTER_PAID_TEST_OWNER_ID||book.visibility!=="unlisted"))return null;
   const {data,error}=await supabaseAdmin.from("commerce_products").select("id,amount,currency")
     .eq("owner_user_id",book.owner).eq("work_id",book.id).eq("product_type","recurring")
     .eq("billing_interval","monthly").eq("active",true).not("square_plan_variation_id","is",null).limit(2);
   if(error)throw error;
-  return data?.length===1?data[0]:null;
+  const offer=data?.length===1?data[0]:null;
+  if(live&&(!offer||offer.currency!=="JPY"||Number(offer.amount)!==100))return null;
+  return offer;
 }
 // Invoked only AFTER ordinary work access is authorized. Explicit same-owner
 // containing BOOK relationship is required; login alone never grants access.
