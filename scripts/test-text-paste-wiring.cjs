@@ -370,7 +370,9 @@ console.log("PASS: a single localized edit entry, ordinary PAGE owner redirects,
 
 
 // Inline BOOKs keep the same editor, single SSOT and quiet autosave UI.
-assert.match(olderEditor,/setInlineBook\(isLegacyBookSsot\(content\)&&!isWebLikeSsot\(content\)\)/);
+assert.match(olderEditor,/const isInlineBook=isLegacyBookSsot\(content\)&&!isWebLikeSsot\(content\)/);
+assert.match(olderEditor,/setInlineBook\(isInlineBook\)/);
+assert.match(olderEditor,/setClassicBookUi\(isInlineBook&&requestedMode==="legacy"\)/);
 assert.match(olderEditor,/const modernBookUi=inlineBook&&!classicBookUi/);
 assert.match(olderEditor,/focusWriting=\{modernBookUi\}/);
 assert.match(olderEditor,/quiet=\{modernBookUi\}/);
@@ -383,7 +385,11 @@ assert.doesNotMatch(olderEditor,/<BookSsotInspector\b/);
 assert.match(olderEditor,/\{!inlineBook&&<EditorSaveButton/);
 assert.match(olderEditor,/window\.setTimeout\(\(\)=>void flushBookAutoSave\(\),900\)/);
 assert.match(olderEditor,/onChange=\{handleSsotChange\}/);
-assert.match(olderEditor,/setClassicBookUi\(v=>!v\)/);
+assert.doesNotMatch(olderEditor,/従来の編集表示|Classic editor|setClassicBookUi\(true\)/);
+assert.match(olderEditor,/inlineBook&&classicBookUi&&<button/);
+assert.match(olderEditor,/url.searchParams.delete\("mode"\)/);
+assert.match(olderEditor,/window.history.replaceState\(window.history.state,"",url\)/);
+assert.match(olderEditor,/setClassicBookUi\(false\)/);
 const autoCode=olderEditor.slice(olderEditor.indexOf("const flushBookAutoSave="),olderEditor.indexOf("  useParticipationLeaveGuard("));
 const saveCode=autoCode.slice(0,autoCode.indexOf("  useEffect("));
 const finishCode=autoCode.slice(autoCode.indexOf("async function finishBookEditing"));

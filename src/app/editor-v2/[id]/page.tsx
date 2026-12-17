@@ -532,7 +532,10 @@ export default function BookPanelSequenceEditorPage() {
       const content = data.content ?? "";
 
       savedRowRef.current=data;
-      setInlineBook(isLegacyBookSsot(content)&&!isWebLikeSsot(content));
+      const isInlineBook=isLegacyBookSsot(content)&&!isWebLikeSsot(content);
+      setInlineBook(isInlineBook);
+      // Match PAGE's explicit recovery URL. Ordinary BOOK editing always starts in the standard UI.
+      setClassicBookUi(isInlineBook&&requestedMode==="legacy");
       setRow(data);
       latestSsotRef.current = content;
       setSsot(content);
@@ -1210,7 +1213,13 @@ export default function BookPanelSequenceEditorPage() {
                 <div className="flex items-center gap-2">
                   {inlineBook&&<span className="text-xs text-neutral-400" aria-live="polite">{autoSaveFailed?t("studio.saveFailed"):status.type==="saving"?t("studio.saveInProgress"):isDirty?t("studio.saveInProgress"):status.type==="success"?t("studio.saved"):""}</span>}
                   {inlineBook&&autoSaveFailed&&canEdit&&<button type="button" className="text-xs text-neutral-500 underline" onClick={()=>void flushBookAutoSave()}>{t("editor.retry")}</button>}
-                  {!modernBookUi&&inlineBook&&<button type="button" className={modernBookUi?"px-2 py-1 text-xs text-neutral-500 hover:text-neutral-800":"px-2 py-1 text-xs text-white/80"} onClick={()=>setClassicBookUi(v=>!v)}>{modernBookUi?(locale==="ja"?"従来の編集表示":"Classic editor"):(locale==="ja"?"標準エディタ":"Standard editor")}</button>}
+                  {inlineBook&&classicBookUi&&<button type="button" className="px-2 py-1 text-xs text-white/80" onClick={()=>{
+                    // Keep the current manuscript and edit lock; only change presentation and the recovery URL.
+                    const url=new URL(window.location.href);
+                    url.searchParams.delete("mode");
+                    window.history.replaceState(window.history.state,"",url);
+                    setClassicBookUi(false);
+                  }}>{locale==="ja"?"標準エディタ":"Standard editor"}</button>}
                   {!modernBookUi&&<a href="/my/settings#english-authoring" target="_blank" rel="noopener noreferrer" className="rounded-full border border-neutral-300 bg-white px-3 py-1.5 text-xs font-bold text-neutral-600">
                     {t("editor.settings")}
                   </a>}
@@ -1426,7 +1435,7 @@ export default function BookPanelSequenceEditorPage() {
                />
              )}
            </div>
-           {modernBookUi&&<details className="mt-8 border-t border-neutral-100 pt-2 text-xs text-neutral-500"><summary className="cursor-pointer">{t("editor.options")}</summary><div className="flex flex-wrap gap-3 py-2"><button type="button" onClick={()=>setClassicBookUi(true)}>{locale==="ja"?"従来の編集表示":"Classic editor"}</button><a href="/my/settings#english-authoring" target="_blank" rel="noopener noreferrer">{t("editor.settings")}</a><button type="button" onClick={handleCopyPublicUrl}>{copyMessage||t("works.copyURL")}</button>{entitlements.canExportEpub&&<button type="button" disabled={isDirty||isExportingEpub} onClick={handleExportEpub}>{t("editor.epubExport")}</button>}</div></details>}
+           {modernBookUi&&<details className="mt-8 border-t border-neutral-100 pt-2 text-xs text-neutral-500"><summary className="cursor-pointer">{t("editor.options")}</summary><div className="flex flex-wrap gap-3 py-2"><a href="/my/settings#english-authoring" target="_blank" rel="noopener noreferrer">{t("editor.settings")}</a><button type="button" onClick={handleCopyPublicUrl}>{copyMessage||t("works.copyURL")}</button>{entitlements.canExportEpub&&<button type="button" disabled={isDirty||isExportingEpub} onClick={handleExportEpub}>{t("editor.epubExport")}</button>}</div></details>}
            
            </div>
            

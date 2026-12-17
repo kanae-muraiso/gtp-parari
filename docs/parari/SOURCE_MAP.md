@@ -47,4 +47,6 @@ The works list opens `/writing/[id]` (Writing/Editing) or `/editor/book/[id]` (r
 
 `/editor-v2/[id]` remains directly accessible and is still the target of the legacy `/{username}/pages/[workId]/edit` redirect. Normal works-list edit links use the current entrypoints. Shared components under `editor-v2/` remain active; their directory name does not imply that they are retired.
 
+Ordinary PAGEs open the standard editor at `/writing/[id]`. Reference BOOKs (including NEWSLETTER) use `/editor/book/[id]`. Inline legacy BOOKs use the standard presentation at `/editor-v2/[id]`; do not expose a classic-mode switch in this presentation. For explicit recovery only, use `/writing/[id]?mode=legacy` for an ordinary PAGE or `/editor-v2/[id]?mode=legacy` for an inline legacy BOOK. The recovery surface retains its existing permissions and SSOT save path. Returning to the standard editor removes the recovery query without changing the manuscript.
+
 BOOK/PAGE authoring quotas are defined in `billing/plan.ts` and enforced in work APIs using `parari/limits/`. `WorkLimitsNotice` explains logical PAGE/character limits; `DraftRecovery` preserves rejected manuscripts locally and offers an exact text download. See `BOOK_PAGE_PLAN_LIMITS.md` for counting, grandfathering and coordinated database rollout.
