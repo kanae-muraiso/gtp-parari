@@ -27,6 +27,68 @@ function writeFields(source: string, fields: Record<string, string | null>): str
   const keys = Object.keys(fields).map(k => k.toLowerCase());
   return [lines[0], ...lines.slice(1, end).filter(line => !keys.includes(line.split(":", 1)[0].trim().toLowerCase())), ...Object.entries(fields).flatMap(([k,v]) => v === null ? [] : [`${k}: ${v.replace(/[\r\n]+/g," ")}`]), ...lines.slice(end)].join("\n");
 }
+// STEP 3: restore the original BOOK/PAGE publication policy in the existing SSOT header.
+// Dates are JST minute values, independent of the browser/server timezone and PAGE visibility.
+export const NEWSLETTER_PUBLISH_DAYS = ["sunday","monday","tuesday","wednesday","thursday","friday","saturday"] as const;
+export type NewsletterPublishDay = typeof NEWSLETTER_PUBLISH_DAYS[number];
+export type NewsletterFrequency = "manual" | "weekly";
+export type NewsletterPublishMode = "inherit" | "manual" | "scheduled";
+const JST_OFFSET = 9 * 3600_000;
+const validTime = (value:string) => /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
+
+export function newsletterJstMinute(value: number): string {
+  return new Date(value + JST_OFFSET).toISOString().slice(0,16);
+}
+export function parseNewsletterJstMinute(value:string): number | null {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return null;
+  const time = Date.parse(value + ":00+09:00");
+  return Number.isFinite(time) && newsletterJstMinute(time) === value ? time : null;
+}
+export function readNewsletterBookSchedule(source:string) {
+  const frequency=field(source,"frequency");
+  const day=field(source,"publishDay"),time=field(source,"publishTime"),timezone=field(source,"timezone");
+  return {
+    frequency: (frequency==="weekly"?"weekly":"manual") as NewsletterFrequency,
+    day: (NEWSLETTER_PUBLISH_DAYS.includes(day as NewsletterPublishDay)?day:"sunday") as NewsletterPublishDay,
+    time: validTime(time)?time:"08:00",
+    valid: (!frequency||frequency==="manual"||frequency==="weekly") && (!timezone||timezone==="Asia/Tokyo") &&
+      (frequency!=="weekly" || NEWSLETTER_PUBLISH_DAYS.includes(day as NewsletterPublishDay) && validTime(time)),
+  };
+}
+export function writeNewsletterBookSchedule(source:string, frequency:NewsletterFrequency, day:NewsletterPublishDay, time:string):string {
+  if (!isNewsletterBook(source) || !["manual","weekly"].includes(frequency) || !NEWSLETTER_PUBLISH_DAYS.includes(day) || !validTime(time)) throw new Error("発行周期・曜日・時刻を確認してください。");
+  return writeFields(source,{frequency,publishDay:frequency==="weekly"?day:null,publishTime:frequency==="weekly"?time:null,timezone:"Asia/Tokyo"});
+}
+export function nextNewsletterWeeklyDue(source:string, now = Date.now()):string {
+  const schedule=readNewsletterBookSchedule(source);
+  if (!schedule.valid || schedule.frequency!=="weekly") return "";
+  const jst=new Date(now+JST_OFFSET);
+  const day=NEWSLETTER_PUBLISH_DAYS.indexOf(schedule.day);
+  const [hour,minute]=schedule.time.split(":").map(Number);
+  jst.setUTCDate(jst.getUTCDate()+(day-jst.getUTCDay()+7)%7);
+  jst.setUTCHours(hour,minute,0,0);
+  if (jst.getTime()-JST_OFFSET<=now) jst.setUTCDate(jst.getUTCDate()+7);
+  return newsletterJstMinute(jst.getTime()-JST_OFFSET);
+}
+export function readNewsletterIssueSchedule(source:string) {
+  const rawMode=field(source,"publishMode"),at=field(source,"publishAt"),timezone=field(source,"timezone");
+  const {lines,end}=headerLines(source);
+  const keys=lines.slice(1,end).map(line=>line.split(":",1)[0].trim().toLowerCase());
+  const unique=["publishmode","publishat","timezone"].every(key=>keys.filter(k=>k===key).length<=1);
+  // Legacy rows with no scheduling policy may finish an already approved reservation.
+  const legacy=unique&&!keys.includes("publishmode")&&!keys.includes("publishat");
+  const mode:NewsletterPublishMode=rawMode==="manual"||rawMode==="scheduled"?rawMode:"inherit";
+  const dueJst=/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::00)?\+09:00$/.test(at)?at.slice(0,16):"";
+  const due=dueJst?parseNewsletterJstMinute(dueJst):null;
+  const valid=unique&&(legacy||["inherit","manual","scheduled"].includes(rawMode)&&timezone==="Asia/Tokyo"&&
+    (mode==="scheduled"?due!==null:!at));
+  return {mode,dueJst:due===null?"":dueJst,due,legacy,valid};
+}
+export function writeNewsletterIssueSchedule(source:string,mode:NewsletterPublishMode,dueJst=""):string {
+  if (!/^\s*\[(PAGE|PAGEINFO)(?=[:\s\]])/i.test(source)||!["inherit","manual","scheduled"].includes(mode)||
+    (mode==="scheduled"&&parseNewsletterJstMinute(dueJst)===null)) throw new Error("発行方法と日本時間の日時を確認してください。");
+  return writeFields(source,{publishMode:mode,publishAt:mode==="scheduled"?dueJst+":00+09:00":null,timezone:"Asia/Tokyo"});
+}
 // BOOK purpose is a header field, not a panel set. PAGE authoringSet remains
 // the existing issue-draft / HTML email marker. Reject ambiguous or unrelated
 // BOOK modes, including the structural single/multi values in old BOOKs.
@@ -102,9 +164,13 @@ export function makeNewsletterDraft(source: string, bookId: string, number: numb
   if (sourceId) next = withDerivedPageOrigin(next,sourceId) ?? next;
   const parsed = parseBlocks(next);
   if (!isSingleIssuePage(next)) throw new Error("1つのPAGEを選んでください。");
-  next = writeFields(next,{title:newsletterIssueLabel(number),visibility:"private",originBookId:bookId,authoringSet:"newsletter"});
+  const sourceTitle=field(next,"title")||headerLines(next).lines[0].replace(/^\[[^\]]+\]\s*/,"").trim();
+  const title=sourceId&&sourceTitle&&!/^第\d+号$/.test(sourceTitle)?sourceTitle:newsletterIssueLabel(number);
+  next = writeFields(next,{title,visibility:"private",originBookId:bookId,authoringSet:"newsletter"});
+  // A copied issue never inherits its old reservation; only the BOOK policy.
+  next = writeNewsletterIssueSchedule(next,"inherit");
   // Inline PAGE title is also used by legacy readers.
-  next=next.replace(/^(\[[^\]\r\n]+\])[^\r\n]*/, "$1 " + newsletterIssueLabel(number));
+  next=next.replace(/^(\[[^\]\r\n]+\])[^\r\n]*/, (_,tag)=>tag+" "+title);
   if (!parsed.some(b => b.kind==="panel" && b.tag==="COVER")) {
     const {lines,end}=headerLines(next);
     next=[...lines.slice(0,end),"",createCoverPanel(),"",...lines.slice(end)].join("\n");

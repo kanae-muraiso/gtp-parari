@@ -71,7 +71,7 @@ async function main(){
  assert.equal((await limits(new Request('https://test/api'))).status,401);
  // NEWSLETTER uses the normal create and update routes. A draft is private
  // and absent from PAGE_REF until a revision-checked BOOK save publishes it.
- const {newsletterBookHeader,isNewsletterBook,isNewsletterDraft,makeNewsletterDraft,nextNewsletterIssueNumber,stampNewsletterIssue,publishedNewsletterBook,newsletterBookCoverImage,newsletterUsesLatestCover}=require('../src/lib/parari/newsletter/issues.ts');
+ const {newsletterBookHeader,isNewsletterBook,isNewsletterDraft,makeNewsletterDraft,nextNewsletterIssueNumber,stampNewsletterIssue,publishedNewsletterBook,newsletterBookCoverImage,newsletterUsesLatestCover,readNewsletterBookSchedule,readNewsletterIssueSchedule,writeNewsletterIssueSchedule}=require('../src/lib/parari/newsletter/issues.ts');
  const {parseBookPageRefs,parseBookSettings}=require('../src/lib/parari/book/pageRefs.ts');
  const {createCoverPanel,parseCoverPanel}=require('../src/components/parari/panels/cover/coverSsot.ts');
  const {parseBlocks}=require('../src/lib/parari/ssot-v2/parseBlocks.ts');
@@ -121,8 +121,8 @@ async function main(){
  // Simulated reload reconstructs the same private draft without any local state.
  assert.ok(isNewsletterDraft(structuredClone(newPage),'nl',new Set(['five','one'])));assert.equal(isNewsletterDraft(newPage,'other',new Set()),false);
  let read=await compileAuthorizedWork(bookRow,null);assert.equal(read.error,false);assert.equal(read.reader.document.book.sheets[0].kind,'toc');assert.equal(read.reader.document.book.pageSheets.length,2);assert.doesNotMatch(JSON.stringify(read.reader),/第6号|private-text/);
- let stamped=stampNewsletterIssue(draftContent.replace('publisher: Book Publisher','publisher: Issue Publisher'),6,'2026-12-16').replace('https://example.com/one.jpg','https://example.com/six.jpg').replace('first issue','sixth issue');
- assert.equal((await save(newId,stamped)).status,200);assert.equal(newPage.visibility,'private');assert.equal(bookRow.content,bookBefore);
+ let stamped=stampNewsletterIssue(writeNewsletterIssueSchedule(draftContent,'manual').replace('publisher: Book Publisher','publisher: Issue Publisher'),6,'2026-12-16').replace('https://example.com/one.jpg','https://example.com/six.jpg').replace('first issue','sixth issue');
+ assert.equal((await save(newId,stamped)).status,200);assert.equal(newPage.visibility,'private');assert.equal(bookRow.content,bookBefore);assert.equal(readNewsletterIssueSchedule(newPage.content).mode,'manual');
  const galleryPublished=publishedNewsletterBook(bookBefore,{...newPage,content:newPage.content.replace('https://example.com/six.jpg','/newsletter/retro/1.webp')});
  assert.equal(parseBookSettings(galleryPublished).coverImage,'https://www.parari.app/newsletter/retro/1.webp');
  const fixedCoverBook=bookBefore.replace('latestCover: true','latestCover: false');
@@ -141,7 +141,7 @@ async function main(){
  assert.equal((await publish()).status,200);assert.deepEqual(parseBookPageRefs(bookRow.content).map(r=>r.id),[newId,'five','one']);assert.equal(parseBookSettings(bookRow.content).coverImage,'https://example.com/six.jpg');
  assert.equal(newPage.visibility,'private');assert.equal(isNewsletterDraft(newPage,'nl',new Set(parseBookPageRefs(bookRow.content).map(r=>r.id))),false);
  read=await compileAuthorizedWork(bookRow,null);assert.equal(read.error,false);assert.equal(read.reader.document.book.pageSheets.length,3);assert.equal(read.reader.document.book.sheets[0].kind,'toc');
- const firstSheet=read.reader.document.book.pageSheets[0];const compiledCover=read.reader.blocksBySheetId[firstSheet.id].find(b=>b.tag==='COVER');assert.equal(compiledCover.data.issue,'第6号');assert.equal(compiledCover.data.publisher,'Issue Publisher');assert.equal(compiledCover.data.date,'2026-12-16');assert.equal(compiledCover.data.coverImage,'https://example.com/six.jpg');assert.doesNotMatch(JSON.stringify(read.reader),/private-text/);
+ const firstSheet=read.reader.document.book.pageSheets[0];const compiledCover=read.reader.blocksBySheetId[firstSheet.id].find(b=>b.tag==='COVER');assert.equal(compiledCover.data.issue,'第6号');assert.equal(compiledCover.data.publisher,'Issue Publisher');assert.equal(compiledCover.data.date,'2026-12-16');assert.equal(compiledCover.data.coverImage,'https://example.com/six.jpg');assert.doesNotMatch(JSON.stringify(read.reader),/private-text/);assert.ok(!read.reader.blocksBySheetId[firstSheet.id].some(b=>b.tag==='TEXT'&&JSON.stringify(b).includes('publishMode:')));
  const withSheets=await compileAuthorizedWork({...bookRow,content:bookRow.content.replace('cover: false','cover: true').replace('titlePage: false','titlePage: true')},null);
  assert.deepEqual(withSheets.reader.document.book.sheets.slice(0,3).map(s=>s.kind),['cover','titlePage','toc']);
  const withoutToc=await compileAuthorizedWork({...bookRow,content:bookRow.content.replace('toc: true','toc: false')},null);
@@ -174,6 +174,16 @@ async function main(){
  await React.act(async()=>inputByLabel('目次').click());
  assert.match(editedHeader,/^toc: false$/m);
  assert.match(editedHeader,/^publisher: Book Publisher$/m);
+ await renderSettings(editedHeader,true);
+ const selectByLabel=label=>[...document.querySelectorAll('label')].find(el=>el.querySelector('span')?.textContent===label)?.querySelector('select');
+ const changeSelect=async(el,value)=>React.act(async()=>{el.value=value;el.dispatchEvent(new dom.window.Event('change',{bubbles:true}));});
+ assert.equal(selectByLabel('発行周期').value,'manual');
+ await changeSelect(selectByLabel('発行周期'),'weekly');
+ await renderSettings(editedHeader,true);
+ assert.equal(selectByLabel('発行曜日').value,'sunday');
+ await changeSelect(selectByLabel('発行曜日'),'friday');
+ assert.equal(readNewsletterBookSchedule(editedHeader).day,'friday');
+ assert.match(editedHeader,/^timezone: Asia\/Tokyo$/m);
  const savedSettings=replaceBookOutline(editedHeader,[{kind:'page',id:'five'},{kind:'page',id:'one'}]);
  reset([row('settings-book',nl),row('five',second),row('one',first)]);
  assert.equal((await save('settings-book',savedSettings)).status,200);
@@ -181,8 +191,10 @@ async function main(){
  assert.equal(inputByLabel('最新号の表紙画像を使用する').checked,false);
  assert.equal(inputByLabel('目次').checked,false);
  assert.equal(inputByLabel('発行者').value,'Book Publisher');
+ assert.equal(selectByLabel('発行周期').value,'weekly');assert.equal(selectByLabel('発行曜日').value,'friday');
  await renderSettings(regular,false);
  assert.equal(inputByLabel('発行者'),undefined);
+ assert.equal(selectByLabel('発行周期'),undefined);
  assert.equal(inputByLabel('最新号の表紙画像を使用する'),undefined);
  assert.equal(inputByLabel('目次').checked,true);
  console.log('PASS: real BOOK settings component, normal save API, reload, and NEWSLETTER-only controls.');

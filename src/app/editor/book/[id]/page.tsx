@@ -24,7 +24,7 @@ import { parseRichText } from "@/lib/parari/richText/parseRichText";
 import { readPanelSet, writePanelSet } from "@/lib/parari/authoring/panelSets";
 import { PanelInsertSlot } from "@/components/parari/mvp/PanelInsertSlot";
 import { withDerivedPageOrigin } from "@/lib/parari/page/lineage";
-import { canEnableNewsletterBook, disableNewsletterBook, isNewsletterBook, isNewsletterDraft, makeNewsletterDraft, nextNewsletterIssueNumber, newsletterBookHeader, newsletterIssueLabel, newsletterUsesLatestCover, publishedNewsletterBook, stampNewsletterIssue } from "@/lib/parari/newsletter/issues";
+import { canEnableNewsletterBook, disableNewsletterBook, isNewsletterBook, isNewsletterDraft, makeNewsletterDraft, nextNewsletterIssueNumber, newsletterBookHeader, newsletterIssueLabel, newsletterJstMinute, newsletterUsesLatestCover, parseNewsletterJstMinute, readNewsletterIssueSchedule, writeNewsletterIssueSchedule, type NewsletterPublishMode, publishedNewsletterBook, stampNewsletterIssue } from "@/lib/parari/newsletter/issues";
 import { PagePanelComposer } from "@/components/parari/mvp/PagePanelComposer";
 import {
   ParariOwnerTopBar,
@@ -33,6 +33,7 @@ import {
 import {
   isReferenceBookSsot,
   parseBookOutline,
+  parseBookPageRefs,
   replaceBookOutline,
   type BookOutlineEntry,
 } from "@/lib/parari/book/pageRefs";
@@ -923,11 +924,38 @@ export default function ReferenceBookEditorPage() {
       const pageTitle=newsletterIssueLabel(number);
       const source=sourcePage ? withPageInfo(pagesRef.current.get(sourcePage.id)??sourcePage) : createBlankPageSsot(pageTitle,workId);
       const ssot=makeNewsletterDraft(source,workId,number,sourcePage?.id,completeBookSource);
-      const page=await createPageWork({title:pageTitle,ssot,privateWork:true});
+      const page=await createPageWork({title:getWorkTitle({title:pageTitle,content:ssot}),ssot,privateWork:true});
       registerCreatedPage(page);
       setOpenPageId(page.id);
     } catch(error) {setMessage(error instanceof Error?error.message:"号を作成できませんでした。");}
     finally {issueActionRef.current=false;setCreatingPage(false);}
+  };
+
+  // Preserve the normal PAGE save/revision path. Only after the saved revision
+  // is confirmed may the existing reservation API be called by its controls.
+  const saveNewsletterPolicy = async (id:string, mode:NewsletterPublishMode, dueJst:string):Promise<number> => {
+    if (issueActionRef.current || getEpubBlockedReason()) throw new Error("BOOKとPAGEの保存完了をお待ちください。");
+    const page=pagesRef.current.get(id);
+    const currentBook=bookRef.current;
+    if (!page||!currentBook||!isNewsletterBook(currentBook.content??"")||
+      !isNewsletterDraft(page,workId,new Set(parseBookPageRefs(currentBook.content??"").map(ref=>ref.id)))) throw new Error("下書きを確認してください。");
+    if(mode==="scheduled"&&(parseNewsletterJstMinute(dueJst)??0)<=Date.now())throw new Error("未来の日時を指定してください。");
+    const currentPolicy=readNewsletterIssueSchedule(page.content??"");
+    if (currentPolicy.valid&&!currentPolicy.legacy&&currentPolicy.mode===mode&&
+      (mode!=="scheduled"||currentPolicy.dueJst===dueJst)) return page.revision;
+    const next=writeNewsletterIssueSchedule(page.content??"",mode,dueJst);
+    if (next===page.content) return page.revision;
+    issueActionRef.current=true;
+    try {
+      const updated={...page,content:next};
+      pagesRef.current.set(id,updated);
+      setPages(current=>current.map(p=>p.id===id?updated:p));
+      if (!await savePage(id,next)) throw new Error("発行設定を保存できませんでした。予約は行っていません。");
+      const saved=pagesRef.current.get(id);
+      if (!saved||saved.content!==next||savedPageContentsRef.current.get(id)!==next||
+        pageSaveTimersRef.current.has(id)||pendingPageContentRef.current.has(id)) throw new Error("原稿が変更されました。保存完了後、再操作してください。");
+      return saved.revision;
+    } finally {issueActionRef.current=false;}
   };
 
   const publishNewsletterIssue = async (id:string) => {
@@ -939,7 +967,7 @@ export default function ReferenceBookEditorPage() {
     issueActionRef.current=true;setPublishingId(id);setMessage("");
     try {
       const number=nextNewsletterIssueNumber(selectedPageIds.map(pageId=>pagesRef.current.get(pageId)??{id:pageId,content:null}));
-      const stamped=stampNewsletterIssue(page.content??"",number,localCalendarStamp().date);
+      const stamped=stampNewsletterIssue(writeNewsletterIssueSchedule(page.content??"","manual"),number,newsletterJstMinute(Date.now()).slice(0,10));
       const updated={...page,content:stamped};
       const published=publishedNewsletterBook(currentBook.content??"",updated);
       // Update the existing private PAGE first. A failure or revision conflict
@@ -1256,7 +1284,7 @@ export default function ReferenceBookEditorPage() {
                     ) : null;
 
                     const issueControl = newsletterMode && work ? (isDraft ? <button type="button" disabled={issueControlsBlocked||!!publishingId} onClick={()=>void publishNewsletterIssue(work.id)} className="rounded-full bg-neutral-900 px-3 py-1.5 text-xs font-bold text-white disabled:opacity-40">{publishingId===work.id?"発行中…":"発行"}</button> : <button type="button" title="この号をコピーして次号を作成" aria-label={`この号から次号を作る：${getWorkTitle(work)}`} disabled={issueControlsBlocked||newsletterDrafts.length>0} onClick={()=>void createNewsletterIssue(work)} className="rounded-full border border-neutral-300 px-2.5 py-1 text-xs font-bold disabled:opacity-40">＋</button>) : null;
-                    const issueOperations=newsletterMode&&isDraft&&work&&book?<NewsletterIssueOperations bookId={book.id} bookRevision={book.revision} issueId={work.id} issueRevision={work.revision} disabled={issueControlsBlocked||!!publishingId}/>:null;
+                    const issueOperations=newsletterMode&&isDraft&&work&&book?<NewsletterIssueOperations bookId={book.id} bookRevision={book.revision} issueId={work.id} issueRevision={work.revision} bookSource={book.content??""} issueSource={work.content??""} onSavePolicy={(mode,due)=>saveNewsletterPolicy(work.id,mode,due)} disabled={issueControlsBlocked||!!publishingId}/>:null;
                     if (showAllPages) {
                       return (
                         <section id={`calendar-page-${entry.id}`} key={`page-${entry.id}`} aria-label={work ? getWorkTitle(work) : undefined}>

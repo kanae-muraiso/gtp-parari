@@ -5,7 +5,7 @@ import {supabaseAdmin as db} from "@/lib/billing/supabaseAdmin";
 import {getEffectivePlan,getPlanLimits} from "@/lib/billing/plan";
 import {getUserBillingByUserId} from "@/lib/billing/supabaseBilling";
 import {parseBookPageRefs} from "@/lib/parari/book/pageRefs";
-import {isNewsletterBook,isNewsletterDraft,nextNewsletterIssueNumber,publishedNewsletterBook,stampNewsletterIssue} from "./issues";
+import {isNewsletterBook,isNewsletterDraft,nextNewsletterIssueNumber,publishedNewsletterBook,readNewsletterIssueSchedule,stampNewsletterIssue} from "./issues";
 import {newsletterUuid} from "./subscribeSsot";
 import {protectedSaleWorkIds} from "@/lib/parari/sales/server";
 import {characterGrowthIssue,pageCount} from "@/lib/parari/limits/workLimits";
@@ -78,13 +78,13 @@ export async function preparePublication(book:Work,issue:Work,due:string){
 }
 export async function authorOperation(book:Work){
   const row=await loadOperation(book.id);
-  if(!row||row.owner_id!==book.owner)return {recipients:[],issueId:null,testSentAt:null,scheduledAt:null,scheduleError:null,bookRevision:book.revision};
+  if(!row||row.owner_id!==book.owner)return {recipients:[],issueId:null,testSentAt:null,scheduledAt:null,scheduledIssueRevision:null,testRevision:null,scheduleError:null,bookRevision:book.revision};
   const ids=row.test_recipients.filter(id=>id!==book.owner);
   const {data,error}=ids.length?await db.from("profiles").select("user_id,username").in("user_id",ids):{data:[],error:null};
   if(error)throw error;
   // No token returned. Recipients are exact existing usernames (not emails).
   return {recipients:(data??[]).map(p=>p.username).filter(Boolean),issueId:row.issue_id,
-    testSentAt:row.test_revision?row.test_sent_at:null,scheduledAt:row.scheduled_at,scheduleError:row.schedule_error,bookRevision:book.revision};
+    testSentAt:row.test_revision?row.test_sent_at:null,testRevision:row.test_revision,scheduledAt:row.scheduled_at,scheduledIssueRevision:row.scheduled_issue_revision,scheduleError:row.schedule_error,bookRevision:book.revision};
 }
 export async function resolveTestRecipients(owner:string,values:unknown):Promise<string[]> {
   if(!Array.isArray(values)||values.length>10||values.some(v=>typeof v!=="string"||!v.trim()||v.length>100))throw new IssueOperationError("宛先はPARARIユーザー名で最大10人です。");
@@ -138,6 +138,11 @@ export async function runScheduled(row:Operation){
     const book=await requireOwnedBook(row.book_id,row.owner_id);
     if(book.revision!==row.scheduled_book_revision)throw new IssueOperationError("BOOKが変更されたため予約を解除しました。");
     const issue=await requireDraft(book,row.issue_id,row.scheduled_issue_revision??undefined);
+    const policy=readNewsletterIssueSchedule(issue.content??"");
+    // Previously confirmed legacy rows had no policy keys. Keep their revision-
+    // bound execution; all new reservations must match the saved SSOT exactly.
+    if(!policy.legacy&&(!policy.valid||policy.mode!=="scheduled"||policy.due!==Date.parse(row.scheduled_at)))
+      throw new IssueOperationError("SSOTの発行日時が予約と一致しないため発行しませんでした。");
     const prepared=await preparePublication(book,issue,row.scheduled_at);
     const {data,error}=await db.rpc("parari_publish_scheduled_newsletter",{p_book:book.id,p_token:token,p_owner:book.owner,p_issue:issue.id,p_book_revision:book.revision,p_issue_revision:issue.revision,p_book_ssot:prepared.bookSsot,p_issue_ssot:prepared.issueSsot,p_issue_title:prepared.issueTitle});
     if(error)throw error;

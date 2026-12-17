@@ -2,20 +2,29 @@
 "use client";
 import React from "react";
 import {supabase} from "@/lib/supabaseClient";
+import {nextNewsletterWeeklyDue,newsletterJstMinute,parseNewsletterJstMinute,readNewsletterBookSchedule,readNewsletterIssueSchedule,type NewsletterPublishMode} from "@/lib/parari/newsletter/issues";
 
-type Status={recipients:string[];issueId:string|null;testSentAt:string|null;scheduledAt:string|null;scheduleError:string|null;bookRevision:number};
-const toJst=(value:string)=>new Date(Date.parse(value)+9*3600_000).toISOString().slice(0,16);
+type Status={recipients:string[];issueId:string|null;testSentAt:string|null;scheduledAt:string|null;scheduledIssueRevision:number|null;testRevision:number|null;scheduleError:string|null;bookRevision:number};
+const toJst=(value:string)=>newsletterJstMinute(Date.parse(value));
 const btn="rounded-full border border-neutral-300 px-3 py-1.5 text-xs font-semibold disabled:opacity-40";
-export function NewsletterIssueOperations({bookId,bookRevision,issueId,issueRevision,disabled}:{bookId:string;bookRevision:number;issueId:string;issueRevision:number;disabled:boolean}){
+export function NewsletterIssueOperations({bookId,bookRevision,issueId,issueRevision,bookSource,issueSource,onSavePolicy,disabled}:{bookId:string;bookRevision:number;issueId:string;issueRevision:number;bookSource:string;issueSource:string;onSavePolicy:(mode:NewsletterPublishMode,dueJst:string)=>Promise<number>;disabled:boolean}){
+  const policy=readNewsletterIssueSchedule(issueSource);
+  const bookPolicy=readNewsletterBookSchedule(bookSource);
+  const suggestion=nextNewsletterWeeklyDue(bookSource);
+  const [mode,setMode]=React.useState<NewsletterPublishMode>(policy.mode);
   const [status,setStatus]=React.useState<Status|null>(null);
   const [recipients,setRecipients]=React.useState("");
-  const [due,setDue]=React.useState("");
+  const [due,setDue]=React.useState(policy.dueJst);
   const [busy,setBusy]=React.useState(false);
   const [message,setMessage]=React.useState("");
   const [expanded,setExpanded]=React.useState(false);
   const [stale,setStale]=React.useState(false);
   const dirty=React.useRef(false);
   const dateDirty=React.useRef(false);
+  const actionBusy=React.useRef(false);
+  React.useEffect(()=>{
+    setMode(policy.mode);setDue(policy.dueJst);dateDirty.current=false;
+  },[issueId,policy.mode,policy.dueJst,policy.legacy]);
   const request=React.useCallback(async(body?:object)=>{
     const {data:{session}}=await supabase.auth.getSession();
     if(!session)throw new Error("ログインしてください。");
@@ -27,29 +36,43 @@ export function NewsletterIssueOperations({bookId,bookRevision,issueId,issueRevi
   const apply=React.useCallback((next:Status)=>{
     setStatus(next);setStale(next.bookRevision!==bookRevision);
     if(!dirty.current)setRecipients(next.recipients.join("\n"));
-    if(!dateDirty.current)setDue(next.issueId===issueId&&next.scheduledAt?toJst(next.scheduledAt):"");
-  },[bookRevision,issueId]);
+    // Only pre-STEP-3 reservations need the existing job timestamp for display.
+    // All new authoring values come from the saved PAGE SSOT.
+    if(policy.legacy&&!dateDirty.current&&next.issueId===issueId&&next.scheduledAt){
+      setMode("scheduled");setDue(toJst(next.scheduledAt));
+    }
+  },[bookRevision,issueId,policy.legacy]);
   React.useEffect(()=>{
     let active=true;
-    const refresh=()=>void request().then(next=>{if(active){apply(next);}}).catch(err=>{if(active)setMessage(err.message);});
+    const refresh=()=>{if(!actionBusy.current)void request().then(next=>{if(active&&!actionBusy.current)apply(next);}).catch(err=>{if(active&&!actionBusy.current)setMessage(err.message);});};
     refresh();
     const timer=setInterval(refresh,15000);
     return()=>{active=false;clearInterval(timer);};
   },[request,apply,issueRevision]);
-  const act=async(action:"test"|"stop-test"|"schedule"|"cancel")=>{
-    if(disabled||busy||stale||!status)return;
-    if(action==="schedule"&&!window.confirm("保存済みの原稿を、この日本時間に発行するよう予約しますか？ 原稿を変更すると予約は解除されます。"))return;
+  const plannedDue=mode==="inherit"?suggestion:mode==="scheduled"?due:"";
+  const futureDue=(parseNewsletterJstMinute(plannedDue)??0)>Date.now();
+  const changed=!policy.valid||policy.legacy||mode!==policy.mode||(mode==="scheduled"&&due!==policy.dueJst);
+  const act=async(action:"test"|"stop-test"|"schedule"|"cancel"|"save-policy")=>{
+    if(disabled||actionBusy.current||stale||!status)return;
+    if(action==="schedule"&&(!futureDue||!window.confirm(plannedDue.replace("T"," ")+"（日本時間）に発行するよう予約しますか？ 原稿変更で予約は解除されます。")))return;
     if(action==="test"&&!window.confirm("指定したユーザーとご自身の書棚にテスト号を表示しますか？ 正式には発行されません。"))return;
-    setBusy(true);setMessage("");
+    actionBusy.current=true;setBusy(true);setMessage("");
     try{
-      const next=await request({action,bookId,bookRevision,issueId,issueRevision,recipients:recipients.split(/[\s,、]+/).filter(Boolean),dueJst:due});
-      dirty.current=false;dateDirty.current=false;apply(next);
-      setMessage(action==="test"?"テスト発行しました。":action==="stop-test"?"テスト閲覧を終了しました。":action==="schedule"?"予約を保存しました。":"予約を解除しました。");
+      let revision=issueRevision;
+      if(action==="schedule"||action==="save-policy"){
+        const nextMode=action==="schedule"?"scheduled":mode;
+        const nextDue=nextMode==="scheduled"?plannedDue:"";
+        revision=await onSavePolicy(nextMode,nextDue);
+        setMode(nextMode);setDue(nextDue);dateDirty.current=false;
+      }
+      const next=action==="save-policy"?await request():await request({action,bookId,bookRevision,issueId,issueRevision:revision,recipients:recipients.split(/[\s,、]+/).filter(Boolean),...(action==="schedule"?{dueJst:plannedDue}:{})});
+      dirty.current=false;apply(next);
+      setMessage(action==="test"?"テスト発行しました。":action==="stop-test"?"テスト閲覧を終了しました。":action==="schedule"?"予約を確定しました。":action==="save-policy"?"発行設定を保存しました。予約するには明示的な確定操作が必要です。":"予約を解除しました。希望日時は保持されています。");
     }catch(err){setMessage(err instanceof Error?err.message:"操作できませんでした。");}
-    finally{setBusy(false);}
+    finally{actionBusy.current=false;setBusy(false);}
   };
-  const testActive=status?.issueId===issueId&&!!status.testSentAt;
-  const scheduled=status?.issueId===issueId?status?.scheduledAt:null;
+  const testActive=status?.issueId===issueId&&status.testRevision===issueRevision&&!!status.testSentAt;
+  const scheduled=status?.issueId===issueId&&status.scheduledIssueRevision===issueRevision?status.scheduledAt:null;
   const blocked=disabled||busy||stale||!status;
   return <div className="border-t border-neutral-100 px-3 py-2 text-xs text-neutral-700">
     <div className="flex flex-wrap items-center gap-2">
@@ -70,12 +93,29 @@ export function NewsletterIssueOperations({bookId,bookRevision,issueId,issueRevi
         <div className="flex flex-wrap gap-2"><button type="button" className={btn} disabled={blocked} onClick={()=>void act("test")}>{testActive?"テスト再発行":"テスト発行"}</button>{testActive&&<button type="button" className={btn} disabled={blocked} onClick={()=>void act("stop-test")}>テスト終了</button>}</div>
       </section>
       <section className="space-y-2">
-        <h3 className="font-semibold">予約発行</h3>
-        <label className="block">発行日時（日本時間 JST）
-          <input type="datetime-local" value={due} className="mt-1 block max-w-full rounded border border-neutral-300 bg-white p-2" min={toJst(new Date().toISOString())} onChange={e=>{dateDirty.current=true;setDue(e.target.value);}} disabled={blocked}/>
+        <h3 className="font-semibold">発行設定・予約発行</h3>
+        <label className="block">発行方法
+          <select value={mode} onChange={e=>{
+            dateDirty.current=true;
+            const value=e.target.value as NewsletterPublishMode;
+            setMode(value);if(value==="scheduled"&&!due)setDue(suggestion);
+          }} disabled={blocked} className="mt-1 block w-full rounded border border-neutral-300 bg-white p-2">
+            <option value="inherit">BOOKの設定に従う</option>
+            <option value="manual">手動</option>
+            <option value="scheduled">日時指定</option>
+          </select>
         </label>
-        <p className="text-neutral-500">保存済み原稿を発行します。原稿変更で予約は解除されます。</p>
-        <div className="flex flex-wrap gap-2"><button type="button" className={btn} disabled={blocked||!due} onClick={()=>void act("schedule")}>{scheduled?"予約日時を変更":"予約する"}</button>{scheduled&&<button type="button" disabled={blocked} className={btn} onClick={()=>void act("cancel")}>予約を解除</button>}</div>
+        {mode==="inherit"&&<p className="text-neutral-600">{!bookPolicy.valid?"BOOKの発行周期設定を確認してください。":suggestion?"次の候補日時： "+suggestion.replace("T"," ")+" JST":"BOOKは手動発行です。"}</p>}
+        {mode==="scheduled"&&<label className="block">発行日時（日本時間 JST）
+          <input type="datetime-local" step={60} value={due} className="mt-1 block max-w-full rounded border border-neutral-300 bg-white p-2" min={newsletterJstMinute(Date.now()+60_000)} onChange={e=>{dateDirty.current=true;setDue(e.target.value);}} disabled={blocked}/>
+        </label>}
+        {mode==="scheduled"&&!scheduled&&<p className="text-neutral-500">日時を保存しただけでは発行されません。予約の確定が必要です。</p>}
+        <p className="text-neutral-500">予約確定時はPAGEに発行日時を保存します。原稿変更で予約は解除されます。</p>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className={btn} disabled={blocked||!changed||(mode==="scheduled"&&!futureDue)} onClick={()=>void act("save-policy")}>発行設定を保存</button>
+          <button type="button" className={btn} disabled={blocked||!futureDue} onClick={()=>void act("schedule")}>{scheduled?"予約日時を変更":"予約する"}</button>
+          {scheduled&&<button type="button" disabled={blocked} className={btn} onClick={()=>void act("cancel")}>予約を解除</button>}
+        </div>
       </section>
     </div>}
   </div>;

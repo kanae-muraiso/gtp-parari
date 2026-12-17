@@ -2,6 +2,7 @@
 import {NextRequest,NextResponse} from "next/server";
 import {supabaseAdmin} from "@/lib/billing/supabaseAdmin";
 import {authorOperation,IssueOperationError,listTestIssues,mutateOperation,preparePublication,requireDraft,requireOwnedBook,resolveTestRecipients,validId,validRevision} from "@/lib/parari/newsletter/issueOperationsServer";
+import {readNewsletterIssueSchedule} from "@/lib/parari/newsletter/issues";
 export const runtime="nodejs";
 const json=(value:unknown,status=200)=>NextResponse.json(value,{status,headers:{"Cache-Control":"private, no-store",Vary:"Authorization"}});
 async function actor(req:NextRequest){
@@ -31,10 +32,12 @@ export async function POST(req:NextRequest){
     let due:string|null=null, recipients:string[]=[];
     if(b.action==="test")recipients=await resolveTestRecipients(user,b.recipients);
     if(b.action==="schedule"){
-      if(typeof b.dueJst!=="string"||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(b.dueJst))throw new IssueOperationError("日本時間で予約日時を指定してください。");
-      const date=new Date(b.dueJst+":00+09:00");
-      if(!Number.isFinite(date.getTime())||new Date(date.getTime()+9*3600_000).toISOString().slice(0,16)!==b.dueJst||date.getTime()<=Date.now())throw new IssueOperationError("未来の日時を指定してください。");
-      due=date.toISOString();
+      // Exact approved timestamp comes from the saved PAGE SSOT, never a second
+      // independently editable date in the execution record.
+      const policy=readNewsletterIssueSchedule(issue.content??"");
+      if(!policy.valid||policy.legacy||policy.mode!=="scheduled"||policy.due===null||policy.due<=Date.now()||
+        (b.dueJst!==undefined&&b.dueJst!==policy.dueJst))throw new IssueOperationError("PAGEに保存した未来の発行日時を確認してください。");
+      due=new Date(policy.due).toISOString();
       await preparePublication(book,issue,due);
     }
     await mutateOperation(book,issue,b.action,recipients,due);
