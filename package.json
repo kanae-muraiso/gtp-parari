@@ -65,7 +65,7 @@
     "test:image-stock-gallery": "node scripts/test-image-stock-gallery.cjs",
     "test:newsletter-subscriptions": "node scripts/test-newsletter-push-db.cjs && node scripts/test-newsletter-push.cjs && node scripts/test-newsletter-analytics.cjs && node scripts/test-newsletter-reading-db.cjs && node scripts/test-newsletter-issue-operations-db.cjs && node scripts/test-newsletter-publication-policy.cjs && node scripts/test-newsletter-subscription-db.cjs && node scripts/test-newsletter-subscriptions.cjs && node scripts/test-newsletter-subscribe-composer.cjs",
     "test:newsletter-package": "node scripts/test-newsletter-package.cjs",
-    "test:gallery-phase1": "node scripts/test-gallery-phase1.cjs",
+    "test:gallery-phase1": "node scripts/test-gallery-phase1.cjs && node scripts/test-gallery-bulk-publish.cjs",
     "test:gallery-phase2": "node scripts/test-gallery-phase2.cjs"
   },
   "dependencies": {

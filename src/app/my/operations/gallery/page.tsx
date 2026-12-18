@@ -1,6 +1,7 @@
 // src/app/my/operations/gallery/page.tsx
 // 2026-12-17 00:00 JST
 // PART: Gallery operations UI; no change to editor, SSOT or selection dialog.
+// 2026-12-18 14:31 JST — bounded concurrent approval of selected drafts.
 "use client";
 
 import Link from "next/link";
@@ -18,6 +19,9 @@ const primary = "rounded-lg bg-neutral-900 px-4 py-2 text-sm font-semibold text-
 const panel = "rounded-2xl border border-neutral-200 bg-white p-4 sm:p-6";
 const statusLabels = {draft:"公開待ち",published:"公開済み",hidden:"非表示"};
 const legacyCount = PARARI_STOCK_GALLERY.reduce((n,c)=>n+c.images.length,0);
+const BULK_PUBLISH_CONCURRENCY = 4;
+type PublishFailure = {id:string;title:string;message:string};
+type PublishProgress = {total:number;completed:number;failures:PublishFailure[];refreshing:boolean;finished:boolean};
 type Catalog = {categories:GalleryCategory[]; assets:GalleryAsset[]; keys:GalleryKey[]; count:number; page:number; limit:number};
 
 async function api(path = "", init?:RequestInit) {
@@ -53,10 +57,16 @@ export default function GalleryManager() {
   const [copied,setCopied] = useState(false);
   const [filter,setFilter] = useState<"all"|"draft"|"published"|"hidden">("all");
 
+  const [selectedIds,setSelectedIds] = useState<string[]>([]);
+  const [publishProgress,setPublishProgress] = useState<PublishProgress|null>(null);
+  const visibleDrafts = (catalog?.assets ?? []).filter(a=>a.status==="draft" && (filter==="all" || filter==="draft"));
+  const selectedDrafts = visibleDrafts.filter(a=>selectedIds.includes(a.id));
+
   const load = useCallback(async (page=1) => {
     try {
       const data:Catalog = await api("?page="+page);
       setCatalog(data);
+      setSelectedIds(previous=>previous.filter(id=>data.assets.some(a=>a.id===id&&a.status==="draft")));
       setUploadCategory(previous=>previous || data.categories[0]?.slug || "");
       setError("");
     } catch (e) { setError(errorMessage(e)); }
@@ -72,6 +82,42 @@ export default function GalleryManager() {
       return response;
     } catch(e) { setError(errorMessage(e)); return null; }
     finally { setBusy(false); }
+  }
+
+  async function publishSelected() {
+    if (busy || !selectedDrafts.length || !catalog) return;
+    // Capture exactly the reviewed selection; published/hidden rows are never included.
+    const targets = [...selectedDrafts];
+    if (!window.confirm(targets.length+"点の素材を一括公開しますか？ 画像URLは公開され、後から非表示にしても公開済み画像は残ります。")) return;
+    setBusy(true); setError(""); setNotice("");
+    let next = 0, completed = 0;
+    const failures:PublishFailure[] = [];
+    const successful = new Set<string>();
+    const report = (refreshing=false,finished=false) => setPublishProgress({total:targets.length,completed,failures:[...failures],refreshing,finished});
+    report();
+    async function worker() {
+      while (next < targets.length) {
+        const asset = targets[next++];
+        try {
+          // Same admin-only, immutable-storage approval as individual publishing.
+          const response = await api("",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"set-status",id:asset.id,status:"published"})});
+          if (response?.ok !== true) throw new Error("公開結果を確認できませんでした。");
+          successful.add(asset.id);
+        } catch(e) {
+          failures.push({id:asset.id,title:asset.title,message:errorMessage(e)});
+        }
+        completed++;
+        report();
+      }
+    }
+    try {
+      // Bound the number of active requests and avoid reloading the catalog per asset.
+      await Promise.all(Array.from({length:Math.min(BULK_PUBLISH_CONCURRENCY,targets.length)},worker));
+      setSelectedIds(previous=>previous.filter(id=>!successful.has(id)));
+      report(true);
+      await load(catalog.page);
+      report(false,true);
+    } finally { setBusy(false); }
   }
 
   async function upload(event:FormEvent) {
@@ -139,11 +185,26 @@ export default function GalleryManager() {
             {results.length>0 && <ul className="mt-4 max-h-56 space-y-1 overflow-auto rounded-lg bg-neutral-50 p-3 text-sm" aria-live="polite">{results.map((line,i)=><li key={i}>{line}</li>)}</ul>}
           </section>
           <section className={panel}>
-            <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-semibold">新規素材</h2><label className="text-sm">このページの表示 <select className={fields} value={filter} onChange={e=>setFilter(e.target.value as typeof filter)}><option value="all">すべて</option><option value="draft">公開待ち</option><option value="published">公開済み</option><option value="hidden">非表示</option></select></label></div>
+            <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-semibold">新規素材</h2><label className="text-sm">このページの表示 <select className={fields} value={filter} disabled={busy} onChange={e=>{setFilter(e.target.value as typeof filter);setSelectedIds([]);}}><option value="all">すべて</option><option value="draft">公開待ち</option><option value="published">公開済み</option><option value="hidden">非表示</option></select></label></div>
+            {visibleDrafts.length>0 && <div className="mt-4 flex flex-wrap items-center gap-2 rounded-lg bg-neutral-50 p-3">
+              <button type="button" className={button} disabled={busy||selectedDrafts.length===visibleDrafts.length} onClick={()=>setSelectedIds(visibleDrafts.map(a=>a.id))}>このページの公開待ちを全選択</button>
+              <button type="button" className={button} disabled={busy||!selectedDrafts.length} onClick={()=>setSelectedIds([])}>選択解除</button>
+              <span className="text-sm text-neutral-600">{selectedDrafts.length}点選択中</span>
+              <button type="button" className={primary+" sm:ml-auto"} disabled={busy||!selectedDrafts.length} onClick={()=>void publishSelected()}>選択した{selectedDrafts.length}点を一括公開</button>
+            </div>}
+            {publishProgress && <div className="mt-3 space-y-2 rounded-lg border border-neutral-200 p-3 text-sm" role="status" aria-live="polite">
+              <p className="font-semibold">{publishProgress.finished?"一括公開の処理結果":publishProgress.refreshing?"公開状態を再読み込み中…":"一括公開中…"}　{publishProgress.completed}/{publishProgress.total}点</p>
+              <progress className="w-full" max={publishProgress.total} value={publishProgress.completed} aria-label="一括公開の進捗"/>
+              <p>{publishProgress.completed-publishProgress.failures.length}点の公開成功 · {publishProgress.failures.length}点の失敗・結果未確認</p>
+              {!publishProgress.finished && <p className="text-neutral-600">完了までこの画面を開いておいてください。</p>}
+              {publishProgress.failures.length>0 && <ul className="max-h-40 space-y-1 overflow-auto text-red-800">{publishProgress.failures.map(f=><li key={f.id}>{f.title}：{f.message}</li>)}</ul>}
+              {publishProgress.finished && publishProgress.failures.length>0 && <p className="text-neutral-600">公開待ちの素材は選択したままです。公開状態を確認して再試行できます。</p>}
+            </div>}
             <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
               {catalog.assets.filter(a=>filter==="all"||a.status===filter).map(a=><article key={a.id} className="min-w-0 overflow-hidden rounded-xl border border-neutral-200">
                 {a.thumbnail_url ? <img src={a.thumbnail_url} alt={a.title} loading="lazy" className="aspect-[4/3] w-full bg-neutral-100 object-contain"/>:<div className="flex aspect-[4/3] items-center justify-center bg-neutral-100 text-xs text-neutral-500">プレビューなし</div>}
                 <div className="space-y-2 p-3">
+                  {a.status==="draft" && <label className="flex cursor-pointer items-center gap-2 text-sm text-neutral-700"><input type="checkbox" checked={selectedIds.includes(a.id)} disabled={busy} aria-label={a.title+"を公開対象に選択"} onChange={e=>{const checked=e.target.checked;setSelectedIds(previous=>checked?[...new Set([...previous,a.id])]:previous.filter(id=>id!==a.id));}} className="h-4 w-4 accent-neutral-900"/>公開対象</label>}
                   <p className="break-words font-semibold">{a.title}</p>
                   <p className="text-xs text-neutral-600">{catalog.categories.find(c=>c.slug===a.category_slug)?.labels.ja} · {statusLabels[a.status]}</p>
                   <div className="flex flex-wrap gap-1">
@@ -155,9 +216,9 @@ export default function GalleryManager() {
             </div>
             {!catalog.assets.some(a=>filter==="all"||a.status===filter)&&<p className="mt-3 text-sm text-neutral-500">該当する新規素材はありません。</p>}
             <div className="mt-4 flex items-center justify-between">
-              <button className={button} disabled={busy||catalog.page<=1} onClick={()=>void load(catalog.page-1)}>前へ</button>
+              <button className={button} disabled={busy||catalog.page<=1} onClick={()=>{setSelectedIds([]);void load(catalog.page-1);}}>前へ</button>
               <span className="text-sm">{catalog.page} / {Math.max(1,Math.ceil(catalog.count/catalog.limit))}</span>
-              <button className={button} disabled={busy||catalog.page*catalog.limit>=catalog.count} onClick={()=>void load(catalog.page+1)}>次へ</button>
+              <button className={button} disabled={busy||catalog.page*catalog.limit>=catalog.count} onClick={()=>{setSelectedIds([]);void load(catalog.page+1);}}>次へ</button>
             </div>
             {editing && <form className="mt-5 space-y-3 rounded-xl border border-neutral-200 bg-neutral-50 p-4" onSubmit={async e=>{e.preventDefault();if(await action({action:"update-asset",...editing},"素材情報を更新しました。"))setEditing(null);}}>
               <h3 className="font-semibold">素材情報を編集</h3>
