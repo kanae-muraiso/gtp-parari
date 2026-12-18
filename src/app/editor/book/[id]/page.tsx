@@ -105,6 +105,7 @@ export default function ReferenceBookEditorPage() {
   const [outline, setOutline] = React.useState<BookOutlineEntry[]>([]);
   const completeBookSource = replaceBookOutline(bookHeader,outline);
   const newsletterMode = isNewsletterBook(completeBookSource);
+  const canCreateCalendarEntry = !newsletterMode&&(calendarExtension.enabled||diaryMode==="personal");
   const [state, setState] = React.useState<SaveState>("loading");
   const [message, setMessage] = React.useState("");
   const [epubMessage, setEpubMessage] = React.useState("");
@@ -1159,7 +1160,7 @@ export default function ReferenceBookEditorPage() {
                     onClick={()=>newsletterMode ? void createNewsletterIssue() : void createBlankPageAndAppend()}
                     className={quietIconButton}>
                     {creatingPage?<span role="status" className="text-xs">…</span>:<span aria-hidden="true">＋</span>}
-                  </button>:!newsletterMode?<button type="button"
+                  </button>:canCreateCalendarEntry?<button type="button"
                     aria-label={diaryMsg("diary.addEntry")} title={diaryMsg("diary.addEntry")}
                     disabled={creatingPage||!!derivingPageId} onClick={()=>void createCalendarPage()} className={quietIconButton}>
                     {creatingPage?<span role="status" className="text-xs">…</span>:<span aria-hidden="true">＋</span>}
@@ -1168,7 +1169,7 @@ export default function ReferenceBookEditorPage() {
                     {!newsletterMode&&<>
                       <button type="button" data-close-book-menu disabled={creatingPage||derivingPageId!==null} onClick={()=>setShowPaperDesk(true)} className={quietMenuAction}>原稿の机</button>
                       {!showAllPages&&<button type="button" data-close-book-menu onClick={()=>addChapter(outline.length)} className={quietMenuAction}>＋ 章扉を追加</button>}
-                      {calendarExtension.enabled&&diaryMode!=="personal"&&<button type="button" data-close-book-menu disabled={creatingPage||!!derivingPageId} onClick={()=>void createCalendarPage()} className={quietMenuAction}>＋ {calendarLabels.create}</button>}
+                      {canCreateCalendarEntry&&diaryMode!=="personal"&&<button type="button" data-close-book-menu disabled={creatingPage||!!derivingPageId} onClick={()=>void createCalendarPage()} className={quietMenuAction}>＋ {calendarLabels.create}</button>}
                       {calendarEntries.length>1&&<>
                         <button type="button" data-close-book-menu disabled={creatingPage} onClick={()=>scheduleSave(sortCalendarOutline(outline,calendarStamps))} className={quietMenuAction}>{calendarLabels.ascending}</button>
                         <button type="button" data-close-book-menu disabled={creatingPage} onClick={()=>scheduleSave(sortCalendarOutline(outline,calendarStamps,true))} className={quietMenuAction}>{calendarLabels.descending}</button>
