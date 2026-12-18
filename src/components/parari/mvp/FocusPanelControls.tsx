@@ -18,7 +18,7 @@ const LABELS:Record<string,readonly [string,string,string]> = {
 };
 const modes:readonly FocusPanelMode[]=["view","edit",null];
 
-export function FocusPanelControls({locale,modesInUse,defaultMode,showBoundaries,onChange,settings,foldInOptions=false}:{locale:string;modesInUse:readonly FocusPanelMode[];defaultMode:FocusPanelMode;showBoundaries:boolean;onChange:(mode:FocusPanelMode)=>void;settings?:ReactNode;foldInOptions?:boolean}) {
+export function FocusPanelControls({locale,modesInUse,defaultMode,showBoundaries,onChange,settings:authoringSettings,foldInOptions=false}:{locale:string;modesInUse:readonly FocusPanelMode[];defaultMode:FocusPanelMode;showBoundaries:boolean;onChange:(mode:FocusPanelMode)=>void;settings?:ReactNode;foldInOptions?:boolean}) {
   const {t}=usePreferredUiLocale("ja");
   const labels=LABELS[locale]??LABELS.en;
   const detailsRef=useRef<HTMLDetailsElement>(null);
@@ -28,16 +28,16 @@ export function FocusPanelControls({locale,modesInUse,defaultMode,showBoundaries
     return <button key={mode??"closed"} type="button" aria-pressed={active} data-focus-panel-mode={mode??"closed"} data-focus-guides={mode==="view"?String(showBoundaries):undefined} onClick={()=>onChange(mode)}
       className={"rounded border px-2 py-1 transition "+(active?"border-neutral-400 bg-neutral-100 text-neutral-800":"border-neutral-200 bg-white hover:bg-neutral-50 hover:text-neutral-800")}>{labels[index]}</button>;
   };
+  const settings=foldInOptions?<>{renderMode(null,2)}{authoringSettings}</>:authoringSettings;
   return <details ref={detailsRef} className="group/panel relative inline-flex min-w-0 text-xs text-neutral-500" data-focus-panel-controls>
     <summary className="inline-flex min-h-7 cursor-pointer list-none items-center gap-1 px-1 hover:text-neutral-800 [&::-webkit-details-marker]:hidden">
       <span aria-hidden="true" className="group-open/panel:hidden">▸</span><span aria-hidden="true" className="hidden group-open/panel:inline">▾</span><span>PANEL</span>
     </summary>
     <div className="absolute left-0 top-full z-40 flex w-max max-w-[calc(100vw-5rem)] flex-wrap items-center gap-1 rounded-lg border border-neutral-200 bg-white p-2 shadow-sm" role="group" aria-label="PANEL">
       {modes.map((mode,index)=>foldInOptions&&mode===null?null:renderMode(mode,index))}
-      {(settings||foldInOptions)&&<details className="basis-full border-t border-neutral-100 pt-1" data-focus-panel-options>
+      {settings&&<details className="basis-full border-t border-neutral-100 pt-1" data-focus-panel-options>
         <summary className="cursor-pointer px-1 py-1 text-neutral-500">{t("editor.options")}</summary>
         <div className="mt-1 max-h-[40vh] w-full space-y-1 overflow-auto">
-          {foldInOptions&&renderMode(null,2)}
           {settings}
         </div>
       </details>}
