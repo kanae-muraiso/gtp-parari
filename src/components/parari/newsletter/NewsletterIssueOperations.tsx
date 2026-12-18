@@ -74,9 +74,9 @@ export function NewsletterIssueOperations({bookId,bookRevision,issueId,issueRevi
   const testActive=status?.issueId===issueId&&status.testRevision===issueRevision&&!!status.testSentAt;
   const scheduled=status?.issueId===issueId&&status.scheduledIssueRevision===issueRevision?status.scheduledAt:null;
   const blocked=disabled||busy||stale||!status;
-  return <div className="border-t border-neutral-100 px-3 py-2 text-xs text-neutral-700">
+  return <div className="text-xs text-neutral-700">
     <div className="flex flex-wrap items-center gap-2">
-      <button type="button" className={btn} aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}>{expanded?"▾":"▸"} テスト発行・予約発行</button>
+      <button type="button" className="min-h-9 rounded px-1.5 text-xs text-neutral-500 hover:bg-neutral-50 hover:text-neutral-800 focus-visible:outline focus-visible:outline-[#91abc5]" aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}>{expanded?"▾":"▸"} テスト発行・予約発行</button>
       {testActive&&<a className="font-semibold text-amber-800 underline" href={`/p/${issueId}?newsletterTest=1`}>TEST を確認</a>}
       {scheduled&&<span className="font-semibold">予約中 {toJst(scheduled).replace("T"," ")} JST</span>}
     </div>
