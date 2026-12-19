@@ -25,6 +25,8 @@ import { parseRichText } from "@/lib/parari/richText/parseRichText";
 import { readPanelSet, writePanelSet } from "@/lib/parari/authoring/panelSets";
 import { PanelInsertSlot } from "@/components/parari/mvp/PanelInsertSlot";
 import { withDerivedPageOrigin } from "@/lib/parari/page/lineage";
+import {isStepbookBook,markStepbookPage,readStepPolicy,writeStepPolicy,STEP_DEFAULT} from "@/lib/parari/stepbook/policy";
+import {StepbookRuleControls,StepbookAnalytics,useStepbookAnalytics} from "@/components/parari/stepbook/StepbookControls";
 import { canEnableNewsletterBook, disableNewsletterBook, isNewsletterBook, isNewsletterDraft, makeNewsletterDraft, nextNewsletterIssueNumber, newsletterBookHeader, newsletterIssueLabel, newsletterJstMinute, newsletterUsesLatestCover, parseNewsletterJstMinute, readNewsletterIssueSchedule, writeNewsletterIssueSchedule, type NewsletterPublishMode, publishedNewsletterBook, stampNewsletterIssue } from "@/lib/parari/newsletter/issues";
 import { PagePanelComposer } from "@/components/parari/mvp/PagePanelComposer";
 import { FocusEditorToolbar,useCodeInsertion } from "@/components/parari/mvp/FocusEditorToolbar";
@@ -105,7 +107,10 @@ export default function ReferenceBookEditorPage() {
   const [outline, setOutline] = React.useState<BookOutlineEntry[]>([]);
   const completeBookSource = replaceBookOutline(bookHeader,outline);
   const newsletterMode = isNewsletterBook(completeBookSource);
-  const canCreateCalendarEntry = !newsletterMode&&(calendarExtension.enabled||diaryMode==="personal");
+  const stepbookMode=isStepbookBook(completeBookSource);
+  const stepbookAnalytics=useStepbookAnalytics(workId,stepbookMode,book?.revision??undefined);
+  const stepbookLocked=stepbookMode&&!!stepbookAnalytics?.totalEnrollments;
+  const canCreateCalendarEntry = !newsletterMode&&!stepbookMode&&(calendarExtension.enabled||diaryMode==="personal");
   const [state, setState] = React.useState<SaveState>("loading");
   const [message, setMessage] = React.useState("");
   const [epubMessage, setEpubMessage] = React.useState("");
@@ -662,7 +667,7 @@ export default function ReferenceBookEditorPage() {
 
   const createBlankPageAndAppend =
     async (prepend = false) => {
-      if (creatingPage) {
+      if (creatingPage||stepbookLocked) {
         return;
       }
 
@@ -674,10 +679,8 @@ export default function ReferenceBookEditorPage() {
           "新しいPAGE";
         const page = await createPageWork({
           title: pageTitle,
-          ssot: createBlankPageSsot(
-            pageTitle,
-            workId,
-          ),
+          ssot: stepbookMode?markStepbookPage(createBlankPageSsot(pageTitle,workId),workId):createBlankPageSsot(pageTitle,workId),
+          privateWork:stepbookMode,
         });
 
         registerCreatedPage(page);
@@ -747,7 +750,7 @@ export default function ReferenceBookEditorPage() {
 
   const deriveExistingPageAndAppend =
     async (sourcePage: WorkRow) => {
-      if (derivingPageId) {
+      if (derivingPageId||stepbookLocked) {
         return;
       }
 
@@ -757,14 +760,8 @@ export default function ReferenceBookEditorPage() {
       try {
         const pageTitle =
           getWorkTitle(sourcePage);
-        const page = await createPageWork({
-          title: pageTitle,
-          ssot: createDerivedPageSsot(
-            String(sourcePage.content ?? ""),
-            sourcePage.id,
-            pageTitle,
-          ),
-        });
+        const derived=createDerivedPageSsot(String(sourcePage.content??""),sourcePage.id,pageTitle);
+        const page=await createPageWork({title:pageTitle,ssot:stepbookMode?markStepbookPage(derived,workId):derived,privateWork:stepbookMode});
 
         registerCreatedPage(page);
 
@@ -1123,8 +1120,9 @@ export default function ReferenceBookEditorPage() {
                     settingsExtra={
                       <>
                       <BookWritingHint mode={diaryMode==="personal"?"personal":"book"}/>
+                      {stepbookMode&&<div className="space-y-2"><strong className="text-xs">STEPBOOK</strong><StepbookRuleControls value={readStepPolicy(bookHeader)??STEP_DEFAULT} disabled={stepbookLocked} onChange={p=>scheduleSave(outline,writeStepPolicy(bookHeader,p??STEP_DEFAULT))}/><StepbookAnalytics data={stepbookAnalytics}/></div>}
                       {newsletterMode&&<a href={"/my/sales?workId="+encodeURIComponent(workId)+"&newsletter=1"} className="block text-xs underline text-neutral-700">有料購読の商品・料金設定</a>}
-                      {!newsletterMode&&<PanelSetControls
+                      {!newsletterMode&&!stepbookMode&&<PanelSetControls
                         value={authoringSet}
                         source={bookHeader}
                         onChange={(value) => scheduleSave(outline, writePanelSet(bookHeader, value))}
@@ -1135,7 +1133,7 @@ export default function ReferenceBookEditorPage() {
                 </div>
               ) : null}
                 </BookEditorSettings>}
-                  <p className="min-w-0 truncate whitespace-nowrap">{newsletterMode?`${selectedPageIds.length} 号発行済み`:`${selectedPageIds.length} PAGE`}</p>
+                  <p className="min-w-0 truncate whitespace-nowrap">{newsletterMode?`${selectedPageIds.length} 号発行済み`:stepbookMode?`${selectedPageIds.length} STEP`:`${selectedPageIds.length} PAGE`}</p>
                 </div>
                 <div className="ml-auto flex shrink-0 items-center justify-end gap-0.5">
                   <div role="group" aria-label="PAGEの表示方法" className="inline-flex items-center">
@@ -1154,7 +1152,7 @@ export default function ReferenceBookEditorPage() {
                   {diaryMode!=="personal"?<button type="button"
                     title={newsletterMode?"新しい号":"新しいPAGE"}
                     aria-label={newsletterMode?"＋ 新しい号":"＋ 新しいPAGE"}
-                    disabled={creatingPage||!!publishingId||(newsletterMode&&(newsletterDrafts.length>0||issueControlsBlocked))}
+                    disabled={creatingPage||stepbookLocked||!!publishingId||(newsletterMode&&(newsletterDrafts.length>0||issueControlsBlocked))}
                     onClick={()=>newsletterMode ? void createNewsletterIssue() : void createBlankPageAndAppend()}
                     className={quietIconButton}>
                     {creatingPage?<span role="status" className="text-xs">…</span>:<span aria-hidden="true">＋</span>}
@@ -1164,7 +1162,7 @@ export default function ReferenceBookEditorPage() {
                     {creatingPage?<span role="status" className="text-xs">…</span>:<span aria-hidden="true">＋</span>}
                   </button>:null}
                   <QuietBookMenu label="BOOKの操作" wide>
-                    {!newsletterMode&&<>
+                    {!newsletterMode&&!stepbookMode&&<>
                       <button type="button" data-close-book-menu disabled={creatingPage||derivingPageId!==null} onClick={()=>setShowPaperDesk(true)} className={quietMenuAction}>原稿の机</button>
                       {!showAllPages&&<button type="button" data-close-book-menu onClick={()=>addChapter(outline.length)} className={quietMenuAction}>＋ 章扉を追加</button>}
                       {canCreateCalendarEntry&&diaryMode!=="personal"&&<button type="button" data-close-book-menu disabled={creatingPage||!!derivingPageId} onClick={()=>void createCalendarPage()} className={quietMenuAction}>＋ {calendarLabels.create}</button>}
@@ -1203,7 +1201,7 @@ export default function ReferenceBookEditorPage() {
 
                               <button
                                 type="button"
-                                disabled={derivingPageId !== null||creatingPage||!!publishingId||(newsletterMode&&(newsletterDrafts.length>0||issueControlsBlocked))}
+                                disabled={derivingPageId !== null||creatingPage||stepbookLocked||!!publishingId||(newsletterMode&&(newsletterDrafts.length>0||issueControlsBlocked))}
                                 onClick={() =>
                                   newsletterMode?void createNewsletterIssue(page):void deriveExistingPageAndAppend(page)
                                 }
@@ -1335,8 +1333,9 @@ export default function ReferenceBookEditorPage() {
                     const issueOperations=newsletterMode&&isDraft&&work&&book?<NewsletterIssueOperations bookId={book.id} bookRevision={book.revision} issueId={work.id} issueRevision={work.revision} bookSource={book.content??""} issueSource={work.content??""} onSavePolicy={(mode,due)=>saveNewsletterPolicy(work.id,mode,due)} disabled={issueControlsBlocked||!!publishingId} compact/>:null;
                     const pageActionMenu=(!newsletterMode||work)&&<QuietBookMenu label={work?`PAGEの操作：${getWorkTitle(work)}`:"PAGEの操作"}>
                             {work&&<a href={`/writing/${work.id}?mode=editing`} className={quietMenuAction}>PAGE単独で開く</a>}
-                            {!newsletterMode&&<>
-                            <button type="button" data-close-book-menu onClick={()=>addChapter(index)} className={quietMenuAction}>前に章扉</button>
+                            {stepbookMode&&work&&<div className="px-1 py-2"><StepbookRuleControls allowInherit value={/^[ \t]*stepRule:/im.test((parseBlocks(work.content??"")[0]?.raw??""))?readStepPolicy(work.content??""):null} disabled={stepbookLocked} onChange={p=>schedulePageSave(work.id,writeStepPolicy(withPageInfo(work),p))}/></div>}
+                            {!newsletterMode&&!stepbookLocked&&<>
+                            {!stepbookMode&&<button type="button" data-close-book-menu onClick={()=>addChapter(index)} className={quietMenuAction}>前に章扉</button>}
                             <button
                               type="button" data-close-book-menu
                               disabled={index === 0}
@@ -1374,6 +1373,7 @@ export default function ReferenceBookEditorPage() {
                             </>}
                             </QuietBookMenu>;
                     const pageActions=<>
+                      {stepbookMode&&<span className="text-xs text-neutral-500">STEP {pageNumber}</span>}
                       {newsletterMode&&<span className="min-w-0 truncate whitespace-nowrap" title={isDraft?"下書き":`第${pageNumber}号・発行済み`}>{isDraft?"下書き":`第${pageNumber}号・発行済み`}</span>}
                       {pageState==="error"&&<span role="alert" className="shrink-0 text-rose-600">保存エラー</span>}
                       {issueOperations}{issueControl}
@@ -1392,7 +1392,7 @@ export default function ReferenceBookEditorPage() {
                         authoringSet={authoringSet}
                         value={withPageInfo(work)}
                         onChange={(nextContent) => schedulePageSave(work.id, nextContent)}
-                        onInsertBookChapter={newsletterMode?undefined:async ({ beforeBodySsot, afterBodySsot }) => {
+                        onInsertBookChapter={newsletterMode||stepbookMode?undefined:async ({ beforeBodySsot, afterBodySsot }) => {
                           if (beforeBodySsot.trim() && afterBodySsot.trim()) {
                             return splitBookPage({
                               sourcePage: work,
@@ -1404,7 +1404,7 @@ export default function ReferenceBookEditorPage() {
                           addChapter(afterBodySsot.trim() ? index : index + 1);
                           return true;
                         }}
-                        onSplitPageToBook={newsletterMode?undefined:({ beforeBodySsot, afterBodySsot }) =>
+                        onSplitPageToBook={newsletterMode||stepbookMode?undefined:({ beforeBodySsot, afterBodySsot }) =>
                           splitBookPage({ sourcePage: work, beforeBodySsot, afterBodySsot })
                         }
                       />

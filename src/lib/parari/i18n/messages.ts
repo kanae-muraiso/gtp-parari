@@ -13,10 +13,12 @@ import ptBR from "./messages/pt-BR";
 import de from "./messages/de";
 import fr from "./messages/fr";
 import it from "./messages/it";
-export type MessageKey=keyof typeof en | 'extensions.fortune.description' | 'extensions.multilingual.description' | 'extensions.newsletter.description' | 'extensions.game.description';
+export type MessageKey=keyof typeof en | 'extensions.fortune.description' | 'extensions.multilingual.description' | 'extensions.newsletter.description' | 'extensions.game.description' | 'extensions.stepbook.description';
 export const dictionaries:Record<UiLocale,Partial<Record<MessageKey,string>>>={en,ja,ko,"zh-CN":zhCN,"zh-TW":zhTW,es,"pt-BR":ptBR,de,fr,it};
 for(const code of Object.keys(gameDescriptions) as UiLocale[]) dictionaries[code]={...dictionaries[code], "extensions.game.description":gameDescriptions[code]};
 for(const code of Object.keys(fortuneDescriptions) as UiLocale[]) dictionaries[code]={...dictionaries[code], 'extensions.fortune.description':fortuneDescriptions[code]};
 for(const code of Object.keys(multilingualCopy) as UiLocale[]) dictionaries[code]={...dictionaries[code], 'extensions.multilingual.description':multilingualCopy[code][0]};
 for(const code of Object.keys(newsletterBookCopy) as UiLocale[]) dictionaries[code]={...dictionaries[code], "extensions.newsletter.description":newsletterBookCopy[code][0]};
+const stepbookDescriptions:Record<UiLocale,string>={ja:"時間・読了・テストに応じて次のPAGEを公開する講座。",en:"Release the next PAGE by time, reading confirmation or quiz.",ko:"시간, 읽기 확인 또는 시험을 통해 다음 PAGE를 공개합니다.","zh-CN":"按时间、阅读确认或测试解锁下一页。","zh-TW":"按時間、閱讀確認或測驗解鎖下一頁。",es:"Abre la siguiente PAGE por tiempo, lectura o prueba.","pt-BR":"Libere a próxima PAGE por tempo, leitura ou teste.",de:"Die nächste PAGE nach Zeit, Lesebestätigung oder Test freigeben.",fr:"Débloquez la PAGE suivante selon le temps, la lecture ou un test.",it:"Sblocca la PAGE successiva per tempo, lettura o test."};
+for(const code of Object.keys(stepbookDescriptions) as UiLocale[]) dictionaries[code]={...dictionaries[code],"extensions.stepbook.description":stepbookDescriptions[code]};
 export function translate(locale:UiLocale,key:MessageKey):string{return dictionaries[locale][key]??dictionaries.en[key]??"";}

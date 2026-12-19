@@ -10,6 +10,7 @@ import LibraryV2Menu from "@/components/parari/navigation/LibraryV2Menu";
 import useParariExperience from "@/components/parari/hooks/useParariExperience";
 import { WORKSPACE_PALETTE } from "@/components/parari/navigation/workspacePalette";
 import { parseParari } from "@/lib/parariParse";
+import {StepbookShelf} from "@/components/parari/stepbook/StepbookControls";
 import {NewsletterReadingDot} from "@/components/parari/newsletter/NewsletterReadingControls";
 import {newsletterRequest,type NewsletterCard} from "@/lib/parari/newsletter/subscriptionsClient";
 import {subscribeCopy} from "@/lib/parari/newsletter/subscribeCopy";
@@ -139,7 +140,7 @@ function ReadingShelfRow({title, items, emptyMessage, showDate, renderActions,re
 }
 
 type Author = {user_id:string;username:string|null;display_name:string|null};
-const tabs = [{id:"mine",name:"shelf.mine"},{id:"authors",name:"shelf.authors"},{id:"history",name:"shelf.history"},{id:"subscriptions",name:"shelf.subscriptions"},{id:"shelves",name:"shelf.shelves"}] as const;
+const tabs = [{id:"mine",name:"shelf.mine"},{id:"authors",name:"shelf.authors"},{id:"history",name:"shelf.history"},{id:"subscriptions",name:"shelf.subscriptions"},{id:"stepbook",name:"STEPBOOK"},{id:"shelves",name:"shelf.shelves"}] as const;
 type Tab = typeof tabs[number]["id"];
 export default function LibraryV2Page() {
   const {t,locale}=usePreferredUiLocale("ja");
@@ -421,11 +422,11 @@ export default function LibraryV2Page() {
         <BookshelfAnnouncements />
         <div className="flex flex-wrap gap-2" role="tablist" aria-label={t("shelf.display")}>
           {visibleTabs.map(item=><button type="button" role="tab" aria-selected={tab===item.id} key={item.id} onClick={()=>setTab(item.id)}
-            className={"rounded-full border px-3 py-2 text-sm "+(tab===item.id?WORKSPACE_PALETTE.library.tabActive:"bg-white text-neutral-800 hover:bg-emerald-50")}>{item.id==="subscriptions"?newsletter.shelf:t(item.name as Exclude<typeof item.name,"shelf.subscriptions">)}</button>)}
+            className={"rounded-full border px-3 py-2 text-sm "+(tab===item.id?WORKSPACE_PALETTE.library.tabActive:"bg-white text-neutral-800 hover:bg-emerald-50")}>{item.id==="subscriptions"?newsletter.shelf:item.id==="stepbook"?(locale==="ja"?"受講中":"Courses"):t(item.name as Exclude<typeof item.name,"shelf.subscriptions"|"STEPBOOK">)}</button>)}
         </div>
         {message && <p role="status" className="mt-5 text-sm text-neutral-600">{message}</p>}
         {shelfMessage && <p role="status" className="mt-3 text-sm text-neutral-600">{shelfMessage}</p>}
-        {tab!=="subscriptions"&&<div className="mt-4 flex flex-wrap items-center gap-2">
+        {tab!=="subscriptions"&&tab!=="stepbook"&&<div className="mt-4 flex flex-wrap items-center gap-2">
           <label htmlFor="library-category-filter" className="text-sm">{t("shelf.category")}</label>
           <select id="library-category-filter" value={categoryFilter} onChange={e=>setCategoryFilter(e.target.value)} className="rounded-lg border px-2 py-2 text-sm">
             <option value="">{t("works.all")}</option>
@@ -434,7 +435,7 @@ export default function LibraryV2Page() {
           <button type="button" aria-expanded={showCategoryForm} aria-controls="library-create-category"
             onClick={()=>setShowCategoryForm(open=>!open)} className="rounded-lg border px-3 py-2 text-sm">{t("shelf.newCategory")}</button>
         </div>}
-        <form id="library-create-category" hidden={!showCategoryForm||tab==="subscriptions"} onSubmit={addCategory}>
+        <form id="library-create-category" hidden={!showCategoryForm||tab==="subscriptions"||tab==="stepbook"} onSubmit={addCategory}>
           <div className="mt-3 flex gap-2">
             <input aria-label={t("shelf.categoryName")} value={category} onChange={e=>setCategory(e.target.value)} maxLength={80}
               placeholder={t("shelf.categoryExample")} className="min-w-0 flex-1 rounded-lg border px-3 py-2" />
@@ -453,6 +454,7 @@ export default function LibraryV2Page() {
             <ReadingShelfRow title={newsletter.shelf} items={subscriptions.filter(book=>book.available!==false).map(book=>({work:{id:book.id,owner:book.owner,title:book.title,content:null,cover_image:book.cover_image},date:book.created_at??null,author:""}))} emptyMessage={newsletter.empty} renderActions={work=>subscriptionActions(work.id)} renderBadge={work=><NewsletterReadingDot status={subscriptions.find(book=>book.id===work.id)?.readingStatus}/>}/>
             {subscriptions.filter(book=>book.available===false).map(book=><div key={book.id} className="rounded-lg border p-3 text-sm text-neutral-600">{newsletter.unavailable} {subscriptionCancel(book.id)}</div>)}
           </div>
+          : tab==="stepbook" ? <StepbookShelf/>
           : tab==="history" ? <div className="space-y-4">
               {activityError && <p role="status" className="text-sm text-neutral-600">{t("shelf.activityFailed")}</p>}
               <ReadingShelfRow title={t("library.later")} items={later} emptyMessage={t("shelf.laterEmpty")} renderActions={organizeWork} />

@@ -44,6 +44,7 @@ import {
 import {workPaletteStyle} from "@/lib/parari/ssot-v2/workPalette";
 import { buildViewerDocument, type ReaderBook, type ViewerDocumentInput } from "./buildViewerDocument";
 import { ReaderToolbar } from "./ReaderToolbar";
+import {StepbookPageEnd} from "@/components/parari/stepbook/StepbookControls";
 import {NewsletterReadConfirm,useNewsletterReading} from "@/components/parari/newsletter/NewsletterReadingControls";
 import { WebPageFrame } from "./web/WebPageFrame";
 import { defaultReaderDisplayMode, readStoredReaderDisplayMode, readStoredReadingProgress, writeStoredReadingProgress, storeReaderDisplayMode, clearReadingProgress, type StoredReadingProgress, type ReaderDisplayMode } from "./readerProgress";
@@ -595,6 +596,8 @@ export function ParariViewer(props: ViewerDocumentInput & { endActions?: React.R
     return ()=>window.clearTimeout(timer);
   },[currentSheet,activeIssue,loadedBook,book,recordIssueRead,showEndActions,pagination.ready]);
   const renderIssueEnd=(sheetId:string)=>{
+    const step=props.compiledReader?.stepbook?.steps.find(s=>s.sheetId===sheetId);
+    if(step&&props.compiledReader?.stepbook?.enrolled&&!props.compiledReader.stepbook.owner&&workId)return <StepbookPageEnd key={step.pageId} bookId={workId} step={step}/>;
     const issue=issueReading?.[sheetId];
     return issue&&issue.confirmation!=="open"?<NewsletterReadConfirm key={issue.issueId} status={issue.status} onConfirm={()=>recordIssueRead(sheetId,"confirm")}/>:null;
   };

@@ -1,4 +1,5 @@
 import "server-only";
+import {isStepbookBook,isStepbookPage} from "@/lib/parari/stepbook/policy";
 import { filterPanelAudience } from "../reader/filterPanelAudience";
 import { pageTranslationSourceOnly } from "../i18n/pageTranslationSsot";
 import { supabaseAdmin } from "@/lib/billing/supabaseAdmin";
@@ -15,7 +16,7 @@ export function saleWorkIsAvailable(work: {is_deleted:boolean|null;expires_at:st
 
 export async function previewForWork(work: {owner:string;content:string|null}, count: number) {
   const source = filterPanelAudience(pageTranslationSourceOnly(work.content ?? ""));
-  if (isWebLikeSsot(source)) return null;
+  if (isWebLikeSsot(source)||isStepbookBook(source)||isStepbookPage(source)) return null;
   const ids = [...new Set(parseBookPageRefs(source).slice(0,count).map(ref=>ref.id))];
   if (!ids.length) return buildWorkPreview(source,count);
 
@@ -29,7 +30,7 @@ export async function previewForWork(work: {owner:string;content:string|null}, c
   const pages = new Map(ids.map(id=>{
     const page = data?.find(row=>row.id===id);
     const body = filterPanelAudience(pageTranslationSourceOnly(String(page?.content ?? "")));
-    if (!page || page.is_deleted || protectedIds.has(id) || isWebLikeSsot(body) || isBookLikeSsot(body)) {
+    if (!page || page.is_deleted || protectedIds.has(id) || isWebLikeSsot(body) || isBookLikeSsot(body) || isStepbookPage(body)) {
       return [id,"[PAGE]\ntitle: 試し読み対象外"];
     }
     const title = String(page.title ?? "").replace(/[\r\n]/g," ").trim() || "無題のPAGE";

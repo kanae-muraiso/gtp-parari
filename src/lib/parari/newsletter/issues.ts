@@ -1,6 +1,7 @@
 // 2026-12-16 JST — PART: Newsletter issue lifecycle on ordinary PAGE/BOOK SSOT.
 // PAGE_REF is the published list. Private draft PAGEs use existing originBookId
 // and authoringSet fields, never a second manuscript or public draft reference.
+import {isStepbookBook} from "@/lib/parari/stepbook/policy";
 import { isReferenceBookSsot, parseBookOutline, replaceBookOutline } from "@/lib/parari/book/pageRefs";
 import { parseBlocks } from "@/lib/parari/ssot-v2/parseBlocks";
 import { readPanelAudience } from "@/lib/parari/ssot-v2/panelAudience";
@@ -124,7 +125,7 @@ export function readNewsletterReaderPolicy(source:string) {
 export function newsletterAllowsFreeSubscription(source:string):boolean {
   // Preserve the ordinary reference BOOK/SUBSCRIBE route. These policies only
   // apply when the existing BOOK mode identifies NEWSLETTER.
-  return !isNewsletterBook(source)||readNewsletterReaderPolicy(source).freeAccess;
+  return !isStepbookBook(source)&&(!isNewsletterBook(source)||readNewsletterReaderPolicy(source).freeAccess);
 }
 export function newsletterAllowsPaidSubscription(source:string):boolean {
   return isNewsletterBook(source)&&readNewsletterReaderPolicy(source).paidAccess;

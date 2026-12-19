@@ -98,7 +98,7 @@ export default function NewsletterPushPreference({locale,muted}:{locale:string;m
   }finally{setBusy(false);}
  }
  return <div className="mt-4 border-t pt-4 text-sm">
-   <h3 className="font-semibold">{label("NEWSLETTER プッシュ通知","NEWSLETTER push notifications")}</h3>
+   <h3 className="font-semibold">{label("NEWSLETTER / STEPBOOK プッシュ通知","NEWSLETTER / STEPBOOK push notifications")}</h3>
    <p className="mt-2 text-xs text-neutral-600">{label("この端末で受け取ります。発行時・24時間後・48時間後の最大3回。読了確認または購読解除後は停止します。","Receive on this device: at publication, after 24 hours and 48 hours (up to three attempts). Stops after reading confirmation or unsubscribe.")}</p>
    {!ready?<p className="mt-2 text-xs">…</p>:!supported?<p className="mt-2 text-xs text-neutral-600">{label("このブラウザは非対応です。iPhone/iPadではホーム画面に追加して、そこからPARARIを開いてください。","This browser does not support push. On iPhone/iPad, add PARARI to the Home Screen and open it there.")}</p>:!available?<p className="mt-2 text-xs text-neutral-600">{label("この環境では端末通知がまだ有効になっていません。","Push is not enabled in this environment.")}</p>:<>
      {denied&&<p className="mt-2 text-xs text-neutral-600">{label("通知がブロックされています。ブラウザのサイト設定で許可してください。","Notifications are blocked. Allow them in browser site settings.")}</p>}
