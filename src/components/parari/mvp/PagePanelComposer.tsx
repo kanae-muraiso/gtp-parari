@@ -7,15 +7,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPageTocState } from "@/lib/parari/reader/readerToc";
 import { parseBlocks } from "@/lib/parari/ssot-v2/parseBlocks";
-import { PanelAudienceControls } from "@/components/parari/panels/shared/PanelAudienceControls";
-import { readPanelAudience, withPanelAudience, inheritPanelAudience, type PanelAudience } from "@/lib/parari/ssot-v2/panelAudience";
+import { LegacyPanelAudienceNotice } from "@/components/parari/panels/shared/PanelAudienceControls";
+import { readPanelAudience, inheritPanelAudience } from "@/lib/parari/ssot-v2/panelAudience";
 import { serializeBlocks } from "@/lib/parari/ssot-v2/serializeBlocks";
 import { deleteEditorPanelSource, joinAdjacentEditorTextPanels, isImplicitEmptyTextPanel, editorRenderBlocks, insertEditorBlocks } from "@/lib/parari/ssot-v2/editorTextPanels";
 import type {
   SsotBlock,
   TextBlock,
 } from "@/lib/parari/ssot-v2/panelTypes";
-import {useLectureExtension,useFortuneExtension,useGameExtension} from "@/components/parari/settings/LectureExtensionOption";
+import {useLectureExtension,useFortuneExtension,useGameExtension,useNewsletterExtension} from "@/components/parari/settings/LectureExtensionOption";
 import {allFocusPanelModes,focusPanelMode,overrideFocusPanelMode,selectAllFocusPanelMode,type FocusPanelMode} from "@/lib/parari/ssot-v2/focusPanelModes";
 import {FocusPanelControls} from "./FocusPanelControls";
 import {FocusEditorToolbar,useCodeInsertion} from "./FocusEditorToolbar";
@@ -62,6 +62,8 @@ type PagePanelComposerProps = {
   /** The legacy inline BOOK retains its single manuscript and save path. */
   inlineBookToolbar?: boolean;
   focusWriting?: boolean;
+  /** ARTICLE/SUBSCRIBE body uses ordinary compatible panels; CAROUSEL retains its established small card palette. */
+  newsletterBody?: boolean;
   /** Only nested SUBSCRIBE content inherits the fixed reader audience. */
   fixedNonSubscriberAudience?: boolean;
   embeddedFocus?: {
@@ -116,7 +118,7 @@ import {createEmptyEtTextPanelData,serializeEtTextPanelData} from "@/components/
 import { createCoverPanel } from "@/components/parari/panels/cover/coverSsot";
 import { createSubscribePanel } from "@/lib/parari/newsletter/subscribeSsot";
 import { subscribeCopy } from "@/lib/parari/newsletter/subscribeCopy";
-import { createArticlePanel } from "@/components/parari/panels/article/articleSsot";
+import { createArticlePanel, canNestNewsletterPanel } from "@/components/parari/panels/article/articleSsot";
 import { createTablePanel } from "@/components/parari/panels/table/tableSsot";
 
 const EMPTY_TEXT_BLOCK_ID = "__parari_empty_rich_text_panel__";
@@ -255,6 +257,7 @@ export function PagePanelComposer({
   inlineBookToolbar = false,
   focusWriting = false,
   fixedNonSubscriberAudience = false,
+  newsletterBody = false,
   embeddedFocus,
   sharedFocus,
   sharedCodeInsertion,
@@ -284,10 +287,13 @@ export function PagePanelComposer({
   const {t,locale}=usePreferredUiLocale("ja");
   const textPlaceholder=suppliedPlaceholder??t("editor.bodyPlaceholder");
   const {enabled:lectureEnabled}=useLectureExtension();
+  const {enabled:newsletterEnabled,loading:newsletterLoading}=useNewsletterExtension();
    const {enabled:fortuneEnabled,loading:fortuneLoading}=useFortuneExtension();
    const {enabled:gameEnabled,loading:gameLoading}=useGameExtension();
    const gameAvailable=process.env.NEXT_PUBLIC_PARARI_GAME_PREVIEW==="1"||(!gameLoading&&gameEnabled);
   const panelSet = authoringSet ?? readPanelSet(value);
+  // A newsletter preset limits the PAGE menu, not the body inside ARTICLE/SUBSCRIBE.
+  const bodyPanelSet=newsletterBody&&panelSet==="newsletter"?"standard":panelSet;
   const showPanelSetControls =
     !bookPage &&
     mode === "page" &&
@@ -336,12 +342,15 @@ export function PagePanelComposer({
     () =>
       CONTENT_INSERT_ITEMS.filter((item) => {
         if(hasMixer)return false;
+        if(mode==="card"&&!newsletterBody)return CARD_CONTENT_INSERT_ITEMS.some(entry=>entry.tag===item.tag);
+        if(newsletterBody&&!canNestNewsletterPanel(item.tag))return false;
         if(item.tag==="VIDEO_MIXER")return canSelectMixer&&panelInSet(item.tag,panelSet);
-        if(item.tag==="ARTICLE"||item.tag==="TOC"||item.tag==="COVER"||item.tag==="SUBSCRIBE")return focusWriting&&mode==="page"&&panelInSet(item.tag,panelSet);
-        if(item.tag==="GAME")return gameAvailable&&!bookPage&&mode==="page"&&panelInSet(item.tag,panelSet);
-        if(item.tag==="FORTUNE")return !fortuneLoading&&fortuneEnabled&&panelInSet(item.tag,panelSet);
-         if(item.tag==="LECTURE")return lectureEnabled&&!bookPage&&mode==="page"&&panelInSet(item.tag,panelSet);
-        if (!panelInSet(item.tag, panelSet)) return false;
+        if(item.tag==="ARTICLE"||item.tag==="SUBSCRIBE")return !newsletterLoading&&newsletterEnabled&&focusWriting&&mode==="page"&&panelInSet(item.tag,panelSet);
+        if(item.tag==="TOC"||item.tag==="COVER")return focusWriting&&(mode==="page"||newsletterBody)&&panelInSet(item.tag,bodyPanelSet);
+        if(item.tag==="GAME")return gameAvailable&&(newsletterBody||(!bookPage&&mode==="page"))&&panelInSet(item.tag,bodyPanelSet);
+        if(item.tag==="FORTUNE")return !fortuneLoading&&fortuneEnabled&&panelInSet(item.tag,bodyPanelSet);
+        if(item.tag==="LECTURE")return lectureEnabled&&!bookPage&&mode==="page"&&panelInSet(item.tag,panelSet);
+        if (!panelInSet(item.tag, bodyPanelSet)) return false;
         if(item.tag==="MARKDOWN"&&!codeInsertEnabled)return false;
         switch (item.tag) {
           case "FORM":
@@ -354,7 +363,7 @@ export function PagePanelComposer({
             return true;
         }
       }),
-    [entitlements, panelSet, codeInsertEnabled,hasMixer,canSelectMixer,bookPage,mode,focusWriting,lectureEnabled,fortuneEnabled,fortuneLoading,gameAvailable],
+    [entitlements, panelSet, bodyPanelSet, codeInsertEnabled,hasMixer,canSelectMixer,bookPage,mode,focusWriting,newsletterBody,newsletterEnabled,newsletterLoading,lectureEnabled,fortuneEnabled,fortuneLoading,gameAvailable],
   );
 const waitForNextPaint = () =>
     new Promise<void>((resolve) => {
@@ -582,11 +591,6 @@ const waitForNextPaint = () =>
     );
   };
 
-  const replaceTextAudience = (blockId:string,next:PanelAudience) => {
-    const nextBlocks = blocks.map(block=>block.id===blockId&&block.kind==="text"?{...block,attrs:withPanelAudience(block.attrs,next)}:block);
-    onChange(normalizePageHeadersFromTitle(serializeBlocks(sanitizeBlocks(nextBlocks))));
-  };
-
   const replaceTextPanelStyle = (
     blockId: string,
     next: PanelVisualStyle,
@@ -787,7 +791,7 @@ const waitForNextPaint = () =>
         return;
       }
       if(hasMixer)return;
-      if(tag==="GAME"&&(!gameAvailable||bookPage||mode!=="page"||!panelInSet(tag,panelSet)))return;
+      if((mode==="card"||tag==="ARTICLE"||tag==="SUBSCRIBE"||tag==="GAME")&&!visibleContentInsertItems.some(item=>item.tag===tag))return;
       const nextRaw = createInitialPanelSsot(tag);
 
       if (!isMeaningfulRaw(nextRaw)) {
@@ -1119,7 +1123,7 @@ const waitForNextPaint = () =>
               placement="leading"
               quiet={focusWriting}
               boundary={focusWriting}
-              items={CARD_CONTENT_INSERT_ITEMS}
+              items={visibleContentInsertItems}
               onSelect={(tag) => {
                 void runLockedMutation(() => insertPanelAt(0, tag));
               }}
@@ -1142,7 +1146,7 @@ const waitForNextPaint = () =>
                          {block!==toolbarBook&&<>
                                {block.kind === "text" ? (
                                  <div className={focusWriting?"relative w-full":"w-full"}>
-                                   {designBoundary&&<div className="mb-2 flex min-h-6 items-center justify-between text-xs font-semibold text-neutral-500"><span data-focus-panel-name>TEXT</span>{block.id!==EMPTY_TEXT_BLOCK_ID&&<PanelAudienceControls value={readPanelAudience(block.attrs)} fixedNonSubscriber={fixedNonSubscriberAudience} onChange={next=>replaceTextAudience(block.id,next)}/>}</div>}
+                                   {designBoundary&&<div className="mb-2 flex min-h-6 items-center justify-between text-xs font-semibold text-neutral-500"><span data-focus-panel-name>TEXT</span>{block.id!==EMPTY_TEXT_BLOCK_ID&&<LegacyPanelAudienceNotice value={readPanelAudience(block.attrs)}/>}</div>}
                                    {focusWriting&&block.id!==EMPTY_TEXT_BLOCK_ID&&textPanelStyle&&<FocusPanelMenu tag="TEXT" onDelete={renderBlocks.length>1?()=>deleteBlock(block.id):undefined} styleControls={<PanelStyleControls embedded value={textPanelStyle} onChange={next=>replaceTextPanelStyle(block.id,next)}/>}/>}
                                    <PanelFrame
                                      style={textPanelStyle ?? undefined}
@@ -1241,18 +1245,19 @@ const waitForNextPaint = () =>
                                       pageLocalizationEligible={pageLocalizationEligible && !bookPage && !hasBookInfo && mode === "page" && isPageInfoBlock(block) && renderBlocks.filter(isPageInfoBlock).length === 1}
                                       publicBasePath={publicBasePath}
                                       renderNestedPanelEditor={
-                                        mode === "page"
+                                        (mode === "page" || newsletterBody && block.tag==="CAROUSEL")
                                           ? ({ value: nestedValue, onChange: nestedOnChange, inheritFocus }) => (
                                               <PagePanelComposer
                                                 key={inheritFocus&&focusWriting?focusCommandVersion:undefined}
                                                 focusWriting={Boolean(inheritFocus&&focusWriting)}
                                                 embeddedFocus={inheritFocus&&focusWriting?{mode:focusState,showBoundaries:focusStates.showBoundaries,panelKey:stableKey,reportModes:reportNestedFocusModes}:undefined}
-                                                sharedCodeInsertion={sharedCodeInsertion}
+                                                sharedCodeInsertion={codeInsertEnabled}
                                                 value={nestedValue}
                                                 onChange={nestedOnChange}
                                                 textPlaceholder={t("panel.cardBody")}
                                                 publicBasePath={publicBasePath}
                                                 mode="card"
+                                                newsletterBody={block.tag==="ARTICLE"||block.tag==="SUBSCRIBE"}
                                                 fixedNonSubscriberAudience={block.tag==="SUBSCRIBE"}
                                                 authoringSet={panelSet}
                                                 entitlements={entitlements}
@@ -1261,7 +1266,7 @@ const waitForNextPaint = () =>
                                           : undefined
                                       }
                                       renderNestedPanelViewer={
-                                        mode === "page"
+                                        (mode === "page" || newsletterBody && block.tag==="CAROUSEL")
                                           ? (nestedSsot) => (
                                               <PageBodyPanelRenderer
                                                 bodySsot={nestedSsot}
@@ -1289,11 +1294,7 @@ const waitForNextPaint = () =>
                                <PanelInsertSlot
                                  quiet={focusWriting}
                                  boundary={boundarySlot}
-                                 items={
-                mode === "card"
-                  ? CARD_CONTENT_INSERT_ITEMS
-                  : visibleContentInsertItems
-              }
+                                 items={visibleContentInsertItems}
                                  structureItems={
                                   mode === "card" || hasMixer
                                     ? []

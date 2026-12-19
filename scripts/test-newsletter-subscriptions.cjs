@@ -35,7 +35,7 @@ const read=async(work,user,options)=>JSON.stringify((await compileAuthorizedWork
  assert.equal(issueNewsletterBook(source.replace("[SUBSCRIBE]","[ARTICLE] Hidden\n[SUBSCRIBE]")+"\n[/ARTICLE]"),null);
  const legacy=parseSubscribePanel(panel(bookA));
  assert.equal(legacy.bookId,bookA);assert.equal(legacy.description,"Join here");assert.equal(legacy.closed,false);
- const nested=serializeSubscribePanel({...legacy,bookId:null,buttonLabel:"Become a reader",bodySsot:"[T]\nPROMO_A\n\n[IMAGE] https://example.com/test.jpg"});
+ const nested=serializeSubscribePanel({...legacy,bookId:null,buttonLabel:"Become a reader",bodySsot:"[T]\nPROMO_A\n\n[IMAGE] https://example.com/test.jpg\n\n[TABLE]\ncaption: PROMO_TABLE\nheader: true\n|H|\n|PROMO_CELL|\n[/TABLE]"});
  assert.equal(parseSubscribePanel(nested).valid,true);
  assert.equal(parseSubscribePanel(nested).bookId,null);
  assert.equal(resolveSubscribeBook(parseSubscribePanel(nested),bookA),bookA);
@@ -234,14 +234,14 @@ const read=async(work,user,options)=>JSON.stringify((await compileAuthorizedWork
  // Contextual BOOK invitation, no ID written to SSOT. The same PAGE can be read in either BOOK.
  rows[3].content=source.replace(panel(bookA),nested);
  const aPublic=await read(rows[0],null),bPublic=await read(rows[1],null);
- assert.match(aPublic,/PROMO_A/);assert.match(bPublic,/PROMO_A/);
+ assert.match(aPublic,/PROMO_A/);assert.match(bPublic,/PROMO_A/);assert.match(aPublic,/PROMO_CELL/);assert.match(bPublic,/PROMO_TABLE/);
  const targets=(await compileAuthorizedWork(rows[0],null)).reader.blocksBySheetId;
  const targetBlocks=Object.values(targets).flat().filter(b=>b.tag==="SUBSCRIBE");
  assert.ok(targetBlocks.some(b=>b.data.bookId===bookA&&b.data.buttonLabel==="Become a reader"));
  assert.doesNotMatch(JSON.stringify(targetBlocks),/bodySsot|\[SUBSCRIBE\]|\[T\]/);
  assert.doesNotMatch(await read(rows[3],null),/PROMO_A/);
  assert.equal((await route.POST(req(reader,"",{bookId:bookA}))).status,200);
- assert.doesNotMatch(await read(rows[0],reader),/PROMO_A|PAID_A|PAID_B/);
+ assert.doesNotMatch(await read(rows[0],reader),/PROMO_A|PROMO_TABLE|PROMO_CELL|PAID_A|PAID_B/);
  assert.match(await read(rows[0],reader),/SUB_A/);
  assert.match(await read(rows[1],reader),/PROMO_A/);
  assert.doesNotMatch(await read(rows[1],reader),/SUB_A|SUB_B|PAID_A|PAID_B/);
@@ -249,7 +249,7 @@ const read=async(work,user,options)=>JSON.stringify((await compileAuthorizedWork
  const lp={id:"66666666-6666-4666-8666-666666666666",owner,title:"LP",visibility:"public",content:"[PAGE] LP\n\n[T audience=subscriber]\nLP_PRIVATE\n\n"+nested.replace("[SUBSCRIBE]","[SUBSCRIBE]\nbookId: "+bookB)};
  assert.match(await read(lp,reader),/PROMO_A/);
  assert.equal((await route.POST(req(reader,"",{bookId:bookB}))).status,200);
- assert.doesNotMatch(await read(lp,reader),/PROMO_A|LP_PRIVATE/);
+ assert.doesNotMatch(await read(lp,reader),/PROMO_A|PROMO_TABLE|PROMO_CELL|LP_PRIVATE/);
  assert.doesNotMatch(await read(rows[1],reader),/PROMO_A/);
  assert.match(await read(rows[1],reader),/SUB_A/);
  assert.match(rows[3].content,/PROMO_A/);
@@ -266,7 +266,7 @@ const read=async(work,user,options)=>JSON.stringify((await compileAuthorizedWork
  assert.doesNotMatch(await read(rows[0],other),/SUB_A|PAID_A/);
  assert.equal((await route.POST(req(reader,"",{bookId:bookA}))).status,200);
  assert.match(await read(rows[0],reader),/SUB_A/);
- assert.doesNotMatch(await read(rows[0],reader),/PROMO_A|PAID_A/);
+ assert.doesNotMatch(await read(rows[0],reader),/PROMO_A|PROMO_TABLE|PROMO_CELL|PAID_A/);
  assert.deepEqual((await (await route.GET(req(other))).json()).books,[]);
  const unlistedShelf=await (await route.GET(req(reader))).json();
  assert.equal(unlistedShelf.books[0].id,bookA);

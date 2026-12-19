@@ -9,13 +9,25 @@ export type ArticlePanelData = {
 };
 
 const closingTag = /^\s*\[\/ARTICLE\]\s*$/i;
-const articleMarker = /^[ \t]*\[\/?ARTICLE(?:\s|:|\])/im;
+// Body panels share the normal PAGE registry. Structural/page-owned tools
+// and recursively nested audience containers stay outside this grammar.
+const CONTAINER_BODY_TAGS = new Set([
+  "TEXT","T","IMAGE","VIDEO","YOUTUBE","INSTAGRAM","AUDIO",
+  "NOTICE","LIST","TABLE","COVER","TOC","FORTUNE","GAME","MARKDOWN",
+  "BUTTON","ACCORDION","LINKS","MENU","ETTEXT","QA","CAROUSEL",
+  "FORM","APPLICATION","CALENDAR","MEMBERSHIP",
+]);
+export function canNestNewsletterPanel(tag:string):boolean {
+  return CONTAINER_BODY_TAGS.has(tag.toUpperCase());
+}
+// Reserve ARTICLE/SUBSCRIBE and document/tool boundaries even inside a
+// nested carousel. Closed containers cannot accidentally acquire sibling
+// headings, access rules or private video references.
+const forbiddenContainerMarker=/^[ \t]*\[\/?(?:ARTICLE|SUBSCRIBE|BOOK|BOOKINFO|CHAPTER|CHAPTERINFO|PAGE|PAGEINFO|PAGE_REF|WEB|WEBINFO|WEBPAGE|VIDEO_MIXER|LECTURE)(?:\s|:|\])/im;
 
-// The existing nested CARD editor offers only these insertions. Do not silently
-// discard an unsupported child, interpret a nested ARTICLE, or make it public.
 export function isSupportedArticleBody(source: string): boolean {
-  return !articleMarker.test(source) && parseBlocks(source).every(
-    (block) => block.kind === "text" || ["IMAGE", "BUTTON"].includes(block.tag),
+  return !forbiddenContainerMarker.test(source) && parseBlocks(source).every(
+    (block) => block.kind === "text" || canNestNewsletterPanel(block.tag),
   );
 }
 

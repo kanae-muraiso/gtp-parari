@@ -32,7 +32,7 @@ export function canReadPanel(audience: ReturnType<typeof readPanelAudience>, rea
     (audience === "paid" && (reader === "paid" || reader === "owner"));
 }
 export function supportsPanelAudience(block: SsotBlock): boolean {
-  return block.kind === "text" || !["BOOK","BOOKINFO","PAGE","PAGEINFO","CHAPTER","CHAPTERINFO","PAGE_REF","WEB","WEBINFO","WEBPAGE","LECTURE","VIDEO_MIXER"].includes(block.tag);
+  return block.kind === "panel" && (block.tag === "ARTICLE" || block.tag === "SUBSCRIBE");
 }
 export function inheritPanelAudience(block: SsotBlock, audience: PanelAudience): SsotBlock {
   const current = readPanelAudience(block.attrs);

@@ -12,7 +12,7 @@ window.HTMLDialogElement.prototype.showModal=function(){this.open=true;};window.
 const rect=()=>({x:0,y:0,left:0,top:0,right:400,bottom:40,width:400,height:40});Range.prototype.getBoundingClientRect=rect;Range.prototype.getClientRects=()=>[rect()];HTMLElement.prototype.getBoundingClientRect=rect;
 global.CSS={highlights:new Map(),escape:v=>v};window.Highlight=class{};
 const rows=new Map(), writes=[]; let activeBook="book";
-const user={id:"test",user_metadata:{}},client={auth:{getSession:async()=>({data:{session:{user,access_token:"test"}},error:null}),getUser:async()=>({data:{user}}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})},from(table){
+const user={id:"test",user_metadata:{parari_extension_newsletter:true}},client={auth:{getSession:async()=>({data:{session:{user,access_token:"test"}},error:null}),getUser:async()=>({data:{user}}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})},from(table){
  const filters={}; const q={select:()=>q,eq:(k,v)=>(filters[k]=v,q),or:()=>q,order:()=>q,
  maybeSingle:async()=>({data:table==="parari_books"?rows.get(filters.id)??null:null,error:null}),
  then:(yes,no)=>Promise.resolve({data:table==="parari_books"?[...rows.values()].filter(r=>!filters.owner||r.owner===filters.owner):[],error:null}).then(yes,no)};
