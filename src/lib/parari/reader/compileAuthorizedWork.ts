@@ -3,6 +3,8 @@
 // PART: Authorization-aware BOOK/PAGE_REF reader compilation
 // Saved SSOT remains untouched, and source content never leaves the server.
 import "server-only";
+import {isStepbookBook,isStepbookPage} from "@/lib/parari/stepbook/policy";
+import {courseWork,loadCourse,courseState,stepReaderSource} from "@/lib/parari/stepbook/server";
 import {isNewsletterBook,newsletterAllowsSubscription,newsletterSubscriptionVisibility,readNewsletterReaderPolicy} from "@/lib/parari/newsletter/issues";
 import {readerReceipts} from "@/lib/parari/newsletter/readingStatusServer";
 import {issueStatus} from "@/lib/parari/newsletter/readingStatus";
@@ -97,6 +99,33 @@ export async function compileAuthorizedWork(
     for(const e of edits.reverse())source=source.slice(0,e.start)+(e.replacement??"")+source.slice(e.end);
     return source;
   }
+  // STEPBOOK is the same BOOK/PAGE_REF reader with an authorization-aware
+  // projection. Never resolve a locked PAGE into a client-side hidden sheet.
+  if(isStepbookPage(original)&&userId!==work.owner)return {reader:null,missingPageIds:[],error:true};
+  if(isStepbookBook(original)){
+    try{
+      const row=await courseWork(work.id);
+      if(!row||row.owner!==work.owner||pageTranslationSourceOnly(row.content??"")!==original)return {reader:null,missingPageIds:[],error:true};
+      const course=await loadCourse(row);if(!course)return {reader:null,missingPageIds:[],error:true};
+      const state=await courseState(course,options.audiencePreview?null:userId);
+      const contents=new Map<string,string>(),ordered:typeof state.steps=[];
+      for(const step of state.steps){
+        if(!step.unlocked)continue;
+        const page=course.pages.find(p=>p.id===step.pageId)!;
+        const projected=stepReaderSource(page,step,state.owner);
+        if(!projected){step.unlocked=false;step.complete=false;delete step.revision;continue;}
+        contents.set(page.id,ensurePageSsot(await hideSubscribed(projected.body,work.id),page.title??"STEP "+step.number));
+        step.quiz=projected.quiz;ordered.push(step);
+      }
+      const reader=compileReaderView(resolveBookPageRefs(original,contents),work.id,options);
+      if(!reader||ordered.length!==reader.document.book.pageSheets.length)return {reader:null,missingPageIds:[],error:true};
+      ordered.forEach((step,i)=>step.sheetId=reader.document.book.pageSheets[i].id);
+      reader.stepbook=state;
+      reader.document.book.physicalPagination=false;
+      return {reader,missingPageIds:[],error:false};
+    }catch{return {reader:null,missingPageIds:[],error:true};}
+  }
+
   if(isContributionBook(source)){
     if(!userId)return {reader:null,missingPageIds:[],error:true};
     // The RPC independently rechecks the private BOOK and actual collaborator grant.
@@ -144,6 +173,7 @@ export async function compileAuthorizedWork(
         (page.expires_at && Date.parse(page.expires_at) <= Date.now())) continue;
     hasRestrictedPanels ||= hasPanelAudience(String(page.content??""));
     const pageSource=pageTranslationSourceOnly(String(page.content??""));
+    if(isStepbookPage(pageSource)&&!owner)continue;
     const pageAudience=bookGrant!=="public"&&page.visibility!=="membership"?bookGrant:audience;
     pageContentById.set(page.id, ensurePageSsot(await hideSubscribed(filterPanelAudience(pageSource,pageAudience),currentBookId), String(page.title ?? "")));
   }

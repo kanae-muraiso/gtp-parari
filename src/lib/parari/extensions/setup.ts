@@ -8,6 +8,7 @@ export const extensionSetup={
  multilingual:{key:"parari_extension_multilingual",path:"/multilingual",name:"MULTILINGUAL",paid:false},
  game:{key:"parari_extension_game",path:"/game",name:"GAME PANEL",paid:false},
  fortune:{key:"parari_extension_fortune",path:"/fortune",name:"FORTUNE PANEL",paid:false},
+ stepbook:{key:"parari_extension_stepbook",path:"/stepbook",name:"STEPBOOK",paid:false},
  newsletter:{key:"parari_extension_newsletter",path:"/newsletter",name:"NEWSLETTER",paid:false},
 } as const;
 export type ExtensionId=keyof typeof extensionSetup;

@@ -15,7 +15,7 @@ import type {
   SsotBlock,
   TextBlock,
 } from "@/lib/parari/ssot-v2/panelTypes";
-import {useLectureExtension,useFortuneExtension,useGameExtension,useNewsletterExtension} from "@/components/parari/settings/LectureExtensionOption";
+import {useLectureExtension,useFortuneExtension,useGameExtension,useNewsletterExtension,useStepbookExtension} from "@/components/parari/settings/LectureExtensionOption";
 import {allFocusPanelModes,focusPanelMode,overrideFocusPanelMode,selectAllFocusPanelMode,type FocusPanelMode} from "@/lib/parari/ssot-v2/focusPanelModes";
 import {FocusPanelControls} from "./FocusPanelControls";
 import {FocusEditorToolbar,useCodeInsertion} from "./FocusEditorToolbar";
@@ -288,6 +288,7 @@ export function PagePanelComposer({
   const textPlaceholder=suppliedPlaceholder??t("editor.bodyPlaceholder");
   const {enabled:lectureEnabled}=useLectureExtension();
   const {enabled:newsletterEnabled,loading:newsletterLoading}=useNewsletterExtension();
+  const {enabled:stepbookEnabled,loading:stepbookLoading}=useStepbookExtension();
    const {enabled:fortuneEnabled,loading:fortuneLoading}=useFortuneExtension();
    const {enabled:gameEnabled,loading:gameLoading}=useGameExtension();
    const gameAvailable=process.env.NEXT_PUBLIC_PARARI_GAME_PREVIEW==="1"||(!gameLoading&&gameEnabled);
@@ -345,7 +346,7 @@ export function PagePanelComposer({
         if(mode==="card"&&!newsletterBody)return CARD_CONTENT_INSERT_ITEMS.some(entry=>entry.tag===item.tag);
         if(newsletterBody&&!canNestNewsletterPanel(item.tag))return false;
         if(item.tag==="VIDEO_MIXER")return canSelectMixer&&panelInSet(item.tag,panelSet);
-        if(item.tag==="ARTICLE"||item.tag==="SUBSCRIBE")return !newsletterLoading&&newsletterEnabled&&focusWriting&&mode==="page"&&panelInSet(item.tag,panelSet);
+        if(item.tag==="ARTICLE"||item.tag==="SUBSCRIBE")return ((!newsletterLoading&&newsletterEnabled)||(item.tag==="SUBSCRIBE"&&!stepbookLoading&&stepbookEnabled))&&focusWriting&&mode==="page"&&panelInSet(item.tag,panelSet);
         if(item.tag==="TOC"||item.tag==="COVER")return focusWriting&&(mode==="page"||newsletterBody)&&panelInSet(item.tag,bodyPanelSet);
         if(item.tag==="GAME")return gameAvailable&&(newsletterBody||(!bookPage&&mode==="page"))&&panelInSet(item.tag,bodyPanelSet);
         if(item.tag==="FORTUNE")return !fortuneLoading&&fortuneEnabled&&panelInSet(item.tag,bodyPanelSet);
@@ -363,7 +364,7 @@ export function PagePanelComposer({
             return true;
         }
       }),
-    [entitlements, panelSet, bodyPanelSet, codeInsertEnabled,hasMixer,canSelectMixer,bookPage,mode,focusWriting,newsletterBody,newsletterEnabled,newsletterLoading,lectureEnabled,fortuneEnabled,fortuneLoading,gameAvailable],
+    [entitlements, panelSet, bodyPanelSet, codeInsertEnabled,hasMixer,canSelectMixer,bookPage,mode,focusWriting,newsletterBody,newsletterEnabled,newsletterLoading,stepbookEnabled,stepbookLoading,lectureEnabled,fortuneEnabled,fortuneLoading,gameAvailable],
   );
 const waitForNextPaint = () =>
     new Promise<void>((resolve) => {

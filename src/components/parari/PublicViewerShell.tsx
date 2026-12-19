@@ -15,6 +15,7 @@ import BookSaveButton from "./BookSaveButton";
 import BookViewTracker from "./BookViewTracker";
 import ReaderLibraryActions from "./ReaderLibraryActions";
 import CompleteLibraryIntent from "./CompleteLibraryIntent";
+import {StepbookProgress} from "./stepbook/StepbookControls";
 import { ParariViewer } from "./viewer-v2/ParariViewer";
 import { isBookSsot, isWritingPageWithBookInfo } from "@/lib/parari/book/pageRefs";
 import {isWebLikeSsot} from "./viewer-v2/web/webSsot";
@@ -131,6 +132,7 @@ export default function PublicViewerShell({
           {isOwner && audienceControl}
           {!newsletterTest && <BookViewTracker key={bookId} bookId={bookId} />}
           {!newsletterTest && <CompleteLibraryIntent workId={bookId} ownerId={ownerId} />}
+          {compiledReader?.stepbook&&<StepbookProgress bookId={bookId} state={compiledReader.stepbook}/>}
           <ParariViewer
             key={`${bookId}:${pageSlug ?? ""}`}
             workId={bookId}

@@ -64,6 +64,7 @@ export type SafeReaderBlock =
 export type CompiledReaderView = {
   document: ViewerDocument;
   blocksBySheetId: Record<string, SafeReaderBlock[]>;
+  stepbook?: import("@/lib/parari/stepbook/policy").StepReaderState;
   newsletterReading?: import("@/lib/parari/newsletter/readingStatus").IssueReadingMap;
 };
 

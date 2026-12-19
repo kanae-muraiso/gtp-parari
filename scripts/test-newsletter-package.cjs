@@ -121,7 +121,7 @@ async function testCreationUI(){
  global.IS_REACT_ACT_ENVIRONMENT=true;
  const originalFetch=global.fetch,requests=[],destinations=[];let enabled=false;
  const off=()=>({loading:false,enabled:false});
- const preferenceMocks={useCalendarPageExtension:off,useExchangeDiaryExtension:off,useLectureExtension:off,useVideoMixerExtension:off,useCollaborationExtension:off,useFortuneExtension:off,useGameExtension:off,useMultilingualExtension:off,useNewsletterExtension:()=>({loading:false,enabled})};
+ const preferenceMocks={useCalendarPageExtension:off,useExchangeDiaryExtension:off,useLectureExtension:off,useVideoMixerExtension:off,useCollaborationExtension:off,useFortuneExtension:off,useGameExtension:off,useMultilingualExtension:off,useNewsletterExtension:()=>({loading:false,enabled}),useStepbookExtension:off};
  const router={push:href=>destinations.push(href),prefetch:()=>{}};
  const uiLoad=loader({
   "next/navigation":{useRouter:()=>router,usePathname:()=>"/editor/new"},
@@ -141,7 +141,7 @@ async function testCreationUI(){
  let container=createRoot(document.getElementById("root"));
  try{
   await React.act(async()=>container.render(React.createElement(EditorNew)));
-  assert.equal(button("NEWSLETTER"),undefined);assert.equal(button("HTMLメール用PAGEを作る"),undefined);
+  assert.equal(button("NEWSLETTER"),undefined);assert.equal(button("STEPBOOK"),undefined);assert.equal(button("HTMLメール用PAGEを作る"),undefined);
   enabled=true;await React.act(async()=>container.render(React.createElement(EditorNew)));
   assert.ok(button("NEWSLETTER"));assert.equal(button("HTMLメール用PAGEを作る"),undefined);
   await React.act(async()=>button("NEWSLETTER").click());
