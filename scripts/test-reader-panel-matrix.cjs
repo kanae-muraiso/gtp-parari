@@ -81,13 +81,37 @@ assert.match(serializeBlocks(articleBlocks),/\[\/ARTICLE\]\n\n\[T\]\nOUTSIDE_AFT
 assert.deepEqual(parseArticlePanel(serializeArticlePanel(articleData)),articleData);
 assert.equal(parseArticlePanel(createArticlePanel()).valid,true);
 assert.equal(parseArticlePanel("[ARTICLE] Test\n[T]\nUnclosed").valid,false);
-assert.equal(parseArticlePanel("[ARTICLE] Test\n[GAME]\n[/ARTICLE]").valid,false);
+assert.equal(parseArticlePanel("[ARTICLE] Test\n"+fixtures.GAME.join("\n")+"\n[/ARTICLE]").valid,true);
+for(const marker of ["PAGE","ARTICLE","SUBSCRIBE","VIDEO_MIXER","LECTURE","BOOK"]){
+ assert.equal(parseArticlePanel("[ARTICLE] Test\n["+marker+"]\n[/ARTICLE]").valid,false,marker);
+}
 const projectedArticle=reader(articleSource).blocksBySheetId["reader-page-1"];
 assert.deepEqual(projectedArticle.map(b=>b.kind),["pageInfo","text","article","text"]);
 assert.equal(projectedArticle[2].title,"Article heading");
 assert.deepEqual(projectedArticle[2].blocks.map(b=>b.kind),["text","image","button"]);
 assert.doesNotMatch(JSON.stringify(projectedArticle),/\[\/?ARTICLE\]|\[T\]/);
-console.log("PASS: ARTICLE boundary, ordinary nested panels, round trip, and safe reader projection.");
+// Every supported nested body tag can be compiled in either container, with
+// real panel-specific display data, no raw structure or unregistered placeholders.
+const {canNestNewsletterPanel}=require("../src/components/parari/panels/article/articleSsot.ts");
+const {parseSubscribePanel,serializeSubscribePanel}=require("../src/lib/parari/newsletter/subscribeSsot.ts");
+for(const tag of Object.keys(fixtures).filter(canNestNewsletterPanel)){
+ const body=fixtures[tag].join("\n");
+ const article=serializeArticlePanel({title:"Wide article",bodySsot:body,valid:true});
+ assert.equal(parseArticlePanel(article).valid,true,tag);
+ const ap=reader("[PAGE] Wide\n\n"+article).blocksBySheetId["reader-page-1"].find(b=>b.kind==="article");
+ assert.ok(ap&&ap.blocks.length&&ap.blocks.every(b=>b.kind!=="unknown"),"article "+tag);
+ const sub=serializeSubscribePanel({bookId:"12345678-1234-4234-8234-123456789abc",description:"",buttonLabel:"Join",bodySsot:body,valid:true,closed:true});
+ assert.equal(parseSubscribePanel(sub).valid,true,tag);
+ const sp=reader("[PAGE] Wide\n\n"+sub).blocksBySheetId["reader-page-1"].find(b=>b.tag==="SUBSCRIBE");
+ assert.ok(sp&&sp.data.blocks.length&&sp.data.blocks.every(b=>b.kind!=="unknown"),"subscribe "+tag);
+}
+const {serializeMarkdownPanel,parseMarkdownPanel}=require("../src/components/parari/panels/markdown/markdownSsot.ts");
+const literalCode="Example\n[/ARTICLE]\n[PAGE]\n[SUBSCRIBE]\n[/SUBSCRIBE]";
+const encoded=serializeMarkdownPanel({source:literalCode,format:"markdown"});
+assert.match(encoded,/^\[MARKDOWN:json\]/);
+assert.equal(parseMarkdownPanel(encoded).source,literalCode);
+assert.equal(parseArticlePanel("[ARTICLE] Test\n"+encoded+"\n[/ARTICLE]").valid,true);
+console.log("PASS: all compatible nested panels compile inside ARTICLE and SUBSCRIBE; unsafe container markers remain excluded.");
 // Bundled stock gallery URLs remain ordinary coverImage values, using the exact
 // original static asset paths. No gallery identifier or separate saved state.
 const {PARARI_STOCK_GALLERY}=require("../src/components/parari/panels/image/stockImageGallery.ts");

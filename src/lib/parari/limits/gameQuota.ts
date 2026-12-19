@@ -1,3 +1,5 @@
+import {parseArticlePanel} from "@/components/parari/panels/article/articleSsot";
+import {parseSubscribePanel} from "@/lib/parari/newsletter/subscribeSsot";
 import {parseBlocks} from "@/lib/parari/ssot-v2/parseBlocks";
 import {parseBookPageRefs} from "@/lib/parari/book/pageRefs";
 import {splitPageTranslationSsot} from "@/lib/parari/i18n/pageTranslationSsot";
@@ -9,12 +11,17 @@ export const GAME_LIMIT_MESSAGE="FREEでは公開・限定公開のGAME PANELは
 export function mayAffectGameQuota(content:string|null|undefined):boolean{
  return /(?:^|\n)\s*\[(?:GAME|PAGE_REF)\b/i.test(content??"");
 }
-function gameCount(content:string):number{
+function gameCount(content:string,depth=0):number{
+ if(depth>5)return 0;
  // Count nested GAME too, but not literal examples inside protected MARKDOWN.
  let count=0;
  for(const b of parseBlocks(content)){
   if(b.kind!=="panel")continue;
   if(b.tag==="GAME")count++;
+  if(b.tag==="ARTICLE"||b.tag==="SUBSCRIBE"){
+   const data=b.tag==="ARTICLE"?parseArticlePanel(b.raw):parseSubscribePanel(b.raw);
+   if(data.valid)count+=gameCount(data.bodySsot,depth+1);
+  }
   if(b.tag==="CAROUSEL")count+=(b.raw.match(/^\s*\[GAME(?:\s|:|\])/gim)??[]).length;
  }
  return count;

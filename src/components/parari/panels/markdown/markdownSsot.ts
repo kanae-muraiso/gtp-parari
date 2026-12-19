@@ -23,7 +23,11 @@ export function parseMarkdownPanel(raw:string):MarkdownPanelData{
 }
 export function serializeMarkdownPanel(data:MarkdownPanelData):string{
  const source=String(data.source??"").replace(/\r\n?/g,"\n");
- if(data.format==="html"||closingTagLine.test(source)){
+ // Literal container or structure markers inside code must not terminate a
+ // containing ARTICLE/SUBSCRIBE or become document metadata. Reuse the existing
+ // encoded variant, rather than introducing a new SSOT format.
+ const containerLine=/^[ \t]*\[\/?(?:ARTICLE|SUBSCRIBE|CAROUSEL|BOOK|BOOKINFO|CHAPTER|CHAPTERINFO|PAGE|PAGEINFO|PAGE_REF|WEB|WEBINFO|WEBPAGE|LECTURE|VIDEO_MIXER)(?:\s|:|\])/im;
+ if(data.format==="html"||closingTagLine.test(source)||containerLine.test(source)){
   const encoded=JSON.stringify(source).replace(/\[/g,"\\u005b");
   return (data.format==="html"?"[MARKDOWN:html]":"[MARKDOWN:json]")+"\n"+encoded+"\n[/MARKDOWN]";
  }

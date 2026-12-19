@@ -24,7 +24,7 @@ import type {
 } from "../panels/panelDefinitionTypes";
 import { getPanelDefinition, hasPanelDefinition } from "../panels/registry";
 import { PanelFrame } from "../panels/shared/PanelFrame";
-import { PanelAudienceControls } from "../panels/shared/PanelAudienceControls";
+import { PanelAudienceControls, LegacyPanelAudienceNotice } from "../panels/shared/PanelAudienceControls";
 import { applyPanelAudienceToRaw, readPanelAudience, supportsPanelAudience, stripPanelAudienceAttrs, type PanelAudience } from "@/lib/parari/ssot-v2/panelAudience";
 import { PanelStyleControls } from "../panels/shared/PanelStyleControls";
 import { getBooleanMeta, getMetaValue, parseMetaFields } from "../panels/shared/metaFields";
@@ -165,7 +165,9 @@ export function PanelBlockCard({
 
     const audience = readPanelAudience(block.attrs);
     const keepAudience = (raw:string) => audience === "invalid" ? block.raw : applyPanelAudienceToRaw(raw, audience);
-    const audienceControl = audienceEnabled && supportsPanelAudience(block) ? <PanelAudienceControls value={audience} fixedNonSubscriber={block.tag==="SUBSCRIBE"||fixedNonSubscriberAudience} onChange={(next:PanelAudience)=>onChangeRaw(applyPanelAudienceToRaw(block.raw,next))}/> : null;
+    const audienceControl = audienceEnabled ? supportsPanelAudience(block)
+      ? <PanelAudienceControls value={audience} fixedNonSubscriber={block.tag==="SUBSCRIBE"||fixedNonSubscriberAudience} onChange={(next:PanelAudience)=>onChangeRaw(applyPanelAudienceToRaw(block.raw,next))}/>
+      : <LegacyPanelAudienceNotice value={audience}/> : null;
     const handleEditorChangeRaw = (
       nextRaw: string,
       options?: { structural?: boolean },
@@ -380,7 +382,7 @@ export function PanelBlockCard({
                 </button>
 
                 <div className="flex shrink-0 flex-wrap items-center gap-1.5 text-[11px] text-neutral-500">
-                  {audienceControl}
+                  {!focusMode&&audienceControl}
                   <button
                     type="button"
                     onClick={() => setMode("view")}

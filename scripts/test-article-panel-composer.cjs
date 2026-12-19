@@ -9,7 +9,7 @@ global.requestAnimationFrame=window.requestAnimationFrame.bind(window);global.ca
 global.ResizeObserver=class{observe(){}disconnect(){}};window.ResizeObserver=global.ResizeObserver;window.scrollTo=()=>{};
 const rect=()=>({x:0,y:0,left:0,top:0,right:400,bottom:40,width:400,height:40});Range.prototype.getBoundingClientRect=rect;Range.prototype.getClientRects=()=>[rect()];HTMLElement.prototype.getBoundingClientRect=rect;
 global.CSS={highlights:new Map(),escape:v=>v};window.Highlight=class{};
-const user={id:"test",user_metadata:{}},client={auth:{getSession:async()=>({data:{session:{user,access_token:"test"}},error:null}),getUser:async()=>({data:{user}}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})},from(){const q={select:()=>q,eq:()=>q,maybeSingle:async()=>({data:null,error:null})};return q;}};
+const user={id:"test",user_metadata:{parari_extension_game:true,parari_extension_fortune:true}},client={auth:{getSession:async()=>({data:{session:{user,access_token:"test"}},error:null}),getUser:async()=>({data:{user}}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})},from(){const q={select:()=>q,eq:()=>q,maybeSingle:async()=>({data:null,error:null})};return q;}};
 const resolve=Module._resolveFilename;Module._resolveFilename=function(name,...args){return resolve.call(this,name.startsWith("@/")?path.join(root,"src",name.slice(2)):name,...args)};
 const load=Module._load;Module._load=function(name,...args){if(name==="@/lib/supabaseClient")return{supabase:client};if(name==="server-only")return {};return load.call(this,name,...args)};
 for(const ext of [".ts",".tsx"])require.extensions[ext]=(m,f)=>m._compile(ts.transpileModule(fs.readFileSync(f,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText,f);
@@ -33,7 +33,12 @@ function button(text,scope=document){return [...scope.querySelectorAll("button")
  await click([...document.querySelectorAll("[data-focus-insert-boundary] button")].at(-1));
  const menu=document.getElementById("quiet-insert-menu-active");assert.ok(menu);
  await click([...menu.querySelectorAll("button")].find(x=>x.textContent.trim().startsWith("パネル")));
- await click(button("ARTICLE",menu));await act(async()=>await wait(100));
+ assert.equal(button("ARTICLE",menu),undefined,"NEWSLETTER extension off: ARTICLE hidden");
+ assert.equal(button("SUBSCRIBE",menu),undefined,"NEWSLETTER extension off: SUBSCRIBE hidden");
+ const initial=persisted;
+ await act(async()=>{user.user_metadata.parari_extension_newsletter=true;window.dispatchEvent(new Event("parari-extensions-changed"));await wait(100)});
+ assert.equal(persisted,initial,"extension preference never changes SSOT");
+ await click(button("ARTICLE",document.querySelector("#quiet-insert-menu-active")));await act(async()=>await wait(100));
  assert.match(persisted,/\[ARTICLE\][\s\S]*\[\/ARTICLE\]/);
  assert.deepEqual(parseBlocks(persisted).map(x=>x.kind==="text"?"T":x.tag),["PAGE","T","ARTICLE"]);
  const article=document.querySelector("article");assert.ok(article);assert.equal(article.querySelector('input[aria-label="記事タイトル"]').value,"新しい記事");assert.doesNotMatch(article.textContent,/\[ARTICLE\]|閉じる|本文編集中/);
@@ -115,9 +120,8 @@ function button(text,scope=document){return [...scope.querySelectorAll("button")
  const parentSelect=[...parent.querySelectorAll('[data-panel-audience]')].find(el=>!el.closest('article'));
  await audienceChange(parentSelect,"paid");
  assert.match(persisted,/\[ARTICLE[^\]]*audience=paid[^\]]*\]/);
- const outsideSelect=[...document.querySelectorAll('[data-panel-audience]')].find(el=>!el.closest('article')&&el.closest('[data-design-panel-boundary]')?.querySelector('[data-focus-panel-name]')?.textContent==="TEXT");
- await audienceChange(outsideSelect,"subscriber");
- assert.match(persisted,/\[T[^\]]*audience=subscriber[^\]]*\]/);
+ assert.equal(document.querySelectorAll("[data-panel-audience]").length,1,"only the ARTICLE has an editable audience");
+ assert.equal(document.querySelectorAll("[data-legacy-panel-audience]").length,0);
  // Changing article title/body through the usual editor must not drop its access restriction.
  const restrictedEditor=document.querySelector("article [contenteditable=true]").__lexicalEditor;
  await act(async()=>{restrictedEditor.update(()=>{$getRoot().clear().append($createParagraphNode().append($createTextNode("Restricted article edit")));},{discrete:true});await wait(50)});
@@ -125,12 +129,32 @@ function button(text,scope=document){return [...scope.querySelectorAll("button")
  await click(document.querySelector(selector));
  assert.equal(document.querySelectorAll('[data-panel-audience]').length,0);
  await act(async()=>rootReact.unmount());
+ // A legacy restricted TEXT is still preserved, but never offers a new audience selector.
+ persisted=persisted.replace(/\[T\](?=\s*Existing outside TEXT updated)/,"[T audience=subscriber]");
+ const legacySource=persisted;
  rootReact=createRoot(document.querySelector("#root"));
  await act(async()=>{rootReact.render(React.createElement(Page));await wait(30)});
  await click(document.querySelector('[data-focus-panel-mode="edit"]'));
  assert.ok([...document.querySelectorAll('[data-panel-audience]')].some(el=>el.value==="paid"));
- assert.ok([...document.querySelectorAll('[data-panel-audience]')].some(el=>el.value==="subscriber"));
- console.log("PASS: design audience settings round-trip with ARTICLE body editing and ordinary TEXT, hidden in WYSIWYG.");
+ assert.equal(document.querySelectorAll('[data-panel-audience]').length,1);
+ assert.ok(document.querySelector('[data-legacy-panel-audience="subscriber"]'));
+ assert.equal(persisted,legacySource);
+ // Wide container shares PAGE commands, but excludes other audience containers and structure.
+ await click([...document.querySelector("article").querySelectorAll("[data-focus-insert-boundary] button")].at(-1));
+ const wideMenu=document.querySelector("#quiet-insert-menu-active");
+ await click([...wideMenu.querySelectorAll("button")].find(b=>b.textContent.trim().startsWith("パネル")));
+ assert.ok(button("表",wideMenu));
+ assert.ok(button("GAME",wideMenu));
+ assert.ok(button("FORTUNE",wideMenu));
+ assert.equal(button("ARTICLE",wideMenu),undefined);
+ assert.equal(button("SUBSCRIBE",wideMenu),undefined);
+ await click(button("表",wideMenu));
+ assert.ok(parseBlocks(parseArticlePanel(parseBlocks(persisted).find(b=>b.tag==="ARTICLE").raw).bodySsot).some(b=>b.tag==="TABLE"));
+ await act(async()=>{user.user_metadata.parari_extension_newsletter=false;window.dispatchEvent(new Event("parari-extensions-changed"));await wait(100)});
+ assert.ok(document.querySelector("article"),"disabling extension never removes an existing ARTICLE");
+ assert.match(persisted,/\[ARTICLE[^\]]*audience=paid/);
+ assert.match(persisted,/\[T audience=subscriber\]/);
+ console.log("PASS: extension off/on, existing restricted TEXT retained, only ARTICLE audience editable, real TABLE insert and widened nested menu.");
 
  await act(async()=>rootReact.unmount());
  // ARTICLE-free pages still use the standard editor, and the existing CAROUSEL

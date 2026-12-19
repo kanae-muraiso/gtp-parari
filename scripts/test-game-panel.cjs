@@ -64,6 +64,11 @@ const book=row("book","[BOOK]\ntitle: Test\n[PAGE_REF id=y]\n[PAGE_REF id=z]","p
 assert.equal(exceedsGameQuota([x,y,z,book],{...book,visibility:"public"}),true);
 assert.equal(sharedGameCount([y,{...book,content:"[BOOK]\n[PAGE_REF id=y]\n[PAGE_REF id=y]",visibility:"public"}]),1);
 assert.equal(sharedGameCount([row("literal","[PAGE]\n[MARKDOWN]\n[GAME]\n[/GAME]\n[/MARKDOWN]","public")]),0);
+const articleGame=row("article-game","[PAGE]\n[ARTICLE] Game\n"+serializeGamePanel(reversi)+"\n[/ARTICLE]","public");
+const subscribeGame=row("subscribe-game","[PAGE]\n[SUBSCRIBE]\nbuttonLabel: Join\n"+serializeGamePanel(gomoku)+"\n[/SUBSCRIBE]","unlisted");
+assert.equal(sharedGameCount([articleGame,subscribeGame]),2,"nested GAME quota");
+assert.equal(exceedsGameQuota([articleGame],subscribeGame),true);
+assert.equal(sharedGameCount([row("literal-article","[PAGE]\n[ARTICLE] Literal\n[MARKDOWN]\n[GAME]\n[/GAME]\n[/MARKDOWN]\n[/ARTICLE]","public")]),0);
 assert.equal(mayAffectGameQuota("[PAGE]\n[T]\nPlain text"),false);
 assert.equal(mayAffectGameQuota("[PAGE]\n[GAME pstyle.width=75]"),true);
 const {extensionSetup}=require("../src/lib/parari/extensions/setup.ts");
