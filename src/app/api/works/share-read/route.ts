@@ -1,3 +1,4 @@
+import {learningCanRead} from "@/lib/parari/learning/access";
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/billing/supabaseAdmin";
 import { compileAuthorizedWork } from "@/lib/parari/reader/compileAuthorizedWork";
@@ -94,6 +95,7 @@ export async function GET(request: NextRequest) {
     authorized = Boolean(entitlement);
     hasPurchasedAccess = authorized;
   }
+  if (!authorized && userId && !activeSale && work.visibility==="private") authorized=await learningCanRead(work,userId);
   if (!authorized) {
     return NextResponse.json({ ok: false }, { status: 404, headers });
   }

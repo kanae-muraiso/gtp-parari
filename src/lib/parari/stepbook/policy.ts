@@ -7,7 +7,7 @@ export type StepPolicy={rule:StepRule;hours:number;pass:number};
 export type StepReceipt={page_id:string;confirmed_at:string|null;passed_at:string|null};
 export type StepState={pageId:string;number:number;unlocked:boolean;complete:boolean;read:boolean;passed:boolean;dueAt:string|null;policy:StepPolicy};
 export type QuizQuestion={question:string;type:"choice"|"text"|"order";options:string[]};
-export type StepReaderState={enrolled:boolean;canEnroll:boolean;owner:boolean;notifications:boolean;steps:(StepState & {sheetId?:string;title?:string;quiz?:QuizQuestion[];revision?:number})[]};
+export type StepReaderState={enrolled:boolean;canEnroll:boolean;owner:boolean;notifications:boolean;notificationsAvailable?:boolean;steps:(StepState & {sheetId?:string;title?:string;quiz?:QuizQuestion[];revision?:number})[]};
 export const STEP_DEFAULT:StepPolicy={rule:"time",hours:24,pass:80};
 export const stepUuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 function header(source:string){

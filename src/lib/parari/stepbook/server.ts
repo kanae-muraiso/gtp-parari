@@ -1,5 +1,6 @@
 // 2026-12-19 JST — server-only STEPBOOK access, strictly scoped by actual BOOK/PAGE_REF.
 import "server-only";
+import {learningCanRead} from "@/lib/parari/learning/access";
 import {supabaseAdmin as db} from "@/lib/billing/supabaseAdmin";
 import {parseBlocks} from "@/lib/parari/ssot-v2/parseBlocks";
 import {parseBookPageRefs} from "@/lib/parari/book/pageRefs";
@@ -14,6 +15,7 @@ export type CourseWork={id:string;owner:string;title:string|null;content:string|
 type Enrollment={book_id:string;user_id:string;started_at:string;cancelled_at:string|null;notify:boolean};
 const active=(w:CourseWork)=>!w.is_deleted&&(!w.expires_at||Date.parse(w.expires_at)>Date.now());
 export const publiclyEnrollable=(w:CourseWork)=>active(w)&&(w.visibility==="public"||w.visibility==="unlisted");
+export async function courseAccessible(w:CourseWork,userId:string|null){return publiclyEnrollable(w)||(active(w)&&await learningCanRead(w,userId));}
 export async function courseWork(id:string):Promise<CourseWork|null>{
  const {data,error}=await db.from("parari_books").select(fields).eq("id",id).maybeSingle();
  if(error)throw error;return data as CourseWork|null;
@@ -46,7 +48,8 @@ type Course=NonNullable<Awaited<ReturnType<typeof loadCourse>>>;
 export async function courseState(course:Course,userId:string|null):Promise<StepReaderState>{
  const owner=userId===course.book.owner;
  let enrollment:Enrollment|null=null,receipts:StepReceipt[]=[];
- if(userId&&!owner&&publiclyEnrollable(course.book)){
+ const accessible=await courseAccessible(course.book,userId);
+ if(userId&&!owner&&accessible){
    const {data,error}=await db.from(enrollmentTable).select("book_id,user_id,started_at,cancelled_at,notify").eq("book_id",course.book.id).eq("user_id",userId).maybeSingle();
    if(error)throw error;enrollment=data as Enrollment|null;
    if(enrollment&&!enrollment.cancelled_at){
@@ -56,7 +59,7 @@ export async function courseState(course:Course,userId:string|null):Promise<Step
  }
  const enrolled=!!enrollment&&!enrollment.cancelled_at;
  const states=stepStates(course.steps,receipts,enrolled?enrollment!.started_at:null);
- return {owner,enrolled,notifications:enrolled&&!!enrollment?.notify,canEnroll:!owner&&publiclyEnrollable(course.book)&&course.pages.length>0&&courseReady(course),
+ return {owner,enrolled,...(course.book.visibility==="private"?{notificationsAvailable:false}:{}),notifications:enrolled&&!!enrollment?.notify&&publiclyEnrollable(course.book),canEnroll:!owner&&accessible&&course.pages.length>0&&courseReady(course),
    steps:states.map((state,i)=>({...state,unlocked:owner||state.unlocked,title:course.pages[i].title??"STEP "+(i+1),
    ...(owner||state.unlocked?{revision:course.pages[i].revision}:{} )}))};
 }
@@ -76,7 +79,7 @@ export function stepReaderSource(page:CourseWork,state:StepReaderState["steps"][
  return {body:quiz.body,quiz:quiz.questions};
 }
 export async function joinCourse(course:Course,userId:string){
- if(!publiclyEnrollable(course.book)||course.book.owner===userId||!courseReady(course))return false;
+ if(!(await courseAccessible(course.book,userId))||course.book.owner===userId||!courseReady(course))return false;
  const {data,error}=await db.rpc("parari_stepbook_join",{p_book:course.book.id,p_user:userId,p_revision:course.book.revision});
  if(error)throw error;return data===true;
 }
@@ -100,7 +103,7 @@ export async function listCourses(userId:string){
  if(error)throw error;
  const result:{id:string;title:string;completed:number;total:number;nextAt:string|null}[]=[];
  for(const row of data??[]){
-   const book=await courseWork(row.book_id);if(!book||!publiclyEnrollable(book))continue;
+   const book=await courseWork(row.book_id);if(!book||!(await courseAccessible(book,userId)))continue;
    const course=await loadCourse(book);if(!course)continue;
    const state=await courseState(course,userId);
    result.push({id:book.id,title:book.title??"STEPBOOK",completed:state.steps.filter(s=>s.complete).length,total:state.steps.length,nextAt:state.steps.find(s=>!s.unlocked)?.dueAt??null});
@@ -108,6 +111,7 @@ export async function listCourses(userId:string){
  return result;
 }
 export async function setCourseNotifications(id:string,userId:string,enabled:boolean){
+ if(enabled){const book=await courseWork(id);if(!book||!publiclyEnrollable(book))return false;}
  const {data,error}=await db.from(enrollmentTable).update({notify:enabled,next_scan_at:new Date().toISOString()}).eq("book_id",id).eq("user_id",userId).is("cancelled_at",null).select("book_id");
  if(error)throw error;return (data??[]).length===1;
 }

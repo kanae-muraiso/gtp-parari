@@ -1,3 +1,4 @@
+import {learningCanRead} from "@/lib/parari/learning/access";
 import { NextRequest, NextResponse } from "next/server";
 import { compileAuthorizedWork } from "@/lib/parari/reader/compileAuthorizedWork";
 import { supabaseAdmin } from "@/lib/billing/supabaseAdmin";
@@ -115,6 +116,7 @@ export async function GET(request: NextRequest) {
         );
     }
 
+    if (!allowed && userId && !activeSale && data.visibility==="private") allowed=await learningCanRead(data,userId);
     if (!allowed) {
       return NextResponse.json(
         { ok: false, message: "このBOOKを表示する権限がありません。" },

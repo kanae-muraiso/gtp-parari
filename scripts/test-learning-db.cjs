@@ -1,0 +1,60 @@
+const {PGlite}=require("@electric-sql/pglite"),assert=require("node:assert/strict"),fs=require("node:fs");
+(async()=>{
+ const db=new PGlite(),id=n=>String(n).padStart(8,"0")+"-1111-4111-8111-111111111111";
+ const [owner,learner,stranger,guardian,school,otherSchool,member,otherMember,guardianMember,work,course,step,newsletter,otherWork,klass,product,a,b,c,d]=Array.from({length:20},(_,i)=>id(i+1));
+ await db.exec(`CREATE ROLE anon;CREATE ROLE authenticated;CREATE ROLE service_role BYPASSRLS;CREATE SCHEMA auth;CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql AS $$ SELECT NULL::uuid $$;CREATE TABLE auth.users(id uuid PRIMARY KEY);
+ CREATE TABLE parari_books(id uuid PRIMARY KEY,owner uuid,title text,content text,visibility text,is_public bool,is_deleted bool,expires_at timestamptz,revision integer,updated_at timestamptz DEFAULT now());
+ CREATE TABLE parari_work_collaborators(work_id uuid,user_id uuid,role text);CREATE TABLE commerce_products(work_id uuid,active bool);CREATE TABLE parari_newsletter_push_devices(id uuid PRIMARY KEY);
+ CREATE TABLE class_schools(id uuid PRIMARY KEY,owner_user_id uuid,name text,archived_at timestamptz);
+ CREATE TABLE school_enrollments(id uuid PRIMARY KEY,school_id uuid,user_id uuid,name text,status text,ends_on date);
+ CREATE TABLE school_admission_cases(school_id uuid,enrollment_id uuid,starts_on date,learner_user_id uuid,applicant_user_id uuid,applicant_audience text,application_fields jsonb,briefing_followup jsonb);
+ CREATE TABLE school_classes(id uuid PRIMARY KEY,school_id uuid,product_id uuid);
+ CREATE TABLE school_class_assignments(school_id uuid,enrollment_id uuid,class_id uuid);
+ GRANT SELECT,UPDATE ON parari_books TO service_role;GRANT SELECT ON commerce_products,class_schools,school_enrollments,school_admission_cases,school_classes,school_class_assignments TO service_role;`);
+ const dir="database-migrations/supabase/migrations/";
+ for(const suffix of ["_parari_stepbook.sql","_parari_test_panel.sql","_parari_learning.sql"]){
+  const file=fs.readdirSync(dir).find(f=>f.endsWith(suffix));await db.exec(fs.readFileSync(dir+file,"utf8"));
+ }
+ const q=(sql,args=[])=>db.query(sql,args),read=async(w,u)=>(await q("SELECT parari_learning_can_read($1,$2) as allowed",[w,u])).rows[0].allowed;
+ for(const u of [owner,learner,stranger,guardian])await q("INSERT INTO auth.users VALUES($1)",[u]);
+ await q("INSERT INTO class_schools VALUES($1,$2,'A',null),($3,$4,'B',null)",[school,owner,otherSchool,stranger]);
+ await q("INSERT INTO school_enrollments VALUES($1,$2,$3,'Student','active',null),($4,$5,$6,'Other','active',null),($7,$2,$8,'Guardian','active',null)",[member,school,learner,otherMember,otherSchool,stranger,guardianMember,guardian]);
+ await q("INSERT INTO school_admission_cases VALUES($1,$2,null,null,$3,'minor',null,null)",[school,guardianMember,guardian]);
+ await q("INSERT INTO school_classes VALUES($1,$2,$3)",[klass,school,product]);
+ await q("INSERT INTO school_class_assignments VALUES($1,$2,$3)",[school,member,klass]);
+ const put=(w,u,source,visibility="private")=>q("INSERT INTO parari_books(id,owner,title,content,visibility,is_public,is_deleted,revision) VALUES($1,$2,'Work',$3,$4,false,false,1)",[w,u,source,visibility]);
+ await put(work,owner,"[PAGE]\ntitle: Work\n\n[T]\nPRIVATE");
+ await put(course,owner,"[BOOK]\ntitle: Course\nmode: stepbook\nstepRule: read\n\n[PAGE_REF id="+step+"]");
+ await put(step,owner,"[PAGE]\ntitle: Step\nstepbookStep: true\noriginBookId: "+course+"\n\n[T]\nPRIVATE STEP");
+ await put(newsletter,owner,"[PAGE]\nauthoringSet: newsletter\noriginBookId: "+course+"\n\n[T]\nISSUE");
+ await put(otherWork,stranger,"[PAGE]\ntitle: Other\n\n[T]\nOTHER");
+ const assign=(id,work,kind="school",target=null,completion="read",start="2000-01-01")=>q("INSERT INTO parari_learning_assignments(id,school_id,work_id,title,target_kind,target_id,completion,starts_at) VALUES($1,$2,$3,'Assignment',$4,$5,$6,$7)",[id,school,work,kind,target,completion,start]);
+ await assign(a,work,"class",klass);await assign(b,course,"course",product,"stepbook");await assign(c,newsletter);await assign(d,otherWork);
+ for(const role of ["anon","authenticated"]){await db.exec("SET ROLE "+role);await assert.rejects(q("SELECT * FROM parari_learning_assignments"),/permission denied/);await assert.rejects(q("SELECT * FROM parari_learning_read_receipts"),/permission denied/);await assert.rejects(read(work,learner),/permission denied/);await db.exec("RESET ROLE");}
+ await db.exec("SET ROLE service_role");
+ assert.equal(await read(work,learner),true);assert.equal(await read(work,stranger),false);assert.equal(await read(work,guardian),false);assert.equal(await read(newsletter,learner),false);assert.equal(await read(otherWork,learner),false);assert.equal(await read(step,learner),false);
+ const catalog=await q("SELECT id FROM parari_learning_catalog($1,$2)",[school,owner]);assert.deepEqual(catalog.rows.map(r=>r.id).sort(),[work,course].sort());
+ assert.equal((await q("SELECT * FROM parari_learning_my($1)",[learner])).rows.length,2);
+ const confirm=async u=>(await q("SELECT parari_learning_confirm($1,$2) ok",[a,u])).rows[0].ok;
+ assert.equal(await confirm(stranger),false);assert.equal(await confirm(learner),true);assert.equal(await confirm(learner),true);
+ assert.equal((await q("SELECT count(*)::int n FROM parari_learning_read_receipts")).rows[0].n,1);
+ const join=async u=>(await q("SELECT parari_stepbook_join($1,$2,1) ok",[course,u])).rows[0].ok;
+ const record=async u=>(await q("SELECT parari_stepbook_record($1,$2,$3,1,1,true,null,false) ok",[course,u,step])).rows[0].ok;
+ assert.equal(await join(stranger),false);assert.equal(await join(learner),true);assert.equal(await record(learner),true);
+ await db.exec("RESET ROLE");await q("UPDATE school_enrollments SET status='ended' WHERE id=$1",[member]);
+ assert.equal(await read(work,learner),false);assert.equal(await record(learner),false);assert.equal(await confirm(learner),false);
+ await q("UPDATE school_enrollments SET status='active',ends_on='2000-01-01' WHERE id=$1",[member]);assert.equal(await read(work,learner),false);
+ await q("UPDATE school_enrollments SET ends_on=null WHERE id=$1",[member]);
+ await q("INSERT INTO school_enrollments VALUES($1,$2,$3,'Duplicate','active',null)",[id(30),school,learner]);assert.equal(await read(work,learner),false);
+ await q("DELETE FROM school_enrollments WHERE id=$1",[id(30)]);
+ await q("INSERT INTO commerce_products VALUES($1,true)",[work]);assert.equal(await read(work,learner),false);
+ await q("DELETE FROM commerce_products WHERE work_id=$1",[work]);await q("UPDATE parari_learning_assignments SET starts_at='2099-01-01' WHERE id=$1",[a]);assert.equal(await read(work,learner),false);
+ await q("UPDATE parari_learning_assignments SET starts_at='2000-01-01' WHERE id=$1",[a]);
+ await q("DELETE FROM school_class_assignments WHERE enrollment_id=$1",[member]);assert.equal(await read(work,learner),false);assert.equal(await read(course,learner),false);
+ await q("INSERT INTO school_class_assignments VALUES($1,$2,$3)",[school,member,klass]);assert.equal(await read(course,learner),true);
+ await q("INSERT INTO commerce_products VALUES($1,true)",[step]);assert.equal(await read(course,learner),false);assert.equal(await record(learner),false);
+ await q("DELETE FROM commerce_products WHERE work_id=$1",[step]);await q("UPDATE parari_learning_assignments SET archived_at=now() WHERE id=$1",[b]);assert.equal(await read(course,learner),false);assert.equal(await record(learner),false);
+ // The existing public STEPBOOK behavior survives the new learning rules.
+ await q("UPDATE parari_books SET visibility='public' WHERE id=$1",[course]);assert.equal(await join(stranger),true);assert.equal(await record(stranger),true);
+ await db.close();console.log("PASS: learning scope, guardian/duplicate isolation, role permissions, dates, confirmed reading, revocation, private STEPBOOK, sale protection and public STEPBOOK compatibility.");
+})().catch(e=>{console.error(e);process.exitCode=1});
