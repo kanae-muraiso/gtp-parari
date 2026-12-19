@@ -558,6 +558,7 @@ function isDirectEditPanel(tag: string): boolean {
     normalizedTag === "YOUTUBE" ||
     normalizedTag === "INSTAGRAM" ||
     normalizedTag === "QA" ||
+    normalizedTag === "TEST" ||
     normalizedTag === "CAROUSEL" ||
     normalizedTag === "FORM" ||
     normalizedTag === "APPLICATION" ||

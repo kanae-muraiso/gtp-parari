@@ -22,7 +22,8 @@ export function QaPanelEditor({
   block,
   data,
   onChangeRaw,
-}: PanelEditorProps<QaPanelData>) {
+  includeOrder = false,
+}: PanelEditorProps<QaPanelData> & {includeOrder?:boolean}) {
   const [draftData, setDraftData] = useState<QaPanelData>(data);
 
   useEffect(() => {
@@ -186,7 +187,7 @@ export function QaPanelEditor({
             onChange={(event) => updateType(event.target.value as QaType)}
             className="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
           >
-            {QA_TYPES.map((item) => (
+            {(includeOrder ? [...QA_TYPES,{type:"order" as const,label:"整序問題"}] : QA_TYPES).map((item) => (
               <option key={item.type} value={item.type}>
                 {item.label}
               </option>

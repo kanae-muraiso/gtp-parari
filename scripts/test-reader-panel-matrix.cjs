@@ -23,6 +23,7 @@ const fixtures={
  FORTUNE:["[FORTUNE]",'config: {"id":"fixture-fortune","method":"astrology","title":"Test fortune","style":"gentle","periods":["day","week","month"]}',"[/FORTUNE]"],
  TABLE:["[TABLE]","caption: Table","header: true","|H|","|Cell|","[/TABLE]"],
  MARKDOWN:["[MARKDOWN]","# Heading","**Markdown body**","[/MARKDOWN]"],
+ TEST:["[TEST]","id: 12345678-1234-4234-8234-123456789abc","title: Test","[QA:select]","[Q] Question","[A]","*Correct","Wrong","[/TEST]"],
  QA:["[QA:select]","[Q] Question","[A]","*Correct","Wrong","[ANS] Correct"],
  IMAGE:["[IMAGE] https://example.com/image.png","[CAPTION] Caption"],
  VIDEO:["[VIDEO] https://example.com/video.mp4","[TITLE] Video"],
@@ -53,7 +54,7 @@ const allowed={
  paragraphGap:["0","0.5","1","1.5","2","default","none","s","l"]
 };
 const aliases={lineHeight:{default:"2",tight:"1.5",wide:"2",extra:"2"},paragraphGap:{default:"1",none:"0",s:"0.5",l:"2"}};
-const kind={PAGE:"pageInfo",T:"text",NOTICE:"legacyUi",LIST:"legacyUi",ACCORDION:"legacyUi",LINKS:"legacyUi",BUTTON:"button",TABLE:"table",QA:"qa",IMAGE:"image",CAROUSEL:"carousel",ARTICLE:"article",TOC:"toc"};
+const kind={PAGE:"pageInfo",T:"text",NOTICE:"legacyUi",LIST:"legacyUi",ACCORDION:"legacyUi",LINKS:"legacyUi",BUTTON:"button",TABLE:"table",QA:"qa",TEST:"test",IMAGE:"image",CAROUSEL:"carousel",ARTICLE:"article",TOC:"toc"};
 function reader(ssot,id="matrix",options={}){
  const compiled=compileReaderView(ssot,id,options);
  assert.ok(compiled,"compile failed: "+ssot.slice(0,150));

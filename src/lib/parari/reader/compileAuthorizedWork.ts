@@ -28,6 +28,7 @@ type ReaderOptions = {
   includePersonalLecture?: boolean;
   audiencePreview?: PanelAudience;
   newsletterTest?: boolean;
+  collectTest?:(test:import("@/lib/parari/test/ssot").TestData,sheetId:string)=>void;
 };
 type SourceWork = { id: string; owner: string; content: string | null; visibility?: string|null };
 export type AuthorizedReaderResult = {
