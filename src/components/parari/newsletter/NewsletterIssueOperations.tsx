@@ -1,13 +1,15 @@
 // Operational controls for the ordinary BOOK draft, not an alternate editor.
 "use client";
 import React from "react";
+import {createPortal} from "react-dom";
+import {useOutsideClick} from "@/components/parari/hooks/useOutsideClick";
 import {supabase} from "@/lib/supabaseClient";
 import {nextNewsletterWeeklyDue,newsletterJstMinute,parseNewsletterJstMinute,readNewsletterBookSchedule,readNewsletterIssueSchedule,type NewsletterPublishMode} from "@/lib/parari/newsletter/issues";
 
 type Status={recipients:string[];issueId:string|null;testSentAt:string|null;scheduledAt:string|null;scheduledIssueRevision:number|null;testRevision:number|null;scheduleError:string|null;bookRevision:number};
 const toJst=(value:string)=>newsletterJstMinute(Date.parse(value));
 const btn="rounded-full border border-neutral-300 px-3 py-1.5 text-xs font-semibold disabled:opacity-40";
-export function NewsletterIssueOperations({bookId,bookRevision,issueId,issueRevision,bookSource,issueSource,onSavePolicy,disabled}:{bookId:string;bookRevision:number;issueId:string;issueRevision:number;bookSource:string;issueSource:string;onSavePolicy:(mode:NewsletterPublishMode,dueJst:string)=>Promise<number>;disabled:boolean}){
+export function NewsletterIssueOperations({bookId,bookRevision,issueId,issueRevision,bookSource,issueSource,onSavePolicy,disabled,compact=false}:{bookId:string;bookRevision:number;issueId:string;issueRevision:number;bookSource:string;issueSource:string;onSavePolicy:(mode:NewsletterPublishMode,dueJst:string)=>Promise<number>;disabled:boolean;compact?:boolean}){
   const policy=readNewsletterIssueSchedule(issueSource);
   const bookPolicy=readNewsletterBookSchedule(bookSource);
   const suggestion=nextNewsletterWeeklyDue(bookSource);
@@ -18,6 +20,23 @@ export function NewsletterIssueOperations({bookId,bookRevision,issueId,issueRevi
   const [busy,setBusy]=React.useState(false);
   const [message,setMessage]=React.useState("");
   const [expanded,setExpanded]=React.useState(false);
+  const popover=React.useRef<HTMLDivElement>(null);
+  const popup=React.useRef<HTMLDivElement>(null);
+  const [position,setPosition]=React.useState({left:0,top:0,maxHeight:300,ready:false});
+  useOutsideClick(popover,()=>setExpanded(false),popup,compact&&expanded);
+  React.useLayoutEffect(()=>{
+    if(!compact||!expanded)return;
+    const place=()=>{
+      const anchor=popover.current,body=popup.current;if(!anchor||!body)return;
+      const r=anchor.getBoundingClientRect(),width=body.offsetWidth||Math.min(352,window.innerWidth-16);
+      const below=window.innerHeight-r.bottom-8,above=r.top-8;
+      const up=below<240&&above>below;
+      const maxHeight=Math.max(80,Math.min(560,up?above:below));
+      setPosition({left:Math.max(8,Math.min(r.right-width,window.innerWidth-width-8)),top:up?Math.max(8,r.top-Math.min(body.scrollHeight,maxHeight)-4):r.bottom+4,maxHeight,ready:true});
+    };
+    place();window.addEventListener("resize",place);window.addEventListener("scroll",place,true);
+    return()=>{window.removeEventListener("resize",place);window.removeEventListener("scroll",place,true);};
+  },[compact,expanded]);
   const [stale,setStale]=React.useState(false);
   const dirty=React.useRef(false);
   const dateDirty=React.useRef(false);
@@ -74,16 +93,15 @@ export function NewsletterIssueOperations({bookId,bookRevision,issueId,issueRevi
   const testActive=status?.issueId===issueId&&status.testRevision===issueRevision&&!!status.testSentAt;
   const scheduled=status?.issueId===issueId&&status.scheduledIssueRevision===issueRevision?status.scheduledAt:null;
   const blocked=disabled||busy||stale||!status;
-  return <div className="text-xs text-neutral-700">
-    <div className="flex flex-wrap items-center gap-2">
-      <button type="button" className="min-h-9 rounded px-1.5 text-xs text-neutral-500 hover:bg-neutral-50 hover:text-neutral-800 focus-visible:outline focus-visible:outline-[#91abc5]" aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}>{expanded?"▾":"▸"} テスト発行・予約発行</button>
+  const indicators = <>
       {testActive&&<a className="font-semibold text-amber-800 underline" href={`/p/${issueId}?newsletterTest=1`}>TEST を確認</a>}
       {scheduled&&<span className="font-semibold">予約中 {toJst(scheduled).replace("T"," ")} JST</span>}
-    </div>
-    {stale&&<p className="mt-2">BOOKの保存版が更新されました。編集内容を確認して再読み込みしてください。 <button className="underline" type="button" disabled={disabled} onClick={()=>window.location.reload()}>再読み込み</button></p>}
+    </>;
+  const controls=<div ref={popup} data-issue-operations-popover className={compact?"fixed z-[105] w-[22rem] max-w-[calc(100vw-16px)] overflow-auto rounded-lg border border-neutral-200 bg-white p-3 shadow-md space-y-4":"mt-3 space-y-4"} style={compact?{top:position.top,left:position.left,maxHeight:position.maxHeight,visibility:position.ready?"visible":"hidden"}:undefined} onClick={e=>e.stopPropagation()} onDoubleClick={e=>e.stopPropagation()} onKeyDown={e=>{if(compact&&e.key==="Escape")setExpanded(false);}}>
+      {compact&&<>{indicators}    {stale&&<p className="mt-2">BOOKの保存版が更新されました。編集内容を確認して再読み込みしてください。 <button className="underline" type="button" disabled={disabled} onClick={()=>window.location.reload()}>再読み込み</button></p>}
     {status?.issueId===issueId&&status.scheduleError&&<p role="status" className="mt-2 text-amber-800">{status.scheduleError}</p>}
     {message&&<p role="status" className="mt-2">{message}</p>}
-    {expanded&&<div className="mt-3 space-y-4">
+</>}
       <section className="space-y-2">
         <h3 className="font-semibold">テスト発行</h3>
         <label className="block">自分以外の確認者（PARARIユーザー名・最大10名）
@@ -117,6 +135,16 @@ export function NewsletterIssueOperations({bookId,bookRevision,issueId,issueRevi
           {scheduled&&<button type="button" disabled={blocked} className={btn} onClick={()=>void act("cancel")}>予約を解除</button>}
         </div>
       </section>
-    </div>}
+  </div>;
+  return <div ref={popover} data-newsletter-issue-operations className={"text-xs text-neutral-700"+(compact?" relative shrink-0":"")} onKeyDown={event=>{if(compact&&event.key==="Escape")setExpanded(false);}}>
+    <div className="flex items-center gap-1">
+      <button type="button" className="min-h-9 whitespace-nowrap rounded px-1.5 text-xs text-neutral-500 hover:bg-neutral-50 hover:text-neutral-800 focus-visible:outline focus-visible:outline-[#91abc5]" aria-label="テスト発行・予約発行" title="テスト発行・予約発行" aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}>{expanded?"▾":"▸"} {compact?(stale||status?.scheduleError||message?"発行設定※":scheduled?"予約中":testActive?"TEST":"発行設定"):"テスト発行・予約発行"}</button>
+      {!compact&&indicators}
+    </div>
+    {!compact&&<>    {stale&&<p className="mt-2">BOOKの保存版が更新されました。編集内容を確認して再読み込みしてください。 <button className="underline" type="button" disabled={disabled} onClick={()=>window.location.reload()}>再読み込み</button></p>}
+    {status?.issueId===issueId&&status.scheduleError&&<p role="status" className="mt-2 text-amber-800">{status.scheduleError}</p>}
+    {message&&<p role="status" className="mt-2">{message}</p>}
+</>}
+    {expanded&&(compact?createPortal(controls,popover.current?.closest("dialog")??document.body):controls)}
   </div>;
 }

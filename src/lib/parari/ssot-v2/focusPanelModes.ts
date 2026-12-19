@@ -1,5 +1,5 @@
 // Editor presentation only. No source changes or persisted flags.
-export type FocusPanelMode = "view" | "edit" | null;
+export type FocusPanelMode = "view" | "edit";
 export type FocusPanelModes = {
   defaultMode: FocusPanelMode;
   showBoundaries: boolean;
@@ -20,7 +20,8 @@ export function overrideFocusPanelMode(state: FocusPanelModes, key: string, mode
 
 /** Enter WYSWYG cleanly; repeating WYSWYG while all panels are already
  * in view toggles only the editor guide layer, not the panel modes. */
-export function selectAllFocusPanelMode(state:FocusPanelModes,mode:FocusPanelMode,panelKeys:readonly string[]):FocusPanelModes {
+export function selectAllFocusPanelMode(state:FocusPanelModes,mode:FocusPanelMode,panelKeys:readonly string[],guides?:boolean):FocusPanelModes {
+  if(guides!==undefined)return {...allFocusPanelModes(mode),showBoundaries:mode==="view"&&guides};
   if(mode==="view"&&state.defaultMode==="view"&&panelKeys.every(key=>focusPanelMode(state,key)==="view")){
     return {...state,showBoundaries:!state.showBoundaries};
   }
