@@ -47,7 +47,9 @@ import { parseArticlePanel } from "@/components/parari/panels/article/articleSso
 import { parseCarouselPanel } from "@/components/parari/panels/carousel/parseCarouselPanel";
 
 
+import {parseTest,summarizeTest,type TestSummary,type TestData} from "@/lib/parari/test/ssot";
 export type SafeReaderBlock =
+  | {kind:"test";data:TestSummary;style:PanelVisualStyle;gap:"default"|"zero"}
   | { kind: "text"; text: string; style?: PanelVisualStyle }
   | { kind: "pageInfo"; data: PageInfoDisplay; style: PanelVisualStyle; gap: "default" | "zero" }
   | { kind: "legacyUi"; tag: "NOTICE" | "LIST" | "ACCORDION" | "LINKS"; blocks: LegacyUiDisplayBlock[]; style: PanelVisualStyle; gap: "default" | "zero" }
@@ -91,7 +93,7 @@ function safeReaderLink(value: string, kind: "link" | "button" | "imageLink" = "
   return safeParariUrl(raw,"link") ?? "";
 }
 
-function compileBlocks(body: string, depth = 0, privateLectureOwnerId?: string, currentBookId?: string): SafeReaderBlock[] | null {
+function compileBlocks(body: string, depth = 0, privateLectureOwnerId?: string, currentBookId?: string, testContext?:{workId:string;sheetId:string;collectTest?:(test:TestData,sheetId:string)=>void}): SafeReaderBlock[] | null {
   if (depth > 5) return null;
   const output: SafeReaderBlock[] = [];
   for (const block of parseBlocks(normalizeReaderTocTags(body))) {
@@ -165,6 +167,13 @@ function compileBlocks(body: string, depth = 0, privateLectureOwnerId?: string, 
       case "TABLE": {
         const data = parseTablePanel(contentRaw);
         output.push({ kind: "table", caption: data.caption, header: data.header, rows: data.rows, ...frame });
+        break;
+      }
+      case "TEST": {
+        const test=parseTest(contentRaw);
+        const data=testContext&&depth===0?summarizeTest(test,testContext.workId):null;
+        if(data){testContext?.collectTest?.(test,testContext.sheetId);output.push({kind:"test",data,...frame});}
+        else output.push({kind:"unknown",tag:"TEST",...frame});
         break;
       }
       case "QA": {
@@ -336,7 +345,7 @@ function compileBlocks(body: string, depth = 0, privateLectureOwnerId?: string, 
 export function compileReaderView(
   ssot: string,
   workId: string,
-  options: { pageSlug?: string | null; publicBasePath?: string; headerLogoUrl?: string | null; privateLectureOwnerId?: string } = {},
+  options: { pageSlug?: string | null; publicBasePath?: string; headerLogoUrl?: string | null; privateLectureOwnerId?: string; collectTest?:(test:TestData,sheetId:string)=>void } = {},
 ): CompiledReaderView | null {
   try {
     // Referenced PAGEs require server-side entitlement-aware resolution.
@@ -352,7 +361,7 @@ export function compileReaderView(
     });
     const blocksBySheetId: Record<string, SafeReaderBlock[]> = {};
     for (const sheet of parsed.book.sheets) {
-      const compiled = compileBlocks(sheet.bodySsot, 0, parsed.format === "page" ? options.privateLectureOwnerId : undefined, parsed.format==="book"?workId:undefined);
+      const compiled = compileBlocks(sheet.bodySsot, 0, parsed.format === "page" ? options.privateLectureOwnerId : undefined, parsed.format==="book"?workId:undefined,parsed.format==="web"?undefined:{workId,sheetId:sheet.id,collectTest:options.collectTest});
       if (!compiled) return null;
       blocksBySheetId[sheet.id] = compiled;
     }

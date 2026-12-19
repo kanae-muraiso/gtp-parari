@@ -60,6 +60,7 @@ export function StepbookPageEnd({bookId,step}:{bookId:string;step:StepReaderStat
   }catch{setError(ja?"保存できませんでした。更新して再試行してください。":"Could not save. Refresh and try again.");}finally{setBusy(false);}
  }
  const showConfirm=!hasStepRule(step.policy,"test")||hasStepRule(step.policy,"read");
+ if(!showConfirm&&!step.quiz?.length)return null;
  return <section className="mt-8 space-y-4 rounded-xl border border-neutral-200 p-4" data-stepbook-end>
  {step.quiz&&step.quiz.length>0&&<div className="space-y-3"><h3 className="text-sm font-semibold">{ja?"確認テスト":"Quiz"}　{step.policy.pass}%</h3>
  {passed?<p className="text-sm text-[#568477]">{ja?"合格済み":"Passed"}</p>:<>

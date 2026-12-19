@@ -18,6 +18,7 @@ import { linksDefinition } from "./links/linksDefinition";
 import { listDefinition } from "./list/listDefinition";
 import { menuDefinition } from "./menu/menuDefinition";
 import { noticeDefinition } from "./notice/noticeDefinition";
+import { testDefinition } from "./test/testDefinition";
 import { qaDefinition } from "./qa/qaDefinition";
 import { unknownDefinition } from "./unknown/unknownDefinition";
 import { videoDefinition } from "./video/videoDefinition";
@@ -58,6 +59,7 @@ const panelDefinitions: Record<string, PanelDefinition<any>> = {
   GAME: gameDefinition,
   MARKDOWN: markdownDefinition,
   QA: qaDefinition,
+  TEST: testDefinition,
   IMAGE: imageDefinition,
   VIDEO: videoDefinition,
   VIDEO_MIXER: videoMixerDefinition,

@@ -1,0 +1,31 @@
+const assert=require("node:assert/strict"),ts=require("typescript"),fs=require("node:fs"),path=require("node:path"),Module=require("node:module");
+const root=process.cwd(),id="11111111-1111-4111-8111-111111111111";
+const resolve=Module._resolveFilename;Module._resolveFilename=function(name,...args){return resolve.call(this,name.startsWith("@/")?path.join(root,"src",name.slice(2)):name,...args)};
+const load=Module._load;Module._load=function(name,...args){if(name==="server-only")return{};return load.call(this,name,...args)};
+for(const ext of [".ts",".tsx"])require.extensions[ext]=(m,f)=>m._compile(ts.transpileModule(fs.readFileSync(f,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText,f);
+const {parseBlocks}=require("../src/lib/parari/ssot-v2/parseBlocks.ts");
+const {serializeBlocks}=require("../src/lib/parari/ssot-v2/serializeBlocks.ts");
+const {parseTest,testBank,explicitStepTest}=require("../src/lib/parari/test/ssot.ts");
+const {testHash,makeSelection,selectedItems,gradeTest}=require("../src/lib/parari/test/grade.ts");
+const {compileReaderView}=require("../src/lib/parari/reader/compileReaderView.ts");
+const raw="[TEST]\nid: "+id+"\ntitle: Quiz\npass: 75\ncount: 0\nretry: 3\nrandom: true\nshuffle: true\nfeedback: false\n\n[QA:select]\n[Q] Choose\n[A]\n*Right\nWrong\n[GUIDE] SECRET_GUIDE\n\n[QA:text]\n[Q] Type\n[ANS] SECRET_ANSWER\n\n[QA:order]\n[Q] Order\n[A]\na\nb\n[ANS] a b\n[/TEST]";
+const source="[PAGE]\ntitle: Test\n\n"+raw+"\n\n[T]\nEND";
+const blocks=parseBlocks(source);assert.deepEqual(blocks.map(b=>b.kind==="panel"?b.tag:"T"),["PAGE","TEST","T"]);
+assert.equal(parseBlocks(serializeBlocks(blocks))[1].tag,"TEST");
+const test=parseTest(blocks[1].raw),bank=testBank(test);assert.equal(bank.length,3);
+for(let i=0;i<25;i++){
+ const selection=makeSelection(test,bank),items=selectedItems(bank,selection);
+ assert.equal(items.length,3);
+ const answers=items.map(item=>item.public.type==="order"?item.expected.map(x=>item.public.options.indexOf(x)):item.expected);
+ assert.equal(gradeTest(items,answers).score,100);
+ assert.doesNotMatch(JSON.stringify(items.map(i=>i.public)),/SECRET_ANSWER|SECRET_GUIDE|"expected"|"correct"/);
+}
+assert.equal(testHash(test,75).length,64);assert.notEqual(testHash(test,75),testHash(test,80));
+const compiled=compileReaderView(source,id);assert.ok(compiled);
+assert.doesNotMatch(JSON.stringify(compiled),/SECRET_ANSWER|SECRET_GUIDE|\[QA|\*Right/);
+assert.equal(compiled.blocksBySheetId["reader-page-1"].find(b=>b.kind==="test").data.count,3);
+const malformed=source.replace("[/TEST]","");const bad=compileReaderView(malformed,id);assert.ok(bad);assert.doesNotMatch(JSON.stringify(bad),/SECRET_ANSWER|SECRET_GUIDE/);
+assert.equal(explicitStepTest(raw+"\n\n"+raw),false);
+assert.equal(explicitStepTest(malformed),false);
+assert.equal(explicitStepTest("[QA:text]\n[Q] A\n[ANS] B"),null);
+console.log("PASS: TEST container, QA bank, randomized grading, secret-free projection, malformed and duplicate guard.");

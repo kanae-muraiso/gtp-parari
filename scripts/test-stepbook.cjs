@@ -42,6 +42,16 @@ const {compileAuthorizedWork}=require("../src/lib/parari/reader/compileAuthorize
  assert.doesNotMatch(JSON.stringify((await compileAuthorizedWork(book,reader)).reader),/MATERIAL_2/);
  assert.equal((await recordStep(course,reader,{pageId:p1.id,revision:1,action:"confirm"})).ok,true);
  assert.match(JSON.stringify((await compileAuthorizedWork(book,reader)).reader),/MATERIAL_2/);
+ // Explicit TEST uses the same gates, but the old QA submission cannot bypass it.
+ const testId="77777777-7777-4777-8777-777777777777";
+ const explicit="[TEST]\nid: "+testId+"\ntitle: New test\npass: 80\n\n"+quiz+"\n[/TEST]";
+ p1.content=markStepbookPage("[PAGE]\ntitle: Step 1\n\n[T]\nMATERIAL_1\n\n"+explicit,bookId);
+ receipts=[];
+ const withTest=await compileAuthorizedWork(book,reader);
+ assert.ok(withTest.reader);assert.ok(Object.values(withTest.reader.blocksBySheetId).flat().some(b=>b.kind==="test"&&b.data.id===testId));
+ assert.doesNotMatch(JSON.stringify(withTest.reader),/SECRET_ANSWER|SECRET_GUIDE|MATERIAL_2/);
+ const updatedCourse=await loadCourse(book);
+ assert.equal((await recordStep(updatedCourse,reader,{pageId:p1.id,revision:1,action:"test",answers:["1","SECRET_ANSWER",[1,0]]})).status,409);
  const normal={...book,id:other,content:"[BOOK]\ntitle: Ordinary\n\n[PAGE_REF id="+ids[0]+"]"};
  assert.doesNotMatch(JSON.stringify((await compileAuthorizedWork(normal,reader)).reader),/MATERIAL_1/);
  console.log("PASS: STEPBOOK seven-day schedule, combined gates, safe quiz, isolated enrollment, direct PAGE denial, ordinary BOOK compatibility.");

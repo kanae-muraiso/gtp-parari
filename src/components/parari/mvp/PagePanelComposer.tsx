@@ -4,6 +4,7 @@
 
 "use client";
 
+import { createTestPanel } from "@/lib/parari/test/ssot";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPageTocState } from "@/lib/parari/reader/readerToc";
 import { parseBlocks } from "@/lib/parari/ssot-v2/parseBlocks";
@@ -167,6 +168,7 @@ const CONTENT_INSERT_ITEMS: PanelInsertItem[] = [
   { tag: "MENU", label: "メニュー" },
   { tag: "ETTEXT", label: "ETTEXT" },
   { tag: "QA", label: "QA" },
+  { tag: "TEST", label: "TEST" },
   { tag: "CAROUSEL", label: "カルーセル" },
 
   { tag: "FORM", label: "FORM" },
@@ -343,6 +345,7 @@ export function PagePanelComposer({
     () =>
       CONTENT_INSERT_ITEMS.filter((item) => {
         if(hasMixer)return false;
+        if(item.tag==="TEST"&&(mode!=="page"||newsletterBody))return false;
         if(mode==="card"&&!newsletterBody)return CARD_CONTENT_INSERT_ITEMS.some(entry=>entry.tag===item.tag);
         if(newsletterBody&&!canNestNewsletterPanel(item.tag))return false;
         if(item.tag==="VIDEO_MIXER")return canSelectMixer&&panelInSet(item.tag,panelSet);
@@ -1030,6 +1033,8 @@ const waitForNextPaint = () =>
         case "LINKS":
           return "[LINKS]\nリンク | https://example.com";
 
+        case "TEST":
+          return createTestPanel();
         case "QA":
           return "[QA]\nQ. 質問\n\nA. 回答";
               
@@ -1277,7 +1282,7 @@ const waitForNextPaint = () =>
                                       }
                                       onReplaceWithSsot={(nextSsot)=>replaceBlockWithSsot(block.id,nextSsot)}
                                       onChangeRaw={(nextRaw) => {
-                                        if (block.tag === "TABLE" || block.tag === "GAME" || block.tag === "FORTUNE" || block.tag === "VIDEO_MIXER" || block.tag === "LECTURE" || block.tag === "ARTICLE" || block.tag === "COVER" || block.tag === "SUBSCRIBE") replaceBlockRaw(block.id, nextRaw);
+                                        if (block.tag === "TABLE" || block.tag === "GAME" || block.tag === "FORTUNE" || block.tag === "VIDEO_MIXER" || block.tag === "LECTURE" || block.tag === "ARTICLE" || block.tag === "COVER" || block.tag === "SUBSCRIBE" || block.tag === "TEST") replaceBlockRaw(block.id, nextRaw);
                                         else void runLockedMutation(() => replaceBlockRaw(block.id, nextRaw));
                                       }}
                                       onDelete={

@@ -43,6 +43,7 @@ export type PanelInsertTag =
   | "MENU"
   | "ETTEXT"
   | "QA"
+  | "TEST"
   | "CAROUSEL"
   | "FORM"
   | "APPLICATION"
@@ -99,6 +100,7 @@ const PANEL_TAGS: PanelInsertTag[] = [
   "MENU",
   "ETTEXT",
   "QA",
+  "TEST",
   "CAROUSEL",
 ];
 
