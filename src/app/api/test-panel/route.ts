@@ -1,3 +1,4 @@
+import {learningCanRead} from "@/lib/parari/learning/access";
 import {NextRequest,NextResponse} from "next/server";
 import {supabaseAdmin as db} from "@/lib/billing/supabaseAdmin";
 import {compileAuthorizedWork} from "@/lib/parari/reader/compileAuthorizedWork";
@@ -29,6 +30,7 @@ async function authorized(request:NextRequest,workId:unknown,testId:unknown){
   const {data,error}=await db.from("commerce_entitlements").select("id").eq("user_id",user).eq("work_id",workId).eq("status","active").lte("starts_at",now).or("expires_at.is.null,expires_at.gt."+now).or("remaining_uses.is.null,remaining_uses.gt.0").limit(1).maybeSingle();
   if(error)throw error;allowed=!!data;
  }
+ if(!allowed&&!sale&&work.visibility==="private")allowed=await learningCanRead(work,user);
  if(!allowed)return {error:404} as const;
  const found:{test:TestData;sheetId:string}[]=[];
  const compiled=await compileAuthorizedWork(work,user,{collectTest:(test,sheetId)=>{if(test.id===testId)found.push({test,sheetId});}});

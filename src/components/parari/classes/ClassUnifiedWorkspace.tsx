@@ -522,6 +522,7 @@ export default function ClassUnifiedWorkspace(){
         <h1 className="flex-1 break-words text-center text-xl font-bold">{school?.name??businesses.find(item=>item.id===business)?.name??"事業を確認中…"}</h1>
         <span aria-hidden="true" className="w-16"/>
       </section>}
+      {business&&school&&tab==="home"&&<Link href={"/my/learning?school="+school.id} className="block rounded-xl border bg-white px-4 py-3 text-sm font-medium text-sky-800 hover:bg-sky-50">ENGLISH TEACHER · 教材・課題・成績 →</Link>}
       {business&&tab==="home"&&<ClassWorkspaceHome disabled={!school||loading} onNavigate={next=>go(next==="settings"?"classes":next)} labels={serviceLabels}/>}
       {tab!=="home"&&school&&<>
         <nav aria-label="CLASS 共通ナビゲーション" className="grid grid-cols-4 gap-1 rounded-xl border border-neutral-200 bg-white p-1 sm:gap-2 sm:p-2">

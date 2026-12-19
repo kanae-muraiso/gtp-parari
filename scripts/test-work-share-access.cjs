@@ -13,10 +13,11 @@ const book = { id: UUID, title: "sample", content: "SECRET BODY", owner: "owner"
   is_public: false, visibility: "unlisted", slug: "short", stable_slug: "legacy-short",
   custom_slug: "my-custom", render_mode: "scroll", physical_pagination: false,
   is_deleted: false, expires_at: null };
+let classGrant=false;
 let rows, failSale, activeSale, entitlement, collaborator, userId, compiledReader, translationEnabled, translationRows, translationReads, testGrant, readerOptions;
 
 function reset() {
-  rows = [{...book}]; failSale = false; activeSale = false;
+  classGrant=false;rows = [{...book}]; failSale = false; activeSale = false;
   entitlement = null; collaborator = false; userId = null;
   testGrant=false;readerOptions=null;translationEnabled=false; translationRows=[]; translationReads=0;
   compiledReader = {document:{format:"page",book:{title:"sample"}},blocksBySheetId:{"reader-page-1":[{kind:"text",text:"visible prose"}]}};
@@ -65,6 +66,7 @@ const original=mod.require.bind(mod);
 const audienceModule={exports:{}};
 new Function("exports",ts.transpileModule(fs.readFileSync(path.join(root,"src/lib/parari/ssot-v2/panelAudience.ts"),"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(audienceModule.exports);
 mod.require=name=>{
+  if(name==="@/lib/parari/learning/access")return {learningCanRead:async(work,user)=>classGrant&&work.id===UUID&&user==="learner"};
   if(name==="@/lib/parari/ssot-v2/panelAudience")return audienceModule.exports;
   if(name==="next/server") return {NextResponse:{json:(body,{status=200,headers={}}={})=>new Response(JSON.stringify(body),{status,headers})}};
   if(name==="@/lib/billing/supabaseAdmin") return {supabaseAdmin:admin};
@@ -119,6 +121,8 @@ async function check(id, expected, token=null, expectsBody=false) {
   userId="owner";await check(UUID,200,"owner");
   userId="stranger";await check(UUID,404,"stranger");
   collaborator=true;await check(UUID,200,"stranger");
+  collaborator=false;classGrant=true;userId="learner";await check(UUID,200,"learner");
+  userId="stranger";await check(UUID,404,"stranger");userId="learner";activeSale=true;await check(UUID,404,"learner");activeSale=false;classGrant=false;await check(UUID,404,"learner");
   reset();rows[0].visibility="private";rows[0].content="[PAGE]\nauthoringSet: newsletter\noriginBookId: "+otherUUID;
   testGrant=true;await check(UUID,404);userId="stranger";await check(UUID,404,"stranger");
   userId="recipient";const test=await check(UUID,200,"recipient");
