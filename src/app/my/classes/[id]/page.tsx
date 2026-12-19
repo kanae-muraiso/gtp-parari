@@ -97,6 +97,7 @@ export default function MyClassSchoolPage() {
           {nextLesson.pendingPayment && <p className="text-sm">差額の入金確認待ちです。</p>}
         </> : <p>{current.visits?.flexible ? "参加する回を選んで予約してください。" : "直近の開催予定はカレンダーから確認できます。"}</p>}
         <nav className="flex flex-wrap gap-3 text-sm" aria-label="クラスの操作">
+          <Link className="font-semibold underline" href={"/my/learning?view=student&school="+id}>教材・課題</Link>
           {current.visits?.flexible && <a className="font-semibold underline" href="#class-visit-options">参加日を選ぶ・予約する</a>}
           <a className="underline" href="#class-calendar">カレンダー</a>
           <a className="underline" href="#class-absence">欠席連絡</a>
