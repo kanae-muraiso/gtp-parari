@@ -1,5 +1,7 @@
 // Server-side newsletter enrollment and reader grant. Never return the source.
 import "server-only";
+import {isStepbookBook} from "@/lib/parari/stepbook/policy";
+import {courseWork,loadCourse,courseState,publiclyEnrollable} from "@/lib/parari/stepbook/server";
 import {getSquareEnvironment,newsletterSquareCheckoutReady} from "@/lib/square/config";
 import {shelfReadingSignals} from "./readingStatusServer";
 import {supabaseAdmin} from "@/lib/billing/supabaseAdmin";
@@ -99,7 +101,11 @@ export async function bookSubscriberGrant(book:{id:string;owner:string;content:s
 }
 export async function newsletterInvitationState(userId:string,bookId:string):Promise<"hide"|"upgrade"|"show">{
   const book=await loadBook(bookId);
-  if(!book)return "hide";
+  if(!book){
+    const candidate=await courseWork(bookId);if(!candidate||!isStepbookBook(candidate.content??"")||!publiclyEnrollable(candidate))return "hide";
+    const course=await loadCourse(candidate);if(!course)return "hide";
+    const progress=await courseState(course,userId);return progress.canEnroll&&!progress.enrolled?"show":"hide";
+  }
   const audience=await newsletterReaderAudience(book,userId);
   if(audience==="paid")return "hide";
   if(audience==="subscriber")return await newsletterPaidOffer(book)?"upgrade":"hide";

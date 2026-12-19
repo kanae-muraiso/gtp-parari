@@ -21,5 +21,5 @@ export async function GET(req:NextRequest){
  const config=pushConfig();
  if(!config)return json({ok:true,disabled:true});
  if(process.env.VERCEL_ENV==="preview"&&config.origin!=="https://preview.parari.app")return json({ok:false},503);
- try{return json({ok:true,...await runNewsletterPush(config)});}catch{return json({ok:false},503);}
+ try{const result=await runNewsletterPush(config);try{await (await import("@/lib/parari/stepbook/push")).runStepbookPush(config);}catch{/* STEPBOOK must not interrupt NEWSLETTER. */}return json({ok:true,...result});}catch{return json({ok:false},503);}
 }

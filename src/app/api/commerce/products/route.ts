@@ -22,6 +22,7 @@ import { MAX_PREVIEW_PAGES } from "@/lib/parari/sales/workPreview";
 import { readSellerDisclosure, sellerDisclosureReady } from "@/lib/parari/sales/sellerDisclosure";
 import { isWebLikeSsot } from "@/components/parari/viewer-v2/web/webSsot";
 
+import {isStepbookBook,isStepbookPage} from "@/lib/parari/stepbook/policy";
 import {isNewsletterBook,newsletterAllowsPaidSubscription} from "@/lib/parari/newsletter/issues";
 import {getSquareEnvironment} from "@/lib/square/config";
 export const runtime = "nodejs";
@@ -246,6 +247,7 @@ export async function POST(request: NextRequest) {
           { status: 403 },
         );
       }
+      if(active&&(isStepbookBook(work.content??"")||isStepbookPage(work.content??"")))return NextResponse.json({ok:false,message:"STEPBOOKの有料販売はまだ提供していません。"},{status:400});
       if(productType==="work"&&active&&newsletterAllowsPaidSubscription(work.content??""))return NextResponse.json({ok:false,message:"NEWSLETTERは定期購読商品で販売してください。"},{status:400});
       if (productType==="recurring" && active && (!isNewsletterBook(work.content??"") || !newsletterAllowsPaidSubscription(work.content??"") || !["public","unlisted"].includes(work.visibility??"") || process.env.VERCEL_ENV==="preview"&&getSquareEnvironment()!=="sandbox")) {
         return NextResponse.json({ok:false,message:"有料NEWSLETTERの設定とSquareの接続環境を確認してください。"},{status:400});

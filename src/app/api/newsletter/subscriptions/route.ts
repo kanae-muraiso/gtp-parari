@@ -1,5 +1,7 @@
 import {NextRequest,NextResponse} from "next/server";
 import {supabaseAdmin} from "@/lib/billing/supabaseAdmin";
+import {isStepbookBook} from "@/lib/parari/stepbook/policy";
+import {courseWork,loadCourse,courseState,publiclyEnrollable} from "@/lib/parari/stepbook/server";
 import {newsletterUuid} from "@/lib/parari/newsletter/subscribeSsot";
 import {availableNewsletterBook,newsletterReaderAudience,newsletterPaidOffer,listAuthorNewsletterBooks,listReaderNewsletterBooks,subscriptionTable} from "@/lib/parari/newsletter/subscriptionsServer";
 import {newsletterAllowsFreeSubscription} from "@/lib/parari/newsletter/issues";
@@ -21,6 +23,15 @@ export async function GET(request:NextRequest){
     if(!bookId)return user?json({books:await listReaderNewsletterBooks(user.id)}):json({ok:false},401);
     if(!newsletterUuid.test(bookId))return json({available:false,subscribed:false},400);
     const book=await availableNewsletterBook(bookId);
+    // Shared SUBSCRIBE CTA may target STEPBOOK, but enrollment remains a
+    // distinct endpoint and cannot write the newsletter subscription ledger.
+    if(!book){
+      const candidate=await courseWork(bookId);
+      if(candidate&&isStepbookBook(candidate.content??"")&&publiclyEnrollable(candidate)){
+        const course=await loadCourse(candidate);
+        if(course){const progress=await courseState(course,user?.id??null);return json({available:progress.canEnroll,subscribed:progress.enrolled,paid:false,free:true,paidProduct:null,stepbook:true,book:{id:candidate.id,title:candidate.title??"STEPBOOK"}});}
+      }
+    }
     const audience=book&&user?await newsletterReaderAudience(book,user.id):"public";
     const free=!!book&&newsletterAllowsFreeSubscription(book.content??""),paidProduct=book?await newsletterPaidOffer(book):null;
     return json({available:!!book&&(free||!!paidProduct),subscribed:audience!=="public",paid:audience==="paid",free,paidProduct,book:book?{id:book.id,title:book.title||"BOOK"}:null});

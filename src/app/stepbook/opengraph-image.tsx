@@ -1,0 +1,4 @@
+import {ImageResponse} from "next/og";
+export const size={width:1200,height:630};
+export const contentType="image/png";
+export default function Image(){return new ImageResponse(<div style={{width:"100%",height:"100%",display:"flex",flexDirection:"column",justifyContent:"center",alignItems:"flex-start",padding:"95px",background:"#e7eff7",color:"#26425b"}}><div style={{display:"flex",fontSize:100,fontWeight:700}}>STEPBOOK</div><div style={{display:"flex",fontSize:36,marginTop:25}}>TIME · READ · TEST</div><div style={{display:"flex",gap:20,marginTop:50}}>{[1,2,3,4,5].map((n)=><div key={n} style={{display:"flex",alignItems:"center",justifyContent:"center",width:120,height:100,background:n<=2?"#588d83":"#fff",color:n<=2?"#fff":"#26425b",borderRadius:18,fontSize:38}}>{n<=2?"✓":n}</div>)}</div></div>,size);}
