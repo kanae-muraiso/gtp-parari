@@ -10,9 +10,9 @@ export function BookEditorSettings({children}:{children:ReactNode}) {
   const body=useRef<HTMLDivElement>(null);
   const id=useId();
   useOutsideClick(trigger,()=>setOpen(false),body,open);
-  return <div className="contents">
+  return <div className="relative inline-flex shrink-0">
     <button type="button" ref={trigger} aria-expanded={open} aria-controls={open?id:undefined} onClick={()=>setOpen(v=>!v)} className="min-h-7 px-1 text-xs text-neutral-500 hover:text-neutral-800">{open?"▾":"▸"} BOOK</button>
-    {open&&<div id={id} ref={body} className="order-last mb-2 max-h-[60vh] w-full basis-full overflow-auto border-y border-neutral-200 px-1 py-2">{children}</div>}
+    {open&&<div id={id} ref={body} className="absolute left-0 top-full z-[80] max-h-[65vh] w-[36rem] max-w-[calc(100vw-2rem)] overflow-auto rounded-lg border border-neutral-200 bg-white p-3 shadow-md">{children}</div>}
   </div>;
 }
 

@@ -112,14 +112,17 @@ function pending(at){
  const {NewsletterIssueOperations}=require("../src/components/parari/newsletter/NewsletterIssueOperations.tsx");
  function Fixture(){
   const [page,setPage]=React.useState({...rows[1]});
-  return React.createElement(NewsletterIssueOperations,{bookId,bookRevision:5,issueId,issueRevision:page.revision,bookSource:book,issueSource:page.content,disabled:false,
+  return React.createElement(NewsletterIssueOperations,{bookId,bookRevision:5,issueId,issueRevision:page.revision,bookSource:book,issueSource:page.content,disabled:false,compact:true,
     onSavePolicy:async(mode,date)=>{events.push("normal PAGE save");rows[1].content=writePage(rows[1].content,mode,date);rows[1].revision++;setPage({...rows[1]});return rows[1].revision;}});
  }
  const app=createRoot(document.getElementById("root"));
  const button=label=>[...document.querySelectorAll("button")].find(b=>b.textContent.trim()===label);
  try{
   await React.act(async()=>app.render(React.createElement(Fixture)));
-  await React.act(async()=>button("▸ テスト発行・予約発行").click());
+  assert.equal(document.querySelector("[data-issue-operations-popover]"),null);
+  await React.act(async()=>document.querySelector('button[aria-label="テスト発行・予約発行"]').click());
+  assert.match(document.querySelector("[data-issue-operations-popover]").className,/fixed/);
+  assert.equal(document.querySelector("[data-issue-operations-popover]").parentElement,document.body);
   assert.equal(document.querySelector("select").value,"inherit");assert.match(document.body.textContent,/次の候補日時/);
   assert.equal(button("予約する").disabled,false);
   await React.act(async()=>button("予約する").click());
@@ -129,6 +132,8 @@ function pending(at){
   const saved=rows[1].content;
   await React.act(async()=>button("予約を解除").click());
   assert.equal(operation.scheduled_at,null);assert.equal(rows[1].content,saved);assert.match(document.body.textContent,/希望日時は保持/);
+  await React.act(async()=>document.body.click());
+  assert.equal(document.querySelector("[data-issue-operations-popover]"),null,"outside click closes popup without altering schedule");
  }finally{await React.act(async()=>app.unmount());global.fetch=originalFetch;dom.window.close();}
  console.log("PASS: real issue controls, normal save before reservation, updated revision, cancellation keeps saved date.");
 })().catch(e=>{console.error(e);process.exitCode=1});
