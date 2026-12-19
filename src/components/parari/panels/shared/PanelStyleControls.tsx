@@ -9,6 +9,7 @@ type Props = {
   allowWidth?: boolean;
   allowTextSpacing?: boolean;
   compact?: boolean;
+  embedded?: boolean;
 };
 
 const WIDTH_OPTIONS = [
@@ -48,6 +49,7 @@ export function PanelStyleControls({
   allowWidth = true,
   allowTextSpacing = true,
   compact = false,
+  embedded = false,
 }: Props) {
   const patch = <K extends keyof PanelVisualStyle>(
     key: K,
@@ -59,13 +61,8 @@ export function PanelStyleControls({
     });
   };
 
-  return (
-    <details className={compact ? "relative shrink-0 text-xs text-neutral-500" : "mb-8 mt-1 rounded-xl border border-neutral-200 bg-white px-3 py-2 text-xs text-neutral-500"}>
-      <summary className={compact ? "inline-flex cursor-pointer list-none select-none items-center gap-1 px-1 py-1 text-xs font-normal text-neutral-500 hover:text-neutral-800 [&::-webkit-details-marker]:hidden" : "cursor-pointer select-none font-bold"}>
-        スタイル{compact ? <span aria-hidden="true">▾</span> : null}
-      </summary>
-
-      <div className={compact ? "absolute right-0 top-full z-[60] mt-2 grid w-72 max-w-[calc(100vw-2rem)] gap-3 rounded-xl border border-neutral-200 bg-white p-3 text-neutral-700 shadow-xl sm:grid-cols-2" : "mt-3 grid gap-3 sm:grid-cols-2"}>
+  const controls = (
+      <div className={embedded ? "grid grid-cols-2 gap-3 text-xs text-neutral-700" : compact ? "absolute right-0 top-full z-[60] mt-2 grid w-72 max-w-[calc(100vw-2rem)] gap-3 rounded-xl border border-neutral-200 bg-white p-3 text-neutral-700 shadow-xl sm:grid-cols-2" : "mt-3 grid gap-3 sm:grid-cols-2"}>
         {allowWidth ? (
           <label className="block">
             <span className="mb-1 block text-[11px] font-bold">幅</span>
@@ -203,6 +200,16 @@ export function PanelStyleControls({
           </select>
         </label>
       </div>
+  );
+  if (embedded) return controls;
+  return (
+    <details className={compact ? "relative shrink-0 text-xs text-neutral-500" : "mb-8 mt-1 rounded-xl border border-neutral-200 bg-white px-3 py-2 text-xs text-neutral-500"}>
+      <summary className={compact ? "inline-flex cursor-pointer list-none select-none items-center gap-1 px-1 py-1 text-xs font-normal text-neutral-500 hover:text-neutral-800 [&::-webkit-details-marker]:hidden" : "cursor-pointer select-none font-bold"}>
+        スタイル{compact ? <span aria-hidden="true">▾</span> : null}
+      </summary>
+
+      {controls}
+
     </details>
   );
 }

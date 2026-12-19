@@ -31,9 +31,9 @@ export function NewsletterAnalytics({bookId,revision}:{bookId:string;revision:nu
     })();
     return()=>{active=false;controller.abort();};
   },[bookId,revision,expanded,page,refresh]);
-  return <section className="mt-3 rounded-xl border border-neutral-200 bg-white p-3 text-sm text-neutral-800" aria-label="購読状況・読了率">
+  return <section className="mt-1 border-t border-neutral-100 px-1.5 py-1 text-xs text-neutral-700" aria-label="購読状況・読了率">
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <button type="button" className="text-sm font-semibold" aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}>{expanded?"▾":"▸"} 購読状況・読了率</button>
+      <button type="button" className="min-h-9 rounded px-1.5 text-xs text-neutral-600 hover:bg-neutral-50 hover:text-neutral-800 focus-visible:outline focus-visible:outline-[#91abc5]" aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}>{expanded?"▾":"▸"} 購読状況・読了率</button>
       {expanded&&<button type="button" className={btn} disabled={loading} onClick={()=>setRefresh(v=>v+1)}>更新</button>}
     </div>
     {expanded&&<div className="mt-4 space-y-4">

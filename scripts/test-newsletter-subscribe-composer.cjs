@@ -11,7 +11,7 @@ global.requestAnimationFrame=window.requestAnimationFrame.bind(window);global.ca
 global.ResizeObserver=class{observe(){}disconnect(){}};window.ResizeObserver=global.ResizeObserver;window.scrollTo=()=>{};
 const rect=()=>({x:0,y:0,left:0,top:0,right:400,bottom:40,width:400,height:40});Range.prototype.getBoundingClientRect=rect;Range.prototype.getClientRects=()=>[rect()];HTMLElement.prototype.getBoundingClientRect=rect;
 global.CSS={highlights:new Map(),escape:v=>v};window.Highlight=class{};
-const user={id:"test",user_metadata:{}},client={auth:{getSession:async()=>({data:{session:{user,access_token:"test"}},error:null}),getUser:async()=>({data:{user}}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})},from(){const q={select:()=>q,eq:()=>q,maybeSingle:async()=>({data:null,error:null})};return q;}};
+const user={id:"test",user_metadata:{parari_extension_newsletter:true}},client={auth:{getSession:async()=>({data:{session:{user,access_token:"test"}},error:null}),getUser:async()=>({data:{user}}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})},from(){const q={select:()=>q,eq:()=>q,maybeSingle:async()=>({data:null,error:null})};return q;}};
 const resolve=Module._resolveFilename;Module._resolveFilename=function(name,...args){return resolve.call(this,name.startsWith("@/")?path.join(root,"src",name.slice(2)):name,...args)};
 const load=Module._load;Module._load=function(name,...args){if(name==="@/lib/supabaseClient")return{supabase:client};if(name==="server-only")return {};return load.call(this,name,...args)};
 for(const ext of [".ts",".tsx"])require.extensions[ext]=(m,f)=>m._compile(ts.transpileModule(fs.readFileSync(f,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText,f);
@@ -53,8 +53,15 @@ function button(text,scope=document){return [...scope.querySelectorAll("button")
  assert.equal(audienceHeader().querySelector("[data-fixed-panel-audience]").textContent,"閲覧範囲：非購読者のみ");
  const textHeader=body=>[...document.querySelectorAll("[data-focus-panel-name]")].find(el=>el.textContent==="TEXT"&&el.parentElement.parentElement.textContent.includes(body)).parentElement;
  assert.equal(textHeader("Invitation text").querySelector("[data-panel-audience]"),null);
- assert.equal(textHeader("Invitation text").querySelector("[data-fixed-panel-audience]").textContent,"閲覧範囲：非購読者のみ");
- assert.ok(textHeader("Outside text").querySelector("select[data-panel-audience]"),"ordinary PAGE TEXT retains its audience control");
+ assert.equal(textHeader("Invitation text").querySelector("[data-fixed-panel-audience]"),null);
+ assert.equal(textHeader("Outside text").querySelector("select[data-panel-audience]"),null,"TEXT inherits surrounding audience");
+ await click([...document.querySelector("[data-subscribe-editor]").querySelectorAll("[data-focus-insert-boundary] button")].at(-1));
+ const nestedMenu=document.querySelector("#quiet-insert-menu-active");
+ await click([...nestedMenu.querySelectorAll("button")].find(b=>b.textContent.trim().startsWith("パネル")));
+ assert.ok(button("表",nestedMenu));
+ assert.equal(button("ARTICLE",nestedMenu),undefined);assert.equal(button("SUBSCRIBE",nestedMenu),undefined);
+ await click(button("表",nestedMenu));
+ assert.ok(parseBlocks(parseSubscribePanel(parseBlocks(persisted).find(b=>b.tag==="SUBSCRIBE").raw).bodySsot).some(b=>b.tag==="TABLE"));
  assert.equal(select.options[0].textContent,"この作品");assert.equal(select.value,"");
  await act(async()=>{select.value=bookId;select.dispatchEvent(new Event("change",{bubbles:true}));await wait(200)});
  assert.equal(parseSubscribePanel(parseBlocks(persisted).find(b=>b.tag==="SUBSCRIBE").raw).bookId,bookId);
@@ -95,7 +102,7 @@ function button(text,scope=document){return [...scope.querySelectorAll("button")
  assert.match(persisted,/Outside text/);
  assert.ok(audienceHeader().querySelector("[data-fixed-panel-audience]"));
  await act(async()=>reactRoot.unmount());
- // SUBSCRIBE children share the parent audience; ordinary PAGE panels retain theirs.
+ // SUBSCRIBE children share the parent audience; legacy restriction remains safe.
  const unrestricted=persisted;
  persisted=persisted.replace(/(\[T)(\]\nInvitation text)/,"$1 audience=paid$2").replace("[/SUBSCRIBE]","[IMAGE] https://example.test/invitation.png\n\n[BUTTON] Details | https://example.test/info\n\n[/SUBSCRIBE]");
  const restrictedChildren=persisted;
@@ -107,14 +114,15 @@ function button(text,scope=document){return [...scope.querySelectorAll("button")
  for(const tag of ["IMAGE","BUTTON"]){
    const header=[...document.querySelectorAll("[data-focus-panel-name]")].find(el=>el.textContent===tag).parentElement;
    assert.equal(header.querySelector("[data-panel-audience]"),null);
-   assert.ok(header.querySelector("[data-fixed-panel-audience]"));
+   assert.equal(header.querySelector("[data-fixed-panel-audience]"),null);
  }
  assert.equal(textHeader("Invitation text").querySelector("[data-panel-audience]"),null);
- await click(textHeader("Invitation text").querySelector("[data-reset-subscription-audience]"));
- assert.doesNotMatch(persisted,/audience=paid/);
+ assert.ok(textHeader("Invitation text").querySelector("[data-legacy-panel-audience=paid]"));
+ assert.equal(textHeader("Invitation text").querySelector("[data-reset-subscription-audience]"),null);
+ assert.match(persisted,/audience=paid/);
  assert.match(persisted,/Invitation text/);
  assert.match(persisted,/Outside text/);
- assert.ok(textHeader("Outside text").querySelector("[data-panel-audience]"));
+ assert.equal(textHeader("Outside text").querySelector("[data-panel-audience]"),null);
  await act(async()=>reactRoot.unmount());
  persisted=unrestricted;
  // The same compiled reader is used on a public slug. Verify the live

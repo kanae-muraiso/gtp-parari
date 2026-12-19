@@ -238,7 +238,7 @@ export function RichTextField({
         ref={editorShellRef}
         className={
           quiet
-            ? "bg-white"
+            ? "bg-transparent"
             : borderless
               ? "bg-transparent"
               : "rounded-xl border border-neutral-200 bg-white"
@@ -311,7 +311,7 @@ export function RichTextField({
           <RichTextPlugin
             contentEditable={
                 <ContentEditable
-                  className={`${minHeightClassName} w-full cursor-text ${quiet ? "px-0 py-0 text-[17px] leading-8" : "px-3 py-2 text-sm leading-7"} text-neutral-900 outline-none`}
+                  className={`${minHeightClassName} w-full cursor-text ${quiet ? "px-0 py-0 text-[17px] leading-8 text-inherit [&_h2]:text-inherit [&_h3]:text-inherit" : "px-3 py-2 text-sm leading-7 text-neutral-900"} outline-none`}
                   style={writingRunway&&richTextActive?{paddingBottom:"calc(4 * var(--parari-line-height, 2) * 1em)"}:undefined}
                   spellCheck={false}
                   aria-placeholder={placeholder}

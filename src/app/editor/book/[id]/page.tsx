@@ -4,6 +4,7 @@ import { NewsletterAnalytics } from "@/components/parari/newsletter/NewsletterAn
 import { NewsletterIssueOperations } from "@/components/parari/newsletter/NewsletterIssueOperations";
 import { WorkLimitsNotice, DraftRecovery } from "@/components/parari/WorkLimitsNotice";
 import React from "react";
+import { useOutsideClick } from "@/components/parari/hooks/useOutsideClick";
 import { useCalendarPageExtension, useNewsletterExtension } from "@/components/parari/settings/LectureExtensionOption";
 import { CalendarPageHeader, useCalendarPageLabels } from "@/components/parari/book/CalendarPageHeader";
 import { readCalendarStamp, writeCalendarStamp, localCalendarStamp, calendarTitle, sortCalendarOutline, type CalendarStamp } from "@/lib/parari/page/calendarPage";
@@ -88,9 +89,9 @@ export default function ReferenceBookEditorPage() {
     });
   },[]);
   const modesInUse=Object.values(pageFocusModes).flat();
-  const changeBookFocus=(mode:FocusPanelMode)=>setBookFocus(previous=>{
+  const changeBookFocus=(mode:FocusPanelMode,guides?:boolean)=>setBookFocus(previous=>{
     const keys=modesInUse.map((_,index)=>String(index));
-    const next=selectAllFocusPanelMode({...previous,overrides:Object.fromEntries(keys.map((key,index)=>[key,modesInUse[index]]))},mode,keys);
+    const next=selectAllFocusPanelMode({...previous,overrides:Object.fromEntries(keys.map((key,index)=>[key,modesInUse[index]]))},mode,keys,guides);
     return {...next,version:previous.version+1};
   });
   const codeInsertion=useCodeInsertion();
@@ -104,6 +105,7 @@ export default function ReferenceBookEditorPage() {
   const [outline, setOutline] = React.useState<BookOutlineEntry[]>([]);
   const completeBookSource = replaceBookOutline(bookHeader,outline);
   const newsletterMode = isNewsletterBook(completeBookSource);
+  const canCreateCalendarEntry = !newsletterMode&&(calendarExtension.enabled||diaryMode==="personal");
   const [state, setState] = React.useState<SaveState>("loading");
   const [message, setMessage] = React.useState("");
   const [epubMessage, setEpubMessage] = React.useState("");
@@ -1055,7 +1057,7 @@ export default function ReferenceBookEditorPage() {
         actions={
           <>
             <span
-              className="hidden text-xs text-neutral-400 sm:inline"
+              className="max-w-[4.5rem] truncate text-[10px] text-neutral-400 sm:max-w-none sm:text-xs" title={statusText}
               aria-live="polite"
             >
               {statusText}
@@ -1097,6 +1099,14 @@ export default function ReferenceBookEditorPage() {
           <>
             <section aria-label="BOOK編集" inert={!!publishingId}>
               <FocusEditorToolbar>
+                <FocusPanelControls locale={locale} modesInUse={modesInUse} defaultMode={bookFocus.defaultMode} showBoundaries={bookFocus.showBoundaries} onChange={changeBookFocus} settings={<label className="flex items-center gap-2 px-1 py-1"><input type="checkbox" checked={codeInsertion.enabled} onChange={e=>codeInsertion.toggle(e.target.checked)}/> {diaryMsg("editor.codeInsert")}</label>}/>
+                {canSetWorkPalette(bookHeader)&&<WorkPalettePicker value={workPalette} locale={locale} align="left" onChange={palette=>scheduleSave(outline,writeWorkPalette(bookHeader,palette))}/>}
+                <WorkLimitsNotice source={draftBookRef.current??book?.content??""} relatedPages={relatedPageSources} compact/>
+                {book?.id===workId&&book.content!==null&&<BookSsotInspector key={workId} source={book.content} savedPages={savedPageContentsRef.current} compact/>}
+              </FocusEditorToolbar>
+              {/* 2026-12-18 JST — PART: Quiet BOOK outline actions. All mutations use the existing BOOK/PAGE handlers. */}
+              <div data-book-outline-toolbar className="flex min-h-9 items-center justify-between gap-1 text-xs text-neutral-500">
+                <div className="flex min-w-0 items-center gap-1">
                 {bookInfo?.kind==="panel"&&<BookEditorSettings>
               {(newsletterMode||(!newsletterExtension.loading&&newsletterExtension.enabled))&&canEnableNewsletterBook(completeBookSource)&&authoringSet!=="kindle"&&<label className="mt-3 flex items-center gap-2 text-xs text-neutral-700"><input type="checkbox" checked={newsletterMode} disabled={creatingPage||!!publishingId||issueControlsBlocked||newsletterDrafts.length>0} onChange={event=>{
                 if(event.target.checked) scheduleSave(outline,newsletterBookHeader(bookHeader));
@@ -1125,145 +1135,126 @@ export default function ReferenceBookEditorPage() {
                 </div>
               ) : null}
                 </BookEditorSettings>}
-                {canSetWorkPalette(bookHeader)&&<WorkPalettePicker value={workPalette} locale={locale} align="left" onChange={palette=>scheduleSave(outline,writeWorkPalette(bookHeader,palette))}/>}
-                <FocusPanelControls locale={locale} modesInUse={modesInUse} defaultMode={bookFocus.defaultMode} showBoundaries={bookFocus.showBoundaries} onChange={changeBookFocus} settings={<label className="flex items-center gap-2 px-1 py-1"><input type="checkbox" checked={codeInsertion.enabled} onChange={e=>codeInsertion.toggle(e.target.checked)}/> {diaryMsg("editor.codeInsert")}</label>}/>
-                <WorkLimitsNotice source={draftBookRef.current??book?.content??""} relatedPages={relatedPageSources} compact/>
-                {book?.id===workId&&book.content!==null&&<BookSsotInspector key={workId} source={book.content} savedPages={savedPageContentsRef.current} compact/>}
-              </FocusEditorToolbar>
-              <BookEditorTitle title={title}/>
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="text-xs text-neutral-500">{newsletterMode?`${selectedPageIds.length} 号発行済み`:`${selectedPageIds.length} PAGE`}</p>
-                <div className="flex flex-wrap items-center gap-2">
-                  <div
-                    role="group"
-                    aria-label="PAGEの表示方法"
-                    className="inline-flex rounded-full bg-neutral-100 p-0.5"
-                  >
+                  <p className="min-w-0 truncate whitespace-nowrap">{newsletterMode?`${selectedPageIds.length} 号発行済み`:`${selectedPageIds.length} PAGE`}</p>
+                </div>
+                <div className="ml-auto flex shrink-0 items-center justify-end gap-0.5">
+                  <div role="group" aria-label="PAGEの表示方法" className="inline-flex items-center">
                     {([
                       ["list", "一覧"],
-                      ["expanded", "全PAGEを展開"],
+                      ["expanded", "本文"],
                     ] as const).map(([mode, label]) => (
-                      <button
-                        key={mode}
-                        type="button"
-                        aria-pressed={pageDisplayMode === mode}
+                      <button key={mode} type="button" aria-pressed={pageDisplayMode === mode}
+                        title={mode==="expanded"?"全PAGEを展開":"PAGEの一覧"}
                         onClick={() => changePageDisplayMode(mode)}
-                        className={[
-                          "rounded-full px-3 py-1.5 text-xs font-bold",
-                          pageDisplayMode === mode
-                            ? "bg-white text-neutral-950 shadow-sm"
-                            : "text-neutral-600 hover:text-neutral-950",
-                        ].join(" ")}
-                      >
+                        className={"min-h-9 whitespace-nowrap rounded px-1.5 text-xs transition "+(pageDisplayMode===mode?"font-semibold text-[#526f91] underline decoration-[#b9cbdd] underline-offset-4":"text-neutral-500 hover:bg-neutral-50 hover:text-neutral-800")}>
                         {label}
                       </button>
                     ))}
                   </div>
-                  {!newsletterMode&&<button
-                    type="button"
-                    disabled={creatingPage || derivingPageId !== null}
-                    onClick={() => setShowPaperDesk(true)}
-                    className="shrink-0 rounded-full border border-neutral-300 bg-white px-3 py-1.5 text-xs font-bold hover:bg-neutral-100 disabled:opacity-50"
-                  >
-                    原稿の机
-                  </button>}
-                  {diaryMode!=="personal"&&<button
-                    type="button"
+                  {diaryMode!=="personal"?<button type="button"
+                    title={newsletterMode?"新しい号":"新しいPAGE"}
+                    aria-label={newsletterMode?"＋ 新しい号":"＋ 新しいPAGE"}
                     disabled={creatingPage||!!publishingId||(newsletterMode&&(newsletterDrafts.length>0||issueControlsBlocked))}
-                    onClick={() =>
-                      newsletterMode ? void createNewsletterIssue() : void createBlankPageAndAppend()
-                    }
-                    className="shrink-0 rounded-full bg-neutral-900 px-4 py-2 text-[11px] font-bold text-white transition hover:bg-neutral-700 disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    {creatingPage
-                      ? "作成中…"
-                      : newsletterMode?"＋ 新しい号":"＋ 新しいPAGE"}
-                  </button>}
-                  {!newsletterMode&&(calendarExtension.enabled||diaryMode==="personal")&&<button type="button" disabled={creatingPage || !!derivingPageId} onClick={()=>void createCalendarPage()} className="rounded-full border border-neutral-300 px-3 py-2 text-xs font-bold disabled:opacity-50">＋ {diaryMode==="personal"?diaryMsg("diary.addEntry"):calendarLabels.create}</button>}
+                    onClick={()=>newsletterMode ? void createNewsletterIssue() : void createBlankPageAndAppend()}
+                    className={quietIconButton}>
+                    {creatingPage?<span role="status" className="text-xs">…</span>:<span aria-hidden="true">＋</span>}
+                  </button>:canCreateCalendarEntry?<button type="button"
+                    aria-label={diaryMsg("diary.addEntry")} title={diaryMsg("diary.addEntry")}
+                    disabled={creatingPage||!!derivingPageId} onClick={()=>void createCalendarPage()} className={quietIconButton}>
+                    {creatingPage?<span role="status" className="text-xs">…</span>:<span aria-hidden="true">＋</span>}
+                  </button>:null}
+                  <QuietBookMenu label="BOOKの操作" wide>
+                    {!newsletterMode&&<>
+                      <button type="button" data-close-book-menu disabled={creatingPage||derivingPageId!==null} onClick={()=>setShowPaperDesk(true)} className={quietMenuAction}>原稿の机</button>
+                      {!showAllPages&&<button type="button" data-close-book-menu onClick={()=>addChapter(outline.length)} className={quietMenuAction}>＋ 章扉を追加</button>}
+                      {canCreateCalendarEntry&&diaryMode!=="personal"&&<button type="button" data-close-book-menu disabled={creatingPage||!!derivingPageId} onClick={()=>void createCalendarPage()} className={quietMenuAction}>＋ {calendarLabels.create}</button>}
+                      {calendarEntries.length>1&&<>
+                        <button type="button" data-close-book-menu disabled={creatingPage} onClick={()=>scheduleSave(sortCalendarOutline(outline,calendarStamps))} className={quietMenuAction}>{calendarLabels.ascending}</button>
+                        <button type="button" data-close-book-menu disabled={creatingPage} onClick={()=>scheduleSave(sortCalendarOutline(outline,calendarStamps,true))} className={quietMenuAction}>{calendarLabels.descending}</button>
+                      </>}
+                    </>}
+                    <details key={"import-"+workId} className="border-t border-neutral-100 px-1 pt-1 text-xs text-neutral-500">
+                      <summary className="cursor-pointer rounded px-2 py-2 text-xs text-neutral-600 hover:bg-neutral-50 hover:text-neutral-800">
+                        既存のPAGEを取り込む
+                      </summary>
+                      <p className="px-2 py-1 text-xs leading-5 text-neutral-600">
+                        {newsletterMode?"書いたPAGEをコピーして次号の下書きにします。発行するまで読者には表示されません。":"書いたPAGEをコピーして、このBOOKに入れます。元のPAGEはそのまま残ります。"}
+                      </p>
+
+                      {availablePages.length === 0 ? (
+                        <div className="p-2 text-xs text-neutral-500">
+                          取り込めるPAGEはありません。
+                        </div>
+                      ) : (
+                        <div className="mt-1 max-h-[32vh] divide-y divide-neutral-100 overflow-auto">
+                          {availablePages.map((page) => (
+                            <div
+                              key={page.id}
+                              className="flex items-center justify-between gap-2 px-2 py-2"
+                            >
+                              <div className="min-w-0">
+                                <div className="truncate text-sm font-bold text-neutral-900">
+                                  {getWorkTitle(page)}
+                                </div>
+                                <div className="mt-1 text-[11px] text-neutral-400">
+                                  {formatDate(page.updated_at)}
+                                </div>
+                              </div>
+
+                              <button
+                                type="button"
+                                disabled={derivingPageId !== null||creatingPage||!!publishingId||(newsletterMode&&(newsletterDrafts.length>0||issueControlsBlocked))}
+                                onClick={() =>
+                                  newsletterMode?void createNewsletterIssue(page):void deriveExistingPageAndAppend(page)
+                                }
+                                className="shrink-0 rounded px-2 py-1.5 text-xs text-neutral-600 hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-50"
+                              >
+                                {derivingPageId === page.id
+                                  ? "取り込み中…"
+                                  : "取り込む"}
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </details>
+                    {newsletterMode&&book&&<NewsletterAnalytics key={workId} bookId={workId} revision={book.revision}/>}
+                  </QuietBookMenu>
                 </div>
               </div>
 
-              <details key={"import-"+workId} className="my-2 border-b border-neutral-100 pb-2 text-xs text-neutral-500">
-                <summary className="cursor-pointer py-1 text-xs text-neutral-600 hover:text-neutral-800">
-                  既存のPAGEを取り込む
-                </summary>
-                <p className="mt-2 text-xs leading-6 text-neutral-600">
-                  {newsletterMode?"書いたPAGEをコピーして次号の下書きにします。発行するまで読者には表示されません。":"書いたPAGEをコピーして、このBOOKに入れます。元のPAGEはそのまま残ります。"}
-                </p>
-
-                {availablePages.length === 0 ? (
-                  <div className="mt-4 text-sm text-neutral-400">
-                    取り込めるPAGEはありません。
-                  </div>
-                ) : (
-                  <div className="mt-3 max-h-[45vh] space-y-2 overflow-auto">
-                    {availablePages.map((page) => (
-                      <div
-                        key={page.id}
-                        className="flex items-center justify-between gap-3 rounded-2xl border border-neutral-200 px-4 py-3"
-                      >
-                        <div className="min-w-0">
-                          <div className="truncate text-sm font-bold text-neutral-900">
-                            {getWorkTitle(page)}
-                          </div>
-                          <div className="mt-1 text-[11px] text-neutral-400">
-                            {formatDate(page.updated_at)}
-                          </div>
-                        </div>
-
-                        <button
-                          type="button"
-                          disabled={derivingPageId !== null||creatingPage||!!publishingId||(newsletterMode&&(newsletterDrafts.length>0||issueControlsBlocked))}
-                          onClick={() =>
-                            newsletterMode?void createNewsletterIssue(page):void deriveExistingPageAndAppend(page)
-                          }
-                          className="shrink-0 rounded-full bg-neutral-900 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-neutral-700 disabled:cursor-not-allowed disabled:opacity-50"
-                        >
-                          {derivingPageId === page.id
-                            ? "取り込み中…"
-                            : "取り込む"}
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </details>
-
-              {newsletterMode&&book&&<NewsletterAnalytics key={workId} bookId={workId} revision={book.revision}/>}
-              {newsletterMode&&message&&<p role="status" className="mt-3 text-xs text-neutral-700">{message}</p>}
+              <BookEditorTitle title={title}/>
+              {newsletterMode&&message&&<div role="status" className="fixed bottom-3 right-3 z-[90] flex max-w-[calc(100vw-1.5rem)] items-center gap-2 rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs text-neutral-700 shadow-sm"><span>{message}</span><button type="button" aria-label="通知を閉じる" className="shrink-0 px-2 py-1 text-neutral-500" onClick={()=>setMessage("")}>×</button></div>}
               {showAllPages && !newsletterMode ? (
-                <PanelInsertSlot
-                  items={[]}
-                  structureItems={[
-                    { tag: "PAGE", label: diaryMode==="personal"?diaryMsg("diary.addEntry"):"先頭に新しいPAGEを作る" },
-                    { tag: "CHAPTER", label: "章扉を挿入" },
-                  ]}
-                  onSelect={(tag) => {
-                    if (tag === "CHAPTER") addChapter(0);
-                    else if(diaryMode==="personal")void createCalendarPage();
-                    else void createBlankPageAndAppend(true);
-                  }}
-                />
+                <div className="relative h-0" data-book-leading-insert>
+                  <PanelInsertSlot
+                    quiet boundary
+                    items={[]}
+                    structureItems={[
+                      { tag: "PAGE", label: diaryMode==="personal"?diaryMsg("diary.addEntry"):"先頭に新しいPAGEを作る" },
+                      { tag: "CHAPTER", label: "章扉を挿入" },
+                    ]}
+                    onSelect={(tag) => {
+                      if (tag === "CHAPTER") addChapter(0);
+                      else if(diaryMode==="personal")void createCalendarPage();
+                      else void createBlankPageAndAppend(true);
+                    }}
+                  />
+                </div>
               ) : null}
 
-              {!newsletterMode && calendarEntries.length > 1 && <div className="my-3 flex flex-wrap justify-end gap-2">
-                <button type="button" disabled={creatingPage} onClick={()=>scheduleSave(sortCalendarOutline(outline,calendarStamps))} className="rounded-lg border px-3 py-2 text-xs">{calendarLabels.ascending}</button>
-                <button type="button" disabled={creatingPage} onClick={()=>scheduleSave(sortCalendarOutline(outline,calendarStamps,true))} className="rounded-lg border px-3 py-2 text-xs">{calendarLabels.descending}</button>
-              </div>}
               {editorOutline.length === 0 ? (
                 <div className="mt-4 rounded-2xl border border-dashed border-neutral-300 px-4 py-8 text-center text-sm text-neutral-400">
-                  {diaryMode==="personal"?diaryMsg("diary.personalHint"):newsletterMode?"まだ号がありません。新しい号を作成してから発行してください。":"まだPAGEがありません。「＋ 新しいPAGE」で書き始めるか、上の「既存のPAGEを取り込む」から書いたPAGEを選べます。"}
+                  {diaryMode==="personal"?diaryMsg("diary.personalHint"):newsletterMode?"まだ号がありません。新しい号を作成してから発行してください。":"まだPAGEがありません。上の「＋」で書き始めるか、「⋯」から既存のPAGEを取り込めます。"}
                 </div>
               ) : (
-                <div className={showAllPages ? "mt-4 space-y-6" : "mt-4 space-y-2"}>
+                <div className={showAllPages ? "mt-3 space-y-4" : "mt-3 space-y-1.5"}>
                   {editorOutline.map((entry, index) => {
                     if (entry.kind === "chapter") {
                       return (
-                        <div key={`chapter-${entry.id}`}>
-                          <div className="flex items-center gap-3 rounded-2xl border border-violet-200 bg-violet-50 px-4 py-3">
-                            <div className="w-10 shrink-0 text-center text-[10px] font-bold text-violet-500">
-                              章扉
-                            </div>
+                        <div key={`chapter-${entry.id}`} className="relative" data-book-chapter>
+                          <div className={showAllPages&&bookFocus.defaultMode==="view"?"flex min-h-9 items-center gap-2":"flex min-h-9 items-center gap-2 rounded-md border border-neutral-200 px-2"}>
+                            {(!showAllPages||bookFocus.defaultMode!=="view")&&<span className="shrink-0 text-[10px] text-neutral-500">章扉</span>}
 
                             <input
                               aria-label="章扉タイトル"
@@ -1274,31 +1265,31 @@ export default function ReferenceBookEditorPage() {
                                   event.currentTarget.value,
                                 )
                               }
-                              className="min-w-0 flex-1 border-0 bg-transparent p-0 text-sm font-bold text-violet-950 outline-none"
+                              className={"min-w-0 flex-1 border-0 bg-transparent p-0 font-semibold text-neutral-900 outline-none focus-visible:ring-1 focus-visible:ring-[#b9cbdd] "+(showAllPages?"text-lg":"text-sm")}
                               placeholder="章扉タイトル"
                             />
 
-                            <div className="flex shrink-0 items-center gap-1">
+                            <QuietBookMenu label="章扉の操作">
                               <button
-                                type="button"
+                                type="button" data-close-book-menu
                                 disabled={index === 0}
                                 aria-label="上へ移動"
                                 onClick={() => moveOutlineEntry(index, -1)}
-                                className="rounded-full px-2 py-1 text-xs text-violet-500 hover:bg-violet-100 disabled:opacity-20"
+                                className={quietMenuAction}
                               >
-                                ↑
+                                ↑ 上へ移動
                               </button>
                               <button
-                                type="button"
+                                type="button" data-close-book-menu
                                 disabled={index === outline.length - 1}
                                 aria-label="下へ移動"
                                 onClick={() => moveOutlineEntry(index, 1)}
-                                className="rounded-full px-2 py-1 text-xs text-violet-500 hover:bg-violet-100 disabled:opacity-20"
+                                className={quietMenuAction}
                               >
-                                ↓
+                                ↓ 下へ移動
                               </button>
                               <button
-                                type="button"
+                                type="button" data-close-book-menu
                                 onClick={() =>
                                   scheduleSave(outline.filter(
                                       (candidate) =>
@@ -1309,14 +1300,15 @@ export default function ReferenceBookEditorPage() {
                                     ),
                                   )
                                 }
-                                className="rounded-full px-2 py-1 text-[10px] font-bold text-violet-400 hover:bg-rose-50 hover:text-rose-600"
+                                className={quietMenuAction+" hover:text-rose-600"}
                               >
                                 外す
                               </button>
-                            </div>
+                            </QuietBookMenu>
                           </div>
                           {showAllPages ? (
                             <PanelInsertSlot
+                              quiet boundary
                               items={[]}
                               structureItems={[{ tag: "CHAPTER", label: "章扉を挿入" }]}
                               onSelect={() => addChapter(index + 1)}
@@ -1339,10 +1331,60 @@ export default function ReferenceBookEditorPage() {
 
                     const isOpen = openPageId === entry.id;
                     const pageState = pageSaveState[entry.id] ?? "idle";
+                    const issueControl = newsletterMode && work ? (isDraft ? <button type="button" disabled={issueControlsBlocked||!!publishingId} onClick={()=>void publishNewsletterIssue(work.id)} className="min-h-9 rounded px-2 text-xs font-semibold text-[#526f91] hover:bg-[#eef3f8] disabled:opacity-40">{publishingId===work.id?"発行中…":"発行"}</button> : <button type="button" title="この号をコピーして次号を作成" aria-label={`この号から次号を作る：${getWorkTitle(work)}`} disabled={issueControlsBlocked||newsletterDrafts.length>0} onClick={()=>void createNewsletterIssue(work)} className={quietIconButton}>＋</button>) : null;
+                    const issueOperations=newsletterMode&&isDraft&&work&&book?<NewsletterIssueOperations bookId={book.id} bookRevision={book.revision} issueId={work.id} issueRevision={work.revision} bookSource={book.content??""} issueSource={work.content??""} onSavePolicy={(mode,due)=>saveNewsletterPolicy(work.id,mode,due)} disabled={issueControlsBlocked||!!publishingId} compact/>:null;
+                    const pageActionMenu=(!newsletterMode||work)&&<QuietBookMenu label={work?`PAGEの操作：${getWorkTitle(work)}`:"PAGEの操作"}>
+                            {work&&<a href={`/writing/${work.id}?mode=editing`} className={quietMenuAction}>PAGE単独で開く</a>}
+                            {!newsletterMode&&<>
+                            <button type="button" data-close-book-menu onClick={()=>addChapter(index)} className={quietMenuAction}>前に章扉</button>
+                            <button
+                              type="button" data-close-book-menu
+                              disabled={index === 0}
+                              aria-label="上へ移動"
+                              onClick={() => moveOutlineEntry(index, -1)}
+                              className={quietMenuAction}
+                            >
+                              ↑ 上へ移動
+                            </button>
+                            <button
+                              type="button" data-close-book-menu
+                              disabled={index === outline.length - 1}
+                              aria-label="下へ移動"
+                              onClick={() => moveOutlineEntry(index, 1)}
+                              className={quietMenuAction}
+                            >
+                              ↓ 下へ移動
+                            </button>
+                            <button
+                              type="button" data-close-book-menu
+                              onClick={() =>
+                                scheduleSave(outline.filter(
+                                    (candidate) =>
+                                      !(
+                                        candidate.kind === "page" &&
+                                        candidate.id === entry.id
+                                      ),
+                                  ),
+                                )
+                              }
+                              className={quietMenuAction+" hover:text-rose-600"}
+                            >
+                              外す
+                            </button>
+                            </>}
+                            </QuietBookMenu>;
+                    const pageActions=<>
+                      {newsletterMode&&<span className="min-w-0 truncate whitespace-nowrap" title={isDraft?"下書き":`第${pageNumber}号・発行済み`}>{isDraft?"下書き":`第${pageNumber}号・発行済み`}</span>}
+                      {pageState==="error"&&<span role="alert" className="shrink-0 text-rose-600">保存エラー</span>}
+                      {issueOperations}{issueControl}
+                      {!showAllPages&&isOpen&&<button type="button" className="shrink-0 px-1.5 py-1 text-xs text-neutral-500" onClick={()=>setOpenPageId(null)}>閉じる</button>}
+                      {pageActionMenu}
+                    </>;
                     const pageComposer = work && (showAllPages || isOpen) ? (
                       <PagePanelComposer
                         bookPage
                         focusWriting
+                        focusPageActions={pageActions}
                         sharedFocus={{mode:bookFocus.defaultMode,showBoundaries:bookFocus.showBoundaries,version:bookFocus.version,panelKey:work.id,reportModes:reportPageFocusModes}}
                         sharedCodeInsertion={codeInsertion.enabled}
                         renderCalendarPageHeader={calendarHeaderFor(work)}
@@ -1368,21 +1410,12 @@ export default function ReferenceBookEditorPage() {
                       />
                     ) : null;
 
-                    const issueControl = newsletterMode && work ? (isDraft ? <button type="button" disabled={issueControlsBlocked||!!publishingId} onClick={()=>void publishNewsletterIssue(work.id)} className="rounded-full bg-neutral-900 px-3 py-1.5 text-xs font-bold text-white disabled:opacity-40">{publishingId===work.id?"発行中…":"発行"}</button> : <button type="button" title="この号をコピーして次号を作成" aria-label={`この号から次号を作る：${getWorkTitle(work)}`} disabled={issueControlsBlocked||newsletterDrafts.length>0} onClick={()=>void createNewsletterIssue(work)} className="rounded-full border border-neutral-300 px-2.5 py-1 text-xs font-bold disabled:opacity-40">＋</button>) : null;
-                    const issueOperations=newsletterMode&&isDraft&&work&&book?<NewsletterIssueOperations bookId={book.id} bookRevision={book.revision} issueId={work.id} issueRevision={work.revision} bookSource={book.content??""} issueSource={work.content??""} onSavePolicy={(mode,due)=>saveNewsletterPolicy(work.id,mode,due)} disabled={issueControlsBlocked||!!publishingId}/>:null;
                     if (showAllPages) {
                       return (
                         <section id={`calendar-page-${entry.id}`} key={`page-${entry.id}`} aria-label={work ? getWorkTitle(work) : undefined}>
                           {work ? (
                             <>
-                              {pageState === "error" ? (
-                                <p role="alert" className="px-3 text-xs text-rose-600">保存エラー</p>
-                              ) : pageState === "saving" ? (
-                                <p role="status" className="px-3 text-xs text-neutral-500">保存中…</p>
-                              ) : null}
-                              {newsletterMode&&<div className="flex items-center justify-between mb-2 text-xs text-neutral-500"><span>{isDraft?"下書き":`${pageNumber} • 発行済み`}</span>{issueControl}</div>}
-                              {issueOperations}
-                              <DeferredBookPage eager={isDraft || pageNumber === 1} title={getWorkTitle(work)}>
+                              <DeferredBookPage eager={isDraft || pageNumber === 1} title={getWorkTitle(work)} pageActions={pageActions}>
                                 {pageComposer}
                               </DeferredBookPage>
                             </>
@@ -1397,42 +1430,25 @@ export default function ReferenceBookEditorPage() {
                       <div
                         id={`calendar-page-${entry.id}`}
                         key={`page-${entry.id}`}
-                        className={isOpen&&work?"border-y border-neutral-100 bg-white":"rounded-2xl border border-neutral-200 bg-white"}
+                        className={isOpen&&work?"border-y border-neutral-100 bg-white":"rounded-md border border-neutral-200 bg-white"}
                       >
-                        <div className={`flex flex-wrap items-center gap-2 py-3 ${isOpen&&work?"":"px-4"}`}>
-                          <div className="w-7 shrink-0 text-center text-xs font-bold text-neutral-400">
-                            {isDraft?"下書き":pageNumber}
+                        {!(work&&isOpen)&&<div className={`flex items-center gap-1.5 py-1 ${isOpen&&work?"":"px-2"}`}>
+                          <div className="shrink-0 text-center text-[11px] text-neutral-400">
+                            ▸ PAGE {isDraft?"下書き":pageNumber}
                           </div>
 
                           <div className="min-w-0 flex-1">
-                            <div className="truncate text-sm font-bold text-neutral-900">
-                              {work
-                                ? getWorkTitle(work)
-                                : "参照先PAGEが見つかりません"}
-                            </div>
-                            <div className="mt-0.5 flex items-center gap-2 truncate text-[11px] text-neutral-400">
-                              {newsletterMode&&<span>{isDraft?"未発行":"発行済み"}</span>}
-                              {work && pageState === "saving" ? (
-                                <span>保存中…</span>
-                              ) : work && pageState === "saved" ? (
-                                <span>保存済み</span>
-                              ) : work && pageState === "error" ? (
-                                <span className="text-rose-500">
-                                  保存エラー
-                                </span>
-                              ) : null}
+                            <div className="flex min-w-0 items-baseline gap-1.5">
+                              <span className="min-w-0 truncate text-sm font-semibold text-neutral-900">{work?getWorkTitle(work):"参照先PAGEが見つかりません"}</span>
+                              {newsletterMode&&<span className="shrink-0 text-[10px] text-neutral-500">{isDraft?"未発行":"発行済み"}</span>}
+                              {work&&pageState==="saving"&&<span role="status" className="shrink-0 text-[10px] text-neutral-500">保存中…</span>}
+                              {work&&pageState==="saved"&&<span className="shrink-0 text-[10px] text-neutral-400">保存済み</span>}
+                              {work&&pageState==="error"&&<span role="alert" className="shrink-0 text-[10px] text-rose-600">保存エラー</span>}
                             </div>
                           </div>
 
-                          <div className="flex shrink-0 items-center gap-1">
-                            {!newsletterMode&&<button
-                              type="button"
-                              onClick={() => addChapter(index)}
-                              className="rounded-full px-2 py-1 text-xs text-neutral-500 hover:bg-neutral-100"
-                            >
-                              前に章扉
-                            </button>}
-                            {issueControl}
+                          <div className="flex shrink-0 items-center gap-0.5">
+                            {issueOperations}{issueControl}
                             {work ? (
                               <button
                                 type="button"
@@ -1445,66 +1461,20 @@ export default function ReferenceBookEditorPage() {
                                   )
                                 }
                                 className={[
-                                  "rounded-full px-2.5 py-1 text-[10px] font-bold transition",
+                                  "min-h-9 whitespace-nowrap rounded px-2 text-xs transition",
                                   isOpen
-                                    ? "bg-neutral-900 text-white"
-                                    : "text-neutral-600 hover:bg-neutral-100",
+                                    ? "text-[#526f91] hover:bg-[#eef3f8]"
+                                    : "text-neutral-500 hover:bg-neutral-50",
                                 ].join(" ")}
                               >
                                 {isOpen ? "閉じる" : "編集"}
                               </button>
                             ) : null}
-                            {!newsletterMode&&<>
-                            <button
-                              type="button"
-                              disabled={index === 0}
-                              aria-label="上へ移動"
-                              onClick={() => moveOutlineEntry(index, -1)}
-                              className="rounded-full px-2 py-1 text-xs text-neutral-500 hover:bg-neutral-100 disabled:opacity-20"
-                            >
-                              ↑
-                            </button>
-                            <button
-                              type="button"
-                              disabled={index === outline.length - 1}
-                              aria-label="下へ移動"
-                              onClick={() => moveOutlineEntry(index, 1)}
-                              className="rounded-full px-2 py-1 text-xs text-neutral-500 hover:bg-neutral-100 disabled:opacity-20"
-                            >
-                              ↓
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                scheduleSave(outline.filter(
-                                    (candidate) =>
-                                      !(
-                                        candidate.kind === "page" &&
-                                        candidate.id === entry.id
-                                      ),
-                                  ),
-                                )
-                              }
-                              className="rounded-full px-2 py-1 text-[10px] font-bold text-neutral-400 hover:bg-rose-50 hover:text-rose-600"
-                            >
-                              外す
-                            </button>
-                            </>}
+                            {pageActionMenu}
                           </div>
-                        </div>
-
-                        {issueOperations}
+                        </div>}
                         {work && isOpen ? (
-                          <div className="bg-white pb-4">
-                            <div className="mb-2 flex items-center justify-end gap-3">
-                              <a
-                                href={`/writing/${work.id}?mode=editing`}
-                                className="text-[10px] font-bold text-neutral-400 hover:text-neutral-700"
-                              >
-                                PAGE単独で開く
-                              </a>
-                            </div>
-
+                          <div className="bg-white pb-2">
                             {pageComposer}
                           </div>
                         ) : null}
@@ -1514,15 +1484,6 @@ export default function ReferenceBookEditorPage() {
                 </div>
               )}
 
-              {!showAllPages && !newsletterMode ? (
-                <button
-                  type="button"
-                  onClick={() => addChapter(outline.length)}
-                  className="mt-4 rounded-full border border-neutral-200 px-3 py-1.5 text-xs text-neutral-500 hover:bg-neutral-50"
-                >
-                  ＋ 章扉を追加
-                </button>
-              ) : null}
             </section>
 
           </>
@@ -1567,15 +1528,39 @@ export default function ReferenceBookEditorPage() {
   );
 }
 
+// 2026-12-18 JST — PART: BOOK editor-only presentation helpers.
+const quietIconButton="grid size-9 shrink-0 place-items-center rounded text-lg font-normal leading-none text-[#64748b] hover:bg-neutral-50 hover:text-[#314d70] focus-visible:outline focus-visible:outline-[#91abc5] disabled:cursor-not-allowed disabled:opacity-40";
+const quietMenuAction="block min-h-9 w-full rounded px-2 py-2 text-left text-xs text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900 focus-visible:outline focus-visible:outline-[#91abc5] disabled:cursor-not-allowed disabled:opacity-40";
+
+function QuietBookMenu({label,wide=false,children}:{label:string;wide?:boolean;children:React.ReactNode}) {
+  const ref=React.useRef<HTMLDetailsElement>(null);
+  const [open,setOpen]=React.useState(false);
+  const close=()=>{if(ref.current)ref.current.open=false;};
+  useOutsideClick(ref,close,undefined,open);
+  return <details ref={ref} data-book-quiet-menu onToggle={event=>setOpen(event.currentTarget.open)}
+    className="relative shrink-0"
+    onKeyDown={event=>{if(event.key==="Escape"&&ref.current?.open){event.stopPropagation();close();ref.current.querySelector("summary")?.focus();}}}
+    onClick={event=>{if(event.target instanceof Element&&event.target.closest("[data-close-book-menu]"))close();}}>
+    <summary className={quietIconButton+" cursor-pointer list-none [&::-webkit-details-marker]:hidden"} title={label} aria-label={label}>
+      <span aria-hidden="true">⋯</span>
+    </summary>
+    <div data-book-menu-popover className={"absolute right-0 top-full z-50 max-h-[65vh] max-w-[calc(100vw-2.5rem)] overflow-auto rounded-lg border border-neutral-200 bg-white p-1.5 shadow-md "+(wide?"w-[22rem]":"w-44")}>
+      {children}
+    </div>
+  </details>;
+}
+
 // Mount each editor once as it approaches the viewport, then keep it mounted
 // so scrolling never interrupts an active edit.
 function DeferredBookPage({
   eager,
   title,
+  pageActions,
   children,
 }: {
   eager: boolean;
   title: string;
+  pageActions:React.ReactNode;
   children: React.ReactNode;
 }) {
   const [ready, setReady] = React.useState(eager);
@@ -1600,16 +1585,17 @@ function DeferredBookPage({
   }, [eager, ready]);
 
   return ready || eager ? children : (
+    <><div data-focus-page-row className="flex min-h-7 items-center justify-between gap-1 text-xs text-neutral-500"><button type="button" className="px-1 py-1" onClick={()=>setReady(true)}>▸ PAGE</button><div className="ml-auto flex min-w-0 items-center gap-1">{pageActions}</div></div>
     <button
       ref={placeholder}
       type="button"
       onClick={() => setReady(true)}
-      className="flex min-h-24 w-full flex-col items-start justify-center rounded-2xl border border-sky-200 bg-sky-50 px-4 text-left text-neutral-900"
+      className="flex min-h-12 w-full items-center justify-between gap-2 rounded px-1 text-left text-neutral-700 hover:bg-neutral-50 focus-visible:outline focus-visible:outline-[#b9cbdd]"
+      aria-label={title+"：本文を表示"}
     >
-      <span className="text-xs font-semibold text-sky-700">PAGEINFO</span>
-      <span className="text-lg font-bold">{title}</span>
-      <span className="text-xs text-neutral-600">本文を表示</span>
-    </button>
+      <span className="min-w-0 flex-1 truncate text-base font-semibold">{title}</span>
+      <span className="shrink-0 text-xs text-neutral-500">本文を表示</span>
+    </button></>
   );
 }
 

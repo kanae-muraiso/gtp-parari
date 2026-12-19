@@ -12,7 +12,8 @@
 
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { FocusPanelMenu } from "../mvp/FocusPanelMenu";
 import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
 import {focusPageTitle,replaceFocusPageTitle} from "@/lib/parari/ssot-v2/focusPageTitle";
 import type { PageTocEntry } from "@/lib/parari/reader/readerToc";
@@ -23,7 +24,7 @@ import type {
 } from "../panels/panelDefinitionTypes";
 import { getPanelDefinition, hasPanelDefinition } from "../panels/registry";
 import { PanelFrame } from "../panels/shared/PanelFrame";
-import { PanelAudienceControls } from "../panels/shared/PanelAudienceControls";
+import { PanelAudienceControls, LegacyPanelAudienceNotice } from "../panels/shared/PanelAudienceControls";
 import { applyPanelAudienceToRaw, readPanelAudience, supportsPanelAudience, stripPanelAudienceAttrs, type PanelAudience } from "@/lib/parari/ssot-v2/panelAudience";
 import { PanelStyleControls } from "../panels/shared/PanelStyleControls";
 import { getBooleanMeta, getMetaValue, parseMetaFields } from "../panels/shared/metaFields";
@@ -62,6 +63,8 @@ type PanelBlockCardProps = {
   fixedNonSubscriberAudience?: boolean;
   focusMode?: "view" | "edit";
   focusShowBoundary?: boolean;
+  focusPageRow?: boolean;
+  focusPageActions?: ReactNode;
   onFocusModeChange?: (next:"view"|"edit")=>void;
   onFocusClose?: ()=>void;
   onFocusTitleRawChange?: (nextRaw:string)=>void;
@@ -88,6 +91,8 @@ export function PanelBlockCard({
   fixedNonSubscriberAudience = false,
   focusMode,
   focusShowBoundary = false,
+  focusPageRow = false,
+  focusPageActions,
   onFocusModeChange,
   onFocusClose,
   onFocusTitleRawChange,
@@ -160,7 +165,9 @@ export function PanelBlockCard({
 
     const audience = readPanelAudience(block.attrs);
     const keepAudience = (raw:string) => audience === "invalid" ? block.raw : applyPanelAudienceToRaw(raw, audience);
-    const audienceControl = audienceEnabled && supportsPanelAudience(block) ? <PanelAudienceControls value={audience} fixedNonSubscriber={block.tag==="SUBSCRIBE"||fixedNonSubscriberAudience} onChange={(next:PanelAudience)=>onChangeRaw(applyPanelAudienceToRaw(block.raw,next))}/> : null;
+    const audienceControl = audienceEnabled ? supportsPanelAudience(block)
+      ? <PanelAudienceControls value={audience} fixedNonSubscriber={block.tag==="SUBSCRIBE"||fixedNonSubscriberAudience} onChange={(next:PanelAudience)=>onChangeRaw(applyPanelAudienceToRaw(block.raw,next))}/>
+      : <LegacyPanelAudienceNotice value={audience}/> : null;
     const handleEditorChangeRaw = (
       nextRaw: string,
       options?: { structural?: boolean },
@@ -226,6 +233,7 @@ export function PanelBlockCard({
 
       return (
         <div className={["transition-all", widthClass].join(" ")}>
+          {focusMode&&focusPageRow&&isPageInfoPanel(block.tag)&&<div data-focus-page-row className="relative flex min-h-7 items-center justify-between gap-1 text-xs text-neutral-500"><button type="button" data-focus-page-settings aria-expanded={mode==="edit"} className="shrink-0 whitespace-nowrap px-1 py-1 text-xs text-neutral-500 hover:text-neutral-800" onClick={()=>setMode(mode==="edit"?"view":"edit")}>{mode==="edit"?"▾":"▸"} PAGE</button><div className="ml-auto flex min-w-0 items-center justify-end gap-1">{focusPageActions}</div></div>}
           {mode === "summary" && canCollapseToSummary ? (
             <button
               type="button"
@@ -273,8 +281,7 @@ export function PanelBlockCard({
               <PanelFrame style={panelStyle} defaultWidth={defaultWidthForPanelTag(block.tag)} suppressGap editorBoundary={focusShowBoundary}>
                 {isPageInfoPanel(block.tag) ? <FocusPageTitle raw={block.raw} align={getMetaValue(bookInfoFields,["titleAlign","title_align"],"left")} onChangeRaw={onFocusTitleRawChange??onChangeRaw} onOpen={()=>setMode("edit")}/> : definition.editableInFocusView ? renderEditor() : Renderer ? <Renderer block={contentBlock} data={data as never} renderNestedPanelViewer={renderNestedPanelViewer} pageTocEntries={pageTocEntries}/> : <PanelRawPreview/>}
               </PanelFrame>
-              <button type="button" aria-label="パネル設計 / Panel design" title="パネル設計 / Panel design" onClick={()=>setMode("edit")}
-                className="absolute -right-1 top-0 z-20 rounded bg-white/90 px-2 py-1 text-xs text-neutral-500 opacity-0 transition-opacity group-hover/focus:opacity-100 group-focus-within/focus:opacity-100 focus:opacity-100 [@media(pointer:coarse)]:opacity-100">⚙</button>
+              {!(focusPageRow&&isPageInfoPanel(block.tag))&&<FocusPanelMenu tag={displayPanelTag(block.tag)} onDesign={()=>setMode("edit")} onDelete={hasMounted?onDelete:undefined} styleControls={canStyle?<PanelStyleControls embedded value={panelStyle} onChange={handleStyleChange} allowWidth={canChangeWidthForPanel(block.tag)} allowTextSpacing={canChangeTextSpacingForPanel(block.tag)}/>:undefined}/>}
             </div>
           ) : mode === "view" ? (
             <div
@@ -347,7 +354,7 @@ export function PanelBlockCard({
                                     : panelFrameClass(block.tag, "edit"),
                                 ].join(" ")}
                               >
-              {focusMode==="edit"&&!isPageInfoPanel(block.tag)&&<div className="mb-2 flex flex-wrap items-center justify-end gap-3"><span data-focus-panel-name className="mr-auto text-xs font-semibold text-neutral-500">{displayPanelTag(block.tag)}</span>{audienceControl}{canStyle&&<PanelStyleControls compact value={panelStyle} onChange={handleStyleChange} allowWidth={canChangeWidthForPanel(block.tag)} allowTextSpacing={canChangeTextSpacingForPanel(block.tag)}/>}{hasMounted&&onDelete&&<button type="button" onClick={onDelete} className="px-1 py-1 text-xs text-neutral-400 hover:text-[#a36d77]">削除</button>}{focusActions}</div>}
+              {focusMode==="edit"&&!isPageInfoPanel(block.tag)&&<div className="relative mb-2 flex min-h-9 flex-wrap items-center justify-end gap-3 pr-9"><span data-focus-panel-name className="mr-auto text-xs font-semibold text-neutral-500">{displayPanelTag(block.tag)}</span>{audienceControl}{focusActions}{(canStyle||hasMounted&&onDelete)&&<FocusPanelMenu tag={displayPanelTag(block.tag)} onDelete={hasMounted?onDelete:undefined} styleControls={canStyle?<PanelStyleControls embedded value={panelStyle} onChange={handleStyleChange} allowWidth={canChangeWidthForPanel(block.tag)} allowTextSpacing={canChangeTextSpacingForPanel(block.tag)}/>:undefined}/>}</div>}
               <div className={focusMode||isDirectEditPanel(block.tag) ? "hidden" : "mb-2 flex flex-wrap items-center justify-between gap-2"}>
                 <button
                   type="button"
@@ -375,7 +382,7 @@ export function PanelBlockCard({
                 </button>
 
                 <div className="flex shrink-0 flex-wrap items-center gap-1.5 text-[11px] text-neutral-500">
-                  {audienceControl}
+                  {!focusMode&&audienceControl}
                   <button
                     type="button"
                     onClick={() => setMode("view")}

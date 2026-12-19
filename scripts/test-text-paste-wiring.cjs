@@ -89,7 +89,7 @@ const focusCard=fs.readFileSync("src/components/parari/editor-v2/PanelBlockCard.
 const focusSlot=fs.readFileSync("src/components/parari/mvp/PanelInsertSlot.tsx","utf8");
 assert.match(writingPage,/setFocusWriting\(usesStandardPageEditor\(loadedSsot,requestedMode,fromVideo\)\)/);
 assert.match(writingPage,/focusWriting=\{focusActive\}/);
-assert.match(composer,/focusWriting&&block.kind==="panel"&&block!==toolbarBook&&!focusState/);
+assert.doesNotMatch(composer,/focusWriting&&block.kind==="panel"&&block!==toolbarBook&&!focusState/);
 assert.match(composer,/flex flex-wrap items-start gap-x-1/);
 assert.match(composer,/editorRenderBlocks\(meaningfulBlocks, createEmptyTextBlock\)/);
 assert.doesNotMatch(composer,/\.\.\.meaningfulBlocks,createEmptyTextBlock\(\)/);
@@ -100,7 +100,7 @@ assert.match(editing,/if\(focusWriting\)/);
 assert.match(editing,/RichTextField quiet quietToolbar/);
 assert.match(focusSlot,/aria-expanded=\{open\}/);
 assert.match(focusSlot,/group-hover:inline/);
-console.log("PASS: optional folded writing surface, quiet insertion, existing renderer and editor, no new SSOT grammar.");
+console.log("PASS: standard writing surface, quiet insertion, existing renderer and editor, no new SSOT grammar.");
 
 // Quiet authoring metadata and chrome remain optional; the SSOT inspector keeps its owner guard.
 const quietMemo=fs.readFileSync("src/components/parari/WorkLimitsNotice.tsx","utf8");
@@ -113,7 +113,7 @@ assert.match(quietMemo,/expanded=open\?\?hasIssues/);
 assert.match(quietInspector,/user.id!==ownerId/);
 assert.match(quietInspector,/▸ SSOT/);
 assert.match(composer,/focusWriting&&focusPrefix/);
-assert.match(composer,/"PICT"/);
+assert.match(focusCard,/data-focus-page-settings/);
 assert.match(quietMenu,/quiet\?"sticky top-\[calc\(var\(--parari-focus-topbar-height,20px\)\+28px\)\].*border-y border-neutral-200 bg-white/);
 assert.match(quietTop,/quiet \? "border-y border-neutral-200 bg-white/);
 console.log("PASS: compact memo and authorized SSOT; quiet header and editor menu; warnings remain visible.");
@@ -130,17 +130,17 @@ assert.equal(replaceFocusPageTitle(titleFixture,"After"),titleFixture.replace("t
 assert.equal(replaceFocusPageTitle("[PAGE] Old\r\nvisibility: private\r\n","New"),"[PAGE] New\r\ntitle: New\r\nvisibility: private\r\n");
 assert.equal(replaceFocusPageTitle("[PAGE]\ntitle: Old\n","New\n[IMAGE]"),"[PAGE]\ntitle: New [IMAGE]\n");
 assert.equal(focusPageTitle("[PAGE]\ntitle:\nsubtitle: Keep"),"");
-assert.match(composer,/\{folded&&block.kind==="panel"&&<div/);
+assert.doesNotMatch(composer,/data-folded-panel-trigger/);
 assert.doesNotMatch(composer,/\(folded\|\|focusState==="edit"\)/);
 assert.match(composer,/onFocusTitleRawChange=/);
 assert.match(focusCard,/onDoubleClick=/);
 assert.match(focusCard,/onCompositionEnd=/);
 assert.match(focusCard,/focusDesign=\{focusMode==="edit"\}/);
-console.log("PASS: title-only source patch, collapsed labels hidden during view, double-click and IME wiring.");
+console.log("PASS: title-only source patch, PAGE headers and no collapsed labels, double-click and IME wiring.");
 
 // Design action buttons live inside the PAGE title row, never above it in the composer.
 const pageDesign=fs.readFileSync("src/components/parari/panels/pageinfo/PageInfoPanelEditor.tsx","utf8");
-assert.match(composer,/onFocusClose=\{focusWriting\?\(\)=>setFocusState\(stableKey,null\)/);
+assert.match(composer,/onFocusClose=\{focusWriting\?\(\)=>setFocusState\(stableKey,"view"\)/);
 assert.match(focusCard,/data-focus-design-actions/);
 assert.match(focusCard,/focusDesignActions=\{isPageInfoPanel\(block.tag\)\?focusActions:undefined\}/);
 assert.match(pageDesign,/flex items-start justify-between gap-3/);
@@ -148,26 +148,24 @@ assert.match(pageDesign,/\{focusDesign&&focusDesignActions\}/);
 assert.match(focusCard,/focusMode==="edit"&&!isPageInfoPanel\(block.tag\)&&<div[^>]*><span data-focus-panel-name/);
 assert.match(composer,/designBoundary&&<div[^>]*><span data-focus-panel-name>TEXT/);
 assert.match(pageDesign,/focusDesign&&<span data-focus-panel-name/);
-console.log("PASS: panel names only in design/folded modes, in-panel right-aligned design actions and standard editor isolation.");
+console.log("PASS: panel names in design mode, in-panel right-aligned design actions and standard editor isolation.");
 
-// The focus writer has a quiet delete action for actual TEXT blocks, not its virtual continuation.
-assert.match(composer,/focusWriting&&block.kind==="text"&&block.id!==EMPTY_TEXT_BLOCK_ID&&renderBlocks.length>1&&<button/);
-assert.match(composer,/group-hover\/focus-text:opacity-100 group-focus-within\/focus-text:opacity-100/);
-assert.match(composer,/onClick=\{\(\)=>deleteBlock\(block.id\)\}>\{t\("works.delete"\)\}/);
+// Quiet TEXT menu uses the same deletion path and retains the virtual continuation rule.
+const focusMenu=fs.readFileSync("src/components/parari/mvp/FocusPanelMenu.tsx","utf8");
+assert.match(composer,/focusWriting&&block.id!==EMPTY_TEXT_BLOCK_ID&&textPanelStyle&&<FocusPanelMenu tag="TEXT"/);
+assert.match(composer,/onDelete=\{renderBlocks.length>1\?\(\)=>deleteBlock\(block.id\):undefined\}/);
 assert.match(composer,/!window.confirm\("このパネルを削除します。よろしいですか？"\)/);
 const deletionFixture="[PAGE]\ntitle: Keep\nmultilingual: true\nsourceLocale: ja\n\n[T]\nDelete this\n\n[IMAGE] https://example.com/a.jpg\n\n[T]\nKeep this";
 const deletionExpected="[PAGE]\ntitle: Keep\nmultilingual: true\nsourceLocale: ja\n\n[IMAGE] https://example.com/a.jpg\n\n[T]\nKeep this";
 assert.equal(deleteEditorPanelSource(deletionFixture,visible(deletionFixture)[1]),deletionExpected);
-console.log("PASS: quiet TEXT deletion, confirmation, preservation of other panels, no deletion of virtual continuation.");
-
-// Deletion belongs inside the text panel; insertion belongs after the panel.
-const focusDeleteAt=composer.indexOf("data-focus-text-delete");
+const focusDeleteAt=composer.indexOf('<FocusPanelMenu tag="TEXT"');
 const focusTextAt=composer.lastIndexOf('className={focusWriting?"relative w-full":"w-full"}',focusDeleteAt);
 assert.ok(focusTextAt>=0&&focusDeleteAt>focusTextAt);
-assert.match(composer,/data-focus-text-delete className="absolute right-0 top-0/);
+assert.match(focusMenu,/absolute right-0 top-0/);
+assert.match(focusMenu,/bg-\[#9bbfdc\]/);
 assert.ok(composer.indexOf("<RichTextPanelEditor",focusDeleteAt)>focusDeleteAt);
 assert.ok(composer.indexOf("<PanelInsertSlot",focusDeleteAt)>composer.indexOf("<RichTextPanelEditor",focusDeleteAt));
-console.log("PASS: TEXT top-right delete is within its panel and separate from insert slot.");
+console.log("PASS: common quiet TEXT menu stays inside its panel and preserves confirmed deletion and other panels.");
 
 // Regression: deleting the last TEXT must remove the visible editor, too.
 const fallback={kind:"text",id:"virtual",start:0,end:0,raw:"\u200b"};
@@ -227,33 +225,32 @@ const modesModule={exports:{}};
 new Function("exports",modesCode)(modesModule.exports);
 const {allFocusPanelModes,focusPanelMode,overrideFocusPanelMode}=modesModule.exports;
 const a="0-panel-0",b="0-panel-2";
-let modes=allFocusPanelModes(null);
-assert.equal(focusPanelMode(modes,a),null);
-modes=allFocusPanelModes("view");
+let modes=allFocusPanelModes("view");
 assert.equal(focusPanelMode(modes,a),"view");
 assert.equal(focusPanelMode(modes,b),"view");
 modes=overrideFocusPanelMode(modes,a,"edit");
 assert.equal(focusPanelMode(modes,a),"edit");
 assert.equal(focusPanelMode(modes,b),"view");
-modes=overrideFocusPanelMode(modes,a,null);
-assert.equal(focusPanelMode(modes,a),null);
+modes=overrideFocusPanelMode(modes,a,"view");
+assert.equal(focusPanelMode(modes,a),"view");
 modes=allFocusPanelModes("edit");
 assert.equal(focusPanelMode(modes,a),"edit");
 assert.equal(focusPanelMode(modes,b),"edit");
 assert.equal(focusPanelMode(modes,"1-panel-3"),"edit");
 modes=overrideFocusPanelMode(modes,b,"view");
 assert.equal(focusPanelMode(modes,b),"view");
-modes=allFocusPanelModes(null);
-assert.equal(focusPanelMode(modes,a),null);
-assert.equal(focusPanelMode(modes,b),null);
+modes=allFocusPanelModes("view");
+assert.equal(focusPanelMode(modes,a),"view");
+assert.equal(focusPanelMode(modes,b),"view");
 assert.match(composer,/focusWriting&&!inheritedFocus&&<FocusEditorToolbar>/);
 assert.match(focusToolbar,/<div[^>]*data-focus-toolbar/);
 assert.match(composer,/focusPanelMode\(focusStates,stableKey\)/);
 assert.match(composer,/block.kind==="panel"&&block!==toolbarBook\?\[focusPanelMode/);
 assert.match(writingPage,/focusToolbar=\{focusActive/);
 const bulkControls=fs.readFileSync("src/components/parari/mvp/FocusPanelControls.tsx","utf8");
-assert.match(bulkControls,/\["view","edit",null\]/);
-assert.match(bulkControls,/onClick=\{\(\)=>onChange\(mode\)\}/);
+assert.doesNotMatch(bulkControls,/折りたたみ|Close all/);
+assert.match(bulkControls,/mode:"view",guides:true/);
+assert.match(bulkControls,/onClick=\{\(\)=>onChange\(mode,guides\)\}/);
 assert.doesNotMatch(bulkControls,/onChangeRaw|serializeBlocks|scheduleSave/);
 const colorControl=fs.readFileSync("src/components/parari/panels/shared/WorkPalettePicker.tsx","utf8");
 assert.match(colorControl,/<span>color<\/span>/);
@@ -269,7 +266,7 @@ assert.match(focusSlot,/data-focus-insert-boundary className=\{"absolute inset-x
 assert.match(focusSlot,/group-hover:opacity-100 group-focus-visible:opacity-100 \[@media\(pointer:coarse\)\]:opacity-100/);
 assert.match(composer,/compactFocus=\{wysiwygText\}/);
 assert.match(editing,/minHeightClassName="min-h-\[1lh\]" writingRunway/);
-assert.match(composer,/<FocusEditorToolbar>.*?\{focusToolbar\}<FocusPanelControls.*?\/>\{focusWriting&&focusPrefix\}/);
+assert.match(composer,/<FocusEditorToolbar><FocusPanelControls.*?\/>\{focusToolbar\}\{focusWriting&&focusPrefix\}/);
 assert.match(quietMemo,/compact\?"contents"/);
 assert.match(quietInspector,/if\(compact\)return <>/);
 console.log("PASS: editor-only panel guides, overlay insertion, shared gaps, compact TEXT and unified control row.");
@@ -298,7 +295,7 @@ for(const tag of ["VIDEO","MENU","ETTEXT"])assert.ok(composer.includes('case "'+
 console.log("PASS: adjacent TEXT join, retained formatting/attrs, boundary-only Backspace, compact inactive text and hierarchical insert menu.");
 
 const {selectAllFocusPanelMode}=modesModule.exports;
-let guideState=allFocusPanelModes(null);
+let guideState=allFocusPanelModes("edit");
 guideState=selectAllFocusPanelMode(guideState,"view",[a,b]);
 assert.equal(guideState.showBoundaries,false);
 assert.equal(focusPanelMode(guideState,a),"view");
@@ -459,15 +456,16 @@ async function checkInlineBookAutosave(){
 checkInlineBookAutosave().catch(error=>{console.error(error);process.exitCode=1;});
 
 
-// The original three presentation modes remain available; default to WYSWYG.
+// The three presentation modes are WYSWYG, guide, and design; default to WYSWYG.
 assert.match(composer,/useState\(\(\)=>inheritedFocus\s*\?\s*\{\.\.\.allFocusPanelModes\(inheritedFocus.mode\),showBoundaries:inheritedFocus.showBoundaries\}\s*:\s*allFocusPanelModes\("view"\)\)/);
-assert.match(bulkControls,/ja:\["WYSWYG表示","設計表示","折りたたみ"\]/);
+assert.match(bulkControls,/ja:\["WYSWYG表示","設計表示","領域表示"\]/);
 const initialExpanded=allFocusPanelModes("view");
 assert.equal(initialExpanded.showBoundaries,false);
 assert.equal(focusPanelMode(initialExpanded,a),"view");
 assert.equal(focusPanelMode(selectAllFocusPanelMode(initialExpanded,"edit",[a,b]),a),"edit");
-assert.equal(focusPanelMode(selectAllFocusPanelMode(initialExpanded,null,[a,b]),a),null);
-console.log("PASS: WYSWYG default with original design and collapse choices.");
+assert.equal(selectAllFocusPanelMode(initialExpanded,"view",[a,b],true).showBoundaries,true);
+assert.equal(selectAllFocusPanelMode(initialExpanded,"view",[a,b],false).showBoundaries,false);
+console.log("PASS: WYSWYG default with design and boundary choices.");
 
 
 // Completed outside clicks dismiss each toolbar menu, including split
@@ -497,12 +495,12 @@ assert.match(quietInspector,/useOutsideClick\(compact\?triggerRef:detailsRef,\(\
 console.log("PASS: outside click dismisses toolbar menus without consuming clicks or discarding input.");
 
 
-// Individual collapsed panel labels are visually distinct from manuscript text.
-assert.match(composer,/data-folded-panel-trigger className="[^"]*text-\[#526f91\][^"]*"/);
-assert.match(composer,/data-folded-panel-trigger[^>]*onClick=\{\(\)=>setFocusState\(stableKey,"view"\)\}/);
+// No collapsed panel labels remain.
+assert.doesNotMatch(composer,/data-folded-panel-trigger/);
+assert.match(focusCard,/data-focus-page-row/);
 
 
-// Design-only editor boundaries use the folded PANEL label accent, not SSOT styles.
+// Design-only editor boundaries retain their accent, not SSOT styles.
 assert.match(composer,/const designBoundary=focusWriting&&block!==toolbarBook&&\(block.kind==="panel"\?focusState==="edit":focusStates.defaultMode==="edit"\)/);
 assert.match(composer,/data-design-panel-boundary=\{designBoundary\?true:undefined\}/);
 assert.match(composer,/designBoundary\?" rounded-md border border-\[#cbdceb\] p-2 mb-2":""/);

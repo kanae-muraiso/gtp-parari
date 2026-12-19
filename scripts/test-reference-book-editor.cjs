@@ -12,7 +12,7 @@ window.HTMLDialogElement.prototype.showModal=function(){this.open=true;};window.
 const rect=()=>({x:0,y:0,left:0,top:0,right:400,bottom:40,width:400,height:40});Range.prototype.getBoundingClientRect=rect;Range.prototype.getClientRects=()=>[rect()];HTMLElement.prototype.getBoundingClientRect=rect;
 global.CSS={highlights:new Map(),escape:v=>v};window.Highlight=class{};
 const rows=new Map(), writes=[]; let activeBook="book";
-const user={id:"test",user_metadata:{}},client={auth:{getSession:async()=>({data:{session:{user,access_token:"test"}},error:null}),getUser:async()=>({data:{user}}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})},from(table){
+const user={id:"test",user_metadata:{parari_extension_newsletter:true}},client={auth:{getSession:async()=>({data:{session:{user,access_token:"test"}},error:null}),getUser:async()=>({data:{user}}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})},from(table){
  const filters={}; const q={select:()=>q,eq:(k,v)=>(filters[k]=v,q),or:()=>q,order:()=>q,
  maybeSingle:async()=>({data:table==="parari_books"?rows.get(filters.id)??null:null,error:null}),
  then:(yes,no)=>Promise.resolve({data:table==="parari_books"?[...rows.values()].filter(r=>!filters.owner||r.owner===filters.owner):[],error:null}).then(yes,no)};
@@ -67,6 +67,9 @@ async function click(el){assert.ok(el,"click target missing");await act(async()=
 const button=(label,scope=document)=>[...scope.querySelectorAll("button")].find(b=>b.textContent.trim()===label);
 const pageScope=id=>document.getElementById("calendar-page-"+id);
 const mode=(scope,v)=>scope.querySelector(`[data-focus-panel-mode="${v}"]`);
+const quietMenu=scope=>scope.querySelector("[data-book-quiet-menu]");
+async function openQuietMenu(scope){const menu=quietMenu(scope);assert.ok(menu);if(!menu.open)await click(menu.querySelector("summary"));assert.equal(menu.open,true);assert.match(menu.querySelector("[data-book-menu-popover]").className,/absolute/);return menu;}
+const bookToolbar=()=>document.querySelector("[data-book-outline-toolbar]");
 async function insert(scope,tag){
  await click([...scope.querySelectorAll("[data-focus-insert-boundary] button")].at(-1));
  const menu=()=>document.getElementById("quiet-insert-menu-active");
@@ -81,7 +84,17 @@ async function changeText(scope,value){const editor=scope.querySelector("[conten
  async function unmount(){await act(async()=>rootReact.unmount());}
  await mount("book");
  let scope=pageScope("page1");
- assert.ok(scope);await click(button("編集",scope));
+ assert.ok(scope);
+ assert.ok(bookToolbar().querySelector('button[aria-label="＋ 新しいPAGE"]'),"small accessible new PAGE action");
+ const menu=await openQuietMenu(bookToolbar());
+ const importerSummary=menu.querySelector("[data-book-menu-popover] details summary");
+ assert.equal(importerSummary.textContent.trim(),"既存のPAGEを取り込む");
+ await click(importerSummary);
+ assert.ok(importerSummary.parentElement.open,"existing PAGE import expands within the floating menu");
+ assert.equal(writes.length,0,"opening BOOK menus does not save manuscript");
+ await click(button("編集",scope));
+ assert.equal(menu.open,false,"outside click dismisses the BOOK popover");
+ assert.ok(scope.querySelector('[data-book-menu-popover] a[href="/writing/page1?mode=editing"]'),"single PAGE entry moved into the action menu");
  assert.equal(document.querySelectorAll("[data-focus-panel-controls]").length,1,"BOOK has a single shared PANEL menu");
  assert.equal(scope.querySelectorAll("[data-focus-panel-controls]").length,0);
  assert.ok(document.querySelector("[data-focus-owner-topbar]"));
@@ -95,6 +108,47 @@ async function changeText(scope,value){const editor=scope.querySelector("[conten
  assert.equal(scope.querySelectorAll("[data-focus-panel-name]").length,0);
  await changeText(scope,"Edited from BOOK");
  await until(()=>rows.get("page1").content.includes("Edited from BOOK"),"actual BOOK page autosave request");
+ const top=document.querySelector("[data-focus-toolbar]");
+ assert.ok(top.firstElementChild.matches("[data-focus-panel-controls]"));
+ assert.ok(!top.textContent.includes("▸ BOOK"),"BOOK settings have their own outline row");
+ assert.ok(bookToolbar().textContent.includes("▸ BOOK"));
+ assert.equal(scope.querySelectorAll("[data-focus-page-row]").length,1,"one PAGE header row");
+ const textDot=scope.querySelector('[data-focus-panel-dot][aria-label$="TEXT"]');
+ assert.ok(textDot,"TEXT shares the quiet panel dot");
+ await click(textDot);
+ assert.equal(document.querySelectorAll("[data-focus-panel-menu]").length,1);
+ await click([...document.querySelector("[data-focus-panel-menu]").querySelectorAll("button")].find(b=>b.textContent.trim().startsWith("スタイル")));
+ const styleMenu=document.querySelector("[data-focus-panel-menu]");
+ await click(styleMenu.querySelector('[aria-label="背景色"] button[aria-label="青"]'));
+ await until(()=>rows.get("page1").content.includes("pstyle.backgroundColor=blue"),"style edits save to existing SSOT");
+ assert.match(rows.get("page1").content,/Edited from BOOK/);
+ assert.equal(parseBlocks(rows.get("page1").content).filter(b=>b.tag==="PAGE").length,1);
+ const styledText=scope.querySelector(".bg-blue-50 [contenteditable=true]");
+ assert.ok(styledText,"style renders through the shared frame around the active editor");
+ const assertTransparent=(editor,frame)=>{
+  assert.ok(editor.classList.contains("text-inherit"),"TEXT inherits the readable frame foreground");
+  for(let el=editor;el!==frame;el=el.parentElement){
+   assert.ok(el,"editor is inside the styled frame");
+   assert.ok(!el.classList.contains("bg-white"),"no opaque white editor shell masks the chosen color");
+  }
+ };
+ assertTransparent(styledText,styledText.closest(".bg-blue-50"));
+ await click(styleMenu.querySelector('[aria-label="背景色"] button[aria-label="黒"]'));
+ await until(()=>rows.get("page1").content.includes("pstyle.backgroundColor=black"),"dark background saves");
+ const darkText=scope.querySelector(".bg-neutral-900.text-white [contenteditable=true]");
+ assert.ok(darkText,"dark panel supplies white foreground");
+ assertTransparent(darkText,darkText.closest(".bg-neutral-900.text-white"));
+ await click(styleMenu.querySelector('[aria-label="背景色"] button[aria-label="青"]'));
+ await until(()=>rows.get("page1").content.includes("pstyle.backgroundColor=blue"),"restore blue style");
+ await click(top.querySelector("summary"));
+ assert.equal(document.querySelector("[data-focus-panel-menu]"),null,"outside click dismisses dot menu");
+ const beforePageSettings=writes.length;
+ await click(scope.querySelector("[data-focus-page-settings]"));
+ assert.ok(scope.querySelector("[data-focus-design-actions]"));
+ await click(button("閉じる",scope.querySelector("[data-focus-design-actions]")));
+ assert.equal(scope.querySelector("[data-focus-page-settings]").getAttribute("aria-expanded"),"false");
+ assert.equal(writes.length,beforePageSettings,"PAGE settings and return to WYSIWYG do not rewrite source");
+
  for(const tag of ["ARTICLE","TOC","COVER","SUBSCRIBE"]){
   await insert(scope,tag);
   await until(()=>parseBlocks(rows.get("page1").content).some(b=>b.tag===tag),tag+" autosave");
@@ -102,8 +156,23 @@ async function changeText(scope,value){const editor=scope.querySelector("[conten
  assert.ok(scope.querySelector("article [contenteditable=true]"),"ARTICLE body is directly editable in WYSIWYG");
  await changeText(scope.querySelector("article"),"Inside article");
  await until(()=>rows.get("page1").content.includes("Inside article"),"nested text autosave");
+ const articleDot=scope.querySelector('[data-focus-panel-dot][aria-label$="ARTICLE"]');
+ await click(articleDot);
+ await click([...document.querySelector("[data-focus-panel-menu]").querySelectorAll("button")].find(b=>b.textContent.trim().startsWith("スタイル")));
+ const articleStyle=document.querySelector("[data-focus-panel-menu]");
+ const padding=[...articleStyle.querySelectorAll("label")].find(e=>e.textContent.includes("内側余白")).querySelector("select");
+ await act(async()=>{padding.value="m";padding.dispatchEvent(new window.Event("change",{bubbles:true}));});
+ await until(()=>parseBlocks(rows.get("page1").content).some(b=>b.tag==="ARTICLE"&&b.attrs?.includes("pstyle.padding=m")),"ARTICLE shares the same panel styling");
+ assert.match(rows.get("page1").content,/Inside article/);
+ await click(articleStyle.querySelector('[aria-label="背景色"] button[aria-label="緑"]'));
+ await until(()=>parseBlocks(rows.get("page1").content).some(b=>b.tag==="ARTICLE"&&b.attrs?.includes("pstyle.backgroundColor=green")),"ARTICLE background saves");
+ const nestedText=scope.querySelector(".bg-green-50 article [contenteditable=true]");
+ assert.ok(nestedText,"ARTICLE background wraps nested editor");
+ assertTransparent(nestedText,nestedText.closest(".bg-green-50"));
+ await click(top.querySelector("summary"));
+
  const before=rows.get("page1").content, count=writes.length;
- await click(mode(document,"view"));assert.ok(scope.querySelector("[data-focus-panel-boundary]"));
+ await click(mode(document,"guides"));assert.ok(scope.querySelector("[data-focus-panel-boundary]"));
  await click(mode(document,"edit"));assert.ok([...scope.querySelectorAll("[data-focus-panel-name]")].some(e=>e.textContent==="ARTICLE"));
  assert.ok(scope.querySelector("[data-panel-audience]"));
  await click(mode(document,"view"));assert.equal(scope.querySelectorAll("[data-focus-panel-name]").length,0);
@@ -117,21 +186,27 @@ async function changeText(scope,value){const editor=scope.querySelector("[conten
  assert.match(scope.textContent,/Edited from BOOK/);assert.match(scope.querySelector("article").textContent,/Inside article/);
  assert.equal(document.querySelectorAll("[data-focus-panel-controls]").length,1);
  await click(mode(document,"edit"));
- await click(button("全PAGEを展開"));
+ await click(button("本文"));
+ assert.match(document.querySelector("[data-book-leading-insert]").className,/h-0/,"leading BOOK insertion reserves no separate row");
+ assert.ok(document.querySelector("[data-book-leading-insert] [data-focus-insert-boundary]"));
  let second=pageScope("page2");await until(()=>second.querySelector("[data-focus-panel-name]"),"newly mounted PAGE inherits BOOK design mode");
  assert.equal(document.querySelectorAll("[data-focus-panel-controls]").length,1);
  assert.ok(pageScope("page1").querySelector("[data-focus-panel-name]"));
  await click(mode(document,"view"));
  assert.equal(document.querySelectorAll("[data-focus-panel-name]").length,0);
- await click(mode(document,"view"));
+ await click(mode(document,"guides"));
  assert.ok(pageScope("page1").querySelector("[data-focus-panel-boundary]"));
  assert.ok(second.querySelector("[data-focus-panel-boundary]"));
  await click(mode(document,"view"));
  assert.equal(document.querySelectorAll("[data-focus-panel-boundary]").length,0);
- await click(mode(document,"closed"));
- await click(mode(document,"view"));
+ const panelMenu=document.querySelector("[data-focus-panel-controls]");
+ assert.equal(panelMenu.querySelector("[data-focus-panel-mode=closed]"),null,"fold mode removed from the standard editor");
+ assert.ok(panelMenu.querySelector("[data-focus-panel-options]"),"authoring options retained");
+ assert.equal(document.querySelectorAll("[data-folded-panel-trigger]").length,0);
  assert.ok(second.querySelector("[contenteditable=true]"));
- await click(button("原稿の机"));
+ assert.equal(second.querySelectorAll("[data-focus-page-row]").length,1);
+ await openQuietMenu(bookToolbar());
+ await click(button("原稿の机",bookToolbar()));
  let desk=document.querySelector('dialog[aria-label="原稿の机"]');
  assert.ok(desk?.open);
  await click([...desk.querySelectorAll("button")].find(b=>b.textContent.includes("Second page")));
@@ -140,6 +215,9 @@ async function changeText(scope,value){const editor=scope.querySelector("[conten
  await until(()=>desk.querySelector("#quiet-insert-menu-active"),"quiet insert menu stays inside the modal dialog");
  assert.equal(document.getElementById("quiet-insert-menu-active").closest("dialog"),desk);
  await click([...desk.querySelectorAll("#quiet-insert-menu-active button")].find(b=>b.textContent.includes("閉じる")));
+ await click(desk.querySelector("[data-focus-panel-dot]"));
+ assert.equal(document.querySelector("[data-focus-panel-menu]").closest("dialog"),desk);
+ await click(desk.querySelector("[data-focus-panel-dot]"));
  await changeText(desk,"Edited at Paper Desk");
  await until(()=>rows.get("page2").content.includes("Edited at Paper Desk"),"Paper Desk PAGE autosave");
  assert.equal(rows.get("book").content,bookSource);
@@ -159,10 +237,16 @@ async function changeText(scope,value){const editor=scope.querySelector("[conten
  await click(button("一覧"));
  const importer=[...document.querySelectorAll("summary")].find(element=>element.textContent.trim()==="既存のPAGEを取り込む");
  assert.ok(importer.compareDocumentPosition(pageScope("page1"))&Node.DOCUMENT_POSITION_FOLLOWING,"import is available before the manuscript");
+ await openQuietMenu(pageScope("page2"));
  await click(pageScope("page2").querySelector('button[aria-label="上へ移動"]'));
  await until(()=>parseBookOutline(rows.get("book").content).filter(e=>e.kind==="page")[0]?.id==="page2","ordinary outline reorder saved");
+ await openQuietMenu(pageScope("page1"));
  await click(button("前に章扉",pageScope("page1")));
  await until(()=>parseBookOutline(rows.get("book").content).some(e=>e.kind==="chapter"),"chapter saved");
+ await click(button("本文"));
+ assert.ok(document.querySelector("[data-book-chapter] [data-focus-insert-boundary]"),"chapter insertion has a zero-height boundary");
+ await click(button("一覧"));
+ await openQuietMenu(pageScope("page1"));
  await click(button("外す",pageScope("page1")));
  await until(()=>!parseBookOutline(rows.get("book").content).some(e=>e.kind==="page"&&e.id==="page1"),"remove reference saved");
  assert.equal(rows.get("page1").content,page1Saved);assert.equal(rows.get("page2").content,page2Saved);
@@ -170,8 +254,15 @@ async function changeText(scope,value){const editor=scope.querySelector("[conten
  console.log("PASS: existing outline reordering, chapter addition and removal preserve independent PAGEs.");
  console.log("PASS: actual reference BOOK list/expanded editors and Paper Desk, four panel additions, nested WYSIWYG, global guide/design, lazy PAGE inheritance, autosave/reopen, isolated palette/BOOK/PAGE changes and read-only SSOT.");
  window.localStorage.removeItem("parari:book-page-display-mode");
- await mount("newsletter");scope=pageScope("issue1");await click(button("編集",scope));
+ await mount("newsletter");scope=pageScope("issue1");
+ assert.ok(bookToolbar().querySelector('button[aria-label="＋ 新しい号"]'));
+ assert.ok(scope.querySelector('button[aria-label="この号から次号を作る：Issue one"]'));
+ assert.ok(!button("原稿の机",bookToolbar()),"newsletter cannot enter ordinary BOOK-only management");
+ await click(button("編集",scope));
  assert.equal(document.querySelectorAll("[data-focus-panel-controls]").length,1);
+ assert.match(bookToolbar().textContent,/▸ BOOK.*1 号発行済み/);
+ assert.match(scope.querySelector("[data-focus-page-row]").textContent,/第1号・発行済み/);
+ assert.ok(scope.querySelector("[data-focus-page-row] button[aria-label*=この号から次号を作る]"));
  await insert(scope,"ARTICLE");
  await until(()=>rows.get("issue1").content.includes("[/ARTICLE]"),"newsletter issue autosave");
  assert.equal(rows.get("newsletter").content,newsletterSource);

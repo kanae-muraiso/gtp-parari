@@ -24,3 +24,13 @@ export function PanelAudienceControls({value,onChange,fixedNonSubscriber=false}:
     </select>
   </label>;
 }
+
+// Old SSOT restrictions remain effective until intentionally migrated by the
+// author. They must not be silently stripped or widened by the new editor.
+export function LegacyPanelAudienceNotice({value}:{value:PanelAudience|"invalid"}) {
+  const {locale}=usePreferredUiLocale("ja");
+  if(value==="public")return null;
+  const ja=locale==="ja";
+  const label=value==="paid"?(ja?"有料購読者限定":"Paid subscribers"):value==="subscriber"?(ja?"購読者限定":"Subscribers"):(ja?"要確認":"Invalid");
+  return <span data-legacy-panel-audience={value} className="text-[11px] font-normal text-neutral-500" title={ja?"既存の制限は安全のため保持しています。":"Existing restriction retained for safety."}>{ja?"既存の制限":"Existing restriction"}: {label}</span>;
+}

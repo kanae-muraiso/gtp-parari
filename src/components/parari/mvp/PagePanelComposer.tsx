@@ -7,18 +7,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPageTocState } from "@/lib/parari/reader/readerToc";
 import { parseBlocks } from "@/lib/parari/ssot-v2/parseBlocks";
-import { PanelAudienceControls } from "@/components/parari/panels/shared/PanelAudienceControls";
-import { readPanelAudience, withPanelAudience, inheritPanelAudience, type PanelAudience } from "@/lib/parari/ssot-v2/panelAudience";
+import { LegacyPanelAudienceNotice } from "@/components/parari/panels/shared/PanelAudienceControls";
+import { readPanelAudience, inheritPanelAudience } from "@/lib/parari/ssot-v2/panelAudience";
 import { serializeBlocks } from "@/lib/parari/ssot-v2/serializeBlocks";
 import { deleteEditorPanelSource, joinAdjacentEditorTextPanels, isImplicitEmptyTextPanel, editorRenderBlocks, insertEditorBlocks } from "@/lib/parari/ssot-v2/editorTextPanels";
 import type {
   SsotBlock,
   TextBlock,
 } from "@/lib/parari/ssot-v2/panelTypes";
-import {useLectureExtension,useFortuneExtension,useGameExtension} from "@/components/parari/settings/LectureExtensionOption";
+import {useLectureExtension,useFortuneExtension,useGameExtension,useNewsletterExtension} from "@/components/parari/settings/LectureExtensionOption";
 import {allFocusPanelModes,focusPanelMode,overrideFocusPanelMode,selectAllFocusPanelMode,type FocusPanelMode} from "@/lib/parari/ssot-v2/focusPanelModes";
 import {FocusPanelControls} from "./FocusPanelControls";
 import {FocusEditorToolbar,useCodeInsertion} from "./FocusEditorToolbar";
+import {FocusPanelMenu} from "./FocusPanelMenu";
 import {BookEditorSettings,BookEditorTitle} from "@/components/parari/panels/bookinfo/BookEditorSettings";
 import {BookInfoPanelEditor} from "@/components/parari/panels/bookinfo/BookInfoPanelEditor";
 import {bookInfoDefinition} from "@/components/parari/panels/bookinfo/bookInfoDefinition";
@@ -61,6 +62,8 @@ type PagePanelComposerProps = {
   /** The legacy inline BOOK retains its single manuscript and save path. */
   inlineBookToolbar?: boolean;
   focusWriting?: boolean;
+  /** ARTICLE/SUBSCRIBE body uses ordinary compatible panels; CAROUSEL retains its established small card palette. */
+  newsletterBody?: boolean;
   /** Only nested SUBSCRIBE content inherits the fixed reader audience. */
   fixedNonSubscriberAudience?: boolean;
   embeddedFocus?: {
@@ -80,6 +83,7 @@ type PagePanelComposerProps = {
   sharedCodeInsertion?: boolean;
   focusPrefix?: ReactNode;
   focusToolbar?: ReactNode;
+  focusPageActions?: ReactNode;
   pageLocalizationEligible?: boolean;
   onOpenPageTranslations?: () => void;
   renderCalendarPageHeader?: () => ReactNode;
@@ -114,7 +118,7 @@ import {createEmptyEtTextPanelData,serializeEtTextPanelData} from "@/components/
 import { createCoverPanel } from "@/components/parari/panels/cover/coverSsot";
 import { createSubscribePanel } from "@/lib/parari/newsletter/subscribeSsot";
 import { subscribeCopy } from "@/lib/parari/newsletter/subscribeCopy";
-import { createArticlePanel } from "@/components/parari/panels/article/articleSsot";
+import { createArticlePanel, canNestNewsletterPanel } from "@/components/parari/panels/article/articleSsot";
 import { createTablePanel } from "@/components/parari/panels/table/tableSsot";
 
 const EMPTY_TEXT_BLOCK_ID = "__parari_empty_rich_text_panel__";
@@ -253,11 +257,13 @@ export function PagePanelComposer({
   inlineBookToolbar = false,
   focusWriting = false,
   fixedNonSubscriberAudience = false,
+  newsletterBody = false,
   embeddedFocus,
   sharedFocus,
   sharedCodeInsertion,
   focusPrefix,
   focusToolbar,
+  focusPageActions,
   pageLocalizationEligible = false,
   onOpenPageTranslations,
   renderCalendarPageHeader,
@@ -281,10 +287,13 @@ export function PagePanelComposer({
   const {t,locale}=usePreferredUiLocale("ja");
   const textPlaceholder=suppliedPlaceholder??t("editor.bodyPlaceholder");
   const {enabled:lectureEnabled}=useLectureExtension();
+  const {enabled:newsletterEnabled,loading:newsletterLoading}=useNewsletterExtension();
    const {enabled:fortuneEnabled,loading:fortuneLoading}=useFortuneExtension();
    const {enabled:gameEnabled,loading:gameLoading}=useGameExtension();
    const gameAvailable=process.env.NEXT_PUBLIC_PARARI_GAME_PREVIEW==="1"||(!gameLoading&&gameEnabled);
   const panelSet = authoringSet ?? readPanelSet(value);
+  // A newsletter preset limits the PAGE menu, not the body inside ARTICLE/SUBSCRIBE.
+  const bodyPanelSet=newsletterBody&&panelSet==="newsletter"?"standard":panelSet;
   const showPanelSetControls =
     !bookPage &&
     mode === "page" &&
@@ -301,7 +310,7 @@ export function PagePanelComposer({
   useEffect(()=>{
     if(sharedVersion===undefined||appliedSharedVersion.current===sharedVersion)return;
     appliedSharedVersion.current=sharedVersion;
-    setFocusStates({...allFocusPanelModes(sharedMode??null),showBoundaries:!!sharedGuides});
+    setFocusStates({...allFocusPanelModes(sharedMode??"view"),showBoundaries:!!sharedGuides});
     setFocusCommandVersion(version=>version+1);
   },[sharedVersion,sharedMode,sharedGuides]);
   const [nestedFocusModes,setNestedFocusModes]=useState<Record<string,readonly FocusPanelMode[]>>({});
@@ -333,12 +342,15 @@ export function PagePanelComposer({
     () =>
       CONTENT_INSERT_ITEMS.filter((item) => {
         if(hasMixer)return false;
+        if(mode==="card"&&!newsletterBody)return CARD_CONTENT_INSERT_ITEMS.some(entry=>entry.tag===item.tag);
+        if(newsletterBody&&!canNestNewsletterPanel(item.tag))return false;
         if(item.tag==="VIDEO_MIXER")return canSelectMixer&&panelInSet(item.tag,panelSet);
-        if(item.tag==="ARTICLE"||item.tag==="TOC"||item.tag==="COVER"||item.tag==="SUBSCRIBE")return focusWriting&&mode==="page"&&panelInSet(item.tag,panelSet);
-        if(item.tag==="GAME")return gameAvailable&&!bookPage&&mode==="page"&&panelInSet(item.tag,panelSet);
-        if(item.tag==="FORTUNE")return !fortuneLoading&&fortuneEnabled&&panelInSet(item.tag,panelSet);
-         if(item.tag==="LECTURE")return lectureEnabled&&!bookPage&&mode==="page"&&panelInSet(item.tag,panelSet);
-        if (!panelInSet(item.tag, panelSet)) return false;
+        if(item.tag==="ARTICLE"||item.tag==="SUBSCRIBE")return !newsletterLoading&&newsletterEnabled&&focusWriting&&mode==="page"&&panelInSet(item.tag,panelSet);
+        if(item.tag==="TOC"||item.tag==="COVER")return focusWriting&&(mode==="page"||newsletterBody)&&panelInSet(item.tag,bodyPanelSet);
+        if(item.tag==="GAME")return gameAvailable&&(newsletterBody||(!bookPage&&mode==="page"))&&panelInSet(item.tag,bodyPanelSet);
+        if(item.tag==="FORTUNE")return !fortuneLoading&&fortuneEnabled&&panelInSet(item.tag,bodyPanelSet);
+        if(item.tag==="LECTURE")return lectureEnabled&&!bookPage&&mode==="page"&&panelInSet(item.tag,panelSet);
+        if (!panelInSet(item.tag, bodyPanelSet)) return false;
         if(item.tag==="MARKDOWN"&&!codeInsertEnabled)return false;
         switch (item.tag) {
           case "FORM":
@@ -351,7 +363,7 @@ export function PagePanelComposer({
             return true;
         }
       }),
-    [entitlements, panelSet, codeInsertEnabled,hasMixer,canSelectMixer,bookPage,mode,focusWriting,lectureEnabled,fortuneEnabled,fortuneLoading,gameAvailable],
+    [entitlements, panelSet, bodyPanelSet, codeInsertEnabled,hasMixer,canSelectMixer,bookPage,mode,focusWriting,newsletterBody,newsletterEnabled,newsletterLoading,lectureEnabled,fortuneEnabled,fortuneLoading,gameAvailable],
   );
 const waitForNextPaint = () =>
     new Promise<void>((resolve) => {
@@ -425,10 +437,10 @@ const waitForNextPaint = () =>
     };
     const focusPanelKeys=renderBlocks.flatMap((block,index)=>block.kind==="panel"&&block!==toolbarBook?[`${structureVersion}-${block.kind}-${index}`]:[]);
     const nestedModesInUse=focusPanelKeys.flatMap(key=>nestedFocusModes[key]??[]);
-    const setAllFocusStates=(next:FocusPanelMode)=>{
-      setFocusStates(prev=>next==="view"&&nestedModesInUse.some(mode=>mode!=="view")
+    const setAllFocusStates=(next:FocusPanelMode,guides?:boolean)=>{
+      setFocusStates(prev=>guides===undefined&&next==="view"&&nestedModesInUse.some(mode=>mode!=="view")
         ? allFocusPanelModes("view")
-        : selectAllFocusPanelMode(prev,next,focusPanelKeys));
+        : selectAllFocusPanelMode(prev,next,focusPanelKeys,guides));
       setFocusCommandVersion(version=>version+1);
     };
     const focusModesInUse=renderBlocks.flatMap((block,index)=>block.kind==="panel"&&block!==toolbarBook?[focusPanelMode(focusStates,`${structureVersion}-${block.kind}-${index}`)]:[]);
@@ -577,11 +589,6 @@ const waitForNextPaint = () =>
     setStructureVersion(
       (current) => current + 1,
     );
-  };
-
-  const replaceTextAudience = (blockId:string,next:PanelAudience) => {
-    const nextBlocks = blocks.map(block=>block.id===blockId&&block.kind==="text"?{...block,attrs:withPanelAudience(block.attrs,next)}:block);
-    onChange(normalizePageHeadersFromTitle(serializeBlocks(sanitizeBlocks(nextBlocks))));
   };
 
   const replaceTextPanelStyle = (
@@ -784,7 +791,7 @@ const waitForNextPaint = () =>
         return;
       }
       if(hasMixer)return;
-      if(tag==="GAME"&&(!gameAvailable||bookPage||mode!=="page"||!panelInSet(tag,panelSet)))return;
+      if((mode==="card"||tag==="ARTICLE"||tag==="SUBSCRIBE"||tag==="GAME")&&!visibleContentInsertItems.some(item=>item.tag===tag))return;
       const nextRaw = createInitialPanelSsot(tag);
 
       if (!isMeaningfulRaw(nextRaw)) {
@@ -1075,7 +1082,8 @@ const waitForNextPaint = () =>
   }
   return (
     <div data-embedded-focus={embeddedFocus?true:undefined} className={`relative space-y-0 ${bookPage && !focusWriting ? "[&_[data-page-info-title]]:text-lg" : ""}`}>
-      {focusWriting&&!inheritedFocus&&<FocusEditorToolbar>{toolbarBook&&toolbarBookData&&<BookEditorSettings><BookInfoPanelEditor settingsOnly block={toolbarBook} data={toolbarBookData} onChangeRaw={raw=>replaceBlockRaw(toolbarBook.id,raw)}/></BookEditorSettings>}{focusToolbar}<FocusPanelControls locale={locale} modesInUse={[...focusModesInUse,...nestedModesInUse]} defaultMode={focusStates.defaultMode} showBoundaries={focusStates.showBoundaries} onChange={setAllFocusStates} settings={<><label className="flex items-center gap-2 px-1 py-1"><input type="checkbox" checked={codeInsertEnabled} onChange={e=>toggleCodeInsertion(e.target.checked)}/> {t("editor.codeInsert")}</label>{showPanelSetControls&&<PanelSetControls value={panelSet} source={value} onChange={authoringSet?undefined:next=>onChange(writePanelSet(value,next))}/>}</>}/>{focusWriting&&focusPrefix}</FocusEditorToolbar>}
+      {focusWriting&&!inheritedFocus&&<FocusEditorToolbar><FocusPanelControls locale={locale} modesInUse={[...focusModesInUse,...nestedModesInUse]} defaultMode={focusStates.defaultMode} showBoundaries={focusStates.showBoundaries} onChange={setAllFocusStates} settings={<><label className="flex items-center gap-2 px-1 py-1"><input type="checkbox" checked={codeInsertEnabled} onChange={e=>toggleCodeInsertion(e.target.checked)}/> {t("editor.codeInsert")}</label>{showPanelSetControls&&<PanelSetControls value={panelSet} source={value} onChange={authoringSet?undefined:next=>onChange(writePanelSet(value,next))}/>}</>}/>{focusToolbar}{focusWriting&&focusPrefix}</FocusEditorToolbar>}
+      {toolbarBook&&toolbarBookData&&<div data-book-outline-toolbar className="flex min-h-7 items-center"><BookEditorSettings><BookInfoPanelEditor settingsOnly block={toolbarBook} data={toolbarBookData} onChangeRaw={raw=>replaceBlockRaw(toolbarBook.id,raw)}/></BookEditorSettings></div>}
       {toolbarBookData&&<BookEditorTitle title={getMetaValue(parseMetaFields(toolbarBookData.raw),["title"],t("create.newBook"))}/>}
       {!focusWriting&&mode==="page" ? <details className="mb-1 text-right text-xs text-neutral-500"><summary className="inline-flex cursor-pointer select-none px-2 py-1">{t("editor.options")}</summary><label className="mt-1 flex items-center justify-end gap-2 rounded-lg bg-neutral-50 px-3 py-2"><input type="checkbox" checked={codeInsertEnabled} onChange={e=>toggleCodeInsertion(e.target.checked)}/> {t("editor.codeInsert")}</label></details> : null}
       {!focusWriting&&showPanelSetControls ? <PanelSetControls value={panelSet} source={value} onChange={authoringSet ? undefined : next => onChange(writePanelSet(value, next))} /> : null}
@@ -1115,7 +1123,7 @@ const waitForNextPaint = () =>
               placement="leading"
               quiet={focusWriting}
               boundary={focusWriting}
-              items={CARD_CONTENT_INSERT_ITEMS}
+              items={visibleContentInsertItems}
               onSelect={(tag) => {
                 void runLockedMutation(() => insertPanelAt(0, tag));
               }}
@@ -1124,9 +1132,8 @@ const waitForNextPaint = () =>
                      {renderBlocks.map((block, index) => {
                          const stableKey = `${structureVersion}-${block.kind}-${index}`;
                          const focusState=focusPanelMode(focusStates,stableKey);
-                         const folded=focusWriting&&block.kind==="panel"&&block!==toolbarBook&&!focusState;
                          const wysiwygText=focusWriting&&block.kind==="text"&&(focusStates.defaultMode==="view"||focusModesInUse.includes("view"));
-                         const boundarySlot=focusWriting&&!folded;
+                         const boundarySlot=focusWriting;
                          const designBoundary=focusWriting&&block!==toolbarBook&&(block.kind==="panel"?focusState==="edit":focusStates.defaultMode==="edit");
                          const textPanelStyle =
                            block.kind === "text"
@@ -1135,17 +1142,12 @@ const waitForNextPaint = () =>
                          const focusGap=boundarySlot&&block!==toolbarBook?resolveGapClass(block.kind==="text"?(textPanelStyle?.gap??"default"):resolvePanelVisualStyle(block.tag,block.attrs,block.variant).gap,block.kind==="panel"?resolvePanelGap(block):"default"):"";
 
                        return (
-                         <div key={stableKey} data-design-panel-boundary={designBoundary?true:undefined} className={focusWriting?(folded?"inline-flex min-h-9 items-center":(block.kind==="text"?"group/focus-text ":"")+"relative flow-root w-full min-w-0 "+focusGap+(designBoundary?" rounded-md border border-[#cbdceb] p-2 mb-2":"")):"contents"}>
-                         {folded&&block.kind==="panel"&&<div className="inline-flex min-h-9 items-center gap-1 text-xs text-neutral-400">
-                           <button type="button" aria-expanded={false} data-folded-panel-trigger className="min-h-9 rounded-sm px-1 text-[#526f91] hover:bg-[#eef3f8] hover:text-[#314d70] focus-visible:outline focus-visible:outline-[#526f91]" onClick={()=>setFocusState(stableKey,"view")}>▸ {isPageInfoBlock(block)?"PAGE":block.tag==="IMAGE"?"PICT":block.tag}</button>
-                         </div>}
-                         {!folded&&block!==toolbarBook&&<>
-
-
+                         <div key={stableKey} data-design-panel-boundary={designBoundary?true:undefined} className={focusWriting?((block.kind==="text"?"group/focus-text ":"")+"relative flow-root w-full min-w-0 "+focusGap+(designBoundary?" rounded-md border border-[#cbdceb] p-2 mb-2":"")):"contents"}>
+                         {block!==toolbarBook&&<>
                                {block.kind === "text" ? (
                                  <div className={focusWriting?"relative w-full":"w-full"}>
-                                   {designBoundary&&<div className="mb-2 flex min-h-6 items-center justify-between text-xs font-semibold text-neutral-500"><span data-focus-panel-name>TEXT</span>{block.id!==EMPTY_TEXT_BLOCK_ID&&<PanelAudienceControls value={readPanelAudience(block.attrs)} fixedNonSubscriber={fixedNonSubscriberAudience} onChange={next=>replaceTextAudience(block.id,next)}/>}</div>}
-                                   {focusWriting&&block.kind==="text"&&block.id!==EMPTY_TEXT_BLOCK_ID&&renderBlocks.length>1&&<button type="button" aria-label={t("works.delete")+" TEXT"} title={t("works.delete")+" TEXT"} data-focus-text-delete className="absolute right-0 top-0 z-30 min-h-9 px-2 bg-white/90 rounded-sm text-xs text-neutral-400 opacity-0 transition-opacity group-hover/focus-text:opacity-100 group-focus-within/focus-text:opacity-100 focus-visible:opacity-100 hover:text-[#a36d77] [@media(pointer:coarse)]:opacity-100" onClick={()=>deleteBlock(block.id)}>{t("works.delete")}</button>}
+                                   {designBoundary&&<div className="mb-2 flex min-h-6 items-center justify-between text-xs font-semibold text-neutral-500"><span data-focus-panel-name>TEXT</span>{block.id!==EMPTY_TEXT_BLOCK_ID&&<LegacyPanelAudienceNotice value={readPanelAudience(block.attrs)}/>}</div>}
+                                   {focusWriting&&block.id!==EMPTY_TEXT_BLOCK_ID&&textPanelStyle&&<FocusPanelMenu tag="TEXT" onDelete={renderBlocks.length>1?()=>deleteBlock(block.id):undefined} styleControls={<PanelStyleControls embedded value={textPanelStyle} onChange={next=>replaceTextPanelStyle(block.id,next)}/>}/>}
                                    <PanelFrame
                                      style={textPanelStyle ?? undefined}
                                      defaultWidth="text"
@@ -1160,7 +1162,7 @@ const waitForNextPaint = () =>
                                        lastText={index===renderBlocks.length-1}
                                        framed={bookPage && !focusWriting}
                                        allowInlineStructure={!bookPage}
-                                       toolbarControls={textPanelStyle ? (
+                                       toolbarControls={!focusWriting&&textPanelStyle ? (
                                          <PanelStyleControls
                                            compact
                                            value={textPanelStyle}
@@ -1223,8 +1225,8 @@ const waitForNextPaint = () =>
                                    </PanelFrame>
 
                                  </div>
-                               ) : isPageInfoBlock(block) && renderCalendarPageHeader ? (
-                                  renderCalendarPageHeader()
+                               ) : isPageInfoBlock(block) && renderCalendarPageHeader && (!focusWriting||focusState==="view") ? (
+                                  <>{focusWriting&&(bookPage||inlineBookToolbar)&&<div data-focus-page-row className="flex min-h-7 items-center justify-between gap-1 text-xs text-neutral-500"><button type="button" data-focus-page-settings className="px-1 py-1" aria-expanded={false} onClick={()=>setFocusState(stableKey,"edit")}>▸ PAGE</button>{focusPageActions}</div>}{renderCalendarPageHeader()}</>
                                ) : (
                                     <PanelBlockCard
                                       block={block}
@@ -1232,27 +1234,30 @@ const waitForNextPaint = () =>
                                       compactSpacing
                                       audienceEnabled={focusWriting}
                                       fixedNonSubscriberAudience={fixedNonSubscriberAudience}
-                                      focusMode={focusWriting?(focusState??"view"):undefined}
+                                      focusMode={focusWriting?focusState:undefined}
                                       focusShowBoundary={focusStates.showBoundaries}
+                                      focusPageRow={Boolean(bookPage||inlineBookToolbar)}
+                                      focusPageActions={isPageInfoBlock(block)?focusPageActions:undefined}
                                       onFocusModeChange={focusWriting?next=>setFocusState(stableKey,next):undefined}
-                                      onFocusClose={focusWriting?()=>setFocusState(stableKey,null):undefined}
+                                      onFocusClose={focusWriting?()=>setFocusState(stableKey,"view"):undefined}
                                       onFocusTitleRawChange={focusWriting&&isPageInfoBlock(block)?raw=>{if(raw!==block.raw)onChange(value.slice(0,block.start)+raw+value.slice(block.end));}:undefined}
                                       onOpenPageTranslations={onOpenPageTranslations}
                                       pageLocalizationEligible={pageLocalizationEligible && !bookPage && !hasBookInfo && mode === "page" && isPageInfoBlock(block) && renderBlocks.filter(isPageInfoBlock).length === 1}
                                       publicBasePath={publicBasePath}
                                       renderNestedPanelEditor={
-                                        mode === "page"
+                                        (mode === "page" || newsletterBody && block.tag==="CAROUSEL")
                                           ? ({ value: nestedValue, onChange: nestedOnChange, inheritFocus }) => (
                                               <PagePanelComposer
                                                 key={inheritFocus&&focusWriting?focusCommandVersion:undefined}
                                                 focusWriting={Boolean(inheritFocus&&focusWriting)}
                                                 embeddedFocus={inheritFocus&&focusWriting?{mode:focusState,showBoundaries:focusStates.showBoundaries,panelKey:stableKey,reportModes:reportNestedFocusModes}:undefined}
-                                                sharedCodeInsertion={sharedCodeInsertion}
+                                                sharedCodeInsertion={codeInsertEnabled}
                                                 value={nestedValue}
                                                 onChange={nestedOnChange}
                                                 textPlaceholder={t("panel.cardBody")}
                                                 publicBasePath={publicBasePath}
                                                 mode="card"
+                                                newsletterBody={block.tag==="ARTICLE"||block.tag==="SUBSCRIBE"}
                                                 fixedNonSubscriberAudience={block.tag==="SUBSCRIBE"}
                                                 authoringSet={panelSet}
                                                 entitlements={entitlements}
@@ -1261,7 +1266,7 @@ const waitForNextPaint = () =>
                                           : undefined
                                       }
                                       renderNestedPanelViewer={
-                                        mode === "page"
+                                        (mode === "page" || newsletterBody && block.tag==="CAROUSEL")
                                           ? (nestedSsot) => (
                                               <PageBodyPanelRenderer
                                                 bodySsot={nestedSsot}
@@ -1289,11 +1294,7 @@ const waitForNextPaint = () =>
                                <PanelInsertSlot
                                  quiet={focusWriting}
                                  boundary={boundarySlot}
-                                 items={
-                mode === "card"
-                  ? CARD_CONTENT_INSERT_ITEMS
-                  : visibleContentInsertItems
-              }
+                                 items={visibleContentInsertItems}
                                  structureItems={
                                   mode === "card" || hasMixer
                                     ? []
