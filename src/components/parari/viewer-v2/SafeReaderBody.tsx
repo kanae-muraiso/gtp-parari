@@ -17,6 +17,7 @@ import { CarouselDisplay } from "@/components/parari/panels/carousel/CarouselPan
 import { ImagePanelRenderer } from "@/components/parari/panels/image/ImagePanelRenderer";
 import { ButtonPanelRenderer } from "@/components/parari/panels/button/ButtonPanelRenderer";
 import { TablePanelRenderer } from "@/components/parari/panels/table/TablePanelRenderer";
+import {TestReader} from "@/components/parari/panels/test/TestReader";
 import { QaPanelRenderer } from "@/components/parari/panels/qa/QaPanelRenderer";
 import { getPanelDefinition } from "@/components/parari/panels/registry";
 import { PageTocPanel, type PageTocEntry } from "@/components/parari/reader/PageTocPanel";
@@ -72,6 +73,8 @@ export function SafeReaderBody({
           <TablePanelRenderer block={{id:"reader-table-"+index,kind:"panel",tag:"TABLE",raw:"",start:0,end:0,implemented:true}}
             data={{caption:block.caption,header:block.header,rows:block.rows}} />
         </PanelFrame>;
+      case "test":
+        return <PanelFrame key={block.data.id} style={block.style} gap={block.gap} defaultWidth="panel"><TestReader data={block.data}/></PanelFrame>;
       case "qa":
         return <PanelFrame key={index} style={block.style} gap={block.gap} defaultWidth="panel">
           <QaPanelRenderer

@@ -473,6 +473,22 @@ function findProtectedContainerRanges(
   const ranges =
     new Map<number, ProtectedContainerRange>();
 
+  // Protect TEST independently of any surrounding malformed container.
+  // The parent range still wins when a valid ARTICLE/SUBSCRIBE wraps it.
+  for(let index=0;index<lines.length;index++){
+    const tagInfo=parseAnyTagLine(lines[index].text);
+    if(tagInfo?.bracket!=="square"||tagInfo.tag!=="TEST")continue;
+    let end=index+1,nesting=1;
+    for(;end<lines.length;end++){
+      const child=parseAnyTagLine(lines[end].text);
+      if(child?.bracket==="square"&&child.tag==="TEST")nesting++;
+      if(parseClosingTagLine(lines[end].text)==="TEST"&&--nesting===0)break;
+    }
+    end=Math.min(end,lines.length-1);
+    ranges.set(index,{startIndex:index,endIndex:end,tagInfo});
+    index=end;
+  }
+
   let open:
     | {
         startIndex: number;
@@ -486,10 +502,11 @@ function findProtectedContainerRanges(
     index += 1
   ) {
     const line = lines[index];
+    const testRange=ranges.get(index);
+    if(testRange?.tagInfo.tag==="TEST"&&open?.tagInfo.tag!=="MARKDOWN"){index=testRange.endIndex;continue;}
 
     if (!open) {
       const tagInfo = parseAnyTagLine(line.text);
-
       if (tagInfo?.bracket === "square" && tagInfo.tag === "SUBSCRIBE") {
         // Legacy SUBSCRIBE is a normal metadata panel. Recognize a new
         // closed range only before the next SUBSCRIBE or structural header.

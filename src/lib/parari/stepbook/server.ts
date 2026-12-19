@@ -6,6 +6,7 @@ import {parseBookPageRefs} from "@/lib/parari/book/pageRefs";
 import {pageTranslationSourceOnly} from "@/lib/parari/i18n/pageTranslationSsot";
 import {filterPanelAudience} from "@/lib/parari/reader/filterPanelAudience";
 import {isStepbookBook,validStepbookBook,stepbookParent,readStepPolicy,stepStates,hasStepRule,type StepReaderState,type StepReceipt} from "./policy";
+import {explicitStepTest} from "@/lib/parari/test/ssot";
 import {prepareQuiz,gradeQuiz} from "./quiz";
 const fields="id,owner,title,content,visibility,is_deleted,expires_at,revision";
 export const enrollmentTable="parari_stepbook_enrollments",progressTable="parari_stepbook_progress";
@@ -61,12 +62,14 @@ export async function courseState(course:Course,userId:string|null):Promise<Step
 }
 function visibleSource(page:CourseWork){return filterPanelAudience(pageTranslationSourceOnly(page.content??""),"subscriber");}
 export function courseReady(course:Course){
- return course.pages.length>0&&course.steps.every((step,i)=>!hasStepRule(step.policy,"test")||!!prepareQuiz(visibleSource(course.pages[i])));
+ return course.pages.length>0&&course.steps.every((step,i)=>!hasStepRule(step.policy,"test")||(explicitStepTest(visibleSource(course.pages[i]))??!!prepareQuiz(visibleSource(course.pages[i])) ));
 }
 export function stepReaderSource(page:CourseWork,state:StepReaderState["steps"][number],owner:boolean){
  if(owner)return {body:pageTranslationSourceOnly(page.content??""),quiz:undefined};
  const source=visibleSource(page);
  if(!hasStepRule(state.policy,"test"))return {body:source,quiz:undefined};
+ const explicit=explicitStepTest(source);
+ if(explicit!==null)return explicit?{body:source,quiz:undefined}:null;
  const quiz=prepareQuiz(source);
  // Removed graded QA blocks never traverse the normal reader's answer-bearing QA projection.
  if(!quiz)return null;
@@ -83,6 +86,7 @@ export async function recordStep(course:Course,userId:string,body:{pageId:string
  let score:number|null=null,passed=false;
  if(body.action==="test"){
    if(!hasStepRule(step.policy,"test"))return {ok:false,status:400};
+   if(explicitStepTest(visibleSource(page))!==null)return {ok:false,status:409};
    const quiz=prepareQuiz(visibleSource(page));if(!quiz)return {ok:false,status:409};
    score=gradeQuiz(quiz.items,body.answers);if(score===null)return {ok:false,status:400};
    passed=score>=step.policy.pass;

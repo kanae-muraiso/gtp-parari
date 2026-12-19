@@ -69,6 +69,7 @@ export const DEFAULT_IMPLEMENTED_PANEL_TAGS = [
   "AUDIO",
   "YOUTUBE",
   "QA",
+  "TEST",
   "RANDOM_QA",
   "QA_BANK",
   "INSTAGRAM",
