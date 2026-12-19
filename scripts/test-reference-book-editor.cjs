@@ -123,7 +123,23 @@ async function changeText(scope,value){const editor=scope.querySelector("[conten
  await until(()=>rows.get("page1").content.includes("pstyle.backgroundColor=blue"),"style edits save to existing SSOT");
  assert.match(rows.get("page1").content,/Edited from BOOK/);
  assert.equal(parseBlocks(rows.get("page1").content).filter(b=>b.tag==="PAGE").length,1);
- assert.ok(scope.querySelector(".bg-blue-50"),"style renders through the shared frame");
+ const styledText=scope.querySelector(".bg-blue-50 [contenteditable=true]");
+ assert.ok(styledText,"style renders through the shared frame around the active editor");
+ const assertTransparent=(editor,frame)=>{
+  assert.ok(editor.classList.contains("text-inherit"),"TEXT inherits the readable frame foreground");
+  for(let el=editor;el!==frame;el=el.parentElement){
+   assert.ok(el,"editor is inside the styled frame");
+   assert.ok(!el.classList.contains("bg-white"),"no opaque white editor shell masks the chosen color");
+  }
+ };
+ assertTransparent(styledText,styledText.closest(".bg-blue-50"));
+ await click(styleMenu.querySelector('[aria-label="背景色"] button[aria-label="黒"]'));
+ await until(()=>rows.get("page1").content.includes("pstyle.backgroundColor=black"),"dark background saves");
+ const darkText=scope.querySelector(".bg-neutral-900.text-white [contenteditable=true]");
+ assert.ok(darkText,"dark panel supplies white foreground");
+ assertTransparent(darkText,darkText.closest(".bg-neutral-900.text-white"));
+ await click(styleMenu.querySelector('[aria-label="背景色"] button[aria-label="青"]'));
+ await until(()=>rows.get("page1").content.includes("pstyle.backgroundColor=blue"),"restore blue style");
  await click(top.querySelector("summary"));
  assert.equal(document.querySelector("[data-focus-panel-menu]"),null,"outside click dismisses dot menu");
  const beforePageSettings=writes.length;
@@ -148,6 +164,11 @@ async function changeText(scope,value){const editor=scope.querySelector("[conten
  await act(async()=>{padding.value="m";padding.dispatchEvent(new window.Event("change",{bubbles:true}));});
  await until(()=>parseBlocks(rows.get("page1").content).some(b=>b.tag==="ARTICLE"&&b.attrs?.includes("pstyle.padding=m")),"ARTICLE shares the same panel styling");
  assert.match(rows.get("page1").content,/Inside article/);
+ await click(articleStyle.querySelector('[aria-label="背景色"] button[aria-label="緑"]'));
+ await until(()=>parseBlocks(rows.get("page1").content).some(b=>b.tag==="ARTICLE"&&b.attrs?.includes("pstyle.backgroundColor=green")),"ARTICLE background saves");
+ const nestedText=scope.querySelector(".bg-green-50 article [contenteditable=true]");
+ assert.ok(nestedText,"ARTICLE background wraps nested editor");
+ assertTransparent(nestedText,nestedText.closest(".bg-green-50"));
  await click(top.querySelector("summary"));
 
  const before=rows.get("page1").content, count=writes.length;

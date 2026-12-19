@@ -38,7 +38,7 @@ function button(text,scope=document){return [...scope.querySelectorAll("button")
  assert.deepEqual(parseBlocks(persisted).map(x=>x.kind==="text"?"T":x.tag),["PAGE","T","ARTICLE"]);
  const article=document.querySelector("article");assert.ok(article);assert.equal(article.querySelector('input[aria-label="記事タイトル"]').value,"新しい記事");assert.doesNotMatch(article.textContent,/\[ARTICLE\]|閉じる|本文編集中/);
  console.log("PASS: genuine shared PANEL insert menu and ARTICLE in normal PAGE with ordinary TEXT.");
- let selector='[data-focus-panel-mode="view"]';
+ let selector='[data-focus-panel-mode="view"]',guides='[data-focus-panel-mode="guides"]';
  const inside=article.querySelector("[contenteditable=true]");
  assert.ok(inside,"ARTICLE TEXT is directly editable in WYSIWYG");
  const outside=[...document.querySelectorAll("[contenteditable=true]")].find(x=>!article.contains(x)&&x.textContent.includes("Existing outside TEXT"));
@@ -61,10 +61,10 @@ function button(text,scope=document){return [...scope.querySelectorAll("button")
  await act(async()=>{outsideEditor.update(()=>{$getRoot().clear().append($createParagraphNode().append($createTextNode("Existing outside TEXT updated")));},{discrete:true});await wait(50)});
  assert.match(parseBlocks(persisted).find(b=>b.kind==="text").raw,/Existing outside TEXT updated/);
  assert.match(parseArticlePanel(parseBlocks(persisted).find(b=>b.tag==="ARTICLE").raw).bodySsot,/Nested article text updated/);
- await click(document.querySelector(selector));
+ await click(document.querySelector(guides));
  assert.ok(article.closest("[data-focus-panel-boundary]"));assert.match(article.closest("[data-focus-panel-boundary]").className,/e6e6e6/);
  assert.ok(document.querySelector("article [contenteditable=true]").closest("[data-focus-panel-boundary]"));
- await click(document.querySelector(selector));assert.equal(document.querySelectorAll("[data-focus-panel-boundary]").length,0);
+ await click(document.querySelector(selector));assert.equal(document.querySelectorAll("[data-focus-panel-boundary]").length,0);assert.equal(document.querySelector(selector).getAttribute("aria-pressed"),"true");
  await click(document.querySelector('[data-focus-panel-mode="edit"]'));
  const title=document.querySelector('input[aria-label="記事タイトル"]');
  const card=title.closest("[data-design-panel-boundary]");
@@ -77,7 +77,7 @@ function button(text,scope=document){return [...scope.querySelectorAll("button")
  assert.ok(designInside);
  assert.ok(designInside.closest("[data-design-panel-boundary]"),"nested TEXT shares the design boundary");
  assert.doesNotMatch(card.textContent,/本文編集中/,"legacy TEXT editing header is absent");
- console.log("PASS: directly edit in WYSIWYG and double-click repeatedly without opening parent design; the shared guide/design mode still works.");
+ console.log("PASS: directly edit in WYSIWYG and double-click repeatedly without opening parent design; the shared explicit guide/design mode still works.");
  await click([...title.parentElement.querySelectorAll("[data-focus-insert-boundary] button")].at(-1));
  const nestedMenu=document.getElementById("quiet-insert-menu-active");assert.ok(nestedMenu);
  await click([...nestedMenu.querySelectorAll("button")].find(x=>x.textContent.trim().startsWith("パネル")));
@@ -101,7 +101,7 @@ function button(text,scope=document){return [...scope.querySelectorAll("button")
  assert.equal(document.querySelector(selector).getAttribute("data-focus-guides"),"false","return to clean WYSIWYG before toggling guides");
  assert.equal(document.querySelectorAll("[data-focus-panel-name]").length,0);
  assert.doesNotMatch(document.querySelector("article").textContent,/\[ARTICLE\]|閉じる|本文編集中/);
- await click(document.querySelector(selector));
+ await click(document.querySelector(guides));
  assert.ok(document.querySelector("article").closest("[data-focus-panel-boundary]"));
  await click(document.querySelector(selector));
  await act(async()=>rootReact.unmount());
