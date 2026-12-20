@@ -2,7 +2,7 @@
 // 2026-06-22 20:05 JST - YOUTUBE PanelDefinition
 
 import type { PanelDefinition } from "../panelDefinitionTypes";
-import { YoutubePanelEditor } from "./YoutubePanelEditor";
+import { YoutubePanelEditor, YoutubeFocusEditor } from "./YoutubePanelEditor";
 import {
   parseYoutubePanel,
   type YoutubePanelData,
@@ -24,5 +24,6 @@ export const youtubeDefinition: PanelDefinition<YoutubePanelData> = {
   },
 
     Editor: YoutubePanelEditor,
+    FocusEditor: YoutubeFocusEditor,
     Renderer: YoutubePanelRenderer,
 };

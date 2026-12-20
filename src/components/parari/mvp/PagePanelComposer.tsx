@@ -973,11 +973,7 @@ const waitForNextPaint = () =>
         case "ETTEXT":
           return serializeEtTextPanelData(createEmptyEtTextPanelData());
         case "YOUTUBE":
-          return [
-            "[YOUTUBE]",
-            "[TITLE] YouTube動画",
-            "[YOUTUBE_WIDTH] 100",
-          ].join("\n");
+          return "[YOUTUBE]";
 
         case "INSTAGRAM":
           return "[INSTAGRAM]";
@@ -1278,7 +1274,7 @@ const waitForNextPaint = () =>
                                       }
                                       onReplaceWithSsot={(nextSsot)=>replaceBlockWithSsot(block.id,nextSsot)}
                                       onChangeRaw={(nextRaw) => {
-                                        if (block.tag === "TABLE" || block.tag === "GAME" || block.tag === "FORTUNE" || block.tag === "VIDEO_MIXER" || block.tag === "LECTURE" || block.tag === "ARTICLE" || block.tag === "COVER" || block.tag === "SUBSCRIBE" || block.tag === "TEST" || block.tag === "INSTAGRAM") replaceBlockRaw(block.id, nextRaw);
+                                        if (block.tag === "TABLE" || block.tag === "GAME" || block.tag === "FORTUNE" || block.tag === "VIDEO_MIXER" || block.tag === "LECTURE" || block.tag === "ARTICLE" || block.tag === "COVER" || block.tag === "SUBSCRIBE" || block.tag === "TEST" || block.tag === "INSTAGRAM" || block.tag === "YOUTUBE") replaceBlockRaw(block.id, nextRaw);
                                         else void runLockedMutation(() => replaceBlockRaw(block.id, nextRaw));
                                       }}
                                       onDelete={
