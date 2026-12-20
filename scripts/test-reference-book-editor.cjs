@@ -525,5 +525,105 @@ async function changeText(scope,value){const editor=scope.querySelector("[conten
  for(const field of ["[TITLE] Keep title","[ASPECT] 4:5","[YOUTUBE_WIDTH] 75","[CAPTION] Keep caption"])assert.ok(youtubeSource.includes(field),field);
  await unmount();
  console.log("PASS: YouTube Writing insertion, five supported URL forms, one-paste autosave, URL replacement, reader compilation, reopening and legacy metadata preservation.");
+ {
+ // PAGE header crop uses the existing image crop UI and the real BOOK save path.
+ const original="https://images.example.test/original.jpg";
+ const cropped="https://images.example.test/cropped.jpg";
+ const cropPage="[PAGE pstyle.width=default pstyle.border=none pstyle.borderColor=gray pstyle.backgroundColor=blue pstyle.radius=none pstyle.padding=none pstyle.gap=default pstyle.lineHeight=2 pstyle.paragraphGap=1] Crop page\ntitle: Crop page\nsubtitle: Keep subtitle\nmainImage: "+original+"\nmainImageWidth: 75\nmainImageOrder: imageFirst\nvisibility: private\nunknownMeta: keep\n\n[T]\nKeep manuscript";
+ const uploads=[], drawings=[];
+ let uploadFailure=false, releaseUpload=null, pauseUpload=false;
+ client.storage={from(bucket){
+   assert.equal(bucket,"parari-images");
+   return {
+     async upload(path,blob,options){
+       uploads.push({path,blob,options});
+       if(pauseUpload)await new Promise(resolve=>{releaseUpload=resolve});
+       return {error:uploadFailure?{message:"Storage failure"}:null};
+     },
+     getPublicUrl(){return {data:{publicUrl:cropped}};}
+   };
+ }};
+ global.Image=class {
+   naturalWidth=1200;naturalHeight=800;
+   set src(value){this.url=value;queueMicrotask(()=>this.onload?.());}
+ };
+ window.HTMLCanvasElement.prototype.getContext=function(){return {fillRect(){},drawImage(...args){drawings.push(args);}};};
+ window.HTMLCanvasElement.prototype.toBlob=function(callback,type){callback(new Blob(["cropped"],{type}));};
+ put("crop-book","Crop test","[BOOK] Crop test\ncover: false\ntitlePage: false\ntoc: false\n\n[PAGE_REF id=crop-page]");
+ put("crop-page","Crop page",cropPage);
+ window.history.replaceState(null,"","/editor/book/crop-book?lang=ja");
+ await mount("crop-book");scope=pageScope("crop-page");await click(button("編集",scope));
+ assert.equal(button("トリミング",scope),undefined,"PAGE crop is not an intrusive WYSIWYG control");
+ await click(scope.querySelector("[data-focus-page-settings]"));
+ const dialog=()=>document.querySelector('[role="dialog"][aria-label="画像のトリミング"]');
+ const openCrop=async(scope=document)=>{await click(button("トリミング",scope));await until(()=>dialog()?.querySelector("canvas"),"PAGE crop preview ready");};
+ const saveCrop=()=>click(button("切り抜いて保存",dialog()));
+ const beforeCrop=writes.length;
+ await openCrop(scope);
+ await click(button("キャンセル",dialog()));
+ assert.equal(uploads.length,0,"cancel does not upload");
+ assert.equal(writes.length,beforeCrop,"cancel does not save SSOT");
+ await openCrop(scope);
+ uploadFailure=true;
+ await saveCrop();
+ await until(()=>dialog()?.querySelector('[role="alert"]'),"upload failure reported in crop dialog");
+ assert.equal(writes.length,beforeCrop,"failed upload leaves SSOT unchanged");
+ await click(button("キャンセル",dialog()));
+ uploadFailure=false;
+ await openCrop(scope);
+ await click(button("16:9",dialog()));
+ await saveCrop();
+ await until(()=>rows.get("crop-page").content.includes(cropped),"actual PAGE crop autosave");
+ assert.equal(uploads.length,2);
+ assert.match(uploads[1].path,/^test\/inline\/.*\.jpg$/);
+ assert.equal(uploads[1].blob.type,"image/jpeg");
+ assert.deepEqual(uploads[1].options,{contentType:"image/jpeg",upsert:false});
+ assert.deepEqual(drawings.at(-1).slice(-2),[1200,675],"selected aspect is rendered into the saved JPEG");
+ assert.equal(rows.get("crop-page").content,cropPage.replace(original,cropped),"only PAGE image URL changes");
+ await unmount();
+ await mount("crop-book");scope=pageScope("crop-page");await click(button("編集",scope));
+ await click(scope.querySelector("[data-focus-page-settings]"));
+ await until(()=>scope.querySelector('img[src="'+cropped+'"]'),"cropped PAGE image shown on reopen");
+ const cropCompiled=compileReaderView(rows.get("crop-page").content,"crop-page");
+ assert.ok(JSON.stringify(cropCompiled).includes(cropped),"reader receives cropped image");
+ assert.ok(!JSON.stringify(cropCompiled).includes(original),"reader no longer uses the original image");
+ await unmount();
+
+ // Exercise legacy metadata and prevent an outstanding crop from overwriting
+ // a newly selected image or another page's contents.
+ const {PageInfoPanelEditor}=req("./src/components/parari/panels/pageinfo/PageInfoPanelEditor.tsx");
+ for(const metadata of ["main_image: "+original,"{main_image}\n"+original]){
+   let value="[PAGE] Legacy\nunknown: preserve\n"+metadata;
+   const expected=value.replace(original,cropped);
+   function LegacyCrop(){
+     const [raw,setRaw]=React.useState(value);
+     return React.createElement(PageInfoPanelEditor,{data:{raw},onChangeRaw:next=>{value=next;setRaw(next)},focusDesign:true});
+   }
+   rootReact=createRoot(document.querySelector("#root"));
+   await act(async()=>rootReact.render(React.createElement(LegacyCrop)));
+   await openCrop();await saveCrop();
+   await until(()=>value===expected,"legacy image key preserved");
+   await unmount();
+ }
+ let current="[PAGE] Concurrent\nmainImage: "+original;
+ let changePageImage;
+ function ConcurrentCrop(){
+   const [raw,setRaw]=React.useState(current);
+   changePageImage=next=>{current=next;setRaw(next)};
+   return React.createElement(PageInfoPanelEditor,{data:{raw},onChangeRaw:changePageImage,focusDesign:true});
+ }
+ rootReact=createRoot(document.querySelector("#root"));
+ await act(async()=>rootReact.render(React.createElement(ConcurrentCrop)));
+ await openCrop();pauseUpload=true;await saveCrop();
+ await until(()=>releaseUpload,"crop upload pending");
+ const replacement=current.replace(original,"https://images.example.test/new.jpg");
+ await act(async()=>changePageImage(replacement));
+ await act(async()=>releaseUpload());
+ await until(()=>dialog()?.querySelector('[role="alert"]'),"stale crop reports image change");
+ assert.equal(current,replacement);
+ await click(button("キャンセル",dialog()));
+ await unmount();
+ console.log("PASS: PAGE image crop preview, cancel, upload failure, 16:9 JPEG, non-destructive save, exact SSOT URL replacement, reopening, reader, legacy metadata and concurrent image replacement.");
+ }
  dom.window.close();
 })().catch(e=>{console.error(e);dom.window.close();process.exitCode=1;});

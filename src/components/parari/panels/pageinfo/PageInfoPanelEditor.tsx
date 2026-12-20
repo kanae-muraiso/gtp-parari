@@ -13,7 +13,8 @@
 
 import { heicTo, isHeic } from "heic-to";
 import { supabase } from "@/lib/supabaseClient";
-import { useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { ImageCropDialog } from "../image/ImageCropDialog";
 import { compressImageToJpeg } from "../image/imageUploadUtils";
 import type { PanelEditorProps } from "../panelDefinitionTypes";
 import { getMetaValue, parseMetaFields } from "../shared/metaFields";
@@ -97,7 +98,7 @@ export function PageInfoPanelEditor({
   pageLocalizationEligible = false,
   onOpenPageTranslations,
 }: PanelEditorProps<PageInfoPanelData>) {
-  const {locale} = usePreferredUiLocale("ja");
+  const {locale, t} = usePreferredUiLocale("ja");
   const localizationLabels = PAGE_LOCALIZATION_COPY[locale];
   const opening=useContext(PageOpeningLanguageContext);
   const openingLabels=OPENING_LANGUAGE_COPY[locale];
@@ -110,10 +111,22 @@ export function PageInfoPanelEditor({
   const [mainImageUploadStatus, setMainImageUploadStatus] = useState("");
   const [isUploadingMainImage, setIsUploadingMainImage] = useState(false);
   const [isDetailEditing, setIsDetailEditing] = useState(false);
+  const [cropSource, setCropSource] = useState<string | null>(null);
+  const latestRaw = useRef(draftRaw);
+  const latestOnChange = useRef(onChangeRaw);
+  const mounted = useRef(false);
+  latestRaw.current = draftRaw;
+  latestOnChange.current = onChangeRaw;
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
 
   const [publicUrlMessage, setPublicUrlMessage] = useState("");
     
   useEffect(() => {
+    latestRaw.current = data.raw;
     setDraftRaw(data.raw);
     setTitleDraft(getMetaValue(parseMetaFields(data.raw), ["title"], ""));
   }, [data.raw]);
@@ -345,8 +358,31 @@ export function PageInfoPanelEditor({
     }
   };
 
+  const saveCroppedMainImage = async (blob: Blob, sourceUrl: string) => {
+    const current = () => mounted.current &&
+      getMetaValue(parseMetaFields(latestRaw.current), ["mainImage", "main_image"], "") === sourceUrl;
+    if (!current()) throw new Error(t("image.crop.changed"));
+    const { data: userData, error: userError } = await supabase.auth.getUser();
+    if (userError || !userData.user) throw new Error(t("image.crop.login"));
+    if (!current()) throw new Error(t("image.crop.changed"));
+    const path = `${userData.user.id}/inline/${Date.now()}-${crypto.randomUUID()}.jpg`;
+    const bucket = supabase.storage.from("parari-images");
+    const { error } = await bucket.upload(path, blob, { contentType: "image/jpeg", upsert: false });
+    if (error) throw new Error(t("image.crop.saveError"));
+    if (!current()) throw new Error(t("image.crop.changed"));
+    const { data: publicUrlData } = bucket.getPublicUrl(path);
+    const nextRaw = replaceMainImageUrl(latestRaw.current, sourceUrl, publicUrlData.publicUrl);
+    if (!nextRaw) throw new Error(t("image.crop.changed"));
+    latestRaw.current = nextRaw;
+    setDraftRaw(nextRaw);
+    latestOnChange.current?.(nextRaw);
+    setCropSource(null);
+    setMainImageUploadStatus(t("image.crop.saved"));
+  };
+
   return (
     <div className="w-full">
+      {cropSource ? <ImageCropDialog key={cropSource} sourceUrl={cropSource} onClose={() => setCropSource(null)} onSave={saveCroppedMainImage} /> : null}
       <div className={focusDesign?"flex items-start justify-between gap-3":"contents"}>
         <h3 data-page-info-title="" className="min-w-0 break-words text-2xl font-bold leading-tight text-neutral-900 md:text-3xl">
           {focusDesign&&<span data-focus-panel-name className="mr-2 align-middle text-xs font-semibold text-neutral-500">PAGE</span>}{title.trim() || "無題のPAGE"}
@@ -484,6 +520,16 @@ export function PageInfoPanelEditor({
                     {isUploadingMainImage ? "アップロード中…" : "画像を選ぶ"}
                   </label>
 
+                  {mainImage.trim() ? (
+                    <button
+                      type="button"
+                      disabled={isUploadingMainImage}
+                      onClick={() => setCropSource(mainImage)}
+                      className="rounded-lg border border-sky-200 bg-white px-3 py-1.5 text-xs font-bold text-sky-700 hover:bg-sky-50 disabled:opacity-50"
+                    >
+                      {t("image.crop.action")}
+                    </button>
+                  ) : null}
                   {mainImageUploadStatus ? (
                     <span className="text-xs text-neutral-500">
                       {mainImageUploadStatus}
@@ -978,6 +1024,45 @@ function hasMeaningfulPageInfo(raw: string): boolean {
       getMetaValue(fields, ["place"], "") ||
       getMetaValue(fields, ["topics"], ""),
   );
+}
+
+// Change only the active URL, including the legacy main_image and {key} forms.
+function replaceMainImageUrl(raw: string, sourceUrl: string, newUrl: string): string | null {
+  const fields = parseMetaFields(raw);
+  const key = getMetaValue(fields, ["mainImage"], "") ? "mainimage" : "main_image";
+  const lines = raw.split(/(\r?\n)/);
+  let braceKey = "";
+  const candidates: { index: number; value: string }[] = [];
+  for (let i = 0; i < lines.length; i += 2) {
+    const line = lines[i];
+    const trimmed = line.trim();
+    if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
+      braceKey = "";
+      continue;
+    }
+    const brace = trimmed.match(/^\{([^}]+)\}$/);
+    if (brace) {
+      braceKey = brace[1].trim().toLowerCase();
+      continue;
+    }
+    if (braceKey) {
+      if (braceKey === key && trimmed === sourceUrl.trim()) {
+        candidates.push({ index: i, value: line.replace(trimmed, newUrl) });
+      }
+      continue;
+    }
+    const colon = line.match(/^([ \t]*([^:]+?):[ \t]*)(.*)$/);
+    if (colon && colon[2].trim().toLowerCase() === key && colon[3].trim() === sourceUrl.trim()) {
+      candidates.push({ index: i, value: colon[1] + colon[3].replace(sourceUrl.trim(), newUrl) });
+    }
+  }
+  for (const candidate of candidates.reverse()) {
+    const next = [...lines];
+    next[candidate.index] = candidate.value;
+    const nextRaw = next.join("");
+    if (getMetaValue(parseMetaFields(nextRaw), ["mainImage", "main_image"], "").trim() === newUrl) return nextRaw;
+  }
+  return null;
 }
 
 function setColonMetaValue(raw: string, key: string, value: string): string {
