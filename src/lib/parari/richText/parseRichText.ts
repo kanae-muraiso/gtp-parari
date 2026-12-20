@@ -10,6 +10,7 @@ import type {
   RichColorTone,
 } from "./types";
 import { isRichTextColorName } from "./textColors";
+import { isTextDivider, parseUnderline, UNDERLINE_TOKEN_SOURCE } from "./textDecorations";
 
 /**
  * PART: 正規化
@@ -99,7 +100,11 @@ export function parseRichInlines(text: string): RichInline[] {
     const colorHalfIndex = rest.indexOf("!!");
     const colorFullIndex = rest.indexOf("！！");
 
+    const underlineMatch = rest.match(new RegExp(UNDERLINE_TOKEN_SOURCE));
+    const italicMatch = rest.match(/\*\*\*[^*\n]+\*\*\*|\*[^*\n]+\*/);
     const candidates = [
+      { type: "underline" as const, index: underlineMatch?.index ?? -1, open: "", close: "" },
+      { type: "italic" as const, index: italicMatch?.index ?? -1, open: "", close: "" },
       { type: "bold" as const, index: boldIndex, open: "**", close: "**" },
       { type: "color" as const, index: colorHalfIndex, open: "!!", close: "!!" },
       { type: "color" as const, index: colorFullIndex, open: "！！", close: "！！" },
@@ -119,6 +124,19 @@ export function parseRichInlines(text: string): RichInline[] {
       rest = rest.slice(next.index);
     }
 
+    if (next.type === "underline" && underlineMatch) {
+      const parsed = parseUnderline(underlineMatch[0]);
+      if (parsed) result.push({type: "underline", ...parsed});
+      else pushTextInline(result, underlineMatch[0]);
+      rest = rest.slice(underlineMatch[0].length);
+      continue;
+    }
+    if (next.type === "italic" && italicMatch) {
+      const token = italicMatch[0], bold = token.startsWith("***");
+      result.push({type: "italic", text: token.slice(bold ? 3 : 1, bold ? -3 : -1), bold});
+      rest = rest.slice(token.length);
+      continue;
+    }
     const closingIndex = rest.indexOf(next.close, next.open.length);
     if (closingIndex < 0) {
       pushTextInline(result, rest);
@@ -213,6 +231,7 @@ export function parseRichText(
   const blocks: RichBlock[] = [];
 
   for (const chunk of chunks) {
+    if (isTextDivider(chunk)) { blocks.push({type: "divider"}); continue; }
     const isSingleLine = !chunk.includes("\n");
 
     if (isSingleLine) {

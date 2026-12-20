@@ -4,6 +4,7 @@
 "use client";
 
 import React from "react";
+import { isTextDivider, TEXT_DIVIDER_CLASS, parseUnderline, type UnderlineRun } from "@/lib/parari/richText/textDecorations";
 import { readerInlinePattern, looksLikeReaderInlineUrl } from "@/lib/parari/richText/readerInlineGrammar";
 import { dictionaryStatus, DICTIONARY_MARK_CLASSES } from "@/lib/parari/english/dictionary";
 import { createPortal } from "react-dom";
@@ -33,6 +34,7 @@ type InlineToken =
   | { kind: "link"; label: string; url: string }
   | { kind: "bold"; text: string }
   | { kind: "italic"; text: string }
+  | ({ kind: "underline" } & UnderlineRun)
   | {
       kind: "color";
       text: string;
@@ -202,6 +204,8 @@ function renderBlockText(
     if (text.trim().length === 0) {
       return null;
     }
+
+    if (isTextDivider(text)) return <hr key={`block-${blockIndex}`} className={TEXT_DIVIDER_CLASS} />;
 
     const heading = getHeadingInfo(text);
 
@@ -408,6 +412,13 @@ function renderInlineContent(
       );
     }
 
+    if (token.kind === "underline") {
+      let content: React.ReactNode = token.text;
+      if (token.italic) content = <em>{content}</em>;
+      if (token.bold) content = <strong>{content}</strong>;
+      return <u key={`underline-${noteKey}`} className="underline underline-offset-4" style={token.color ? { color: RICH_TEXT_COLOR_HEX[token.color] } : undefined}>{content}</u>;
+    }
+
     if (token.kind === "color") {
       let content: React.ReactNode = renderInlineContent(
         token.text,
@@ -525,6 +536,9 @@ function tokenizeInlineContent(source: string): InlineToken[] {
       tokens.push({ kind: "bold", text: String(match[8] ?? "") });
     } else if (match[9] !== undefined) {
       tokens.push({ kind: "italic", text: String(match[9] ?? "") });
+    } else if (match[10] !== undefined) {
+      const run = parseUnderline(match[10]);
+      tokens.push(run ? { kind: "underline", ...run } : {kind: "text", text: match[0]});
     } else {
       tokens.push({ kind: "word", text: match[0] });
     }
