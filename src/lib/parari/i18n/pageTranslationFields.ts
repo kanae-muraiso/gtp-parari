@@ -4,6 +4,7 @@
 import { COVER_KEYS } from "@/components/parari/panels/cover/coverSsot";
 import type { CompiledReaderView, SafeReaderBlock } from "../reader/compileReaderView";
 import type { RichDocument } from "../richText/types";
+import { isTextDivider, parseUnderline, encodeUnderline } from "../richText/textDecorations";
 import { readerInlinePattern, looksLikeReaderInlineUrl } from "../richText/readerInlineGrammar";
 import { isRichTextColorName } from "../richText/textColors";
 import { isCompletePageEdition, type PageTextField, type PageTranslationManifest } from "./pageContentLocale";
@@ -78,7 +79,11 @@ function traversePageFields(reader: CompiledReaderView, replacements?: Readonly<
         }
         output+="!!"+prefix+add(key+".color.text",body)+suffix+"!!";
       } else if(m[8]!==undefined) {
-        output+="**"+add(key+".bold",m[8])+"**";
+        const combined=m[8].startsWith("*")&&m[8].endsWith("*");
+        output+=combined ? "***"+add(key+".boldItalic",m[8].slice(1,-1))+"***" : "**"+add(key+".bold",m[8])+"**";
+      } else if (m[10]!==undefined) {
+        const run=parseUnderline(m[10]);
+        output+=run ? encodeUnderline({...run,text:add(key+".underline",run.text)}) : m[0];
       } else {
         output+="*"+add(key+".italic",m[9])+"*";
       }
@@ -89,7 +94,7 @@ function traversePageFields(reader: CompiledReaderView, replacements?: Readonly<
   }
   function textLines(id: string, text: string) {
     return text.split(/(\r\n|\r|\n)/).map((line,i) => {
-      if(i%2) return line;
+      if(i%2 || isTextDivider(line)) return line;
       const key = id+".line."+(i/2);
       const heading = line.match(/^(\s*#{2,3}\s+)(.+)$/);
       if (heading) return heading[1]+inlineLine(key,heading[2]);
@@ -100,6 +105,7 @@ function traversePageFields(reader: CompiledReaderView, replacements?: Readonly<
     doc.blocks.forEach((block,i) => {
       const key = id+".block."+i;
       if (block.type === "panel") { hold(key,"special-panel"); return; }
+      if (block.type === "divider") return;
       block.inlines.forEach((inline,j) => {
         if (typeof inline.text === "string") { const next=add(key+".inline."+j,inline.text); if(replacements) inline.text=next; }
         else hold(key+".inline."+j,"inline-grammar");

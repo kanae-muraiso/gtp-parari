@@ -20,7 +20,8 @@ export type RichBlock =
   | RichParagraphBlock
   | RichChapterBlock
   | RichSubheadingBlock
-  | RichPanelBlock;
+  | RichPanelBlock
+  | { type: "divider" };
 
 export type RichParagraphBlock = {
   type: "paragraph";
@@ -46,7 +47,9 @@ export type RichPanelBlock = {
 export type RichInline =
   | RichTextInline
   | RichBoldInline
-  | RichColorInline;
+  | RichColorInline
+  | { type: "italic"; text: React.ReactNode; bold?: boolean }
+  | { type: "underline"; text: React.ReactNode; bold?: boolean; italic?: boolean; color?: RichTextColorName };
 
 export type RichTextInline = {
   type: "text";

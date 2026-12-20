@@ -1,0 +1,80 @@
+// Real Lexical, shared renderer, SSOT roundtrip and translation, with synthetic DOM geometry.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const Module = require('node:module');
+const ts = require('typescript');
+const { JSDOM } = require('jsdom');
+const dom = new JSDOM('<!doctype html><div id="root"></div>', {url:'https://editor.test/', pretendToBeVisual:true});
+for (const key of ['window','document','Node','Text','HTMLElement','Element','Event','MouseEvent','KeyboardEvent','MutationObserver','NodeFilter','DOMParser','Range']) global[key]=dom.window[key];
+global.self=dom.window; global.getComputedStyle=dom.window.getComputedStyle;
+global.IS_REACT_ACT_ENVIRONMENT=true;
+global.requestAnimationFrame=window.requestAnimationFrame.bind(window); global.cancelAnimationFrame=window.cancelAnimationFrame.bind(window);
+const rect=()=>({x:0,y:0,left:0,top:0,right:400,bottom:40,width:400,height:40});
+Range.prototype.getBoundingClientRect=rect; Range.prototype.getClientRects=()=>[rect()]; HTMLElement.prototype.getBoundingClientRect=rect;
+global.CSS={highlights:new Map(),escape:value=>value}; window.Highlight=class {constructor(...ranges){this.ranges=ranges;}};
+const rootDir=path.resolve(__dirname,'..'), resolve=Module._resolveFilename, load=Module._load;
+Module._resolveFilename=function(name,...args){return resolve.call(this,name.startsWith('@/')?path.join(rootDir,'src',name.slice(2)):name,...args);};
+Module._load=function(name,...args){if(name==='server-only')return {}; if(name==='@/lib/supabaseClient')return {supabase:{auth:{getSession:async()=>({data:{session:null}}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})}}};return load.call(this,name,...args);};
+for(const ext of ['.ts','.tsx']) require.extensions[ext]=(mod,file)=>mod._compile(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText,file);
+const React=require('react'); const {createRoot}=require('react-dom/client'); const {renderToStaticMarkup}=require('react-dom/server');
+const {$getRoot,$getSelection,KEY_DELETE_COMMAND}=require('lexical');
+const {RichTextPanelEditor}=require('../src/components/parari/panels/richText/RichTextPanelEditor.tsx');
+const {ViewerTextBlock}=require('../src/components/parari/viewer-v2/ViewerTextBlock.tsx');
+const RichTextRenderer=require('../src/components/parari/richText/RichTextRenderer.tsx').default;
+const {parseRichText}=require('../src/lib/parari/richText/parseRichText.ts');
+const {renderEpubText}=require('../src/lib/parari/epub/renderEpubText.ts');
+const {TEXT_DIVIDER,encodeUnderline,parseUnderline}=require('../src/lib/parari/richText/textDecorations.ts');
+const {parseBlocks}=require('../src/lib/parari/ssot-v2/parseBlocks.ts');
+const {compileReaderView}=require('../src/lib/parari/reader/compileReaderView.ts');
+const {collectPageTranslationFields}=require('../src/lib/parari/i18n/pageTranslationFields.ts');
+let root, saved;
+const settle=()=>React.act(async()=>{await new Promise(r=>setTimeout(r,20));});
+async function mount(value){if(root)await React.act(async()=>root.unmount());root=createRoot(document.getElementById('root'));saved=value;await React.act(async()=>root.render(React.createElement(RichTextPanelEditor,{focusWriting:true,ssotText:value,onChangeSsotText:raw=>saved=raw})));await settle();const el=document.querySelector('[contenteditable=true]');assert.ok(el);await React.act(async()=>el.focus());await settle();return el.__lexicalEditor;}
+async function select(editor,text,start,end){await React.act(async()=>editor.update(()=>{const node=$getRoot().getAllTextNodes().find(n=>n.getTextContent()===text);assert.ok(node,`Missing ${text}`);node.select(start,end);},{discrete:true}));await settle();}
+async function press(label){const btn=[...document.querySelectorAll('button')].find(b=>b.title===label);assert.ok(btn,`Missing ${label}`);await React.act(async()=>btn.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,cancelable:true})));await settle();}
+const renderDoc=html=>new JSDOM(html).window.document;
+(async()=>{
+  const raw=encodeUnderline({text:'日本語⟧\\🏝️',bold:true,italic:true,color:'blue'});
+  assert.deepEqual(parseUnderline(raw),{text:'日本語⟧\\🏝️',bold:true,italic:true,color:'blue'});
+  let editor=await mount('こんにちは世界');
+  await select(editor,'こんにちは世界',0,5); await press('斜体');
+  assert.equal(saved,'*こんにちは*世界');
+  await select(editor,'こんにちは',0,5); await press('太字');
+  assert.equal(saved,'***こんにちは***世界');
+  await select(editor,'こんにちは',0,5); await press('下線');
+  assert.equal(saved,'⟦u+bold+italic|こんにちは⟧世界');
+  await select(editor,'こんにちは',0,5); await press('赤字');
+  assert.equal(saved,'⟦u+bold+italic+red|こんにちは⟧世界');
+  const formatted=saved;
+  editor=await mount(formatted);
+  editor.getEditorState().read(()=>{const n=$getRoot().getAllTextNodes()[0];assert.ok(n.hasFormat('bold')&&n.hasFormat('italic')&&n.hasFormat('underline'));assert.match(n.getStyle(),/#dc2626/);});
+  await select(editor,'こんにちは',0,5);await press('下線');
+  assert.equal(saved,'!!red+bold+italic|こんにちは!!世界');
+  editor=await mount('*斜体*');await select(editor,'斜体',0,2);await press('斜体');assert.equal(saved,'斜体');
+  editor=await mount('前半と後半');
+  await select(editor,'前半と後半',2,2); await press('区切り線');
+  assert.equal(saved,`前半\n\n${TEXT_DIVIDER}\n\nと後半`);
+  assert.equal(document.querySelectorAll('[contenteditable] hr').length,1);
+  editor.getEditorState().read(()=>{const s=$getSelection();assert.ok(s.isCollapsed());assert.equal(s.anchor.getNode().getTextContent(),'と後半');assert.equal(s.anchor.offset,0);});
+  const divided=saved;
+  editor=await mount('前半と後半');await select(editor,'前半と後半',0,2);await press('区切り線');assert.equal(saved,divided,'selected prose must not be deleted');
+  editor=await mount(divided);
+  assert.equal(document.querySelectorAll('[contenteditable] hr').length,1);
+  const hr=document.querySelector('[contenteditable] hr');
+  await React.act(async()=>hr.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true})));await settle();
+  await React.act(async()=>editor.dispatchCommand(KEY_DELETE_COMMAND,new KeyboardEvent('keydown',{key:'Delete',cancelable:true})));await settle();
+  assert.equal(saved,'前半\n\nと後半');
+  editor=await mount('最後'); await select(editor,'最後',2,2); await press('区切り線');
+  assert.equal(saved.trimEnd(),`最後\n\n${TEXT_DIVIDER}`);
+  editor.getEditorState().read(()=>{assert.equal($getRoot().getLastChild().getType(),'paragraph');assert.equal($getSelection().anchor.getNode().getTextContent(),'');});
+  const body=`${formatted}\n\n${TEXT_DIVIDER}\n\n---\n\n***太斜体***`;
+  for(const html of [renderToStaticMarkup(React.createElement(ViewerTextBlock,{text:body})), renderToStaticMarkup(React.createElement(RichTextRenderer,{document:parseRichText(body)})), renderEpubText(body,{notes:[],warnings:[]})]){
+    const doc=renderDoc(html);assert.equal(doc.querySelectorAll('hr').length,1);assert.equal(doc.querySelector('u').textContent,'こんにちは');assert.ok(doc.querySelector('u strong em')||doc.querySelector('u em strong'));assert.ok([...doc.querySelectorAll('strong em,em strong')].some(n=>n.textContent==='太斜体'));assert.ok(doc.body.textContent.includes('---'));assert.ok(!doc.body.textContent.includes('⟦'));
+  }
+  const ssot=`[PAGE]\ntitle: Test\n\n[T]\n${body}`;
+  assert.ok(parseBlocks(ssot).some(b=>b.kind==='text'&&b.raw.includes(TEXT_DIVIDER)));
+  const manifest=collectPageTranslationFields(compileReaderView(ssot,'fixture'));
+  assert.ok(manifest.fields.some(f=>f.text==='こんにちは'));assert.ok(manifest.fields.some(f=>f.text==='太斜体'));assert.equal(manifest.deferred.length,0);assert.ok(!JSON.stringify(manifest.fields).includes('⟦'));
+  await React.act(async()=>root.unmount());dom.window.close();console.log('PASS: real WYSIWYG formatting, toggle, divider insert/delete/reopen, SSOT, viewer, EPUB, translation');
+})().catch(async err=>{console.error(err);if(root)await React.act(async()=>root.unmount());dom.window.close();process.exitCode=1;});

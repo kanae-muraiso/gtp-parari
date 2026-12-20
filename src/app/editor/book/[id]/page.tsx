@@ -740,7 +740,7 @@ export default function ReferenceBookEditorPage() {
     };
     const getShareText=()=>parseBlocks((pagesRef.current.get(work.id)??work).content??"")
       .flatMap(block=>block.kind==="text"?parseRichText(block.raw).blocks:[])
-      .flatMap(block=>block.type==="panel"?[]:[block.inlines.map(inline=>typeof inline.text==="string"?inline.text:"").join("")])
+      .flatMap(block=>!("inlines" in block)?[]:[block.inlines.map(inline=>typeof inline.text==="string"?inline.text:"").join("")])
       .join("\n\n").replace(/\u200B/g,"")
       .replace(/\[\[([^\]]+)\]\]\([^)]*\)/g,"$1")
       .replace(/\[\[([^\]]+)\]\]\{[^}]*\}/g,"$1")

@@ -2,6 +2,7 @@
 // 2026-10-30 JST
 // PART: Read saved inline notation into safe, semantic EPUB XHTML.
 // Notes are local to each content document. No SSOT is modified.
+import { isTextDivider, parseUnderline, UNDERLINE_TOKEN_SOURCE } from "@/lib/parari/richText/textDecorations";
 import { isRichTextColorName } from "@/lib/parari/richText/textColors";
 
 export type EpubTextContext = { notes: string[]; warnings: string[] };
@@ -26,7 +27,8 @@ export function safeEpubLink(value: string): string | null {
 export function renderEpubInlines(text: string, context: EpubTextContext, depth = 0): string {
   if (depth > 12) return escape(text);
   // Current editor notation plus legacy link/color notation; malformed tokens remain text.
-  const pattern = /\[\[([^\]]+)\]\]\(([^)]+)\)|\[\[([^\]]+)\]\]\{([^}]+)\}|\[\[([^\]|｜]+)[|｜]([^\]]+)\]\]|⟦lk:([^|⟧]+)\|([^⟧]+)⟧|\[([^\]]+)\]\(([^)]+)\)|!!([^!]+)!!|！！([^！]+)！！|\*\*\*([^*]+)\*\*\*|\*\*([^*]+)\*\*|\*([^*]+)\*/g;
+  const legacyPattern = /\[\[([^\]]+)\]\]\(([^)]+)\)|\[\[([^\]]+)\]\]\{([^}]+)\}|\[\[([^\]|｜]+)[|｜]([^\]]+)\]\]|⟦lk:([^|⟧]+)\|([^⟧]+)⟧|\[([^\]]+)\]\(([^)]+)\)|!!([^!]+)!!|！！([^！]+)！！|\*\*\*([^*]+)\*\*\*|\*\*([^*]+)\*\*|\*([^*]+)\*/g;
+  const pattern = new RegExp(legacyPattern.source+"|("+UNDERLINE_TOKEN_SOURCE+")", "g");
   const inline = (value: string) => renderEpubInlines(value, context, depth + 1);
   const link = (label: string, value: string) => {
     const url = safeEpubLink(value);
@@ -60,7 +62,15 @@ export function renderEpubInlines(text: string, context: EpubTextContext, depth 
       output += `<strong>${knownColor && modifiers.includes("italic") ? `<em>${body}</em>` : body}</strong>`;
     } else if (match[13] !== undefined) output += `<strong><em>${inline(match[13])}</em></strong>`;
     else if (match[14] !== undefined) output += `<strong>${inline(match[14])}</strong>`;
-    else output += `<em>${inline(match[15])}</em>`;
+    else if (match[16] !== undefined) {
+      const run = parseUnderline(match[16]);
+      if (run) {
+        let body = escape(run.text);
+        if (run.italic) body = `<em>${body}</em>`;
+        if (run.bold || run.color) body = `<strong>${body}</strong>`;
+        output += `<u>${body}</u>`;
+      } else output += escape(match[16]);
+    } else output += `<em>${inline(match[15])}</em>`;
     offset = match.index! + match[0].length;
   }
   return output + escape(text.slice(offset));
@@ -68,6 +78,7 @@ export function renderEpubInlines(text: string, context: EpubTextContext, depth 
 
 export function renderEpubText(text: string, context: EpubTextContext): string {
   return text.replace(/\r\n?/g, "\n").trim().split(/\n{2,}/).filter(Boolean).map(chunk => {
+    if (isTextDivider(chunk)) return "<hr/>";
     const heading = chunk.match(/^(#{2,3})\s+([^\n]+)$/);
     const legacyHeading = chunk.match(/^(#{1,2})([^#\n].*?)\1$/);
     if (heading || legacyHeading) {

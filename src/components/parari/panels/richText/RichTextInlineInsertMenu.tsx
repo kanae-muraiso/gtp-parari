@@ -25,7 +25,7 @@ export type RichTextInlineMenuAction =
     }
   | {
       kind: "format";
-      format: "bold" | "red";
+      format: "bold" | "italic" | "underline" | "red";
       label: string;
       title?: string;
     }
@@ -474,7 +474,7 @@ function ToolbarButton({
             : "border-neutral-200 bg-white text-neutral-600 hover:bg-neutral-100 hover:text-neutral-800",
       ].join(" ")}
     >
-      {action.label}
+      {action.kind === "format" && action.format === "italic" ? <em>{action.label}</em> : action.kind === "format" && action.format === "underline" ? <u>{action.label}</u> : action.label}
     </button>
   );
 }
