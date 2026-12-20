@@ -68,7 +68,7 @@ export function joinAdjacentEditorTextPanels(source:string, previous:SsotBlock, 
   const left=previous.raw.trimEnd().replace(/^\u200B$/,"");
   const right=(currentText??current.raw).trimEnd().replace(/^\u200B$/,"");
   const lastParagraph=left.split(/\n{2,}/).at(-1)??"";
-  const separator=left&&right&&(/^(#{2,3})[ \t]/.test(lastParagraph)||/^(#{2,3})[ \t]/.test(right))?"\n\n":"";
+  const separator=left&&right&&(/^(#{2,3})[ \t]/.test(lastParagraph)||/^(#{2,3})[ \t]/.test(right)||/^⟦a:(?:center|right)⟧/.test(lastParagraph)||/^⟦a:(?:center|right)⟧/.test(right))?"\n\n":"";
   const trailing=current.raw.match(/\s*$/)?.[0]??"";
   const merged=left+separator+right;
   const caretOffset=left.length;

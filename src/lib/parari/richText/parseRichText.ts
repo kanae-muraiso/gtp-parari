@@ -10,7 +10,7 @@ import type {
   RichColorTone,
 } from "./types";
 import { isRichTextColorName } from "./textColors";
-import { isTextDivider, parseUnderline, UNDERLINE_TOKEN_SOURCE } from "./textDecorations";
+import { isTextDivider, parseUnderline, UNDERLINE_TOKEN_SOURCE, parseSizedText, SIZE_TOKEN_SOURCE, readTextAlignment } from "./textDecorations";
 
 /**
  * PART: 正規化
@@ -100,9 +100,11 @@ export function parseRichInlines(text: string): RichInline[] {
     const colorHalfIndex = rest.indexOf("!!");
     const colorFullIndex = rest.indexOf("！！");
 
+    const sizeMatch = rest.match(new RegExp(SIZE_TOKEN_SOURCE));
     const underlineMatch = rest.match(new RegExp(UNDERLINE_TOKEN_SOURCE));
     const italicMatch = rest.match(/\*\*\*[^*\n]+\*\*\*|\*[^*\n]+\*/);
     const candidates = [
+      { type: "size" as const, index: sizeMatch?.index ?? -1, open: "", close: "" },
       { type: "underline" as const, index: underlineMatch?.index ?? -1, open: "", close: "" },
       { type: "italic" as const, index: italicMatch?.index ?? -1, open: "", close: "" },
       { type: "bold" as const, index: boldIndex, open: "**", close: "**" },
@@ -124,6 +126,13 @@ export function parseRichInlines(text: string): RichInline[] {
       rest = rest.slice(next.index);
     }
 
+    if (next.type === "size" && sizeMatch) {
+      const parsed = parseSizedText(sizeMatch[0]);
+      if (parsed) result.push({type: "size", ...parsed});
+      else pushTextInline(result, sizeMatch[0]);
+      rest = rest.slice(sizeMatch[0].length);
+      continue;
+    }
     if (next.type === "underline" && underlineMatch) {
       const parsed = parseUnderline(underlineMatch[0]);
       if (parsed) result.push({type: "underline", ...parsed});
@@ -195,9 +204,11 @@ export function parseRichInlines(text: string): RichInline[] {
 // - そのため paragraph は複数行テキストを保持できる
 
 function createParagraphBlock(text: string): RichBlock {
+  const layout = readTextAlignment(text);
   return {
     type: "paragraph",
-    inlines: parseRichInlines(text),
+    ...(layout.alignment ? {alignment: layout.alignment} : {}),
+    inlines: parseRichInlines(layout.text),
   };
 }
 
@@ -237,18 +248,22 @@ export function parseRichText(
     if (isSingleLine) {
       const subheading = matchSubheading(chunk);
       if (subheading !== null) {
+        const layout = readTextAlignment(subheading);
         blocks.push({
           type: "subheading",
-          inlines: parseRichInlines(subheading),
+          ...(layout.alignment ? {alignment: layout.alignment} : {}),
+          inlines: parseRichInlines(layout.text),
         });
         continue;
       }
 
       const chapter = matchChapter(chunk);
       if (chapter !== null) {
+        const layout = readTextAlignment(chapter);
         blocks.push({
           type: "chapter",
-          inlines: parseRichInlines(chapter),
+          ...(layout.alignment ? {alignment: layout.alignment} : {}),
+          inlines: parseRichInlines(layout.text),
         });
         continue;
       }

@@ -6,6 +6,7 @@ import { stripPanelVisualStyleFromRaw } from "../ssot-v2/panelStyle";
 import { parseArticlePanel } from "@/components/parari/panels/article/articleSsot";
 import { parseImagePanel } from "@/components/parari/panels/image/parseImagePanel";
 import { safeParariUrl } from "@/lib/parari/security/safeParariUrl";
+import { readTextAlignment, SIZE_TOKEN_SOURCE, UNDERLINE_TOKEN_SOURCE, parseSizedText, parseUnderline } from "../richText/textDecorations";
 import { resolveTocVariant } from "./tocVariant";
 
 export type PageTocHeading = { level: 2 | 3; title: string; thumbnail?: string };
@@ -97,7 +98,8 @@ function getHeadingFromParagraph(
 }
 
 function normalizeTocTitle(value: string): string {
-  return String(value ?? "")
+  return readTextAlignment(String(value ?? "")).text
+    .replace(new RegExp(SIZE_TOKEN_SOURCE+"|"+UNDERLINE_TOKEN_SOURCE, "g"), token => parseSizedText(token)?.text ?? parseUnderline(token)?.text ?? token)
     .replace(/\[\[([^\]]+)\]\]\(([^)]+)\)/g, "$1")
     .replace(/\[\[([^\]]+)\]\]\{([^}]+)\}/g, "$1")
     .replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, "$1")

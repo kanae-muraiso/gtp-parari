@@ -4,7 +4,7 @@
 "use client";
 
 import React from "react";
-import { isTextDivider, TEXT_DIVIDER_CLASS, parseUnderline, type UnderlineRun } from "@/lib/parari/richText/textDecorations";
+import { isTextDivider, TEXT_DIVIDER_CLASS, parseUnderline, type UnderlineRun, type SizedTextRun, parseSizedText, readTextAlignment } from "@/lib/parari/richText/textDecorations";
 import { readerInlinePattern, looksLikeReaderInlineUrl } from "@/lib/parari/richText/readerInlineGrammar";
 import { dictionaryStatus, DICTIONARY_MARK_CLASSES } from "@/lib/parari/english/dictionary";
 import { createPortal } from "react-dom";
@@ -35,6 +35,7 @@ type InlineToken =
   | { kind: "bold"; text: string }
   | { kind: "italic"; text: string }
   | ({ kind: "underline" } & UnderlineRun)
+  | ({ kind: "size" } & SizedTextRun)
   | {
       kind: "color";
       text: string;
@@ -210,6 +211,7 @@ function renderBlockText(
     const heading = getHeadingInfo(text);
 
     if (heading) {
+      const layout = readTextAlignment(heading.title);
       const headingId =
         typeof headingStartIndex === "number"
           ? `${headingIdPrefix}-${headingStartIndex + headingOffset}`
@@ -222,10 +224,11 @@ function renderBlockText(
           <h3
             key={`block-${blockIndex}`}
             id={headingId}
+            style={{textAlign: layout.alignment}}
             className="mb-3 mt-6 scroll-mt-24 text-lg font-bold leading-8 text-neutral-900"
           >
             {renderInlineContent(
-              heading.title,
+              layout.text,
               dictionaryMode,
               rubyMode,
               noteState,
@@ -240,10 +243,11 @@ function renderBlockText(
         <h2
           key={`block-${blockIndex}`}
           id={headingId}
+            style={{textAlign: layout.alignment}}
           className="mb-4 mt-8 scroll-mt-24 text-xl font-bold leading-9 text-neutral-950"
         >
           {renderInlineContent(
-            heading.title,
+            layout.text,
             dictionaryMode,
             rubyMode,
             noteState,
@@ -254,10 +258,11 @@ function renderBlockText(
       );
     }
 
-    const lines = text.split("\n");
+    const layout = readTextAlignment(text);
+    const lines = layout.text.split("\n");
 
     return (
-      <p key={`block-${blockIndex}`} className="mb-4 last:mb-0">
+      <p key={`block-${blockIndex}`} className="mb-4 last:mb-0" style={{textAlign: layout.alignment}}>
         {lines.map((line, lineIndex) => (
           <React.Fragment key={`line-${blockIndex}-${lineIndex}`}>
             {lineIndex > 0 ? <br /> : null}
@@ -412,6 +417,13 @@ function renderInlineContent(
       );
     }
 
+    if (token.kind === "size") {
+      let content: React.ReactNode = token.text;
+      if (token.italic) content = <em>{content}</em>;
+      if (token.bold) content = <strong>{content}</strong>;
+      if (token.underline) content = <u className="underline underline-offset-4">{content}</u>;
+      return <span key={`size-${noteKey}`} style={{fontSize: `${token.size}%`, lineHeight: token.size >= 150 ? 1.35 : undefined, color: token.color ? RICH_TEXT_COLOR_HEX[token.color] : undefined}}>{content}</span>;
+    }
     if (token.kind === "underline") {
       let content: React.ReactNode = token.text;
       if (token.italic) content = <em>{content}</em>;
@@ -539,6 +551,9 @@ function tokenizeInlineContent(source: string): InlineToken[] {
     } else if (match[10] !== undefined) {
       const run = parseUnderline(match[10]);
       tokens.push(run ? { kind: "underline", ...run } : {kind: "text", text: match[0]});
+    } else if (match[11] !== undefined) {
+      const run = parseSizedText(match[11]);
+      tokens.push(run ? { kind: "size", ...run } : { kind: "text", text: match[0] });
     } else {
       tokens.push({ kind: "word", text: match[0] });
     }
