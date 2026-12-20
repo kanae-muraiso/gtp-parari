@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, type CSSProperties } from "react";
+import { useEffect, useRef } from "react";
 import type { InstagramPanelData } from "./parseInstagramPanel";
+import { normalizeInstagramUrl } from "./instagramUrl";
 
 declare global {
   interface Window {
@@ -72,8 +73,28 @@ function InstagramOfficialEmbed({
   normalizedUrl: string;
   width: string;
 }) {
+  const embedHost = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
+    const host = embedHost.current;
+    if (!host) return;
     let cancelled = false;
+
+    // Instagram's script replaces the blockquote with an iframe. Keep its DOM
+    // inside a dedicated host rather than letting it replace React-owned nodes.
+    const blockquote = document.createElement("blockquote");
+    blockquote.className = "instagram-media";
+    blockquote.dataset.instgrmPermalink = normalizedUrl;
+    blockquote.dataset.instgrmVersion = "14";
+    blockquote.style.cssText = "background:#fff;border:0;border-radius:3px;margin:1px auto;max-width:540px;min-width:min(326px,100%);padding:0;width:calc(100% - 2px)";
+    const anchor = document.createElement("a");
+    anchor.href = normalizedUrl;
+    anchor.target = "_blank";
+    anchor.rel = "noreferrer";
+    anchor.textContent = "Instagramで投稿を見る";
+    anchor.className = "sr-only";
+    blockquote.appendChild(anchor);
+    host.replaceChildren(blockquote);
 
     void ensureInstagramEmbedScript()
       .then(() => {
@@ -93,6 +114,7 @@ function InstagramOfficialEmbed({
 
     return () => {
       cancelled = true;
+      host.replaceChildren();
     };
   }, [normalizedUrl]);
 
@@ -108,22 +130,15 @@ function InstagramOfficialEmbed({
         className="mx-auto max-w-full"
         style={{ width }}
       >
-        <blockquote
-          key={normalizedUrl}
-          className="instagram-media"
-          data-instgrm-permalink={normalizedUrl}
-          data-instgrm-version="14"
-          style={instagramBlockquoteStyle}
+        <div ref={embedHost} />
+        <a
+          href={normalizedUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="block px-2 py-1 text-center text-xs text-neutral-500 underline"
         >
-          <a
-            href={normalizedUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="block min-h-[120px] px-4 py-10 text-center text-sm text-neutral-500 no-underline"
-          >
-            Instagram投稿を読み込んでいます…
-          </a>
-        </blockquote>
+          Instagramで開く
+        </a>
       </div>
 
       {data.caption.trim() ? (
@@ -214,19 +229,6 @@ function EmptyMessage({
   );
 }
 
-const instagramBlockquoteStyle: CSSProperties = {
-  background: "#fff",
-  border: 0,
-  borderRadius: 3,
-  boxShadow:
-    "0 0 1px rgba(0,0,0,0.5), 0 1px 10px rgba(0,0,0,0.15)",
-  margin: "1px auto",
-  maxWidth: 540,
-  minWidth: "min(326px, 100%)",
-  padding: 0,
-  width: "calc(100% - 2px)",
-};
-
 function ensureInstagramEmbedScript(): Promise<void> {
   if (typeof window === "undefined") {
     return Promise.resolve();
@@ -255,6 +257,8 @@ function ensureInstagramEmbedScript(): Promise<void> {
   instagramScriptPromise = waitForInstagramApi().catch(
     (error) => {
       instagramScriptPromise = null;
+      // Allow a later mount or URL change to retry a failed script load.
+      script?.remove();
       throw error;
     },
   );
@@ -287,48 +291,6 @@ function waitForInstagramApi(): Promise<void> {
 
     check();
   });
-}
-
-function normalizeInstagramUrl(value: string): string {
-  const text = String(value ?? "").trim();
-
-  if (!text) return "";
-
-  try {
-    const url = new URL(text);
-    const hostname = url.hostname.toLowerCase();
-
-    if (
-      hostname !== "instagram.com" &&
-      !hostname.endsWith(".instagram.com")
-    ) {
-      return "";
-    }
-
-    const parts = url.pathname
-      .split("/")
-      .filter(Boolean);
-
-    if (parts.length < 2) return "";
-
-    const kind = parts[0].toLowerCase();
-
-    if (
-      kind !== "p" &&
-      kind !== "reel" &&
-      kind !== "tv"
-    ) {
-      return "";
-    }
-
-    const shortcode = parts[1];
-
-    if (!shortcode) return "";
-
-    return `https://www.instagram.com/${kind}/${shortcode}/`;
-  } catch {
-    return "";
-  }
 }
 
 function toCssWidth(value: string): string {

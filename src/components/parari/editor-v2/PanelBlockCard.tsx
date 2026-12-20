@@ -178,8 +178,8 @@ export function PanelBlockCard({
       );
     };
 
-    const renderEditor = () => (
-      <Editor
+    const renderEditor = (EditorSurface = Editor) => (
+      <EditorSurface
         block={contentBlock}
         data={data as never}
         onChangeRaw={handleEditorChangeRaw}
@@ -279,7 +279,7 @@ export function PanelBlockCard({
               }}
               onKeyDown={event=>{if(event.target===event.currentTarget&&event.key==="Enter"){event.preventDefault();setMode("edit");}}}>
               <PanelFrame style={panelStyle} defaultWidth={defaultWidthForPanelTag(block.tag)} suppressGap editorBoundary={focusShowBoundary}>
-                {isPageInfoPanel(block.tag) ? <FocusPageTitle raw={block.raw} align={getMetaValue(bookInfoFields,["titleAlign","title_align"],"left")} onChangeRaw={onFocusTitleRawChange??onChangeRaw} onOpen={()=>setMode("edit")}/> : definition.editableInFocusView ? renderEditor() : Renderer ? <Renderer block={contentBlock} data={data as never} renderNestedPanelViewer={renderNestedPanelViewer} pageTocEntries={pageTocEntries}/> : <PanelRawPreview/>}
+                {isPageInfoPanel(block.tag) ? <FocusPageTitle raw={block.raw} align={getMetaValue(bookInfoFields,["titleAlign","title_align"],"left")} onChangeRaw={onFocusTitleRawChange??onChangeRaw} onOpen={()=>setMode("edit")}/> : definition.FocusEditor ? renderEditor(definition.FocusEditor) : definition.editableInFocusView ? renderEditor() : Renderer ? <Renderer block={contentBlock} data={data as never} renderNestedPanelViewer={renderNestedPanelViewer} pageTocEntries={pageTocEntries}/> : <PanelRawPreview/>}
               </PanelFrame>
               {!(focusPageRow&&isPageInfoPanel(block.tag))&&<FocusPanelMenu tag={displayPanelTag(block.tag)} onDesign={()=>setMode("edit")} onDelete={hasMounted?onDelete:undefined} styleControls={canStyle?<PanelStyleControls embedded value={panelStyle} onChange={handleStyleChange} allowWidth={canChangeWidthForPanel(block.tag)} allowTextSpacing={canChangeTextSpacingForPanel(block.tag)}/>:undefined}/>}
             </div>

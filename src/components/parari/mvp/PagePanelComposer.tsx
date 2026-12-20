@@ -980,11 +980,7 @@ const waitForNextPaint = () =>
           ].join("\n");
 
         case "INSTAGRAM":
-          return [
-            "[INSTAGRAM] https://www.instagram.com/p/",
-            "[TITLE] Instagram投稿",
-            "[INSTAGRAM_WIDTH] 100",
-          ].join("\n");
+          return "[INSTAGRAM]";
 
         case "LECTURE": return serializeLecture(initialLectureSettings());
         case "VIDEO_MIXER": return serializeVideoMixer(initialVideoMixerSettings());
@@ -1282,7 +1278,7 @@ const waitForNextPaint = () =>
                                       }
                                       onReplaceWithSsot={(nextSsot)=>replaceBlockWithSsot(block.id,nextSsot)}
                                       onChangeRaw={(nextRaw) => {
-                                        if (block.tag === "TABLE" || block.tag === "GAME" || block.tag === "FORTUNE" || block.tag === "VIDEO_MIXER" || block.tag === "LECTURE" || block.tag === "ARTICLE" || block.tag === "COVER" || block.tag === "SUBSCRIBE" || block.tag === "TEST") replaceBlockRaw(block.id, nextRaw);
+                                        if (block.tag === "TABLE" || block.tag === "GAME" || block.tag === "FORTUNE" || block.tag === "VIDEO_MIXER" || block.tag === "LECTURE" || block.tag === "ARTICLE" || block.tag === "COVER" || block.tag === "SUBSCRIBE" || block.tag === "TEST" || block.tag === "INSTAGRAM") replaceBlockRaw(block.id, nextRaw);
                                         else void runLockedMutation(() => replaceBlockRaw(block.id, nextRaw));
                                       }}
                                       onDelete={
