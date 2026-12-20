@@ -1,4 +1,5 @@
 // Real Lexical, shared renderer, SSOT roundtrip and translation, with synthetic DOM geometry.
+process.env.NODE_ENV="development";
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
