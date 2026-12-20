@@ -350,14 +350,19 @@ async function changeText(scope,value){const editor=scope.querySelector("[conten
  for(const url of ["https://instagram.com/p/","https://instagram.com/profile/","https://instagram.com.evil.test/p/ABC/","https://instagram.com/p/ABC/comments/","ftp://instagram.com/p/ABC/"])assert.equal(normalizeInstagramUrl(url),"");
  put("instagram-book","Instagram test","[BOOK] Instagram test\ncover: false\ntitlePage: false\ntoc: false\n\n[PAGE_REF id=instagram-page]");
  put("instagram-page","Instagram page","[PAGE] Instagram page\nvisibility: private\n\n[T]\nBefore Instagram");
- // Simulate Instagram's real DOM replacement, without external network access.
+ // Simulate the real Instagram DOM observed in production, including the
+ // registered loading payload that remains until the player resizes.
+ const instagramCss=document.createElement("style");
+ instagramCss.textContent=fs.readFileSync(path.join(root,"src/app/globals.css"),"utf8").match(/\[data-parari-instagram-embed\][^{]*\{[^}]+\}/g).join("\n");
+ document.head.appendChild(instagramCss);
  window.instgrm={Embeds:{process(){
    for(const block of document.querySelectorAll("blockquote.instagram-media")){
      const frame=document.createElement("iframe");
      frame.src=block.dataset.instgrmPermalink+"embed/";
      frame.setAttribute("height","0");
      frame.style.position="absolute";
-     block.replaceWith(frame);
+     block.className="instagram-media-registered";
+     block.before(frame);
    }
  }}};
  window.history.replaceState(null,"","/editor/book/instagram-book?lang=ja");
@@ -377,7 +382,14 @@ async function changeText(scope,value){const editor=scope.querySelector("[conten
  assert.equal(scope.querySelector('input[aria-label="Instagram URL"]'),null,"URL field disappears after paste");
  const instagramFrame=scope.querySelector('iframe[src="'+firstUrl+'embed/"]');
  assert.ok(instagramFrame.closest("[data-parari-instagram-embed]"),"official iframe is covered by the zero-height layout guard");
- assert.equal(scope.querySelector('a[href="'+firstUrl+'"]'),null,"no redundant external link beside the Instagram player");
+ const registeredPayload=instagramFrame.nextElementSibling;
+ assert.equal(getComputedStyle(instagramFrame).minHeight,"560px","the full native error or player card remains visible");
+ assert.equal(getComputedStyle(registeredPayload).visibility,"hidden","loading payload is not displayed alongside the iframe");
+ assert.equal(getComputedStyle(registeredPayload).position,"absolute","loading payload adds no layout height");
+ assert.equal(scope.querySelector('a[href="'+firstUrl+'"]:not([hidden])'),null,"no redundant external link beside the Instagram player");
+ instagramFrame.setAttribute("height","650");
+ assert.notEqual(getComputedStyle(instagramFrame).minHeight,"560px","a successfully resized player uses its own height");
+ assert.equal(getComputedStyle(registeredPayload).visibility,"hidden","no additional loading display after resizing");
  assert.doesNotMatch(scope.textContent,/Instagramで開く/);
  assert.match(rows.get("instagram-page").content,/Before Instagram/);
  await click(mode(document,"edit"));
@@ -389,7 +401,7 @@ async function changeText(scope,value){const editor=scope.querySelector("[conten
  await unmount();
  await mount("instagram-book");scope=pageScope("instagram-page");await click(button("編集",scope));
  await until(()=>scope.querySelector('iframe[src="'+secondUrl+'embed/"]'),"reopened saved Instagram");
- assert.equal(scope.querySelector('a[href="'+secondUrl+'"]'),null,"no redundant external link after reopening");
+ assert.equal(scope.querySelector('a[href="'+secondUrl+'"]:not([hidden])'),null,"no redundant external link after reopening");
  const compiled=compileReaderView(rows.get("instagram-page").content,"instagram-page");
  assert.ok(compiled);
  assert.match(JSON.stringify(compiled),/https:\/\/www.instagram.com\/p\/Next_2\//);
@@ -406,6 +418,7 @@ async function changeText(scope,value){const editor=scope.querySelector("[conten
  assert.match(instagramSource,/pstyle.backgroundColor=blue/);
  for(const field of ["[TITLE] Keep title","[ASPECT] 4:5","[INSTAGRAM_WIDTH] 75","[CAPTION] Keep caption"])assert.ok(instagramSource.includes(field),field);
  await unmount();
+ instagramCss.remove();
  console.log("PASS: Instagram Writing insertion, one-paste autosave, URL replacement, reader compilation, script DOM replacement, no duplicate link, reopening and legacy metadata preservation.");
  // YouTube uses the same one-paste Writing workflow and the existing reader.
  const {validateYoutubePanelUrl,extractYoutubeVideoId}=req("./src/lib/parari/youtubeUrl.ts");
