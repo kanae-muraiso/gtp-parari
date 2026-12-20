@@ -355,6 +355,8 @@ async function changeText(scope,value){const editor=scope.querySelector("[conten
    for(const block of document.querySelectorAll("blockquote.instagram-media")){
      const frame=document.createElement("iframe");
      frame.src=block.dataset.instgrmPermalink+"embed/";
+     frame.setAttribute("height","0");
+     frame.style.position="absolute";
      block.replaceWith(frame);
    }
  }}};
@@ -373,7 +375,10 @@ async function changeText(scope,value){const editor=scope.querySelector("[conten
  await until(()=>parseBlocks(rows.get("instagram-page").content).some(b=>b.tag==="INSTAGRAM"&&b.raw.split("\n")[0].endsWith(firstUrl)),"Instagram permalink autosaves from paste alone");
  await until(()=>scope.querySelector('iframe[src="'+firstUrl+'embed/"]'),"Instagram preview initialized");
  assert.equal(scope.querySelector('input[aria-label="Instagram URL"]'),null,"URL field disappears after paste");
- assert.ok(scope.querySelector('a[href="'+firstUrl+'"]'),"direct link survives external script rendering");
+ const instagramFrame=scope.querySelector('iframe[src="'+firstUrl+'embed/"]');
+ assert.ok(instagramFrame.closest("[data-parari-instagram-embed]"),"official iframe is covered by the zero-height layout guard");
+ assert.equal(scope.querySelector('a[href="'+firstUrl+'"]'),null,"no redundant external link beside the Instagram player");
+ assert.doesNotMatch(scope.textContent,/Instagramで開く/);
  assert.match(rows.get("instagram-page").content,/Before Instagram/);
  await click(mode(document,"edit"));
  const secondUrl="https://www.instagram.com/p/Next_2/";
@@ -384,6 +389,7 @@ async function changeText(scope,value){const editor=scope.querySelector("[conten
  await unmount();
  await mount("instagram-book");scope=pageScope("instagram-page");await click(button("編集",scope));
  await until(()=>scope.querySelector('iframe[src="'+secondUrl+'embed/"]'),"reopened saved Instagram");
+ assert.equal(scope.querySelector('a[href="'+secondUrl+'"]'),null,"no redundant external link after reopening");
  const compiled=compileReaderView(rows.get("instagram-page").content,"instagram-page");
  assert.ok(compiled);
  assert.match(JSON.stringify(compiled),/https:\/\/www.instagram.com\/p\/Next_2\//);
@@ -400,7 +406,7 @@ async function changeText(scope,value){const editor=scope.querySelector("[conten
  assert.match(instagramSource,/pstyle.backgroundColor=blue/);
  for(const field of ["[TITLE] Keep title","[ASPECT] 4:5","[INSTAGRAM_WIDTH] 75","[CAPTION] Keep caption"])assert.ok(instagramSource.includes(field),field);
  await unmount();
- console.log("PASS: Instagram Writing insertion, one-paste autosave, URL replacement, reader compilation, script DOM replacement, reopening and legacy metadata preservation.");
+ console.log("PASS: Instagram Writing insertion, one-paste autosave, URL replacement, reader compilation, script DOM replacement, no duplicate link, reopening and legacy metadata preservation.");
  // YouTube uses the same one-paste Writing workflow and the existing reader.
  const {validateYoutubePanelUrl,extractYoutubeVideoId}=req("./src/lib/parari/youtubeUrl.ts");
  const videoId="abcDEF12345",nextId="Next_123456";
