@@ -92,8 +92,16 @@ function InstagramOfficialEmbed({
     anchor.target = "_blank";
     anchor.rel = "noreferrer";
     anchor.textContent = "Instagramで投稿を見る";
-    anchor.className = "sr-only";
+    anchor.hidden = true;
     blockquote.appendChild(anchor);
+
+    // Keep a real loading area until Instagram supplies its own player.
+    // A zero-height placeholder also makes an unresized iframe disappear.
+    const loading = document.createElement("div");
+    loading.className = "flex min-h-[240px] items-center justify-center px-4 text-center text-sm text-neutral-500";
+    loading.setAttribute("role", "status");
+    loading.textContent = "Instagram投稿を読み込んでいます…";
+    blockquote.appendChild(loading);
     host.replaceChildren(blockquote);
 
     void ensureInstagramEmbedScript()
@@ -106,6 +114,8 @@ function InstagramOfficialEmbed({
         });
       })
       .catch((error) => {
+        if (cancelled) return;
+        loading.textContent = "Instagram投稿を読み込めませんでした。";
         console.warn(
           "[PARARI] Instagram embed could not be initialized.",
           error,
@@ -130,15 +140,7 @@ function InstagramOfficialEmbed({
         className="mx-auto max-w-full"
         style={{ width }}
       >
-        <div ref={embedHost} />
-        <a
-          href={normalizedUrl}
-          target="_blank"
-          rel="noreferrer"
-          className="block px-2 py-1 text-center text-xs text-neutral-500 underline"
-        >
-          Instagramで開く
-        </a>
+        <div ref={embedHost} data-parari-instagram-embed />
       </div>
 
       {data.caption.trim() ? (

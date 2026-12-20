@@ -91,3 +91,11 @@ body {
 :is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-text-emerald-900 { color: var(--parari-tone-green-ink); }
 :is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-border-blue-100 { border-color: var(--parari-tone-blue-line); }
 :is([data-parari-work-palette="modern"], [data-parari-work-palette="earth"]) .parari-tone-text-blue-900 { color: var(--parari-tone-blue-ink); }
+
+/* Instagram starts its official iframe at height=0 and later supplies the real height.
+ * Keep even an unresized (e.g. unavailable post) iframe visible, without changing
+ * the height/layout of successfully resized Instagram embeds. */
+[data-parari-instagram-embed] iframe[height="0"] {
+  min-height: 240px;
+  position: relative !important;
+}
