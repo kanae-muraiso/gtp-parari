@@ -2,8 +2,8 @@
 // 2026-10-30 JST
 // PART: Read saved inline notation into safe, semantic EPUB XHTML.
 // Notes are local to each content document. No SSOT is modified.
-import { isTextDivider, parseUnderline, UNDERLINE_TOKEN_SOURCE } from "@/lib/parari/richText/textDecorations";
-import { isRichTextColorName } from "@/lib/parari/richText/textColors";
+import { isTextDivider, parseUnderline, UNDERLINE_TOKEN_SOURCE, SIZE_TOKEN_SOURCE, parseSizedText, readTextAlignment } from "@/lib/parari/richText/textDecorations";
+import { isRichTextColorName, RICH_TEXT_COLOR_HEX } from "@/lib/parari/richText/textColors";
 
 export type EpubTextContext = { notes: string[]; warnings: string[] };
 
@@ -28,7 +28,7 @@ export function renderEpubInlines(text: string, context: EpubTextContext, depth 
   if (depth > 12) return escape(text);
   // Current editor notation plus legacy link/color notation; malformed tokens remain text.
   const legacyPattern = /\[\[([^\]]+)\]\]\(([^)]+)\)|\[\[([^\]]+)\]\]\{([^}]+)\}|\[\[([^\]|｜]+)[|｜]([^\]]+)\]\]|⟦lk:([^|⟧]+)\|([^⟧]+)⟧|\[([^\]]+)\]\(([^)]+)\)|!!([^!]+)!!|！！([^！]+)！！|\*\*\*([^*]+)\*\*\*|\*\*([^*]+)\*\*|\*([^*]+)\*/g;
-  const pattern = new RegExp(legacyPattern.source+"|("+UNDERLINE_TOKEN_SOURCE+")", "g");
+  const pattern = new RegExp(legacyPattern.source+"|("+UNDERLINE_TOKEN_SOURCE+")|("+SIZE_TOKEN_SOURCE+")", "g");
   const inline = (value: string) => renderEpubInlines(value, context, depth + 1);
   const link = (label: string, value: string) => {
     const url = safeEpubLink(value);
@@ -70,6 +70,15 @@ export function renderEpubInlines(text: string, context: EpubTextContext, depth 
         if (run.bold || run.color) body = `<strong>${body}</strong>`;
         output += `<u>${body}</u>`;
       } else output += escape(match[16]);
+    } else if (match[17] !== undefined) {
+      const run = parseSizedText(match[17]);
+      if (run) {
+        let body = escape(run.text);
+        if (run.italic) body = `<em>${body}</em>`;
+        if (run.bold) body = `<strong>${body}</strong>`;
+        if (run.underline) body = `<u>${body}</u>`;
+        output += `<span style="font-size:${run.size}%;${run.size >= 150 ? "line-height:1.35;" : ""}${run.color ? "color:"+RICH_TEXT_COLOR_HEX[run.color]+";" : ""}">${body}</span>`;
+      } else output += escape(match[17]);
     } else output += `<em>${inline(match[15])}</em>`;
     offset = match.index! + match[0].length;
   }
@@ -83,11 +92,13 @@ export function renderEpubText(text: string, context: EpubTextContext): string {
     const legacyHeading = chunk.match(/^(#{1,2})([^#\n].*?)\1$/);
     if (heading || legacyHeading) {
       const level = heading ? heading[1].length : legacyHeading![1].length + 1;
-      return `<h${level}>${renderEpubInlines((heading ?? legacyHeading)![2], context)}</h${level}>`;
+      const layout = readTextAlignment((heading ?? legacyHeading)![2]);
+      return `<h${level}${layout.alignment ? ` style="text-align:${layout.alignment};"` : ""}>${renderEpubInlines(layout.text, context)}</h${level}>`;
     }
     // Preserve mixed quoted/plain lines in order, grouping adjacent quote lines.
     const groups: Array<{ quote: boolean; lines: string[] }> = [];
-    for (const line of chunk.split("\n")) {
+    const layout = readTextAlignment(chunk);
+    for (const line of layout.text.split("\n")) {
       const quoted = line.match(/^> ?(.*)$/);
       const quote = Boolean(quoted);
       const last = groups.at(-1);
@@ -95,7 +106,7 @@ export function renderEpubText(text: string, context: EpubTextContext): string {
       else groups.push({ quote, lines: [quoted ? quoted[1] : line] });
     }
     return groups.map(group => {
-      const paragraph = `<p>${group.lines.map(line => renderEpubInlines(line, context)).join("<br/>")}</p>`;
+      const paragraph = `<p${layout.alignment ? ` style="text-align:${layout.alignment};"` : ""}>${group.lines.map(line => renderEpubInlines(line, context)).join("<br/>")}</p>`;
       return group.quote ? `<blockquote>${paragraph}</blockquote>` : paragraph;
     }).join("\n");
   }).join("\n");

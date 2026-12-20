@@ -6,3 +6,9 @@
 - The only persisted source is the existing TEXT body. No new panel type, database field, editor-state persistence, or migration. Lexical's horizontal-rule node is a transient TEXT presentation node (not a PARARI structure tag).
 - Public viewer, shared rich text renderer, EPUB and PAGE translation use the same dedicated token recognition. Existing link labels remain links and keep their existing formatting behavior.
 - `npm run test:text-decorations` tests actual WYSIWYG edit actions, roundtrip, viewer, EPUB, SSOT and translation. DOM geometry is simulated; the fixed preview is for manual interaction testing.
+
+## Relative size and paragraph alignment
+
+- A ▾: 80%, 100% (inherited/default), 120%, 150%, 200%. Applies to selected text or subsequent typing; 100% removes only the size override. For example `⟦s:150+bold+italic+underline+red|text⟧`. Only the four non-default size values and known modifiers are recognized. Delimiter escaping matches underline. Sizes are relative to the enclosing text/heading, not fixed pixels.
+- ≡ ▾: left (default), center, right. Applies to the current/selected paragraphs, including their soft lines. Center/right are recorded with a leading `⟦a:center⟧` or `⟦a:right⟧`; headings retain their `## ` or `### ` prefix. Left removes the override. TOC uses plain heading labels.
+- New layout syntax never changes panel boundaries or database schema. Oversized decorated paragraphs are kept intact in the physical-page fallback. Link labels retain the existing plain-label serialization behavior.

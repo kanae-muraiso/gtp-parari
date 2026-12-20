@@ -7,6 +7,7 @@
 // - 画像は自然サイズ比率から表示高さを計算し、残り高さへ本文を詰める
 // - TextBlock以外のPanelBlockを含むPAGEは、安全のため分割対象外として返す
 
+import { SIZE_TOKEN_SOURCE, parseSizedText, readTextAlignment } from "@/lib/parari/richText/textDecorations";
 import { parseBlocks } from "@/lib/parari/ssot-v2/parseBlocks";
 import { DEFAULT_PANEL_VISUAL_STYLE, type PanelVisualStyle } from "@/lib/parari/ssot-v2/panelStyle";
 import type { SafeReaderBlock } from "@/lib/parari/reader/compileReaderView";
@@ -330,6 +331,9 @@ function splitOversizedOpeningBlockIntoPages(args: {
     return [];
   }
 
+  // Preserve decorated paragraphs as indivisible, including opening-page fallback.
+  if (hasTextLayout(source)) return [];
+
   let low = 1;
   let high = source.length;
   let bestLength = 0;
@@ -430,6 +434,7 @@ function splitOversizedBlockIntoPages(args: {
   fontSize: ReaderFontSize;
   fontFamily: ReaderFontFamily;
 }): string[] {
+  if (hasTextLayout(args.block)) return [args.block];
   const sentenceUnits = splitBySentence(args.block);
 
   if (sentenceUnits.length > 1) {
@@ -625,10 +630,32 @@ function renderToMeasureBox({
   measureBox.innerHTML = `${headerHtml}${imageHtml}${renderBodyHtml(body)}`;
 }
 
+function hasTextLayout(text: string): boolean {
+  return new RegExp(SIZE_TOKEN_SOURCE).test(text) || /^(?:#{2,3} )?⟦a:(?:center|right)⟧/.test(text.trim());
+}
+
+function measureInlineLayout(text: string): string {
+  let result = "", offset = 0;
+  for (const match of text.matchAll(new RegExp(SIZE_TOKEN_SOURCE, "g"))) {
+    result += escapeHtml(stripInlineMarkers(text.slice(offset, match.index)));
+    const run = parseSizedText(match[0])!;
+    result += `<span style="font-size:${run.size}%;${run.size >= 150 ? "line-height:1.35;" : ""}${run.bold ? "font-weight:700;" : ""}${run.italic ? "font-style:italic;" : ""}">${escapeHtml(run.text)}</span>`;
+    offset = match.index! + match[0].length;
+  }
+  return result + escapeHtml(stripInlineMarkers(text.slice(offset)));
+}
+
 function renderBodyHtml(body: string): string {
   return splitIntoParagraphBlocks(body)
     .map((block) => {
       const trimmed = block.trim();
+      if (hasTextLayout(trimmed)) {
+        const heading = trimmed.match(/^(#{2,3})\s+([^\n]+)$/);
+        const layout = readTextAlignment(heading ? heading[2] : trimmed);
+        const tag = heading ? `h${heading[1].length}` : "p";
+        const style = heading?.[1] === "###" ? "margin:24px 0 12px;font-size:18px;font-weight:700;line-height:32px;" : heading ? "margin:32px 0 16px;font-size:20px;font-weight:700;line-height:36px;" : "margin:0 0 16px;";
+        return `<${tag} style="${style}${layout.alignment ? "text-align:"+layout.alignment+";" : ""}">${layout.text.split("\n").map(measureInlineLayout).join("<br>")}</${tag}>`;
+      }
 
       if (/^###\s+/.test(trimmed) && !trimmed.includes("\n")) {
         return `<h3 style="margin:24px 0 12px;font-size:18px;font-weight:700;line-height:32px;">${escapeHtml(trimmed.replace(/^###\s+/, ""))}</h3>`;

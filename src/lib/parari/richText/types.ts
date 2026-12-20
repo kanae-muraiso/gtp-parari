@@ -2,6 +2,7 @@
 // 2026-04-15 JST
 
 import type React from "react";
+import type { SizedTextRun, TextAlignment } from "./textDecorations";
 import type { RichTextColorName } from "./textColors";
 
 /**
@@ -26,16 +27,19 @@ export type RichBlock =
 export type RichParagraphBlock = {
   type: "paragraph";
   inlines: RichInline[];
+  alignment?: TextAlignment;
 };
 
 export type RichChapterBlock = {
   type: "chapter";
   inlines: RichInline[];
+  alignment?: TextAlignment;
 };
 
 export type RichSubheadingBlock = {
   type: "subheading";
   inlines: RichInline[];
+  alignment?: TextAlignment;
 };
 
 export type RichPanelBlock = {
@@ -48,6 +52,7 @@ export type RichInline =
   | RichTextInline
   | RichBoldInline
   | RichColorInline
+  | (Omit<SizedTextRun, "text"> & {type: "size"; text: React.ReactNode})
   | { type: "italic"; text: React.ReactNode; bold?: boolean }
   | { type: "underline"; text: React.ReactNode; bold?: boolean; italic?: boolean; color?: RichTextColorName };
 

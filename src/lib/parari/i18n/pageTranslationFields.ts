@@ -4,7 +4,7 @@
 import { COVER_KEYS } from "@/components/parari/panels/cover/coverSsot";
 import type { CompiledReaderView, SafeReaderBlock } from "../reader/compileReaderView";
 import type { RichDocument } from "../richText/types";
-import { isTextDivider, parseUnderline, encodeUnderline } from "../richText/textDecorations";
+import { isTextDivider, parseUnderline, encodeUnderline, parseSizedText, encodeSizedText, readTextAlignment } from "../richText/textDecorations";
 import { readerInlinePattern, looksLikeReaderInlineUrl } from "../richText/readerInlineGrammar";
 import { isRichTextColorName } from "../richText/textColors";
 import { isCompletePageEdition, type PageTextField, type PageTranslationManifest } from "./pageContentLocale";
@@ -84,6 +84,9 @@ function traversePageFields(reader: CompiledReaderView, replacements?: Readonly<
       } else if (m[10]!==undefined) {
         const run=parseUnderline(m[10]);
         output+=run ? encodeUnderline({...run,text:add(key+".underline",run.text)}) : m[0];
+      } else if (m[11]!==undefined) {
+        const run=parseSizedText(m[11]);
+        output+=run ? encodeSizedText({...run,text:add(key+".size",run.text)}) : m[0];
       } else {
         output+="*"+add(key+".italic",m[9])+"*";
       }
@@ -97,8 +100,8 @@ function traversePageFields(reader: CompiledReaderView, replacements?: Readonly<
       if(i%2 || isTextDivider(line)) return line;
       const key = id+".line."+(i/2);
       const heading = line.match(/^(\s*#{2,3}\s+)(.+)$/);
-      if (heading) return heading[1]+inlineLine(key,heading[2]);
-      return inlineLine(key,line);
+      const layout=readTextAlignment(heading ? heading[2] : line);
+      return (heading?.[1] ?? "")+layout.prefix+inlineLine(key,layout.text);
     }).join("");
   }
   function rich(id: string, doc: RichDocument) {

@@ -29,6 +29,7 @@ import {
   $isTextNode,
   COMMAND_PRIORITY_CRITICAL,
   FORMAT_TEXT_COMMAND,
+  FORMAT_ELEMENT_COMMAND,
   KEY_ENTER_COMMAND,
   KEY_BACKSPACE_COMMAND,
   type EditorState,
@@ -50,7 +51,7 @@ import { RichTextPlugin } from "@lexical/react/LexicalRichTextPlugin";
 import { ContentEditable } from "@lexical/react/LexicalContentEditable";
 import { HorizontalRuleNode, $createHorizontalRuleNode, $isHorizontalRuleNode } from "@lexical/react/LexicalHorizontalRuleNode";
 import { $insertNodeToNearestRoot } from "@lexical/utils";
-import { TEXT_DIVIDER, TEXT_DIVIDER_CLASS, isTextDivider, UNDERLINE_TOKEN_SOURCE, encodeUnderline, parseUnderline } from "@/lib/parari/richText/textDecorations";
+import { TEXT_DIVIDER, TEXT_DIVIDER_CLASS, isTextDivider, UNDERLINE_TOKEN_SOURCE, encodeUnderline, parseUnderline, TEXT_SIZE_OPTIONS, type TextSizePercent, SIZE_TOKEN_SOURCE, encodeSizedText, parseSizedText, readTextAlignment, withTextAlignment } from "@/lib/parari/richText/textDecorations";
 import { HistoryPlugin } from "@lexical/react/LexicalHistoryPlugin";
 import { AutoFocusPlugin } from "@lexical/react/LexicalAutoFocusPlugin";
 import { OnChangePlugin } from "@lexical/react/LexicalOnChangePlugin";
@@ -651,6 +652,7 @@ function RichTextToolbar({
             { kind: "block" as const, block: "plain" as const, label: "plain", title: "標準" },
           ]
         : []),
+      ...(!inlineOnly ? TEXT_SIZE_OPTIONS.map(size => ({ kind: "size" as const, size, label: size === 100 ? "100%（標準）" : `${size}%`, title: `文字サイズ ${size}%` })) : []),
       { kind: "format", format: "bold", label: "B", title: "太字" },
       { kind: "format", format: "italic", label: "I", title: "斜体" },
       { kind: "format", format: "underline", label: "U", title: "下線" },
@@ -679,6 +681,7 @@ function RichTextToolbar({
                   },
                 ]
               : []),
+            ...(["left", "center", "right"] as const).map((alignment, i) => ({ kind: "alignment" as const, alignment, label: ["左揃え", "中央揃え", "右揃え"][i], title: ["左揃え", "中央揃え", "右揃え"][i] })),
             { kind: "divider" as const, label: "―", title: "区切り線" },
           ]
         : []),
@@ -889,7 +892,7 @@ function RichTextToolbar({
         selection.insertText(marker);
       }
 
-      const markedRaw = exportLexicalToParariSsotText();
+      const markedRaw = exportLexicalToParariSsotText(marker);
 
       // export用に一時挿入したmarkerは、Lexical本文から即座に取り除く。
       replacePanelMarkerInCurrentEditorState(marker, selected);
@@ -946,7 +949,7 @@ function RichTextToolbar({
       $insertNodes([$createTextNode(marker)]);
 
       const markedRaw =
-        exportLexicalToParariSsotText();
+        exportLexicalToParariSsotText(marker);
 
       replacePanelMarkerInCurrentEditorState(
         marker,
@@ -1010,6 +1013,19 @@ function RichTextToolbar({
         return;
       }
 
+      if (action.kind === "size") {
+        editor.update(() => {
+          const selection = $getSelection();
+          if ($isRangeSelection(selection)) $patchStyleText(selection, { "font-size": action.size === 100 ? null : `${action.size}%`, "line-height": action.size >= 150 ? "1.35" : null });
+        });
+        editor.focus();
+        return;
+      }
+      if (action.kind === "alignment") {
+        editor.dispatchCommand(FORMAT_ELEMENT_COMMAND, action.alignment);
+        editor.focus();
+        return;
+      }
       if (action.kind === "color") {
         applyTextColor(action.color);
         return;
@@ -1367,13 +1383,13 @@ function createPanelMarker(): string {
     .slice(2)}@@`;
 }
 
-function exportLexicalToParariSsotText(): string {
+function exportLexicalToParariSsotText(marker?: string): string {
   const root = $getRoot();
 
     const paragraphs = root.getChildren().map((node) => {
       if ($isHorizontalRuleNode(node)) return TEXT_DIVIDER;
       if ($isHeadingNode(node)) {
-        const content = node.getChildren().map(serializeNodeToSsot).join("");
+        const content = withTextAlignment(node.getChildren().map(child => serializeNodeToSsot(child, marker)).join(""), node.getFormatType());
 
         if (node.getTag() === "h2") {
           return `## ${content}`;
@@ -1387,7 +1403,7 @@ function exportLexicalToParariSsotText(): string {
       }
 
       if ($isParagraphNode(node)) {
-        return node.getChildren().map(serializeNodeToSsot).join("");
+        return withTextAlignment(node.getChildren().map(child => serializeNodeToSsot(child, marker)).join(""), node.getFormatType());
       }
 
       return node.getTextContent();
@@ -1400,7 +1416,7 @@ function exportLexicalToParariSsotText(): string {
   return paragraphs.join("\n\n");
 }
 
-function serializeNodeToSsot(node: LexicalNode): string {
+function serializeNodeToSsot(node: LexicalNode, marker?: string): string {
   const nodeType = node.getType();
 
   if (nodeType === "linebreak") {
@@ -1426,6 +1442,11 @@ function serializeNodeToSsot(node: LexicalNode): string {
         return "";
       }
 
+      const size = node.getStyle().match(/(?:^|;)\s*font-size:\s*(80|120|150|200)%\s*(?:;|$)/)?.[1];
+      if (size) {
+        const encode = (body: string) => body ? encodeSizedText({ text: body, size: Number(size) as Exclude<TextSizePercent, 100>, bold: node.hasFormat("bold"), italic: node.hasFormat("italic"), underline: node.hasFormat("underline"), color: getTextColorName(node) ?? undefined }) : "";
+        return marker && text.includes(marker) ? text.split(marker).map(encode).join(marker) : encode(text);
+      }
       if (node.hasFormat("underline")) {
         return encodeUnderline({ text, bold: node.hasFormat("bold"), italic: node.hasFormat("italic"), color: getTextColorName(node) ?? undefined });
       }
@@ -1485,7 +1506,8 @@ function importParariSsotTextToLexical(value: string) {
             ? $createHeadingNode("h3")
             : $createParagraphNode();
 
-      const bodyText = headingMatch ? headingMatch[2] : paragraphText;
+      const { text: bodyText, alignment } = readTextAlignment(headingMatch ? headingMatch[2] : paragraphText);
+      if (alignment) paragraph.setFormat(alignment);
       const softLines = bodyText.split("\n");
 
       softLines.forEach((line, index) => {
@@ -1517,9 +1539,8 @@ function appendInlineMarkdownLikeText(
       textNode.toggleFormat("bold");
     }
 
-      if (part.color) {
-        textNode.setStyle(`color: ${RICH_TEXT_COLOR_HEX[part.color]};`);
-      }
+      const styles = [part.color && `color: ${RICH_TEXT_COLOR_HEX[part.color]};`, part.size && `font-size: ${part.size}%;`, part.size && part.size >= 150 && "line-height: 1.35;"].filter(Boolean);
+      if (styles.length) textNode.setStyle(styles.join(" "));
       
     if (part.italic) {
       textNode.toggleFormat("italic");
@@ -1542,13 +1563,14 @@ type InlinePart = {
   bold?: boolean;
   italic?: boolean;
   underline?: boolean;
+  size?: TextSizePercent;
   color?: RichTextColorName;
   linkUrl?: string;
 };
 
 function parseInlineMarkdownLikeText(line: string): InlinePart[] {
   const parts: InlinePart[] = [];
-    const pattern = new RegExp(String.raw`\[\[[^\]]+\]\]\([^)]+\)|\[\[[^\]]+\]\]\{[^}]+\}|${UNDERLINE_TOKEN_SOURCE}|!![^!]+!!|\*\*\*[^*]+\*\*\*|\*\*[^*]+\*\*|\*[^*]+\*`, "g");
+    const pattern = new RegExp(String.raw`\[\[[^\]]+\]\]\([^)]+\)|\[\[[^\]]+\]\]\{[^}]+\}|${UNDERLINE_TOKEN_SOURCE}|${SIZE_TOKEN_SOURCE}|!![^!]+!!|\*\*\*[^*]+\*\*\*|\*\*[^*]+\*\*|\*[^*]+\*`, "g");
   let lastIndex = 0;
   let match: RegExpExecArray | null;
 
@@ -1560,6 +1582,12 @@ function parseInlineMarkdownLikeText(line: string): InlinePart[] {
     }
 
     const token = match[0];
+    const sized = parseSizedText(token);
+    if (sized) {
+      parts.push(sized);
+      lastIndex = match.index + token.length;
+      continue;
+    }
     const underline = parseUnderline(token);
     if (underline) {
       parts.push({ ...underline, underline: true });

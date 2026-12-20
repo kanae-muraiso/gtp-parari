@@ -16,7 +16,11 @@ import { useState, type ReactNode } from "react";
 import type { PanelizeTag } from "@/lib/parari/ssot-v2/patchBlocks";
 import type { RichTextColorName } from "@/lib/parari/richText/textColors";
 
+import type { TextSizePercent, TextAlignment } from "@/lib/parari/richText/textDecorations";
+
 export type RichTextInlineMenuAction =
+  | { kind: "size"; size: TextSizePercent; label: string; title?: string }
+  | { kind: "alignment"; alignment: TextAlignment; label: string; title?: string }
   | {
       kind: "block";
       block: "h2" | "h3" | "plain";
@@ -101,6 +105,8 @@ type RichTextInlineInsertMenuProps = {
 type OpenMenu =
   | "link"
   | "color"
+  | "size"
+  | "alignment"
   | "media"
   | "panel"
   | "structure"
@@ -152,7 +158,9 @@ export function RichTextInlineInsertMenu({
   const visibleTextActions = textActions.filter(
     (action) =>
       action.kind !== "color" &&
-      action.kind !== "splitText",
+      action.kind !== "splitText" &&
+      (action.kind !== "size" || action.size === 80) &&
+      (action.kind !== "alignment" || action.alignment === "left"),
   );
 
   const mediaActions = filterPanelActions(
@@ -208,7 +216,9 @@ export function RichTextInlineInsertMenu({
     <div className={quiet?"sticky top-[calc(var(--parari-focus-topbar-height,20px)+28px)] z-40 mb-2 border-y border-neutral-200 bg-white py-1 [&_button]:shadow-none [&_button]:font-normal [&_button:not([aria-label])]:border-transparent [&_button:not([aria-label])]:bg-white [&_button:not([aria-label])]:text-neutral-500 [&_button:not([aria-label]):hover]:text-neutral-800 [&_button.text-red-600]:!text-[#a36d77] [&_button[aria-expanded=true]]:!bg-neutral-50":"sticky top-[56px] z-40 -mx-3 mb-2 border-b border-neutral-200 bg-neutral-100/95 px-3 py-1 shadow-sm backdrop-blur"}>
       <div className="flex w-full max-w-full flex-wrap items-center gap-1 overflow-visible">
           {visibleTextActions.map((action) =>
-            action.kind === "format" && action.format === "red" ? (
+            action.kind === "size" || action.kind === "alignment" ? (
+              <ToolbarDropdown key={action.kind} label={action.kind === "size" ? "A" : "≡"} title={action.kind === "size" ? "文字サイズ" : "文字揃え"} open={openMenu === action.kind} actions={textActions.filter(item => item.kind === action.kind)} onToggle={() => toggleMenu(action.kind)} onSelect={handleAction} />
+            ) : action.kind === "format" && action.format === "red" ? (
               <ColorToolbarControl
                 key={getActionKey(action)}
                 primaryAction={action}
@@ -388,12 +398,14 @@ function ColorToolbarControl({
 
 function ToolbarDropdown({
   label,
+  title,
   open,
   actions,
   onToggle,
   onSelect,
 }: {
   label: string;
+  title?: string;
   open: boolean;
   actions: RichTextInlineMenuAction[];
   onToggle: () => void;
@@ -405,6 +417,8 @@ function ToolbarDropdown({
     <div className="relative">
       <button
         type="button"
+        title={title}
+        aria-label={title}
         onMouseDown={(event) => {
           event.preventDefault();
           onToggle();
@@ -498,6 +512,8 @@ function filterPanelActions(
 function getActionKey(
   action: RichTextInlineMenuAction,
 ): string {
+  if (action.kind === "size") return `size-${action.size}`;
+  if (action.kind === "alignment") return `alignment-${action.alignment}`;
   if (action.kind === "block") {
     return `block-${action.block}`;
   }

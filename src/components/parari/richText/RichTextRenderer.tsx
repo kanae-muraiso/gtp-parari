@@ -251,6 +251,13 @@ function renderInline(inline: RichInline, theme: RichTextTheme, key: string) {
 
     case "italic":
       return <em key={key} className="italic">{inline.bold ? <strong className={theme.boldClassName}>{renderInlineText(inline.text, key)}</strong> : renderInlineText(inline.text, key)}</em>;
+    case "size": {
+      let content = inline.text;
+      if (inline.italic) content = <em>{content}</em>;
+      if (inline.bold) content = <strong className={theme.boldClassName}>{content}</strong>;
+      if (inline.underline) content = <u>{content}</u>;
+      return <span key={key} style={{fontSize: `${inline.size}%`, lineHeight: inline.size >= 150 ? 1.35 : undefined, color: inline.color ? RICH_TEXT_COLOR_HEX[inline.color] : undefined}}>{content}</span>;
+    }
     case "underline": {
       let content = inline.text;
       if (inline.italic) content = <em>{content}</em>;
@@ -294,7 +301,7 @@ function renderBlock(block: RichBlock, theme: RichTextTheme, key: string) {
     case "divider": return <hr key={key} className={TEXT_DIVIDER_CLASS} />;
     case "chapter":
       return (
-        <h1 key={key} className={theme.chapterClassName}>
+        <h1 key={key} className={theme.chapterClassName} style={{textAlign: block.alignment}}>
           {block.inlines.map((inline, index) =>
             renderInline(inline, theme, `${key}-inline-${index}`),
           )}
@@ -303,7 +310,7 @@ function renderBlock(block: RichBlock, theme: RichTextTheme, key: string) {
 
     case "subheading":
       return (
-        <h2 key={key} className={theme.subheadingClassName}>
+        <h2 key={key} className={theme.subheadingClassName} style={{textAlign: block.alignment}}>
           {block.inlines.map((inline, index) =>
             renderInline(inline, theme, `${key}-inline-${index}`),
           )}
@@ -312,7 +319,7 @@ function renderBlock(block: RichBlock, theme: RichTextTheme, key: string) {
 
     case "paragraph":
       return (
-        <p key={key} className={theme.paragraphClassName}>
+        <p key={key} className={theme.paragraphClassName} style={{textAlign: block.alignment}}>
           {block.inlines.map((inline, index) =>
             renderInline(inline, theme, `${key}-inline-${index}`),
           )}

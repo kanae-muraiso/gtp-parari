@@ -73,6 +73,34 @@ const renderDoc=html=>new JSDOM(html).window.document;
   for(const html of [renderToStaticMarkup(React.createElement(ViewerTextBlock,{text:body})), renderToStaticMarkup(React.createElement(RichTextRenderer,{document:parseRichText(body)})), renderEpubText(body,{notes:[],warnings:[]})]){
     const doc=renderDoc(html);assert.equal(doc.querySelectorAll('hr').length,1);assert.equal(doc.querySelector('u').textContent,'こんにちは');assert.ok(doc.querySelector('u strong em')||doc.querySelector('u em strong'));assert.ok([...doc.querySelectorAll('strong em,em strong')].some(n=>n.textContent==='太斜体'));assert.ok(doc.body.textContent.includes('---'));assert.ok(!doc.body.textContent.includes('⟦'));
   }
+  editor=await mount(formatted+"\n\n## 見出し\n\n最後");
+  for(const size of [80,120,150,200]){
+    await select(editor,'こんにちは',0,5);await press('文字サイズ');await press('文字サイズ '+size+'%');
+    assert.ok(saved.startsWith('⟦s:'+size+'+bold+italic+underline+red|こんにちは⟧世界'),saved);
+  }
+  await select(editor,'こんにちは',0,5);await press('文字サイズ');await press('文字サイズ 100%');
+  assert.ok(saved.startsWith(formatted),saved);
+  await select(editor,'こんにちは',0,5);await press('文字サイズ');await press('文字サイズ 150%');
+  await select(editor,'こんにちは',1,1);await press('文字揃え');await press('中央揃え');
+  await select(editor,'見出し',0,3);await press('文字揃え');await press('右揃え');
+  await select(editor,'見出し',0,3);await press('文字サイズ');await press('文字サイズ 120%');
+  const layoutBody=saved;
+  assert.equal(layoutBody,'⟦a:center⟧⟦s:150+bold+italic+underline+red|こんにちは⟧世界\n\n## ⟦a:right⟧⟦s:120|見出し⟧\n\n最後');
+  editor=await mount(layoutBody);
+  editor.getEditorState().read(()=>{const [p,h]=$getRoot().getChildren();assert.equal(p.getFormatType(),'center');assert.equal(h.getFormatType(),'right');assert.equal(h.getTag(),'h2');assert.match(p.getFirstChild().getStyle(),/font-size: 150%/);});
+  for(const html of [renderToStaticMarkup(React.createElement(ViewerTextBlock,{text:layoutBody})), renderToStaticMarkup(React.createElement(RichTextRenderer,{document:parseRichText(layoutBody)})), renderEpubText(layoutBody,{notes:[],warnings:[]})]){
+    const doc=renderDoc(html);assert.equal(doc.querySelector('p').style.textAlign,'center');assert.equal(doc.querySelector('h2,h1').style.textAlign,'right');assert.equal(doc.querySelector('p span').style.fontSize,'150%');assert.equal(doc.querySelector('p u').textContent,'こんにちは');assert.ok(!doc.body.textContent.includes('⟦'));
+  }
+  const {extractTextBlockHeadings}=require('../src/lib/parari/reader/readerToc.ts');
+  assert.deepEqual(extractTextBlockHeadings(layoutBody),[{level:2,title:'見出し'}]);
+  const lm=collectPageTranslationFields(compileReaderView('[PAGE]\ntitle: Test\n\n[T]\n'+layoutBody,'layout-fixture'));
+  assert.ok(lm.fields.some(f=>f.text==='こんにちは'));assert.ok(lm.fields.some(f=>f.text==='見出し'));assert.equal(lm.deferred.length,0);assert.ok(!JSON.stringify(lm.fields).includes('⟦'));
+  await select(editor,'こんにちは',0,5);await press('文字揃え');await press('左揃え');
+  assert.ok(!saved.startsWith('⟦a:center⟧'));
+  editor=await mount('先頭と末尾');
+  await select(editor,'先頭と末尾',2,2);await press('文字サイズ');await press('文字サイズ 120%');
+  await React.act(async()=>editor.update(()=>$getSelection().insertText('追加'),{discrete:true}));await settle();
+  assert.equal(saved,'先頭⟦s:120|追加⟧と末尾');
   const ssot=`[PAGE]\ntitle: Test\n\n[T]\n${body}`;
   assert.ok(parseBlocks(ssot).some(b=>b.kind==='text'&&b.raw.includes(TEXT_DIVIDER)));
   const manifest=collectPageTranslationFields(compileReaderView(ssot,'fixture'));
