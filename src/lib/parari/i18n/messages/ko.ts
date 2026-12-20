@@ -701,6 +701,7 @@ export default {
   "panel.clickEdit": "클릭하여 본문 편집",
   "panel.textLabel": "텍스트",
   "panel.editingText": "본문 편집 중",
+  "panel.instagramEmbedUnavailable": "Instagram 게시물을 표시할 수 없습니다. 게시물 임베드가 허용되지 않았거나 아직 로딩 중일 수 있습니다.",
   "panel.done": "완료",
   "panel.splitError": "PAGE 분할 위치를 확인할 수 없습니다.",
   "panel.splitHint": "PAGE를 나눌 위치에 커서를 놓으세요. 처음이나 끝에서는 나눌 수 없습니다.",

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { usePreferredUiLocale } from "@/components/parari/settings/PreferredUiLocale";
 import type { InstagramPanelData } from "./parseInstagramPanel";
 import { normalizeInstagramUrl } from "./instagramUrl";
 
@@ -20,6 +21,7 @@ type InstagramEmbedProps = {
 };
 
 let instagramScriptPromise: Promise<void> | null = null;
+const EMBED_NOTICE_DELAY_MS = 12000;
 
 export function InstagramEmbed({
   data,
@@ -57,6 +59,7 @@ export function InstagramEmbed({
 
   return (
     <InstagramOfficialEmbed
+      key={normalizedUrl}
       data={data}
       normalizedUrl={normalizedUrl}
       width={width}
@@ -74,6 +77,8 @@ function InstagramOfficialEmbed({
   width: string;
 }) {
   const embedHost = useRef<HTMLDivElement>(null);
+  const [showUnavailable, setShowUnavailable] = useState(false);
+  const { t } = usePreferredUiLocale("ja");
 
   useEffect(() => {
     const host = embedHost.current;
@@ -104,6 +109,32 @@ function InstagramOfficialEmbed({
     blockquote.appendChild(loading);
     host.replaceChildren(blockquote);
 
+    // The contents of Instagram's cross-origin iframe are not readable here.
+    // Its script does, however, resize successful embeds. Leave the native
+    // card available, and show a qualified notice if it remains unresized.
+    let deadlinePassed = false;
+    const updateNotice = () => {
+      if (cancelled) return;
+      const iframe = host.querySelector("iframe");
+      const resized = iframe && Number(iframe.getAttribute("height")) > 0;
+      const unavailable = deadlinePassed && !resized;
+      setShowUnavailable(unavailable);
+      // Avoid showing our loading placeholder at the same time as the notice
+      // if Instagram never initialized an iframe at all.
+      loading.style.display = unavailable ? "none" : "";
+    };
+    const observer = new MutationObserver(updateNotice);
+    observer.observe(host, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["height"],
+    });
+    const timeout = window.setTimeout(() => {
+      deadlinePassed = true;
+      updateNotice();
+    }, EMBED_NOTICE_DELAY_MS);
+
     void ensureInstagramEmbedScript()
       .then(() => {
         if (cancelled) return;
@@ -115,7 +146,8 @@ function InstagramOfficialEmbed({
       })
       .catch((error) => {
         if (cancelled) return;
-        loading.textContent = "Instagram投稿を読み込めませんでした。";
+        deadlinePassed = true;
+        updateNotice();
         console.warn(
           "[PARARI] Instagram embed could not be initialized.",
           error,
@@ -124,6 +156,8 @@ function InstagramOfficialEmbed({
 
     return () => {
       cancelled = true;
+      observer.disconnect();
+      window.clearTimeout(timeout);
       host.replaceChildren();
     };
   }, [normalizedUrl]);
@@ -140,6 +174,11 @@ function InstagramOfficialEmbed({
         className="mx-auto max-w-full"
         style={{ width }}
       >
+        {showUnavailable ? (
+          <div role="status" data-instagram-embed-unavailable className="px-2 py-2 text-center text-sm text-neutral-500">
+            {t("panel.instagramEmbedUnavailable")}
+          </div>
+        ) : null}
         <div ref={embedHost} data-parari-instagram-embed />
       </div>
 

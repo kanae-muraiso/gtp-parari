@@ -701,6 +701,7 @@ export default {
   "panel.clickEdit": "Zum Bearbeiten des Textes klicken",
   "panel.textLabel": "Text",
   "panel.editingText": "Text wird bearbeitet",
+  "panel.instagramEmbedUnavailable": "Dieser eingebettete Instagram-Beitrag konnte nicht angezeigt werden. Die Einbettung ist möglicherweise deaktiviert oder der Beitrag wird noch geladen.",
   "panel.done": "Fertig",
   "panel.splitError": "Teilungsposition der PAGE konnte nicht ermittelt werden.",
   "panel.splitHint": "Setzen Sie den Cursor an die Stelle, an der Sie die PAGE teilen möchten. Teilen am Anfang oder Ende ist nicht möglich.",
