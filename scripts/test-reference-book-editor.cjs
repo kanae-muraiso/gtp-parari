@@ -387,7 +387,7 @@ async function changeText(scope,value){const editor=scope.querySelector("[conten
  assert.equal(getComputedStyle(registeredPayload).visibility,"hidden","loading payload is not displayed alongside the iframe");
  assert.equal(getComputedStyle(registeredPayload).position,"absolute","loading payload adds no layout height");
  assert.equal(scope.querySelector('a[href="'+firstUrl+'"]:not([hidden])'),null,"no redundant external link beside the Instagram player");
- instagramFrame.setAttribute("height","650");
+ await act(async()=>instagramFrame.setAttribute("height","650"));
  assert.notEqual(getComputedStyle(instagramFrame).minHeight,"560px","a successfully resized player uses its own height");
  assert.equal(getComputedStyle(registeredPayload).visibility,"hidden","no additional loading display after resizing");
  assert.doesNotMatch(scope.textContent,/Instagramで開く/);
@@ -418,7 +418,63 @@ async function changeText(scope,value){const editor=scope.querySelector("[conten
  assert.match(instagramSource,/pstyle.backgroundColor=blue/);
  for(const field of ["[TITLE] Keep title","[ASPECT] 4:5","[INSTAGRAM_WIDTH] 75","[CAPTION] Keep caption"])assert.ok(instagramSource.includes(field),field);
  await unmount();
+ // Test the notification deadline without waiting real seconds. A missing
+ // iframe and two independently sized embeds reproduce the public PAGE cases.
+ const {InstagramEmbed}=req("./src/components/parari/panels/instagram/InstagramEmbed.tsx");
+ const {parseInstagramPanel}=req("./src/components/parari/panels/instagram/parseInstagramPanel.ts");
+ const savedTimeout=window.setTimeout,savedClearTimeout=window.clearTimeout;
+ const deadlines=new Map();let deadlineId=100000;
+ window.setTimeout=(callback,delay,...args)=>{
+  if(delay!==12000)return savedTimeout.call(window,callback,delay,...args);
+  const id=++deadlineId;deadlines.set(id,()=>callback(...args));return id;
+ };
+ window.clearTimeout=id=>{
+  if(id>100000){deadlines.delete(id);return;}
+  savedClearTimeout.call(window,id);
+ };
+ const fireDeadlines=()=>{for(const [id,fire] of deadlines){deadlines.delete(id);fire();}};
+ const originalProcess=window.instgrm.Embeds.process;
+ const noFrameUrl="https://www.instagram.com/reel/NoFrame/";
+ window.instgrm.Embeds.process=()=>{
+  // Keep this block unregistered to simulate a script that never creates a frame.
+  document.querySelectorAll('blockquote[data-instgrm-permalink="'+noFrameUrl+'"]').forEach(b=>b.classList.remove("instagram-media"));
+  originalProcess();
+ };
+ const embed=(url,key)=>React.createElement("section",{key,id:key},React.createElement(InstagramEmbed,{data:parseInstagramPanel("[INSTAGRAM] "+url)}));
+ const renderEmbeds=(badUrl)=>React.createElement(React.Fragment,null,embed(badUrl,"bad"),embed(secondUrl,"good"),embed(noFrameUrl,"missing"));
+ const findFrame=key=>document.querySelector("#"+key+" iframe");
+ const findNotice=key=>document.querySelector("#"+key+" [data-instagram-embed-unavailable]");
+ rootReact=createRoot(document.querySelector("#root"));
+ await act(async()=>rootReact.render(renderEmbeds(firstUrl)));
+ await until(()=>findFrame("bad")&&findFrame("good"),"independent iframe initialization");
+ assert.equal(findFrame("missing"),null);
+ for(const key of ["bad","good","missing"])assert.equal(findNotice(key),null,"no premature error: "+key);
+ assert.equal(deadlines.size,3);
+ await act(async()=>findFrame("good").setAttribute("height","881"));
+ await act(async()=>fireDeadlines());
+ assert.match(findNotice("bad").textContent,/埋め込みが許可されていないか/);
+ assert.equal(findNotice("good"),null,"successful embed shows no notice");
+ assert.ok(findNotice("missing"),"missing iframe also gets a notice");
+ assert.equal(document.querySelector("#missing blockquote [role=status]").style.display,"none","loading message suppressed when notice is shown");
+ assert.ok(findFrame("bad"),"native Instagram error/player remains visible");
+ assert.equal(document.querySelector('#bad a:not([hidden])'),null,"no duplicate external link");
+ await act(async()=>findFrame("bad").setAttribute("height","650"));
+ await until(()=>!findNotice("bad"),"late resize clears the notice");
+ const replacementUrl="https://www.instagram.com/reel/Replacement/";
+ await act(async()=>rootReact.render(renderEmbeds(replacementUrl)));
+ await until(()=>findFrame("bad")?.src===replacementUrl+"embed/","URL changes initialize a fresh iframe");
+ assert.equal(findNotice("bad"),null,"replacement URL does not inherit notice");
+ assert.equal(deadlines.size,1);
+ await act(async()=>fireDeadlines());
+ assert.ok(findNotice("bad"),"new URL gets its own deadline");
+ await act(async()=>rootReact.render(renderEmbeds(firstUrl)));
+ assert.equal(deadlines.size,1);
+ await unmount();
+ assert.equal(deadlines.size,0,"unmount cancels pending deadlines");
+ window.setTimeout=savedTimeout;window.clearTimeout=savedClearTimeout;
+ window.instgrm.Embeds.process=originalProcess;
  instagramCss.remove();
+ console.log("PASS: Instagram per-panel unavailable notice, successful and delayed resize, missing frame, URL change and timeout cleanup.");
  console.log("PASS: Instagram Writing insertion, one-paste autosave, URL replacement, reader compilation, script DOM replacement, no duplicate link, reopening and legacy metadata preservation.");
  // YouTube uses the same one-paste Writing workflow and the existing reader.
  const {validateYoutubePanelUrl,extractYoutubeVideoId}=req("./src/lib/parari/youtubeUrl.ts");

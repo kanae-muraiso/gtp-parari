@@ -701,6 +701,7 @@ export default {
   "panel.clickEdit": "點選編輯正文",
   "panel.textLabel": "文字",
   "panel.editingText": "正在編輯正文",
+  "panel.instagramEmbedUnavailable": "無法顯示 Instagram 嵌入內容。該貼文可能不允許嵌入，或仍在載入中。",
   "panel.done": "完成",
   "panel.splitError": "無法確定 PAGE 分割位置。",
   "panel.splitHint": "請將游標放在要分割 PAGE 的位置。不能在開頭或結尾分割。",

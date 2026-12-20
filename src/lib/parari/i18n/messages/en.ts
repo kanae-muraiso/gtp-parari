@@ -701,6 +701,7 @@ export default {
   "panel.clickEdit": "Click to edit text",
   "panel.textLabel": "Text",
   "panel.editingText": "Editing text",
+  "panel.instagramEmbedUnavailable": "This Instagram embed could not be displayed. Embedding may be disabled, or the post may still be loading.",
   "panel.done": "Done",
   "panel.splitError": "Could not determine the PAGE split position.",
   "panel.splitHint": "Place the cursor where you want to split the PAGE. You cannot split at the beginning or end.",

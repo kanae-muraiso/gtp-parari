@@ -701,6 +701,7 @@ export default {
   "panel.clickEdit": "クリックして本文を編集",
   "panel.textLabel": "テキスト",
   "panel.editingText": "本文編集中",
+  "panel.instagramEmbedUnavailable": "Instagramの埋め込みを表示できませんでした。投稿の埋め込みが許可されていないか、読み込みに時間がかかっている可能性があります。",
   "panel.done": "完了",
   "panel.splitError": "PAGE分割位置を取得できませんでした。",
   "panel.splitHint": "PAGEを分割する位置にカーソルを置いてください。\n先頭または末尾では分割できません。",

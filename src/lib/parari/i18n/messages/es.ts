@@ -701,6 +701,7 @@ export default {
   "panel.clickEdit": "Pulsa para editar el texto",
   "panel.textLabel": "Texto",
   "panel.editingText": "Editando texto",
+  "panel.instagramEmbedUnavailable": "No se pudo mostrar el contenido de Instagram insertado. Es posible que no se permita insertarlo o que la publicación aún esté cargando.",
   "panel.done": "Listo",
   "panel.splitError": "No se pudo determinar dónde dividir la PAGE.",
   "panel.splitHint": "Coloca el cursor donde quieras dividir la PAGE. No se puede dividir al principio ni al final.",
