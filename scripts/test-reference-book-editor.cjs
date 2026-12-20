@@ -624,6 +624,91 @@ async function changeText(scope,value){const editor=scope.querySelector("[conten
  await click(button("キャンセル",dialog()));
  await unmount();
  console.log("PASS: PAGE image crop preview, cancel, upload failure, 16:9 JPEG, non-destructive save, exact SSOT URL replacement, reopening, reader, legacy metadata and concurrent image replacement.");
+ // Direct crop frame: test the real shared component with scaled display
+ // geometry, mouse/touch events, ratio lock and the exact original pixels saved.
+ const {ImageCropDialog}=req("./src/components/parari/panels/image/ImageCropDialog.tsx");
+ const geometry=req("./src/components/parari/panels/image/imageCropGeometry.ts");
+ const sizes=[{width:1200,height:800},{width:450,height:1000},{width:41,height:17}];
+ const sliderSize={width:1200,height:800};
+ const centered=geometry.fitCrop(sliderSize,16/9);
+ const zoomed=geometry.zoomCrop(sliderSize,centered,2);
+ assert.equal(zoomed.sw,600);
+ assert.equal(zoomed.sh,337.5);
+ assert.equal(geometry.cropZoom(sliderSize,zoomed).value,2);
+ assert.deepEqual(geometry.cropPosition(sliderSize,zoomed),{x:50,y:50});
+ assert.deepEqual(geometry.positionCrop(sliderSize,zoomed,100,0),{...zoomed,sx:600,sy:0});
+ assert.deepEqual(geometry.zoomCrop(sliderSize,zoomed,1),centered);
+
+ for(const size of sizes)for(const ratio of ["free","original","1:1","4:3","16:9","3:4","4:5","9:16"]){
+   const aspect=geometry.cropAspect(size,ratio);
+   const initial=geometry.fitCrop(size,aspect??undefined);
+   for(const corner of ["nw","ne","sw","se"])for(const [dx,dy] of [[10000,10000],[-10000,-10000],[100,-50],[-50,100]]){
+     const frame=geometry.resizeCrop(size,initial,corner,dx,dy,aspect);
+     assert.ok(frame.sw>0&&frame.sh>0,"crop cannot become empty");
+     assert.ok(frame.sx>=-1e-8&&frame.sy>=-1e-8&&frame.sx+frame.sw<=size.width+1e-8&&frame.sy+frame.sh<=size.height+1e-8,"resize clamps to image");
+     if(aspect!==null)assert.ok(Math.abs(frame.sw/frame.sh-aspect)<1e-8,"corner resize keeps aspect");
+     const west=corner.endsWith("w"),north=corner.startsWith("n");
+     assert.ok(Math.abs((west?frame.sx+frame.sw:frame.sx)-(west?initial.sx+initial.sw:initial.sx))<1e-8,"opposite x remains fixed");
+     assert.ok(Math.abs((north?frame.sy+frame.sh:frame.sy)-(north?initial.sy+initial.sh:initial.sy))<1e-8,"opposite y remains fixed");
+   }
+ }
+ let directSave=null;
+ rootReact=createRoot(document.querySelector("#root"));
+ await act(async()=>rootReact.render(React.createElement(ImageCropDialog,{sourceUrl:original,onClose:()=>{},onSave:async(blob,url)=>{directSave={blob,url}}})));
+ const frame=()=>dialog()?.querySelector("[data-image-crop-frame]");
+ const handle=corner=>frame()?.querySelector('[data-image-crop-handle="'+corner+'"]');
+ await until(frame,"shared crop frame");
+ assert.equal(button("自由",dialog()).getAttribute("aria-pressed"),"true");
+ assert.equal(frame().style.width,"100%");
+ assert.equal(frame().style.height,"100%");
+ dialog().querySelector("[data-image-crop-stage]").getBoundingClientRect=()=>({left:0,top:0,width:600,height:400,right:600,bottom:400,x:0,y:0});
+ const pointer=async(el,type,x,y,pointerType="mouse")=>{
+   const ev=new window.MouseEvent(type,{bubbles:true,cancelable:true,clientX:x,clientY:y,button:0});
+   for(const [key,value] of Object.entries({pointerId:7,isPrimary:true,pointerType}))Object.defineProperty(ev,key,{value});
+   await act(async()=>el.dispatchEvent(ev));
+ };
+ const dragBy=async(el,dx,dy,pointerType="mouse")=>{
+   await pointer(el,"pointerdown",300,200,pointerType);
+   await pointer(el,"pointermove",300+dx,200+dy,pointerType);
+   await pointer(el,"pointerup",300+dx,200+dy,pointerType);
+ };
+ await dragBy(handle("se"),-200,-100);
+ assert.ok(Math.abs(parseFloat(frame().style.width)-800/12)<1e-8);
+ assert.equal(frame().style.height,"75%");
+ await dragBy(frame(),100,50,"touch");
+ assert.ok(Math.abs(parseFloat(frame().style.left)-200/12)<1e-8);
+ assert.equal(frame().style.top,"12.5%");
+ await dragBy(handle("nw"),50,25,"touch");
+ assert.equal(parseFloat(frame().style.left),25);
+ assert.equal(parseFloat(frame().style.top),18.75);
+ await pointer(frame(),"pointerdown",100,100,"touch");
+ await pointer(frame(),"pointercancel",100,100,"touch");
+ await pointer(frame(),"pointermove",300,300,"touch");
+ assert.equal(parseFloat(frame().style.left),25,"canceled gesture does not move the crop");
+ await saveCrop();
+ assert.equal(directSave.url,original);
+ assert.equal(directSave.blob.type,"image/jpeg");
+ assert.deepEqual(drawings.at(-1).slice(1),[300,150,700,550,0,0,700,550],"JPEG pixels exactly match the visible crop after mouse and touch operations");
+ await click(button("16:9",dialog()));
+ await dragBy(handle("se"),-150,-84.375);
+ assert.ok(Math.abs(parseFloat(frame().style.width)-75)<1e-8);
+ assert.ok(Math.abs(parseFloat(frame().style.height)-506.25/8)<1e-8);
+ await act(async()=>frame().dispatchEvent(new window.KeyboardEvent("keydown",{key:"ArrowRight",bubbles:true,cancelable:true})));
+ assert.equal(parseFloat(frame().style.left),1,"keyboard frame movement");
+ await saveCrop();
+ assert.deepEqual(drawings.at(-1).slice(1),[12,62.5,900,506.25,0,0,900,506],"locked aspect and keyboard adjustment reach the JPEG");
+ await click(button("自由",dialog()));
+ assert.ok(Math.abs(parseFloat(frame().style.width)-75)<1e-8,"switching to free preserves the current selection");
+ await unmount();
+ global.Image=class { set src(value){queueMicrotask(()=>this.onerror?.());} };
+ rootReact=createRoot(document.querySelector("#root"));
+ await act(async()=>rootReact.render(React.createElement(ImageCropDialog,{sourceUrl:original,onClose:()=>{},onSave:async()=>assert.fail("unreadable source must not save")})));
+ await until(()=>dialog()?.querySelector('[role="alert"]'),"unreadable image notice");
+ assert.equal(button("切り抜いて保存",dialog()).disabled,true);
+ assert.equal(frame(),null,"unreadable source has no interactive crop frame");
+ await unmount();
+ console.log("PASS: direct crop frame, free and fixed ratios, four anchored corners, bounds, mouse/touch drag, cancellation, keyboard movement, fine-tuning geometry, matching JPEG pixels and source-load failure.");
+
  }
  dom.window.close();
 })().catch(e=>{console.error(e);dom.window.close();process.exitCode=1;});
