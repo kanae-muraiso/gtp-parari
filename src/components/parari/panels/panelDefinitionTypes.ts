@@ -74,4 +74,6 @@ export type PanelDefinition<TData = unknown> = {
   Renderer?: ComponentType<PanelRendererProps<TData>>;
   /** Use the registered Editor in the standard WYSIWYG authoring view. */
   editableInFocusView?: boolean;
+  /** Optional lightweight authoring surface for WYSIWYG without design controls. */
+  FocusEditor?: ComponentType<PanelEditorProps<TData>>;
 };

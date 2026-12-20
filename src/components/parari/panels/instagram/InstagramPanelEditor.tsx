@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import type { PanelEditorProps } from "../panelDefinitionTypes";
 import type {
   InstagramDisplayMode,
@@ -7,11 +8,10 @@ import type {
 } from "./parseInstagramPanel";
 import { serializeInstagramPanel } from "./serializeInstagramPanel";
 import { InstagramEmbed } from "./InstagramEmbed";
+import { normalizeInstagramUrl } from "./instagramUrl";
 
-export function InstagramPanelEditor({
-  data,
-  onChangeRaw,
-}: PanelEditorProps<InstagramPanelData>) {
+export function InstagramPanelEditor(props: PanelEditorProps<InstagramPanelData>) {
+  const { data, onChangeRaw } = props;
   const updateData = (partial: Partial<InstagramPanelData>) => {
     onChangeRaw?.(
       serializeInstagramPanel({
@@ -27,6 +27,7 @@ export function InstagramPanelEditor({
 
   return (
     <div>
+      <InstagramUrlField {...props} />
       <input
         value={data.title}
         onChange={(event) => updateData({ title: event.target.value })}
@@ -36,11 +37,7 @@ export function InstagramPanelEditor({
 
       {data.url.trim() ? (
         <InstagramEmbed data={data} />
-      ) : (
-        <div className="flex min-h-[180px] items-center justify-center rounded-2xl border border-dashed border-neutral-300 bg-neutral-50 text-sm font-bold text-neutral-400">
-          Instagram URLを設定
-        </div>
-      )}
+      ) : null}
 
       <textarea
         value={data.caption}
@@ -54,16 +51,6 @@ export function InstagramPanelEditor({
         <summary className="cursor-pointer select-none font-bold">設定</summary>
 
         <div className="mt-3 space-y-3">
-          <label className="block">
-            <span className="mb-1 block text-[11px] font-bold">Instagram URL</span>
-            <input
-              value={data.url}
-              onChange={(event) => updateData({ url: event.target.value })}
-              placeholder="https://www.instagram.com/reel/xxxx/"
-              className="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm outline-none"
-            />
-          </label>
-
           <label className="block">
             <span className="mb-1 block text-[11px] font-bold">幅 %</span>
             <input
@@ -118,6 +105,62 @@ export function InstagramPanelEditor({
           ) : null}
         </div>
       </details>
+    </div>
+  );
+}
+
+// Only the URL is edited in WYSIWYG. All other settings remain in design mode.
+export function InstagramFocusEditor(props: PanelEditorProps<InstagramPanelData>) {
+  return normalizeInstagramUrl(props.data.url)
+    ? <InstagramEmbed data={props.data} />
+    : <InstagramUrlField {...props} />;
+}
+
+function InstagramUrlField({ block, data, onChangeRaw }: PanelEditorProps<InstagramPanelData>) {
+  const initialUrl = data.url === "https://www.instagram.com/p/" ? "" : data.url;
+  const [draft, setDraft] = useState(initialUrl);
+  useEffect(() => setDraft(initialUrl), [initialUrl]);
+
+  const normalized = normalizeInstagramUrl(draft);
+  const invalid = draft.trim() !== "" && !normalized;
+
+  function commit(value: string) {
+    const url = normalizeInstagramUrl(value);
+    // Don't overwrite a previously saved URL with an invalid or incomplete draft.
+    if (value.trim() && !url) return;
+    if (url === data.url) return;
+    // Update only the existing SSOT header, preserving all child fields.
+    const raw = block.raw.replace(/^\[INSTAGRAM\][^\r\n]*/, () => url ? `[INSTAGRAM] ${url}` : "[INSTAGRAM]");
+    if (raw !== block.raw) onChangeRaw?.(raw);
+  }
+
+  return (
+    <div className="mb-2">
+      <input
+        type="url"
+        aria-label="Instagram URL"
+        placeholder="Instagram投稿・リールのURLを貼り付け"
+        value={draft}
+        onChange={event => setDraft(event.currentTarget.value)}
+        onPaste={event => {
+          const pasted = event.clipboardData.getData("text");
+          const url = normalizeInstagramUrl(pasted);
+          if (!url) return;
+          event.preventDefault();
+          setDraft(url);
+          commit(url);
+        }}
+        onBlur={event => commit(event.currentTarget.value)}
+        onKeyDown={event => {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            event.stopPropagation();
+            event.currentTarget.blur();
+          }
+        }}
+        className="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm outline-none focus:border-blue-300"
+      />
+      {invalid && <p className="mt-1 text-xs text-neutral-500">Instagramの投稿・リールのURLを入力してください。</p>}
     </div>
   );
 }

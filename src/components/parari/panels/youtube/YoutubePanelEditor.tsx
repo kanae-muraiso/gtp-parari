@@ -1,14 +1,14 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import type { PanelEditorProps } from "../panelDefinitionTypes";
 import type { YoutubePanelData } from "./parseYoutubePanel";
 import { serializeYoutubePanel } from "./serializeYoutubePanel";
-import { extractYoutubeVideoId } from "@/lib/parari/youtubeUrl";
+import { extractYoutubeVideoId, validateYoutubePanelUrl } from "@/lib/parari/youtubeUrl";
+import { YoutubePanelRenderer } from "./YoutubePanelRenderer";
 
-export function YoutubePanelEditor({
-  data,
-  onChangeRaw,
-}: PanelEditorProps<YoutubePanelData>) {
+export function YoutubePanelEditor(props: PanelEditorProps<YoutubePanelData>) {
+  const { data, onChangeRaw } = props;
   const updateData = (partial: Partial<YoutubePanelData>) => {
     const nextData = { ...data, ...partial };
     onChangeRaw?.(serializeYoutubePanel(nextData));
@@ -21,6 +21,7 @@ export function YoutubePanelEditor({
 
   return (
     <div>
+      <YoutubeUrlField {...props} />
       <input
         value={data.title}
         onChange={(event) => updateData({ title: event.target.value })}
@@ -40,11 +41,7 @@ export function YoutubePanelEditor({
           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
           allowFullScreen
         />
-      ) : (
-        <div className="flex min-h-[180px] items-center justify-center rounded-2xl border border-dashed border-neutral-300 bg-neutral-50 text-sm font-bold text-neutral-400">
-          YouTube URLを設定
-        </div>
-      )}
+      ) : null}
 
       <input
         value={data.caption}
@@ -56,16 +53,6 @@ export function YoutubePanelEditor({
       <details className="mt-3 rounded-xl border border-neutral-200 bg-white px-3 py-2 text-xs text-neutral-500">
         <summary className="cursor-pointer select-none font-bold">設定</summary>
         <div className="mt-3 space-y-3">
-          <label className="block">
-            <span className="mb-1 block text-[11px] font-bold">YouTube URL</span>
-            <input
-              value={data.url}
-              onChange={(event) => updateData({ url: event.target.value })}
-              className="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm outline-none"
-              placeholder="https://www.youtube.com/watch?v=xxxx"
-            />
-          </label>
-
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block">
               <span className="mb-1 block text-[11px] font-bold">アスペクト比</span>
@@ -104,4 +91,57 @@ function toCssSize(value: string): string | undefined {
   if (!trimmed) return undefined;
   if (/^\d+(\.\d+)?$/.test(trimmed)) return `${trimmed}%`;
   return trimmed;
+}
+
+// WYSIWYG: the empty panel is a URL field; a configured panel is the normal reader.
+export function YoutubeFocusEditor(props: PanelEditorProps<YoutubePanelData>) {
+  return validateYoutubePanelUrl(props.data.url)
+    ? <YoutubePanelRenderer block={props.block} data={props.data} />
+    : <YoutubeUrlField {...props} />;
+}
+
+function YoutubeUrlField({ block, data, onChangeRaw }: PanelEditorProps<YoutubePanelData>) {
+  const [draft, setDraft] = useState(data.url);
+  useEffect(() => setDraft(data.url), [data.url]);
+
+  function commit(value: string) {
+    const url = value.trim();
+    if (url && !validateYoutubePanelUrl(url)) return;
+    if (url === data.url) return;
+    // Preserve the existing variant, metadata, and child lines, changing only the URL.
+    const raw = block.raw.replace(/^(\s*\[YOUTUBE(?::[^\]\s]+)?(?:[ \t]+[^\]\r\n]+)?\])[^\r\n]*/, (_, header) =>
+      url ? `${header} ${url}` : header);
+    if (raw !== block.raw) onChangeRaw?.(raw);
+  }
+
+  return (
+    <div className="mb-2">
+      <input
+        type="url"
+        aria-label="YouTube URL"
+        placeholder="YouTube動画・ショートのURLを貼り付け"
+        value={draft}
+        onChange={event => setDraft(event.currentTarget.value)}
+        onPaste={event => {
+          const pasted = event.clipboardData.getData("text").trim();
+          if (!validateYoutubePanelUrl(pasted)) return;
+          event.preventDefault();
+          setDraft(pasted);
+          commit(pasted);
+        }}
+        onBlur={event => commit(event.currentTarget.value)}
+        onKeyDown={event => {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            event.stopPropagation();
+            event.currentTarget.blur();
+          }
+        }}
+        className="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm outline-none focus:border-blue-300"
+      />
+      {draft.trim() && !validateYoutubePanelUrl(draft) && (
+        <p className="mt-1 text-xs text-neutral-500">YouTubeの動画・ショートのURLを入力してください。</p>
+      )}
+    </div>
+  );
 }

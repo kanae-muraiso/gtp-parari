@@ -2,7 +2,7 @@
 // 2026-06-23 JST - Instagram panel definition
 
 import type { PanelDefinition } from "../panelDefinitionTypes";
-import { InstagramPanelEditor } from "./InstagramPanelEditor";
+import { InstagramPanelEditor, InstagramFocusEditor } from "./InstagramPanelEditor";
 import {
   parseInstagramPanel,
   type InstagramPanelData,
@@ -18,5 +18,6 @@ export const instagramDefinition: PanelDefinition<InstagramPanelData> = {
   serialize: serializeInstagramPanel,
 
     Editor: InstagramPanelEditor,
+    FocusEditor: InstagramFocusEditor,
     Renderer: InstagramPanelRenderer,
 };

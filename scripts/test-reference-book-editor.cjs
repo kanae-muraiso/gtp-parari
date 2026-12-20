@@ -70,11 +70,11 @@ const mode=(scope,v)=>scope.querySelector(`[data-focus-panel-mode="${v}"]`);
 const quietMenu=scope=>scope.querySelector("[data-book-quiet-menu]");
 async function openQuietMenu(scope){const menu=quietMenu(scope);assert.ok(menu);if(!menu.open)await click(menu.querySelector("summary"));assert.equal(menu.open,true);assert.match(menu.querySelector("[data-book-menu-popover]").className,/absolute/);return menu;}
 const bookToolbar=()=>document.querySelector("[data-book-outline-toolbar]");
-async function insert(scope,tag){
+async function insert(scope,tag,category="パネル"){
  await click([...scope.querySelectorAll("[data-focus-insert-boundary] button")].at(-1));
  const menu=()=>document.getElementById("quiet-insert-menu-active");
  await until(menu,"insert menu");
- await click([...menu().querySelectorAll("button")].find(b=>b.textContent.trim().startsWith("パネル")));
+ await click([...menu().querySelectorAll("button")].find(b=>b.textContent.trim().startsWith(category)));
  await click(button(tag,menu()));
 }
 async function changeText(scope,value){const editor=scope.querySelector("[contenteditable=true]").__lexicalEditor;assert.ok(editor);await act(async()=>{editor.update(()=>{$getRoot().clear().append($createParagraphNode().append($createTextNode(value)));},{discrete:true});await wait(70);});}
@@ -343,5 +343,112 @@ async function changeText(scope,value){const editor=scope.querySelector("[conten
  assert.equal(writes.length,writesBeforeRecovery);
  await unmount();
  console.log("PASS: actual inline BOOK entry defaults to standard; explicit legacy recovery, standard return, URL preservation, unchanged SSOT and permission denial.");
+ // Instagram: real PAGE insertion and paste in the book's shared Writing surface.
+ const {normalizeInstagramUrl}=req("./src/components/parari/panels/instagram/instagramUrl.ts");
+ const {compileReaderView}=req("./src/lib/parari/reader/compileReaderView.ts");
+ assert.equal(normalizeInstagramUrl("https://www.instagram.com/reel/Ab_C-1/?igsh=tracking"),"https://www.instagram.com/reel/Ab_C-1/");
+ for(const url of ["https://instagram.com/p/","https://instagram.com/profile/","https://instagram.com.evil.test/p/ABC/","https://instagram.com/p/ABC/comments/","ftp://instagram.com/p/ABC/"])assert.equal(normalizeInstagramUrl(url),"");
+ put("instagram-book","Instagram test","[BOOK] Instagram test\ncover: false\ntitlePage: false\ntoc: false\n\n[PAGE_REF id=instagram-page]");
+ put("instagram-page","Instagram page","[PAGE] Instagram page\nvisibility: private\n\n[T]\nBefore Instagram");
+ // Simulate Instagram's real DOM replacement, without external network access.
+ window.instgrm={Embeds:{process(){
+   for(const block of document.querySelectorAll("blockquote.instagram-media")){
+     const frame=document.createElement("iframe");
+     frame.src=block.dataset.instgrmPermalink+"embed/";
+     block.replaceWith(frame);
+   }
+ }}};
+ window.history.replaceState(null,"","/editor/book/instagram-book?lang=ja");
+ await mount("instagram-book");scope=pageScope("instagram-page");
+ await click(button("編集",scope));
+ await insert(scope,"Instagram","メディア");
+ await until(()=>scope.querySelector('input[aria-label="Instagram URL"]'),"Instagram URL input immediately visible in WYSIWYG");
+ const paste=async(input,value)=>{
+   const event=new Event("paste",{bubbles:true,cancelable:true});
+   Object.defineProperty(event,"clipboardData",{value:{getData:()=>value}});
+   await act(async()=>input.dispatchEvent(event));
+ };
+ const firstUrl="https://www.instagram.com/reel/Ab_C-1/";
+ await paste(scope.querySelector('input[aria-label="Instagram URL"]'),firstUrl+"?igsh=tracking");
+ await until(()=>parseBlocks(rows.get("instagram-page").content).some(b=>b.tag==="INSTAGRAM"&&b.raw.split("\n")[0].endsWith(firstUrl)),"Instagram permalink autosaves from paste alone");
+ await until(()=>scope.querySelector('iframe[src="'+firstUrl+'embed/"]'),"Instagram preview initialized");
+ assert.equal(scope.querySelector('input[aria-label="Instagram URL"]'),null,"URL field disappears after paste");
+ assert.ok(scope.querySelector('a[href="'+firstUrl+'"]'),"direct link survives external script rendering");
+ assert.match(rows.get("instagram-page").content,/Before Instagram/);
+ await click(mode(document,"edit"));
+ const secondUrl="https://www.instagram.com/p/Next_2/";
+ await paste(scope.querySelector('input[aria-label="Instagram URL"]'),secondUrl);
+ await until(()=>parseBlocks(rows.get("instagram-page").content).some(b=>b.tag==="INSTAGRAM"&&b.raw.split("\n")[0].endsWith(secondUrl)),"URL replacement saves");
+ await click(mode(document,"view"));
+ await until(()=>scope.querySelector('iframe[src="'+secondUrl+'embed/"]'),"replace and switch modes without stale iframe");
+ await unmount();
+ await mount("instagram-book");scope=pageScope("instagram-page");await click(button("編集",scope));
+ await until(()=>scope.querySelector('iframe[src="'+secondUrl+'embed/"]'),"reopened saved Instagram");
+ const compiled=compileReaderView(rows.get("instagram-page").content,"instagram-page");
+ assert.ok(compiled);
+ assert.match(JSON.stringify(compiled),/https:\/\/www.instagram.com\/p\/Next_2\//);
+ await unmount();
+ // A legacy placeholder and existing metadata remain recoverable via paste.
+ const legacyInstagram="[PAGE] Instagram page\n\n[INSTAGRAM pstyle.backgroundColor=blue] https://www.instagram.com/p/\n[TITLE] Keep title\n[ASPECT] 4:5\n[INSTAGRAM_WIDTH] 75\n[CAPTION] Keep caption";
+ let instagramSource=legacyInstagram;
+ function InstagramLegacy(){
+  const [value,setValue]=React.useState(legacyInstagram);
+  return React.createElement(PagePanelComposer,{focusWriting:true,value,onChange:next=>{instagramSource=next;setValue(next)}});
+ }
+ rootReact=createRoot(document.querySelector("#root"));await act(async()=>rootReact.render(React.createElement(InstagramLegacy)));
+ await paste(document.querySelector('input[aria-label="Instagram URL"]'),firstUrl);
+ assert.match(instagramSource,/pstyle.backgroundColor=blue/);
+ for(const field of ["[TITLE] Keep title","[ASPECT] 4:5","[INSTAGRAM_WIDTH] 75","[CAPTION] Keep caption"])assert.ok(instagramSource.includes(field),field);
+ await unmount();
+ console.log("PASS: Instagram Writing insertion, one-paste autosave, URL replacement, reader compilation, script DOM replacement, reopening and legacy metadata preservation.");
+ // YouTube uses the same one-paste Writing workflow and the existing reader.
+ const {validateYoutubePanelUrl,extractYoutubeVideoId}=req("./src/lib/parari/youtubeUrl.ts");
+ const videoId="abcDEF12345",nextId="Next_123456";
+ const youtubeLinks=[
+   "https://www.youtube.com/watch?v="+videoId,
+   "https://youtu.be/"+videoId+"?si=share",
+   "https://www.youtube.com/shorts/"+videoId,
+   "https://www.youtube.com/live/"+videoId,
+   "https://www.youtube.com/embed/"+videoId
+ ];
+ for(const url of youtubeLinks){assert.ok(validateYoutubePanelUrl(url),url);assert.equal(extractYoutubeVideoId(url),videoId)}
+ for(const url of ["https://www.youtube.com/", "https://youtube.com.evil.test/watch?v="+videoId,"https://youtube.com/watch?v=incomplete","ftp://youtube.com/watch?v="+videoId,"https://youtube.com/watch?v="+videoId+"%2Fbad"])assert.equal(validateYoutubePanelUrl(url),false,url);
+ put("youtube-book","YouTube test","[BOOK] YouTube test\ncover: false\ntitlePage: false\ntoc: false\n\n[PAGE_REF id=youtube-page]");
+ put("youtube-page","YouTube page","[PAGE] YouTube page\nvisibility: private\n\n[T]\nBefore YouTube");
+ window.history.replaceState(null,"","/editor/book/youtube-book?lang=ja");
+ await mount("youtube-book");scope=pageScope("youtube-page");
+ await click(button("編集",scope));
+ await insert(scope,"YouTube","メディア");
+ const youtubeField=()=>scope.querySelector('input[aria-label="YouTube URL"]');
+ await until(youtubeField,"YouTube URL input immediately visible in WYSIWYG");
+ await paste(youtubeField(),youtubeLinks[1]);
+ await until(()=>parseBlocks(rows.get("youtube-page").content).some(b=>b.tag==="YOUTUBE"&&b.raw.split("\n")[0].endsWith(youtubeLinks[1])),"YouTube URL autosaves from paste alone");
+ await until(()=>scope.querySelector('iframe[src="https://www.youtube.com/embed/'+videoId+'"]'),"YouTube preview iframe from shortened URL");
+ assert.equal(youtubeField(),null,"URL field disappears after paste");
+ assert.match(rows.get("youtube-page").content,/Before YouTube/);
+ await click(mode(document,"edit"));
+ await paste(youtubeField(),"https://www.youtube.com/shorts/"+nextId);
+ await until(()=>parseBlocks(rows.get("youtube-page").content).some(b=>b.tag==="YOUTUBE"&&b.raw.split("\n")[0].endsWith(nextId)),"YouTube URL replacement saves");
+ await click(mode(document,"view"));
+ await until(()=>scope.querySelector('iframe[src="https://www.youtube.com/embed/'+nextId+'"]'),"new iframe in WYSIWYG");
+ await unmount();
+ await mount("youtube-book");scope=pageScope("youtube-page");await click(button("編集",scope));
+ await until(()=>scope.querySelector('iframe[src="https://www.youtube.com/embed/'+nextId+'"]'),"reopened saved YouTube");
+ const youtubeCompiled=compileReaderView(rows.get("youtube-page").content,"youtube-page");
+ assert.ok(youtubeCompiled);assert.ok(JSON.stringify(youtubeCompiled).includes("https://www.youtube.com/shorts/"+nextId));
+ await unmount();
+ const legacyYoutube="[PAGE] YouTube page\n\n[YOUTUBE:wide pstyle.backgroundColor=blue]\n[TITLE] Keep title\n[ASPECT] 4:5\n[YOUTUBE_WIDTH] 75\n[CAPTION] Keep caption";
+ let youtubeSource=legacyYoutube;
+ function YoutubeLegacy(){
+   const [value,setValue]=React.useState(legacyYoutube);
+   return React.createElement(PagePanelComposer,{focusWriting:true,value,onChange:next=>{youtubeSource=next;setValue(next)}});
+ }
+ rootReact=createRoot(document.querySelector("#root"));await act(async()=>rootReact.render(React.createElement(YoutubeLegacy)));
+ await paste(document.querySelector('input[aria-label="YouTube URL"]'),youtubeLinks[0]);
+ assert.match(youtubeSource,/\[YOUTUBE:wide /);
+ assert.match(youtubeSource,/pstyle.backgroundColor=blue/);
+ for(const field of ["[TITLE] Keep title","[ASPECT] 4:5","[YOUTUBE_WIDTH] 75","[CAPTION] Keep caption"])assert.ok(youtubeSource.includes(field),field);
+ await unmount();
+ console.log("PASS: YouTube Writing insertion, five supported URL forms, one-paste autosave, URL replacement, reader compilation, reopening and legacy metadata preservation.");
  dom.window.close();
 })().catch(e=>{console.error(e);dom.window.close();process.exitCode=1;});
