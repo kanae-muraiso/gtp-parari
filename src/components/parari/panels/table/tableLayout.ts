@@ -1,10 +1,6 @@
 // Layout is optional TABLE SSOT metadata; absent values preserve legacy layout.
-export type TableCellAlignment = "left" | "center" | "right";
-export type TableLayout = { columnWidths?: number[]; cellAlignments?: TableCellAlignment[][] };
-
-export function validColumnWidths(widths: number[] | undefined, count: number): number[] | undefined {
-  return widths?.length === count && widths.every(w => Number.isInteger(w) && w > 0 && w <= 10000) ? widths : undefined;
-}
+import { validColumnWidths, type TableCellAlignment, type TableLayout } from "./tableSsot";
+export type { TableCellAlignment } from "./tableSsot";
 
 export function columnPercentages(widths: number[] | undefined, count: number): number[] | undefined {
   const valid = validColumnWidths(widths, count);
@@ -27,15 +23,9 @@ export function resizeColumnPair(widths: number[], col: number, delta: number, m
   return next;
 }
 
-export function validCellAlignments(alignments: TableCellAlignment[][] | undefined, rows: string[][]): TableCellAlignment[][] | undefined {
-  if (!alignments || alignments.length !== rows.length || !alignments.every((row, r) =>
-    row.length === rows[r].length && row.every(a => a === "left" || a === "center" || a === "right")
-  ) || !alignments.some(row => row.some(a => a !== "left"))) return;
-  return alignments;
-}
-
 export function cellAlignment(layout: TableLayout, row: number, col: number): TableCellAlignment {
-  return layout.cellAlignments?.[row]?.[col] ?? "left";
+  const value = layout.cellAlignments?.[row]?.[col];
+  return value === "center" || value === "right" ? value : "left";
 }
 
 export function changeTableStructure<T extends TableLayout & {rows: string[][]}>(

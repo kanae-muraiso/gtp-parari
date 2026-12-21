@@ -1,7 +1,20 @@
 // src/components/parari/panels/table/tableSsot.ts
 // 2026-10-30 JST
 // PART: TABLE SSOT codec. Cell text remains in the work's sole SSOT.
-import { validCellAlignments, validColumnWidths, type TableCellAlignment, type TableLayout } from "./tableLayout";
+export type TableCellAlignment = "left" | "center" | "right";
+export type TableLayout = { columnWidths?: number[]; cellAlignments?: TableCellAlignment[][] };
+
+export function validColumnWidths(widths: number[] | undefined, count: number): number[] | undefined {
+  return widths?.length === count && widths.every(w => Number.isInteger(w) && w > 0 && w <= 10000) ? widths : undefined;
+}
+
+export function validCellAlignments(alignments: TableCellAlignment[][] | undefined, rows: string[][]): TableCellAlignment[][] | undefined {
+  if (!alignments || alignments.length !== rows.length || !alignments.every((row, r) =>
+    row.length === rows[r].length && row.every(a => a === "left" || a === "center" || a === "right")
+  ) || !alignments.some(row => row.some(a => a !== "left"))) return;
+  return alignments;
+}
+
 export type TablePanelData = { caption: string; header: boolean; rows: string[][] } & TableLayout;
 
 function encode(value: string): string {
