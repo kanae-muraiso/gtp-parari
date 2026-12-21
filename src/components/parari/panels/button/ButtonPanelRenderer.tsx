@@ -3,6 +3,10 @@
 
 import type { PanelRendererProps } from "../panelDefinitionTypes";
 import {normalizeButtonWidth,type ButtonPanelData,type ButtonAlign} from "./parseButtonPanel";
+import {buttonDesignClasses,buttonDesignStyle} from "./buttonDesign";
+import {safeButtonUrl} from "./buttonLink";
+import {normalizeButtonIcon} from "./buttonIcon";
+import {ButtonIcon} from "./ButtonIcon";
 
 export const BUTTON_VARIANT_CLASSES: Record<string, string> = {
   primary: "bg-blue-600 parari-tone-bg-blue-600 text-white hover:bg-blue-700 parari-tone-hover-bg-blue-700",
@@ -27,7 +31,7 @@ export function ButtonPanelRenderer({
   data,
 }: PanelRendererProps<ButtonPanelData>) {
   const label = data.label.trim();
-  const url = sanitizeButtonUrl(data.url);
+  const url = safeButtonUrl(data.url);
   const variant = String(data.variant ?? "dark").trim().toLowerCase();
   const align = normalizeButtonAlign(data.align);
 
@@ -40,22 +44,26 @@ export function ButtonPanelRenderer({
     BUTTON_VARIANT_CLASSES[variant] ?? BUTTON_VARIANT_CLASSES.dark;
 
   const widthClass=buttonWidthClass(data.width);
+  const icon=normalizeButtonIcon(data.icon);
   const body = (
     <span
       className={[
-        "inline-flex w-full max-w-full items-center justify-center break-words text-center rounded-full px-5 py-2.5",
-        "text-sm font-bold leading-5 shadow-sm transition",
+        "inline-flex w-full max-w-full items-center justify-center break-words text-center",
+        "font-bold shadow-sm transition",
+        buttonDesignClasses(data.design),
         buttonClass,
+        ...(icon?["gap-2"]:[]),
       ].join(" ")}
+      style={buttonDesignStyle(data.design)}
     >
-      {label || url}
+      {icon?<>{data.iconPosition!=="right"&&<ButtonIcon name={icon}/>}<span className="min-w-0 break-words [overflow-wrap:anywhere]">{label||url}</span>{data.iconPosition==="right"&&<ButtonIcon name={icon}/>}</>:label||url}
     </span>
   );
 
   return (
     <div className={["my-4 flex w-full", justifyClass].join(" ")}>
       {url ? (
-        <a href={url} target="_blank" rel="noreferrer" className={"block max-w-full "+widthClass}>
+        <a href={url} target={data.target==="same"?"_self":"_blank"} rel="noreferrer" className={"block max-w-full "+widthClass}>
           {body}
         </a>
       ) : (
@@ -83,22 +91,4 @@ function getButtonAlignClass(align: ButtonAlign): string {
   }
 
   return "justify-start";
-}
-
-function sanitizeButtonUrl(value: string): string {
-  const text = String(value ?? "").trim();
-
-  if (!text) {
-    return "";
-  }
-
-  if (/^(https?:|mailto:|tel:)/i.test(text)) {
-    return text;
-  }
-
-  if (text.startsWith("/")) {
-    return text;
-  }
-
-  return "";
 }
