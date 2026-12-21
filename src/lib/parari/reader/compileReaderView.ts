@@ -30,6 +30,7 @@ import { parseLinksPanel } from "@/components/parari/panels/links/parseLinksPane
 import { parseSsotBlocks } from "@/lib/parari/parseSsotBlocks";
 import { projectLegacyUiBlock, type LegacyUiDisplayBlock } from "@/lib/parari/reader/legacyUiDisplay";
 import { parseButtonPanel, type ButtonAlign,type ButtonWidth } from "@/components/parari/panels/button/parseButtonPanel";
+import type { ButtonDesign } from "@/components/parari/panels/button/buttonDesign";
 import type { PanelBlock } from "@/lib/parari/ssot-v2/panelTypes";
 import { parseVideoPanel } from "@/components/parari/panels/video/parseVideoPanel";
 import { parseAudioPanel } from "@/components/parari/panels/audio/parseAudioPanel";
@@ -56,7 +57,7 @@ export type SafeReaderBlock =
   | ({ kind: "table"; style: PanelVisualStyle; gap: "default" | "zero" } & TablePanelData)
   | { kind: "qa"; type: "yesno" | "select" | "text" | "order"; question: string; options: { text: string; correct: boolean }[]; answer: string; guide: string; placeholder: string; style: PanelVisualStyle; gap: "default" | "zero" }
   | { kind: "image"; src: string; caption: string; link: string; imageWidth: ImageWidthMode; style: PanelVisualStyle; gap: "default" | "zero" }
-  | { kind: "button"; label: string; url: string; variant?: string; align: ButtonAlign; width?: ButtonWidth; style: PanelVisualStyle; gap: "default" | "zero" }
+  | { kind: "button"; label: string; url: string; variant?: string; align: ButtonAlign; width?: ButtonWidth; design?: ButtonDesign; style: PanelVisualStyle; gap: "default" | "zero" }
   | { kind: "panel"; tag: "VIDEO" | "VIDEO_MIXER" | "LECTURE" | "AUDIO" | "YOUTUBE" | "INSTAGRAM" | "APPLICATION" | "CALENDAR" | "MEMBERSHIP" | "SUBSCRIBE" | "FORM" | "MENU" | "MARKDOWN" | "ETTEXT" | "FORTUNE" | "GAME" | "COVER"; data: Record<string, unknown>; style: PanelVisualStyle; gap: "default" | "zero" }
   | { kind: "article"; title: string; blocks: SafeReaderBlock[]; style: PanelVisualStyle; gap: "default" | "zero" }
   | { kind: "carousel"; cards: { id: string; blocks: SafeReaderBlock[] }[]; style: PanelVisualStyle; gap: "default" | "zero" }
@@ -195,7 +196,7 @@ function compileBlocks(body: string, depth = 0, privateLectureOwnerId?: string, 
       }
       case "BUTTON": {
         const data = parseButtonPanel(contentRaw, contentPanel);
-        output.push({ kind: "button", label: data.label, url: safeReaderLink(data.url,"button"), variant: data.variant, align: data.align, ...(data.width?{width:data.width}:{}), ...frame });
+        output.push({ kind: "button", label: data.label, url: safeReaderLink(data.url,"button"), variant: data.variant, align: data.align, ...(data.width?{width:data.width}:{}), ...(data.design?{design:data.design}:{}), ...frame });
         break;
       }
       case "LECTURE": {

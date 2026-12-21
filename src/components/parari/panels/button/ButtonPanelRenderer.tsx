@@ -3,6 +3,7 @@
 
 import type { PanelRendererProps } from "../panelDefinitionTypes";
 import {normalizeButtonWidth,type ButtonPanelData,type ButtonAlign} from "./parseButtonPanel";
+import {buttonDesignClasses,buttonDesignStyle} from "./buttonDesign";
 
 export const BUTTON_VARIANT_CLASSES: Record<string, string> = {
   primary: "bg-blue-600 parari-tone-bg-blue-600 text-white hover:bg-blue-700 parari-tone-hover-bg-blue-700",
@@ -43,10 +44,12 @@ export function ButtonPanelRenderer({
   const body = (
     <span
       className={[
-        "inline-flex w-full max-w-full items-center justify-center break-words text-center rounded-full px-5 py-2.5",
-        "text-sm font-bold leading-5 shadow-sm transition",
+        "inline-flex w-full max-w-full items-center justify-center break-words text-center",
+        "font-bold shadow-sm transition",
+        buttonDesignClasses(data.design),
         buttonClass,
       ].join(" ")}
+      style={buttonDesignStyle(data.design)}
     >
       {label || url}
     </span>

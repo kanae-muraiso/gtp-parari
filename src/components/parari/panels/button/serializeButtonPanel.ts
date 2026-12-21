@@ -2,6 +2,7 @@
 // 2026-07-05 JST - BUTTON serialize / align対応
 
 import {normalizeButtonWidth,type ButtonPanelData} from "./parseButtonPanel";
+import {buttonDesignTokens} from "./buttonDesign";
 
 export function serializeButtonPanel(data: ButtonPanelData): string {
   const variant = String(data.variant ?? "").trim();
@@ -10,7 +11,7 @@ export function serializeButtonPanel(data: ButtonPanelData): string {
     : "";
 
   const width=normalizeButtonWidth(data.width);
-  const variantTokens = [variant, width==="auto"?"":"w"+width, align].filter(Boolean);
+  const variantTokens = [variant, width==="auto"?"":"w"+width, ...buttonDesignTokens(data.design), align].filter(Boolean);
   const tag =
     variantTokens.length > 0
       ? `[BUTTON:${variantTokens.join(":")}]`

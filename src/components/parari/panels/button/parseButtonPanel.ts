@@ -2,6 +2,7 @@
 // 2026-07-05 JST - BUTTONパネル parse / align対応
 
 import type { PanelBlock } from "@/lib/parari/ssot-v2/panelTypes";
+import { extractButtonDesign, type ButtonDesign } from "./buttonDesign";
 
 export type ButtonAlign = "left" | "center" | "right";
 export type ButtonWidth = "auto" | "25" | "50" | "75" | "100";
@@ -14,6 +15,7 @@ export type ButtonPanelData = {
   variant?: string;
   align: ButtonAlign;
   width?: ButtonWidth;
+  design?: ButtonDesign;
   raw: string;
 };
 
@@ -26,10 +28,10 @@ export function parseButtonPanel(
   const normalizedRaw = raw.replace(/\r\n/g, "\n");
   const firstLine = normalizedRaw.split("\n")[0] ?? "";
 
-  const match = firstLine.match(/^\s*\[BUTTON(?::([^\]\s]+))?\](.*)$/);
+  const match = firstLine.match(/^\s*\[BUTTON(?::([^\]\s]+))?(?:\s+[^\]]*)?\](.*)$/);
 
   const parsedVariant = match?.[1] ?? block.variant;
-  const tokens=String(parsedVariant??"").split(":");
+  const {tokens, design}=extractButtonDesign(String(parsedVariant??"").split(":"));
   const widthToken=tokens.find(token=>/^w(?:25|50|75|100)$/.test(token));
   const width=normalizeButtonWidth(widthToken?.slice(1));
   const { variant, align } = parseButtonVariantAndAlign(tokens.filter(token=>!/^w(?:25|50|75|100)$/.test(token)).join(":"));
@@ -43,6 +45,7 @@ export function parseButtonPanel(
     variant,
     align,
     ...(width!=="auto"?{width}:{}),
+    ...(design?{design}:{}),
     raw,
   };
 }
