@@ -1,5 +1,5 @@
 // Layout is optional TABLE SSOT metadata; absent values preserve legacy layout.
-import { validColumnWidths, type TableCellAlignment, type TableLayout } from "./tableSsot";
+import { validColumnWidths, type TableCellAlignment, type TableCellStyle, type TableLayout } from "./tableSsot";
 export type { TableCellAlignment } from "./tableSsot";
 
 export function columnPercentages(widths: number[] | undefined, count: number): number[] | undefined {
@@ -41,6 +41,9 @@ export function changeTableStructure<T extends TableLayout & {rows: string[][]}>
   const cellAlignments = data.cellAlignments && (axis === "row"
     ? change(data.cellAlignments, Array<TableCellAlignment>(data.rows[0].length).fill("left"))
     : data.cellAlignments.map(row => change<TableCellAlignment>(row, "left")));
+  const cellStyles = data.cellStyles && (axis === "row"
+    ? change(data.cellStyles, Array.from({length: data.rows[0].length}, (): TableCellStyle => ({})))
+    : data.cellStyles.map(row => change<TableCellStyle>(row, {})));
   let columnWidths = data.columnWidths;
   if (axis === "col" && columnWidths) {
     if (operation === "add") {
@@ -52,5 +55,5 @@ export function changeTableStructure<T extends TableLayout & {rows: string[][]}>
       columnWidths = widthWeights(columnWidths.filter((_, c) => c !== index));
     }
   }
-  return {...data, rows, columnWidths, cellAlignments};
+  return {...data, rows, columnWidths, cellAlignments, ...(cellStyles ? {cellStyles} : {})};
 }

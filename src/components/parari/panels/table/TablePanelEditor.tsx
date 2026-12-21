@@ -7,6 +7,8 @@ import { usePreferredUiLocale } from "@/components/parari/settings/PreferredUiLo
 import { serializeTablePanel, type TablePanelData } from "./tableSsot";
 import { cellAlignment, changeTableStructure, columnPercentages, resizeColumnPair, widthWeights, type TableCellAlignment } from "./tableLayout";
 import { tableLayoutCopy } from "./tableLayoutCopy";
+import { TableStyleControls } from "./TableStyleControls";
+import { tableCellBoxStyle, tableCellTextStyle } from "./tableCellStyles";
 
 type ColumnDrag = { pointerId: number; col: number; startX: number; width: number; weights: number[] };
 
@@ -78,12 +80,13 @@ export function TablePanelEditor({ data, onChangeRaw }: PanelEditorProps<TablePa
           onClick={() => align(a)}>{copy[i]}</button>)}
       </div>
       {data.columnWidths && <button type="button" className="px-1 text-xs text-neutral-600 underline" onClick={() => update({...data, columnWidths: undefined})}>{copy[3]}</button>}
+      <TableStyleControls data={data} row={row} col={col} locale={locale} onChange={update}/>
     </div>
     <div className="max-w-full overflow-x-auto">
       <table ref={table} className="w-full border-collapse" style={widths ? {tableLayout: "fixed", minWidth: count * 64} : undefined}>
         {widths && <colgroup>{widths.map((width, i) => <col key={i} style={{width: `${width}%`}}/>)}</colgroup>}
-        <tbody>{data.rows.map((cells, r) => <tr key={r}>{cells.map((cell, c) => <td key={c} className={`relative ${widths ? "" : "min-w-32"} border border-neutral-300 p-0 ${data.header && r === 0 ? "bg-neutral-100 font-semibold" : "bg-white"}`}>
-          <textarea aria-label={`${r + 1}行${c + 1}列`} rows={2} value={cell} onFocus={() => setSelected({ row: r, col: c })} onChange={e => update({ ...data, rows: data.rows.map((values, i) => i === r ? values.map((value, j) => j === c ? e.target.value : value) : values) })} style={{textAlign: cellAlignment(data, r, c)}} className={`block w-full ${widths ? "min-w-0" : "min-w-32"} resize-y bg-transparent p-2 text-sm outline-none focus:ring-2 focus:ring-inset focus:ring-amber-500`} />
+        <tbody>{data.rows.map((cells, r) => <tr key={r}>{cells.map((cell, c) => <td key={c} style={tableCellBoxStyle(data, r, c)} className={`relative ${widths ? "" : "min-w-32"} border border-neutral-300 p-0 ${data.header && r === 0 ? "bg-neutral-100 font-semibold" : "bg-white"}`}>
+          <textarea aria-label={`${r + 1}行${c + 1}列`} rows={2} value={cell} onFocus={() => setSelected({ row: r, col: c })} onChange={e => update({ ...data, rows: data.rows.map((values, i) => i === r ? values.map((value, j) => j === c ? e.target.value : value) : values) })} style={{textAlign: cellAlignment(data, r, c), ...tableCellTextStyle(data, r, c)}} className={`block w-full ${widths ? "min-w-0" : "min-w-32"} resize-y bg-transparent p-2 text-sm outline-none focus:ring-2 focus:ring-inset focus:ring-amber-500`} />
           {r === 0 && c < count - 1 && <button type="button" role="separator" aria-orientation="vertical" aria-label={`${copy[4]} ${c + 1}–${c + 2}`} aria-valuenow={Math.round(widths?.[c] ?? 100 / count)}
             title={copy[4]} className="group absolute -right-2 top-0 z-10 flex h-full w-4 touch-none cursor-col-resize items-center justify-center focus-visible:outline-2 focus-visible:outline-sky-500"
             onPointerDown={e => startResize(e, c)} onPointerMove={moveResize} onPointerUp={finishResize} onPointerCancel={cancelResize} onLostPointerCapture={cancelResize}

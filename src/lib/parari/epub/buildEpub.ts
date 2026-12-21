@@ -5,7 +5,8 @@
 // Viewerの物理ページネーションは使用しない。
 
 import JSZip from "jszip";
-import { cellAlignment, columnPercentages } from "@/components/parari/panels/table/tableLayout";
+import { columnPercentages } from "@/components/parari/panels/table/tableLayout";
+import { tableCellEpubCss } from "@/components/parari/panels/table/tableCellStyles";
 import { renderEpubText, renderEpubFootnotes, type EpubTextContext } from "./renderEpubText";
 
 import type {
@@ -490,8 +491,8 @@ function renderContentBlock(
     const widths = columnPercentages(block.columnWidths, block.rows[0]?.length ?? 1);
     const colgroup = widths ? `<colgroup>${widths.map(w => `<col style="width:${w}%"/>`).join("")}</colgroup>` : "";
     const rowHtml = (row: string[], r: number, heading = false) => `<tr>${row.map((cell, c) => {
-      const alignment = cellAlignment(block, r, c);
-      const style = alignment !== "left" ? ` style="text-align:${alignment}"` : "";
+      const css = tableCellEpubCss(block, r, c);
+      const style = css ? ` style="${escapeXml(css)}"` : "";
       return heading ? `<th scope="col"${style}>${cellText(cell)}</th>` : `<td${style}>${cellText(cell)}</td>`;
     }).join("")}</tr>`;
     const start = block.header ? 1 : 0;
