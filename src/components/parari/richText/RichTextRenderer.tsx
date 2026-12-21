@@ -256,6 +256,7 @@ function renderInline(inline: RichInline, theme: RichTextTheme, key: string) {
       if (inline.italic) content = <em>{content}</em>;
       if (inline.bold) content = <strong className={theme.boldClassName}>{content}</strong>;
       if (inline.underline) content = <u>{content}</u>;
+      if (inline.strike) content = <s>{content}</s>;
       return <span key={key} style={{fontSize: inline.size !== 100 ? `${inline.size}%` : undefined, backgroundColor: inline.background ? TEXT_HIGHLIGHT_HEX[inline.background] : undefined, lineHeight: inline.size >= 150 ? 1.35 : undefined, color: inline.color ? RICH_TEXT_COLOR_HEX[inline.color] : undefined}}>{content}</span>;
     }
     case "underline": {

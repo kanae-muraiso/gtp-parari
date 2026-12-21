@@ -30,11 +30,11 @@ export function parseUnderline(token: string): UnderlineRun | null {
 export const TEXT_SIZE_OPTIONS = [80, 100, 120, 150, 200] as const;
 export type TextSizePercent = typeof TEXT_SIZE_OPTIONS[number];
 type OverrideSize = Exclude<TextSizePercent, 100>;
-export type SizedTextRun = UnderlineRun & { size: OverrideSize; underline?: boolean };
-export const SIZE_TOKEN_SOURCE = String.raw`⟦s:(?:80|120|150|200)(?:\+(?:underline|${modifiers}))*\|(?:\\[\\⟧]|[^\\⟧\r\n])+⟧`;
+export type SizedTextRun = UnderlineRun & { size: OverrideSize; underline?: boolean; strike?: boolean };
+export const SIZE_TOKEN_SOURCE = String.raw`⟦s:(?:80|120|150|200)(?:\+(?:underline|strike|${modifiers}))*\|(?:\\[\\⟧]|[^\\⟧\r\n])+⟧`;
 const sizePattern = new RegExp(`^${SIZE_TOKEN_SOURCE}$`);
 export function encodeSizedText(run: SizedTextRun): string {
-  const flags = [run.bold && "bold", run.italic && "italic", run.underline && "underline", run.color].filter(Boolean);
+  const flags = [run.bold && "bold", run.italic && "italic", run.underline && "underline", run.strike && "strike", run.color].filter(Boolean);
   return `⟦s:${run.size}${flags.map(flag => "+" + flag).join("")}|${run.text.replace(/[\\⟧]/g, char => "\\" + char)}⟧`;
 }
 export function parseSizedText(token: string): SizedTextRun | null {
@@ -44,7 +44,7 @@ export function parseSizedText(token: string): SizedTextRun | null {
   return {
     text: token.slice(separator + 1, -1).replace(/\\([\\⟧])/g, "$1"),
     size: Number(size) as OverrideSize, bold: flags.includes("bold"), italic: flags.includes("italic"),
-    underline: flags.includes("underline"), color: flags.find(isRichTextColorName),
+    underline: flags.includes("underline"), ...(flags.includes("strike") ? {strike: true} : {}), color: flags.find(isRichTextColorName),
   };
 }
 // Author-selected inline highlights. A fixed palette is shared by the editor,
@@ -59,21 +59,31 @@ export function isTextHighlightName(value: string): value is TextHighlightName {
   return (TEXT_HIGHLIGHT_NAMES as readonly string[]).includes(value);
 }
 export type StyledTextRun = Omit<SizedTextRun, "size"> & { size: TextSizePercent; background?: TextHighlightName };
-const highlightSource = String.raw`⟦bg:(?:${TEXT_HIGHLIGHT_NAMES.join("|")})(?:\+s:(?:80|120|150|200))?(?:\+(?:underline|${modifiers}))*\|(?:\\[\\⟧]|[^\\⟧\r\n])+⟧`;
+const highlightSource = String.raw`⟦bg:(?:${TEXT_HIGHLIGHT_NAMES.join("|")})(?:\+s:(?:80|120|150|200))?(?:\+(?:underline|strike|${modifiers}))*\|(?:\\[\\⟧]|[^\\⟧\r\n])+⟧`;
 const highlightPattern = new RegExp(`^${highlightSource}$`);
-// Keep the previous size notation and capture-group indices intact.
-export const STYLED_TEXT_TOKEN_SOURCE = `(?:${SIZE_TOKEN_SOURCE}|${highlightSource})`;
+// Dedicated strike token for the default size. Existing plain ~~ remains literal.
+const strikeSource = String.raw`⟦st(?:\+(?:underline|${modifiers}))*\|(?:\\[\\⟧]|[^\\⟧\r\n])+⟧`;
+const strikePattern = new RegExp(`^${strikeSource}$`);
+// Keep the previous size/highlight notation and capture-group indices intact.
+export const STYLED_TEXT_TOKEN_SOURCE = `(?:${SIZE_TOKEN_SOURCE}|${highlightSource}|${strikeSource})`;
 export function encodeStyledText(run: StyledTextRun): string {
-  if (!run.background) {
-    if (run.size === 100) throw new Error("A styled run needs a size or background");
-    return encodeSizedText({...run, size: run.size});
-  }
-  const flags = [run.size !== 100 && `s:${run.size}`, run.bold && "bold", run.italic && "italic", run.underline && "underline", run.color].filter(Boolean);
-  return `⟦bg:${run.background}${flags.map(flag => "+" + flag).join("")}|${run.text.replace(/[\\⟧]/g, char => "\\" + char)}⟧`;
+  if (!run.background && run.size !== 100) return encodeSizedText({...run, size: run.size});
+  if (!run.background && !run.strike) throw new Error("A styled run needs a size, background or strike");
+  const flags = [run.size !== 100 && `s:${run.size}`, run.bold && "bold", run.italic && "italic", run.underline && "underline", run.background && run.strike && "strike", run.color].filter(Boolean);
+  return `⟦${run.background ? "bg:"+run.background : "st"}${flags.map(flag => "+" + flag).join("")}|${run.text.replace(/[\\⟧]/g, char => "\\" + char)}⟧`;
 }
 export function parseStyledText(token: string): StyledTextRun | null {
   const sized = parseSizedText(token);
   if (sized) return sized;
+  if (strikePattern.test(token)) {
+    const separator = token.indexOf("|");
+    const flags = token.slice(3, separator).split("+").filter(Boolean);
+    return {
+      text: token.slice(separator + 1, -1).replace(/\\([\\⟧])/g, "$1"),
+      size: 100, strike: true, bold: flags.includes("bold"), italic: flags.includes("italic"),
+      underline: flags.includes("underline"), color: flags.find(isRichTextColorName),
+    };
+  }
   if (!highlightPattern.test(token)) return null;
   const separator = token.indexOf("|");
   const [background, ...flags] = token.slice(4, separator).split("+");
@@ -83,7 +93,7 @@ export function parseStyledText(token: string): StyledTextRun | null {
     text: token.slice(separator + 1, -1).replace(/\\([\\⟧])/g, "$1"),
     background, size: size ? Number(size.slice(2)) as TextSizePercent : 100,
     bold: flags.includes("bold"), italic: flags.includes("italic"), underline: flags.includes("underline"),
-    color: flags.find(isRichTextColorName),
+    ...(flags.includes("strike") ? {strike: true} : {}), color: flags.find(isRichTextColorName),
   };
 }
 

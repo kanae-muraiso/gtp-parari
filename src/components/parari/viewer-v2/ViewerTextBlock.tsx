@@ -421,7 +421,7 @@ function renderInlineContent(
       let content: React.ReactNode = token.text;
       // A highlight must not disable reader dictionary links. The run body is
       // literal text, so recognize words only (never reparse inline markup).
-      if (token.background && dictionaryMode !== "off") {
+      if ((token.background || token.strike) && dictionaryMode !== "off") {
         const parts: React.ReactNode[] = [];
         let offset = 0;
         for (const match of token.text.matchAll(READER_WORD_PATTERN)) {
@@ -435,6 +435,7 @@ function renderInlineContent(
       if (token.italic) content = <em>{content}</em>;
       if (token.bold) content = <strong>{content}</strong>;
       if (token.underline) content = <u className="underline underline-offset-4">{content}</u>;
+      if (token.strike) content = <s>{content}</s>;
       return <span key={`size-${noteKey}`} style={{fontSize: token.size !== 100 ? `${token.size}%` : undefined, backgroundColor: token.background ? TEXT_HIGHLIGHT_HEX[token.background] : undefined, lineHeight: token.size >= 150 ? 1.35 : undefined, color: token.color ? RICH_TEXT_COLOR_HEX[token.color] : undefined}}>{content}</span>;
     }
     if (token.kind === "underline") {

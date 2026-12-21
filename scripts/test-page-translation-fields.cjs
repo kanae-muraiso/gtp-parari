@@ -139,11 +139,11 @@ console.log("PASS: nine translated reader projections, title synchronization, la
 
 
 // TEXT inline grammar: keep every delimiter and URL from the source.
-const inlineSource=work.content+"\n\n⟦a:center⟧⟦s:150+bold+underline|拡大⟧\n\n⟦bg:green+s:120+bold+blue|着色⟧\n\n**重要** *斜体* !!blue+bold|青色!! [[参照]](https://example.com/path) [[注釈]]{補足説明} [[漢字|かんじ]] [[https://example.com/left|左リンク]] [[右リンク|/local]]";
+const inlineSource=work.content+"\n\n⟦a:center⟧⟦s:150+bold+underline|拡大⟧\n\n⟦bg:green+s:120+bold+blue|着色⟧\n\n⟦st|削除⟧ ⟦bg:yellow+strike|訂正⟧\n\n**重要** *斜体* !!blue+bold|青色!! [[参照]](https://example.com/path) [[注釈]]{補足説明} [[漢字|かんじ]] [[https://example.com/left|左リンク]] [[右リンク|/local]]";
 const inlineReady=buildSavedPageTranslationManifest({...work,content:inlineSource});
 assert.ok(inlineReady.ok);
 assert.deepEqual(inlineReady.deferred,[]);
-const labels={"着色":"Highlight","拡大":"Large","日本語":"Title","本文です。":"Body","重要":"Important","斜体":"Italic","青色":"Blue","参照":"Reference","注釈":"Note","補足説明":"Explanation","漢字":"Kanji","かんじ":"kanji","左リンク":"Left","右リンク":"Right"};
+const labels={"削除":"Removed","訂正":"Corrected","着色":"Highlight","拡大":"Large","日本語":"Title","本文です。":"Body","重要":"Important","斜体":"Italic","青色":"Blue","参照":"Reference","注釈":"Note","補足説明":"Explanation","漢字":"Kanji","かんじ":"kanji","左リンク":"Left","右リンク":"Right"};
 const inlineFields=inlineReady.manifest.fields;
 assert.ok(inlineFields.some(f=>f.id.endsWith(".ruby.reading")&&f.text==="かんじ"));
 assert.ok(inlineFields.some(f=>f.id.endsWith(".note.body")&&f.text==="補足説明"));
@@ -163,6 +163,9 @@ assert.ok([...inlineDoc.querySelectorAll("em")].some(e=>e.textContent==="Italic"
 assert.ok(inlineDoc.querySelector('a[href="https://example.com/path"]'));
 assert.ok(inlineDoc.querySelector('a[href="https://example.com/left"]'));
 assert.ok(inlineDoc.querySelector('a[href="/local"]'));
+assert.ok(inlineText.includes("⟦st|Removed⟧ ⟦bg:yellow+strike|Corrected⟧"));
+assert.ok([...inlineDoc.querySelectorAll("s")].some(e=>e.textContent==="Removed"));
+assert.ok(inlineFields.some(f=>f.id.endsWith(".strike")&&f.text==="削除"));
 const linkField=inlineFields.find(f=>f.id.endsWith(".link.label"));
 for(const bad of ["https://evil.example","/evil","example.xyz","[[bad]]","**bad**","bad\nline"]) {
   assert.equal(applyPageTranslation(inlineReader,inlineReady.manifest,{...inlineEdition,values:{...inlineValues,[linkField.id]:bad}}),null);

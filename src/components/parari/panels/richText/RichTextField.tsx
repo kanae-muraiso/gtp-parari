@@ -28,6 +28,9 @@ import {
   $setSelection,
   $isTextNode,
   COMMAND_PRIORITY_CRITICAL,
+  COMMAND_PRIORITY_LOW,
+  UNDO_COMMAND, REDO_COMMAND, CAN_UNDO_COMMAND, CAN_REDO_COMMAND, CLEAR_HISTORY_COMMAND,
+  HISTORY_PUSH_TAG, HISTORY_MERGE_TAG,
   FORMAT_TEXT_COMMAND,
   FORMAT_ELEMENT_COMMAND,
   KEY_ENTER_COMMAND,
@@ -52,6 +55,8 @@ import { ContentEditable } from "@lexical/react/LexicalContentEditable";
 import { HorizontalRuleNode, $createHorizontalRuleNode, $isHorizontalRuleNode } from "@lexical/react/LexicalHorizontalRuleNode";
 import { $insertNodeToNearestRoot } from "@lexical/utils";
 import { TEXT_DIVIDER, TEXT_DIVIDER_CLASS, isTextDivider, UNDERLINE_TOKEN_SOURCE, encodeUnderline, parseUnderline, TEXT_SIZE_OPTIONS, type TextSizePercent, STYLED_TEXT_TOKEN_SOURCE, encodeStyledText, parseStyledText, readTextAlignment, withTextAlignment, TEXT_HIGHLIGHT_NAMES, TEXT_HIGHLIGHT_HEX, type TextHighlightName } from "@/lib/parari/richText/textDecorations";
+import { usePreferredUiLocale } from "@/components/parari/settings/PreferredUiLocale";
+import { textEditingCopy } from "@/lib/parari/i18n/textEditingCopy";
 import { HistoryPlugin } from "@lexical/react/LexicalHistoryPlugin";
 import { AutoFocusPlugin } from "@lexical/react/LexicalAutoFocusPlugin";
 import { OnChangePlugin } from "@lexical/react/LexicalOnChangePlugin";
@@ -145,6 +150,8 @@ const theme = {
     bold: "font-bold",
     italic: "italic",
     underline: "underline underline-offset-4",
+    strikethrough: "line-through",
+    underlineStrikethrough: "[text-decoration-line:underline_line-through] underline-offset-4",
   },
   hr: TEXT_DIVIDER_CLASS,
   hrSelected: "outline outline-2 outline-sky-300",
@@ -449,8 +456,10 @@ function ExternalValueSyncPlugin({
     }
 
     editor.update(() => {
+      // A replacement from outside this editor is a new history boundary.
+      editor.dispatchCommand(CLEAR_HISTORY_COMMAND, undefined);
       importParariSsotTextToLexical(value);
-    });
+    }, {tag: HISTORY_MERGE_TAG});
 
     lastEmittedValueRef.current = value;
   }, [editor, value, lastEmittedValueRef, isRichTextEditingRef]);
@@ -495,6 +504,15 @@ function RichTextToolbar({
   toolbarControls?: ReactNode;
 }) {
   const [editor] = useLexicalComposerContext();
+  const {locale} = usePreferredUiLocale("ja");
+  const editCopy = textEditingCopy[locale];
+  const [canUndo, setCanUndo] = useState(false);
+  const [canRedo, setCanRedo] = useState(false);
+  useEffect(() => {
+    const offUndo = editor.registerCommand(CAN_UNDO_COMMAND, available => {setCanUndo(available); return false;}, COMMAND_PRIORITY_LOW);
+    const offRedo = editor.registerCommand(CAN_REDO_COMMAND, available => {setCanRedo(available); return false;}, COMMAND_PRIORITY_LOW);
+    return () => {offUndo(); offRedo();};
+  }, [editor]);
   const englishAuthoring = useEnglishAuthoring();
   const lookupController = useRef<AbortController | null>(null);
   const [dictionaryLookup, setDictionaryLookup] = useState<DictionaryLookupState | null>(null);
@@ -645,6 +663,10 @@ function RichTextToolbar({
   }, [visible, updateMenuPosition]);
     
     const textActions: RichTextInlineMenuAction[] = [
+      ...(!inlineOnly ? [
+        {kind: "undo" as const, label: "↶", title: editCopy.undo, disabled: !canUndo},
+        {kind: "redo" as const, label: "↷", title: editCopy.redo, disabled: !canRedo},
+      ] : []),
       ...(!inlineOnly
         ? [
             { kind: "block" as const, block: "h2" as const, label: "h2", title: "見出し H2" },
@@ -656,6 +678,7 @@ function RichTextToolbar({
       { kind: "format", format: "bold", label: "B", title: "太字" },
       { kind: "format", format: "italic", label: "I", title: "斜体" },
       { kind: "format", format: "underline", label: "U", title: "下線" },
+      ...(!inlineOnly ? [{kind: "format" as const, format: "strikethrough" as const, label: "S", title: editCopy.strike}] : []),
       { kind: "format", format: "red", label: "赤", title: "赤字" },
       ...RICH_TEXT_COLOR_NAMES.map((color) => ({
         kind: "color" as const,
@@ -670,6 +693,7 @@ function RichTextToolbar({
         label: "標準",
         title: "文字色を標準に戻す",
       },
+      ...(!inlineOnly ? [{kind: "clearFormat" as const, label: "T×", title: editCopy.clear}] : []),
       ...(!inlineOnly
         ? [
             ...(onSplitText
@@ -711,7 +735,7 @@ function RichTextToolbar({
     }),
   );
 
-  const applyFormat = (format: "bold" | "italic" | "underline") => {
+  const applyFormat = (format: "bold" | "italic" | "underline" | "strikethrough") => {
     editor.dispatchCommand(FORMAT_TEXT_COMMAND, format);
     editor.focus();
   };
@@ -999,8 +1023,33 @@ function RichTextToolbar({
     // ここで先に editor.focus() すると、Lexical の選択位置が先頭へ戻ることがある。
     // パネル挿入・リンク操作では現在のカーソル位置を守るため、各処理側に任せる。
 
+      if (action.kind === "undo" || action.kind === "redo") {
+        if (action.disabled) return;
+        editor.dispatchCommand(action.kind === "undo" ? UNDO_COMMAND : REDO_COMMAND, undefined);
+        editor.focus();
+        return;
+      }
+      if (action.kind === "clearFormat") {
+        editor.update(() => {
+          const selection = $getSelection();
+          if (!$isRangeSelection(selection)) return;
+          // extract splits boundary text nodes without removing text or links.
+          if (!selection.isCollapsed()) {
+            for (const node of selection.extract()) {
+              if ($isTextNode(node)) {
+                node.setFormat(0);
+                node.setStyle("");
+              }
+            }
+          }
+          selection.setFormat(0);
+          selection.setStyle("");
+        }, {tag: HISTORY_PUSH_TAG});
+        editor.focus();
+        return;
+      }
       if (action.kind === "format") {
-        if (action.format === "bold" || action.format === "italic" || action.format === "underline") {
+        if (action.format === "bold" || action.format === "italic" || action.format === "underline" || action.format === "strikethrough") {
           applyFormat(action.format);
           return;
         }
@@ -1454,8 +1503,9 @@ function serializeNodeToSsot(node: LexicalNode, marker?: string): string {
       const size = node.getStyle().match(/(?:^|;)\s*font-size:\s*(80|120|150|200)%\s*(?:;|$)/)?.[1];
       const backgroundValue = node.getStyle().match(/(?:^|;)\s*background-color:\s*([^;]+)(?:;|$)/i)?.[1]?.trim().toLowerCase();
       const background = TEXT_HIGHLIGHT_NAMES.find(name => TEXT_HIGHLIGHT_HEX[name] === backgroundValue);
-      if (size || background) {
-        const encode = (body: string) => body ? encodeStyledText({ text: body, size: (size ? Number(size) : 100) as TextSizePercent, background, bold: node.hasFormat("bold"), italic: node.hasFormat("italic"), underline: node.hasFormat("underline"), color: getTextColorName(node) ?? undefined }) : "";
+      const strike = node.hasFormat("strikethrough");
+      if (size || background || strike) {
+        const encode = (body: string) => body ? encodeStyledText({ text: body, size: (size ? Number(size) : 100) as TextSizePercent, background, strike, bold: node.hasFormat("bold"), italic: node.hasFormat("italic"), underline: node.hasFormat("underline"), color: getTextColorName(node) ?? undefined }) : "";
         return marker && text.includes(marker) ? text.split(marker).map(encode).join(marker) : encode(text);
       }
       if (node.hasFormat("underline")) {
@@ -1557,6 +1607,7 @@ function appendInlineMarkdownLikeText(
       textNode.toggleFormat("italic");
     }
     if (part.underline) textNode.toggleFormat("underline");
+    if (part.strike) textNode.toggleFormat("strikethrough");
 
     if (part.linkUrl) {
       const linkNode = $createLinkNode(part.linkUrl);
@@ -1574,6 +1625,7 @@ type InlinePart = {
   bold?: boolean;
   italic?: boolean;
   underline?: boolean;
+  strike?: boolean;
   size?: TextSizePercent;
   background?: TextHighlightName;
   color?: RichTextColorName;
