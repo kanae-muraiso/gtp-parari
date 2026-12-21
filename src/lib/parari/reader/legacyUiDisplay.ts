@@ -5,10 +5,11 @@
 import type { SsotBlock, SsotVariant, SsotCardRole } from "../parseSsotBlocks";
 import { parseRichText } from "../richText/parseRichText";
 import type { RichDocument } from "../richText/types";
+import { normalizeListMarker, type ListMarker } from "@/components/parari/panels/list/listMarker";
 
 export type LegacyUiDisplayBlock =
   | { kind: "text"; document: RichDocument }
-  | { kind: "card"; title: string; role: SsotCardRole; variant: SsotVariant; hasBody: boolean; document: RichDocument; items: RichDocument[] }
+  | { kind: "card"; title: string; role: SsotCardRole; marker?: ListMarker; variant: SsotVariant; hasBody: boolean; document: RichDocument; items: RichDocument[] }
   | { kind: "accordion"; title: string; headerVariant: SsotVariant; bodyVariant: SsotVariant; document: RichDocument }
   | { kind: "links"; variant: SsotVariant; items: { label: string; url: string }[] };
 
@@ -52,6 +53,7 @@ export function projectLegacyUiBlock(block: SsotBlock): LegacyUiDisplayBlock | n
     case "card":
       return {
         kind:"card", title:block.title, role:block.role, variant:block.variant,
+        ...(block.role === "list" && normalizeListMarker(block.marker) ? { marker: normalizeListMarker(block.marker) } : {}),
         hasBody:Boolean(block.body),
         document:block.role === "list" ? {blocks:[]} : parseRichText(block.body),
         items:block.role === "list" ? parseRichListItems(block.body).map(item => parseRichText(item)) : [],

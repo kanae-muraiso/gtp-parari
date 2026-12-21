@@ -149,6 +149,7 @@ function RichCard({
   items,
   variant,
   role,
+  marker,
 }: Extract<LegacyUiDisplayBlock, {kind:"card"}>) {
   void variant;
 
@@ -161,11 +162,19 @@ function RichCard({
       ) : null}
 
       {hasBody ? (
-        role === "list" ? (
+        role === "list" ? marker === "number" ? (
+          <ol className="list-decimal space-y-2 pl-6">
+            {items.map((item,index) => <li key={`list-item-${index}`} className="pl-1"><RichTextRenderer document={item} /></li>)}
+          </ol>
+        ) : marker === "none" ? (
+          <ul role="list" className="list-none space-y-2">
+            {items.map((item,index) => <li key={`list-item-${index}`}><RichTextRenderer document={item} /></li>)}
+          </ul>
+        ) : (
           <ul className="space-y-2">
             {items.map((item, index) => (
               <li key={`list-item-${index}`} className="flex items-start gap-2">
-                <span className="mt-[0.55em] shrink-0 text-xs">•</span>
+                <span className="mt-[0.55em] shrink-0 text-xs">{marker === "check" ? "✓" : "•"}</span>
                 <div className="min-w-0 flex-1">
                   <RichTextRenderer document={item} />
                 </div>

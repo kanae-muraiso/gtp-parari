@@ -3,11 +3,12 @@
 // 2026-06-23 JST - LIST serialize / title空欄ならヘッダーに余計な空白を残さない
 
 import type { ListPanelData } from "./parseListPanel";
+import { normalizeListMarker } from "./listMarker";
 
 export function serializeListPanel(data: ListPanelData): string {
-  const tag = data.variant.trim().length > 0
-    ? `[LIST:${data.variant.trim()}]`
-    : "[LIST]";
+  const variant = data.variant.trim();
+  const marker = normalizeListMarker(data.marker);
+  const tag = `[LIST${variant ? ":" + variant : ""}${marker ? " listmarker=" + marker : ""}]`;
 
   const title = data.title.trim();
 

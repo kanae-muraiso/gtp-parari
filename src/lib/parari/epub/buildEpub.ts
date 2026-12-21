@@ -483,7 +483,21 @@ function renderContentBlock(
   }
 
   if (block.type === "aside") return `<aside class="panel-aside">${block.title ? `<h3>${escapeXml(block.title)}</h3>` : ""}${renderEpubText(block.text, context)}</aside>`;
-  if (block.type === "list") return `<section>${block.title ? `<h3>${escapeXml(block.title)}</h3>` : ""}<ul>${block.items.map(item => `<li>${renderEpubText(item, context)}</li>`).join("")}</ul></section>`;
+  if (block.type === "list") {
+    const tag = block.marker === "number" ? "ol" : "ul";
+    const noDefaultMarker = block.marker === "check" || block.marker === "none";
+    const attrs = noDefaultMarker ? ' style="list-style-type:none;padding-left:0"' : "";
+    const items = block.items.map(item => {
+      const html = renderEpubText(item, context);
+      const check = '<span aria-hidden="true">✓ </span>';
+      // Use literal text rather than a CSS-generated glyph, including on reflowable readers.
+      const content = block.marker === "check"
+        ? (/^<p(?: [^>]*)?>/.test(html) ? html.replace(/^<p(?: [^>]*)?>/, match => match + check) : check + html)
+        : html;
+      return `<li>${content}</li>`;
+    }).join("");
+    return `<section>${block.title ? `<h3>${escapeXml(block.title)}</h3>` : ""}<${tag}${attrs}>${items}</${tag}></section>`;
+  }
   if (block.type === "link") return `<p><a href="${escapeXml(block.url)}">${escapeXml(block.label)}</a></p>`;
 
   if (block.type === "table") {

@@ -7,7 +7,10 @@
 // - [ITEM] / {ITEM} は項目区切りとして読む
 // - [ITEM] / {ITEM} 自体はitemsには混ぜない
 
+import { readListMarker, type ListMarker } from "./listMarker";
+
 export type ListPanelData = {
+  marker?: ListMarker;
   variant: string;
   title: string;
   items: string[];
@@ -21,16 +24,18 @@ export function parseListPanel(raw: string): ListPanelData {
   const bodyLines = lines.slice(1);
 
   const headerMatch = firstLine.match(
-    /^\[LIST(?::([^\]\s]+))?(?:\s+[^\]]+)?\]\s*(.*)$/,
+    /^\[LIST(?::([^\]\s]+))?(?:\s+([^\]]+))?\]\s*(.*)$/,
   );
 
   const variant = headerMatch?.[1]?.trim() ?? "";
-  const title = headerMatch?.[2]?.trim() ?? "";
+  const marker = readListMarker(headerMatch?.[2]);
+  const title = headerMatch?.[3]?.trim() ?? "";
 
   const items = parseListItems(bodyLines);
 
   return {
     variant,
+    ...(marker ? { marker } : {}),
     title,
     items,
   };
@@ -43,7 +48,7 @@ function parseListItems(lines: string[]): string[] {
 
   const flushCurrentItem = () => {
     const item = currentItemLines
-      .map((line) => normalizeListItemLine(line))
+      .map((line) => normalizeListItemLine(line, true))
       .join("\n")
       .trim();
 
@@ -98,7 +103,7 @@ function matchItemTagLine(line: string): { inlineValue: string } | null {
   };
 }
 
-function normalizeListItemLine(line: string): string {
+function normalizeListItemLine(line: string, explicitItem = false): string {
   const trimmed = line.trim();
 
   /**
@@ -106,5 +111,7 @@ function normalizeListItemLine(line: string): string {
    * ただし「1，鉛筆」「1. 鉛筆」「１、鉛筆」のような数字は落とさない。
    * ユーザーが書いた番号は意味がある可能性が高いため保持する。
    */
+  // An explicit [ITEM] can start with existing inline emphasis markup.
+  if (explicitItem && (trimmed.startsWith("**") || /^\*[^*\s][^*]*\*/.test(trimmed))) return trimmed;
   return trimmed.replace(/^[-*・]\s*/, "");
 }

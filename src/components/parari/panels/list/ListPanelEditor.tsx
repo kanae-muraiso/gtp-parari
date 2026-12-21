@@ -5,6 +5,9 @@ import type { PanelEditorProps } from "../panelDefinitionTypes";
 import { RichTextField } from "../richText/RichTextField";
 import type { ListPanelData } from "./parseListPanel";
 import { serializeListPanel } from "./serializeListPanel";
+import { listMarkerText, normalizeListMarker } from "./listMarker";
+import { listMarkerCopy } from "./listMarkerCopy";
+import { usePreferredUiLocale } from "@/components/parari/settings/PreferredUiLocale";
 
 const LIST_VARIANTS = [
   { value: "", label: "標準" },
@@ -22,11 +25,13 @@ export function ListPanelEditor({
   data,
   onChangeRaw,
 }: PanelEditorProps<ListPanelData>) {
+  const { locale } = usePreferredUiLocale("ja");
+  const copy = listMarkerCopy[locale];
   const [draftData, setDraftData] = useState<ListPanelData>(data);
 
   useEffect(() => {
     setDraftData(data);
-  }, [data.title, data.variant, ...data.items]);
+  }, [data.title, data.variant, data.marker, JSON.stringify(data.items)]);
 
   const commitData = (nextData: ListPanelData = draftData) => {
     onChangeRaw?.(serializeListPanel(nextData));
@@ -93,7 +98,7 @@ export function ListPanelEditor({
       <div className="space-y-1">
         {draftData.items.map((item, index) => (
           <div key={`list-item-${index}`} className="group flex items-start gap-2">
-            <span className={["mt-2.5 text-sm", classes.text].join(" ")}>•</span>
+            {draftData.marker !== "none" && <span data-list-editor-marker className={["mt-2.5 shrink-0 text-sm tabular-nums", classes.text].join(" ")} aria-hidden="true">{listMarkerText(draftData.marker, index)}</span>}
             <div className="min-w-0 flex-1">
               <RichTextField
                 value={item}
@@ -119,10 +124,20 @@ export function ListPanelEditor({
       </button>
 
       <details className="mt-3 text-xs text-neutral-500">
-        <summary className="cursor-pointer select-none font-bold">背景色</summary>
+        <summary className="cursor-pointer select-none font-bold">{copy[0]}</summary>
+        <label className="mt-2 flex items-center gap-2">
+          <span>{copy[1]}</span>
+          <select aria-label={copy[1]} value={draftData.marker ?? ""} onChange={event => updateAndCommitData({ marker: normalizeListMarker(event.target.value) })} className="min-w-0 rounded-lg border border-neutral-200 bg-white px-2 py-1 text-xs outline-none">
+            <option value="">{copy[2]}</option>
+            <option value="number">{copy[3]}</option>
+            <option value="check">{copy[4]}</option>
+            <option value="none">{copy[5]}</option>
+          </select>
+        </label>
         <div className="mt-2 flex items-center gap-2">
-          <span>色</span>
+          <span>{copy[6]}</span>
           <select
+            aria-label={copy[6]}
             value={draftData.variant ?? ""}
             onChange={(event) =>
               updateAndCommitData({ variant: event.target.value })
@@ -130,7 +145,7 @@ export function ListPanelEditor({
             className="rounded-lg border border-neutral-200 bg-white px-2 py-1 text-xs outline-none"
           >
             {LIST_VARIANTS.map((variant) => (
-              <option key={variant.value} value={variant.value}>{variant.label}</option>
+              <option key={variant.value} value={variant.value}>{variant.value ? variant.label : copy[7]}</option>
             ))}
           </select>
         </div>
