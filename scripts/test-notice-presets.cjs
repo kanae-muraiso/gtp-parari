@@ -19,6 +19,12 @@ const React=require("react"),{createRoot}=require("react-dom/client"),{renderToS
 const {NOTICE_PRESETS,NOTICE_PRESET_COLORS,applyNoticePreset,matchingNoticePreset}=require("../src/components/parari/panels/notice/noticePresets.ts");
 const {noticePresetCopy}=require("../src/components/parari/panels/notice/noticePresetCopy.ts");
 const {NoticePresetControls}=require("../src/components/parari/panels/notice/NoticePresetControls.tsx");
+const {NOTICE_SIZES,NOTICE_ALIGNS,NOTICE_ICONS,readNoticeDesign,normalizeNoticeDesign,serializeNoticeDesign}=require("../src/components/parari/panels/notice/noticeDesign.ts");
+const {noticeDesignCopy}=require("../src/components/parari/panels/notice/noticeDesignCopy.ts");
+const {NoticePanelEditor}=require("../src/components/parari/panels/notice/NoticePanelEditor.tsx");
+const {serializeNoticePanel}=require("../src/components/parari/panels/notice/serializeNoticePanel.ts");
+const {parseSsotBlocks}=require("../src/lib/parari/parseSsotBlocks.ts");
+const {SsotBlockRenderer}=require("../src/components/parari/reader/SsotBlockRenderer.tsx");
 const {parseNoticePanel}=require("../src/components/parari/panels/notice/parseNoticePanel.ts");
 const {resolvePanelVisualStyle,applyPanelVisualStyleToRaw,stripPanelVisualStyleFromRaw}=require("../src/lib/parari/ssot-v2/panelStyle.ts");
 const {resolveBackgroundColorClass,resolveBorderColorClass}=require("../src/components/parari/panels/shared/PanelFrame.tsx");
@@ -66,6 +72,55 @@ for(const preset of NOTICE_PRESETS){
   assert.doesNotMatch(html,/pstyle\.|\[NOTICE/);
  }
 }
+const fullDesign={titleSize:"150",textSize:"120",align:"center",icon:"tip",divider:true};
+const designed=applyPanelVisualStyleToRaw(serializeNoticePanel({...notice(normal),design:fullDesign}),applyNoticePreset(original,"tip"));
+assert.deepEqual(notice(designed).design,fullDesign);
+assert.deepEqual(parseSsotBlocks(designed)[0].noticeDesign,fullDesign);
+assert.equal(notice(designed).title,notice(normal).title);
+assert.equal(notice(designed).body,notice(normal).body);
+assert.equal(readNoticeDesign("noticetitle=150 noticetitle=80 noticetext=evil noticealign=justify noticeicon=<script> noticedivider=false"),undefined);
+assert.equal(normalizeNoticeDesign({titleSize:"100",textSize:"100",align:"left",icon:"",divider:false}),undefined);
+assert.equal(serializeNoticeDesign({titleSize:"9999",icon:"bad",divider:"true"}),"");
+assert.equal(parseSsotBlocks("[LIST noticeicon=tip] Note\nBody")[0].noticeDesign,undefined);
+assert.equal(notice(normal).design,undefined);
+for(const icon of NOTICE_ICONS){
+ const raw=serializeNoticePanel({...notice(normal),design:{icon}});
+ assert.equal(notice(raw).design.icon,icon);
+ const d=doc(renderToStaticMarkup(React.createElement(SsotBlockRenderer,{text:raw})));
+ assert.ok(d.querySelector('[data-notice-icon="'+icon+'"]'));
+}
+for(const v of NOTICE_SIZES){
+ const raw=serializeNoticePanel({...notice(normal),design:{titleSize:v,textSize:v}});
+ assert.equal(notice(raw).design?.titleSize,v==="100"?undefined:v);
+ assert.equal(notice(raw).design?.textSize,v==="100"?undefined:v);
+}
+for(const align of NOTICE_ALIGNS){
+ const raw=serializeNoticePanel({...notice(normal),design:{align}});
+ assert.equal(notice(raw).design?.align,align==="left"?undefined:align);
+}
+for(const empty of [{title:""},{body:""}]){
+ const raw=serializeNoticePanel({...notice(normal),...empty,design:fullDesign});
+ const d=doc(renderToStaticMarkup(React.createElement(SsotBlockRenderer,{text:raw})));
+ assert.equal(d.querySelector("[data-notice-divider]"),null);
+}
+const assertDesigned=d=>{
+ const title=[...d.querySelectorAll("div")].find(e=>e.textContent==="Travel note" && e.style.fontSize==="24px");
+ assert.ok(title);assert.equal(title.style.textAlign,"center");
+ assert.ok(title.querySelector('[data-notice-icon="tip"][aria-hidden="true"]'));
+ assert.ok(d.querySelector("[data-notice-divider]"));
+ const body=d.querySelector('div[style*="font-size:19.8px"]');assert.ok(body);
+ assert.equal(body.querySelector("strong").textContent,"Passport");
+ assert.equal(body.querySelector("em").textContent,"ticket");
+ assert.equal(body.querySelector('a[href^="https://example.com"]').textContent,"Details");
+};
+assertDesigned(doc(renderToStaticMarkup(React.createElement(SsotBlockRenderer,{text:designed}))));
+for(const source of [page(designed),book(designed)]){
+ const blocks=Object.values(compileReaderView(source,"notice-design-fixture").blocksBySheetId).find(b=>b.some(x=>x.kind==="legacyUi"&&x.tag==="NOTICE"));
+ const projected=blocks.find(b=>b.kind==="legacyUi"&&b.tag==="NOTICE").blocks[0];
+ assert.deepEqual(projected.noticeDesign,fullDesign);
+ assert.doesNotMatch(JSON.stringify(projected),/noticetitle=|noticeicon=|\[NOTICE|pstyle\./);
+ assertDesigned(doc(renderToStaticMarkup(React.createElement(SafeReaderBody,{blocks}))));
+}
 async function main(){
  for(const [locale,copy] of Object.entries(noticePresetCopy)){
   dom.reconfigure({url:"https://notice.test/?lang="+locale});
@@ -82,6 +137,20 @@ async function main(){
    assert.equal(group.querySelectorAll('[aria-pressed="true"]').length,1);
   }
   await React.act(async()=>v.unmount());
+  const editor=createRoot(document.getElementById("root"));
+  await React.act(async()=>editor.render(React.createElement(NoticePanelEditor,{data:notice(designed),onChangeRaw:()=>{}})));
+  const labels=noticeDesignCopy[locale];
+  for (const [i,expected] of [[1,NOTICE_SIZES],[2,NOTICE_SIZES],[3,NOTICE_ALIGNS],[7,["",...NOTICE_ICONS]],[15,["off","on"]]]){
+   const select=document.querySelector('select[aria-label="'+labels[i]+'"]');
+   assert.ok(select,locale+" "+labels[i]);assert.deepEqual([...select.options].map(o=>o.value),expected);
+  }
+  assert.deepEqual([...document.querySelector('select[aria-label="'+labels[7]+'"]').options].map(o=>o.textContent),labels.slice(8,15));
+  assert.equal(document.querySelector('select[aria-label="'+labels[1]+'"]').value,"150");
+  assert.equal(document.querySelector('select[aria-label="'+labels[2]+'"]').value,"120");
+  assert.equal(document.querySelector('select[aria-label="'+labels[3]+'"]').value,"center");
+  assert.equal(document.querySelector('select[aria-label="'+labels[7]+'"]').value,"tip");
+  assert.equal(document.querySelector('select[aria-label="'+labels[15]+'"]').value,"on");
+  await React.act(async()=>editor.unmount());
  }
  dom.reconfigure({url:"https://notice.test/?lang=ja"});
  let saved=page(applyPanelVisualStyleToRaw(normal,original));
@@ -119,21 +188,47 @@ async function main(){
   titleInput.blur();
  });
  assert.equal(notice(saved).title,"Updated note");assert.equal(matchingNoticePreset(style(saved)),"tip");
+ const change=async(label,value)=>{
+  const el=document.querySelector('select[aria-label="'+label+'"]');assert.ok(el,label);
+  await React.act(async()=>{el.value=value;el.dispatchEvent(new Event("change",{bubbles:true}));});
+ };
+ await change("タイトルの文字サイズ","150");await change("本文の文字サイズ","120");
+ await change("タイトルの揃え","center");await change("アイコン","tip");await change("区切り線","on");
+ assert.deepEqual(notice(saved).design,fullDesign);assert.equal(notice(saved).title,"Updated note");
+ assert.equal(notice(saved).body,originalBody);
+ assert.equal(matchingNoticePreset(style(saved)),"tip");assert.equal(style(saved).width,"75");
+ assert.equal(titleInput.style.fontSize,"24px");assert.equal(titleInput.style.textAlign,"center");
+ const editable=titleInput.closest("div").parentElement.querySelector('[contenteditable="true"]');assert.equal(editable.style.fontSize,"16.8px");
+ assert.ok(document.querySelector('[data-notice-divider]'));
+ const {getNearestEditorFromDOMNode,$getRoot,$createTextNode}=require("lexical");
+ const editor=getNearestEditorFromDOMNode(editable);assert.ok(editor);
+ await React.act(async()=>editor.update(()=>$getRoot().getFirstChild().append($createTextNode(" added"))));
+ assert.match(notice(saved).body,/added/);assert.deepEqual(notice(saved).design,fullDesign);
+ assert.match(notice(saved).body,/\*\*Passport\*\*/);
  const designDot=[...document.querySelectorAll("[data-focus-panel-dot]")].find(b=>b.getAttribute("aria-label").includes("NOTICE"));
  await React.act(async()=>designDot.click());
  const designStyle=[...document.querySelectorAll("[data-focus-panel-menu] button")].find(b=>b.textContent.includes("スタイル"));
  await React.act(async()=>designStyle.click());
  await click("reference");
  assert.equal(notice(saved).title,"Updated note");assert.equal(matchingNoticePreset(style(saved)),"reference");
+ assert.deepEqual(notice(saved).design,fullDesign);
  await click("tip");
+ assert.deepEqual(notice(saved).design,fullDesign);
+ const beforeReset=notice(saved).body;
+ await React.act(async()=>designDot.click()); // close the style menu
+ const reset=[...document.querySelectorAll("button")].find(b=>b.textContent===noticeDesignCopy.ja[18]);assert.ok(reset);
+ await React.act(async()=>reset.click());
+ assert.equal(notice(saved).design,undefined);assert.equal(notice(saved).body,beforeReset);
+ assert.equal(matchingNoticePreset(style(saved)),"tip");
+ assert.equal(titleInput.style.fontSize,"");assert.equal(document.querySelector("[data-notice-divider]"),null);
  await React.act(async()=>v.unmount());
  // Reload saved SSOT and confirm that preset selection is derived rather than stored.
  const reloaded=createRoot(document.getElementById("root"));
  await React.act(async()=>reloaded.render(React.createElement(NoticePresetControls,{value:style(saved),onChange:()=>{}})));
  assert.equal(document.querySelector('[data-notice-preset="tip"]').getAttribute("aria-pressed"),"true");
  await React.act(async()=>reloaded.unmount());
- for(const preset of NOTICE_PRESETS){
-  const model=buildEpubModel(book(styled(preset)));
+ for(const raw of [...NOTICE_PRESETS.map(styled),designed]){
+  const model=buildEpubModel(book(raw));
   const aside=model.items.flatMap(i=>i.blocks).find(b=>b.type==="aside");
   assert.equal(aside.title,"Travel note");
   const result=await buildEpub(model),zip=await JSZip.loadAsync(await result.blob.arrayBuffer());
@@ -142,8 +237,8 @@ async function main(){
   assert.equal(d.querySelector("aside.panel-aside h3").textContent,"Travel note");
   assert.equal(d.querySelector("aside strong").textContent,"Passport");
   assert.equal(d.querySelector("aside em").textContent,"ticket");
-  assert.doesNotMatch(html,/pstyle\.|\[NOTICE/);
+  assert.doesNotMatch(html,/pstyle\.|\[NOTICE|noticetitle=|noticeicon=/);
  }
- console.log("NOTICE: 6 presets, legacy pstyle, 10 locales, actual focus editor, custom style, persisted selection, PAGE/BOOK, EPUB compatibility passed.");
+ console.log("NOTICE: six presets, five optional title/body design settings, legacy pstyle, ten locales, focus editor, rich editing, reset, PAGE/BOOK projection and EPUB compatibility passed.");
 }
 main().then(()=>{dom.window.close();process.exit(0);}).catch(e=>{console.error(e);process.exit(1);});

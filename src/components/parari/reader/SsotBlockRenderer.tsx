@@ -16,6 +16,8 @@ import { projectLegacyUiBlock, type LegacyUiDisplayBlock } from "@/lib/parari/re
 import type { RichDocument, RichTextTheme } from "@/lib/parari/richText/types";
 import { buildListTree, type ListTreeNode } from "@/components/parari/panels/list/listHierarchy";
 import { listFontSize, listSpacingClass, normalizeListDesign, type ListDesign } from "@/components/parari/panels/list/listDesign";
+import { normalizeNoticeDesign, noticeFontSize, noticeTitleStyle } from "@/components/parari/panels/notice/noticeDesign";
+import { NoticeIcon } from "@/components/parari/panels/notice/NoticeIcon";
 import type { ListMarker } from "@/components/parari/panels/list/listMarker";
 
 type SsotBlockRendererProps = {
@@ -183,18 +185,21 @@ function RichCard({
   marker,
   levels,
   design: rawDesign,
+  noticeDesign: rawNoticeDesign,
 }: Extract<LegacyUiDisplayBlock, {kind:"card"}>) {
   void variant;
   const design = role === "list" ? normalizeListDesign(rawDesign) : undefined;
+  const noticeDesign = role === "notice" ? normalizeNoticeDesign(rawNoticeDesign) : undefined;
 
   return (
     <div>
       {title ? (
-        <div className="mb-2 text-base font-semibold text-neutral-900" style={design?.titleSize ? {fontSize: listFontSize(design.titleSize, 16)} : undefined}>
-          {title}
+        <div className="mb-2 text-base font-semibold text-neutral-900" style={noticeDesign ? noticeTitleStyle(noticeDesign) : design?.titleSize ? {fontSize: listFontSize(design.titleSize, 16)} : undefined}>
+          {noticeDesign?.icon && <span className="mr-1.5"><NoticeIcon name={noticeDesign.icon}/></span>}{title}
         </div>
       ) : null}
 
+      {noticeDesign?.divider && title && hasBody && <hr data-notice-divider className="mb-2 border-current opacity-25"/>}
       {hasBody ? (
         role === "list" ? (levels?.some(Boolean) || design?.spacing || design?.textSize) ? (
           <NestedRichList nodes={buildListTree(items,levels)} marker={marker} design={design}/>
@@ -217,6 +222,8 @@ function RichCard({
               </li>
             ))}
           </ul>
+        ) : noticeDesign?.textSize ? (
+          <div style={{fontSize: noticeFontSize(noticeDesign.textSize, 16.5)}}><RichTextRenderer document={document} theme={sizedListTheme}/></div>
         ) : (
           <RichTextRenderer document={document} />
         )

@@ -5,13 +5,14 @@
 import type { SsotBlock, SsotVariant, SsotCardRole } from "../parseSsotBlocks";
 import { parseRichText } from "../richText/parseRichText";
 import type { RichDocument } from "../richText/types";
+import { normalizeNoticeDesign, type NoticeDesign } from "@/components/parari/panels/notice/noticeDesign";
 import { normalizeListDesign, type ListDesign } from "@/components/parari/panels/list/listDesign";
 import { normalizeListMarker, type ListMarker } from "@/components/parari/panels/list/listMarker";
 import { readListItemHeader, optionalListLevels, type ListLevel } from "@/components/parari/panels/list/listHierarchy";
 
 export type LegacyUiDisplayBlock =
   | { kind: "text"; document: RichDocument }
-  | { kind: "card"; title: string; role: SsotCardRole; marker?: ListMarker; design?: ListDesign; levels?: ListLevel[]; variant: SsotVariant; hasBody: boolean; document: RichDocument; items: RichDocument[] }
+  | { kind: "card"; title: string; role: SsotCardRole; marker?: ListMarker; design?: ListDesign; noticeDesign?: NoticeDesign; levels?: ListLevel[]; variant: SsotVariant; hasBody: boolean; document: RichDocument; items: RichDocument[] }
   | { kind: "accordion"; title: string; headerVariant: SsotVariant; bodyVariant: SsotVariant; document: RichDocument }
   | { kind: "links"; variant: SsotVariant; items: { label: string; url: string }[] };
 
@@ -61,6 +62,7 @@ export function projectLegacyUiBlock(block: SsotBlock): LegacyUiDisplayBlock | n
         kind:"card", title:block.title, role:block.role, variant:block.variant,
         ...(block.role === "list" && normalizeListMarker(block.marker) ? { marker: normalizeListMarker(block.marker) } : {}),
         ...(block.role === "list" && normalizeListDesign(block.design) ? { design: normalizeListDesign(block.design) } : {}),
+        ...(block.role === "notice" && normalizeNoticeDesign(block.noticeDesign) ? { noticeDesign: normalizeNoticeDesign(block.noticeDesign) } : {}),
         hasBody:Boolean(block.body),
         document:block.role === "list" ? {blocks:[]} : parseRichText(block.body),
         ...(list.levels ? { levels:list.levels } : {}),
