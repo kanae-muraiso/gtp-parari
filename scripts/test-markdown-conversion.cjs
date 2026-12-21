@@ -19,7 +19,8 @@ function load(path,deps={}){
  return output;
 }
 const table=load("src/components/parari/panels/table/tableSsot.ts");
-const list=load("src/components/parari/panels/list/serializeListPanel.ts");
+const listMarker=load("src/components/parari/panels/list/listMarker.ts");
+const list=load("src/components/parari/panels/list/serializeListPanel.ts",{"./listMarker":listMarker});
 const types=load("src/lib/parari/ssot-v2/panelTypes.ts");
 const parser=load("src/lib/parari/ssot-v2/parseBlocks.ts",{"./panelTypes":types});
 const urls=load("src/lib/parari/security/safeParariUrl.ts");
