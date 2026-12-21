@@ -13,8 +13,8 @@ The selected set is saved as `authoringSet: standard|kindle` in the existing lea
 | TEXT, IMAGE, TABLE | Existing native output |
 | NOTICE | Static box with explicit frame and title/body design, reflow-safe CSS, monochrome fallback and full body |
 | LIST | Semantic list |
-| ACCORDION | Expanded title and full body |
-| BUTTON, LINKS | Safe text hyperlinks |
+| ACCORDION | Expanded title and full body, optional frame, colors, text sizes and alignment |
+| BUTTON, LINKS | Safe text hyperlinks; LINKS optional text size and alignment |
 | VIDEO, AUDIO, YOUTUBE, INSTAGRAM | External link; preserve caption and AUDIO transcript |
 | TOC panel | Block with guidance to use BOOK TOC settings; BOOK navigation remains supported |
 | All other panels including interactive forms, QA and CAROUSEL | Block export with PAGE, panel position and tag |

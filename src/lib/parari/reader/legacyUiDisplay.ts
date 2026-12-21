@@ -2,6 +2,8 @@
 // 2026-12-01 JST
 // PART: Shared reader-facing projection for the original rich UI panels.
 // Does not include raw SSOT, headers, editor attrs or arbitrary metadata.
+import { normalizeAccordionDesign, type AccordionDesign } from "@/components/parari/panels/accordion/accordionDesign";
+import { normalizeLinksDesign, type LinksDesign } from "@/components/parari/panels/links/linksDesign";
 import type { SsotBlock, SsotVariant, SsotCardRole } from "../parseSsotBlocks";
 import { parseRichText } from "../richText/parseRichText";
 import type { RichDocument } from "../richText/types";
@@ -13,8 +15,8 @@ import { readListItemHeader, optionalListLevels, type ListLevel } from "@/compon
 export type LegacyUiDisplayBlock =
   | { kind: "text"; document: RichDocument }
   | { kind: "card"; title: string; role: SsotCardRole; marker?: ListMarker; design?: ListDesign; noticeDesign?: NoticeDesign; levels?: ListLevel[]; variant: SsotVariant; hasBody: boolean; document: RichDocument; items: RichDocument[] }
-  | { kind: "accordion"; title: string; headerVariant: SsotVariant; bodyVariant: SsotVariant; document: RichDocument }
-  | { kind: "links"; variant: SsotVariant; items: { label: string; url: string }[] };
+  | { kind: "accordion"; title: string; headerVariant: SsotVariant; bodyVariant: SsotVariant; design?: AccordionDesign; document: RichDocument }
+  | { kind: "links"; variant: SsotVariant; design?: LinksDesign; items: { label: string; url: string }[] };
 
 function parseRichListItems(body: string): { items: string[]; levels?: ListLevel[] } {
   const normalized = String(body ?? "").replace(/\r\n/g, "\n");
@@ -70,9 +72,9 @@ export function projectLegacyUiBlock(block: SsotBlock): LegacyUiDisplayBlock | n
       };
     }
     case "accordion":
-      return {kind:"accordion", title:block.title, headerVariant:block.headerVariant, bodyVariant:block.bodyVariant, document:parseRichText(block.body)};
+      return {kind:"accordion", title:block.title, headerVariant:block.headerVariant, bodyVariant:block.bodyVariant, ...(normalizeAccordionDesign(block.design)?{design:normalizeAccordionDesign(block.design)}:{}), document:parseRichText(block.body)};
     case "links":
-      return {kind:"links",variant:block.variant,items:block.items.map(item=>({label:item.label,url:item.url}))};
+      return {kind:"links",variant:block.variant,...(normalizeLinksDesign(block.design)?{design:normalizeLinksDesign(block.design)}:{}),items:block.items.map(item=>({label:item.label,url:item.url}))};
     default:
       return null;
   }

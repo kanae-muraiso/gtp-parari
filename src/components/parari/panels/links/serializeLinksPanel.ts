@@ -1,10 +1,11 @@
 // apps/tools/parari/src/components/parari/panels/links/serializeLinksPanel.ts
 // 2026-06-22 17:35 JST - LINKSパネル serialize
 
+import { serializeLinksDesign } from "./linksDesign";
 import type { LinksPanelData } from "./parseLinksPanel";
 
 export function serializeLinksPanel(data: LinksPanelData): string {
-  const tag = data.variant ? `[LINKS:${data.variant}]` : "[LINKS]";
+  const tag = `[LINKS${data.variant ? ":"+data.variant : ""}${serializeLinksDesign(data.design)}]`;
 
   const lines = data.items
     .map((item) => {

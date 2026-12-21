@@ -3,6 +3,8 @@
 // SSOT記法パーサー v0.1
 // [ACCORDION] [NOTICE] [LIST] [PROFILE] [BUTTON] [LINKS] [MENU] を意味ブロックに分解する
 
+import { readAccordionDesign, type AccordionDesign } from "@/components/parari/panels/accordion/accordionDesign";
+import { readLinksDesign, type LinksDesign } from "@/components/parari/panels/links/linksDesign";
 import { readNoticeDesign, type NoticeDesign } from "@/components/parari/panels/notice/noticeDesign";
 import { readListDesign, type ListDesign } from "@/components/parari/panels/list/listDesign";
 import { readListMarker, type ListMarker } from "@/components/parari/panels/list/listMarker";
@@ -30,6 +32,7 @@ export type SsotAccordionBlock = {
   body: string;
   headerVariant: SsotVariant;
   bodyVariant: SsotVariant;
+  design?: AccordionDesign;
 };
 
 export type SsotCardBlock = {
@@ -52,6 +55,7 @@ export type SsotButtonBlock = {
 
 export type SsotLinksBlock = {
   kind: "links";
+  design?: LinksDesign;
   items: {
     label: string;
     url: string;
@@ -85,6 +89,7 @@ type OpenBlock =
       pendingBlankLines: number;
       headerVariant: SsotVariant;
       bodyVariant: SsotVariant;
+      design?: AccordionDesign;
     }
   | {
       type: "card";
@@ -100,6 +105,7 @@ type OpenBlock =
   | {
       type: "links";
       rawLines: string[];
+      design?: LinksDesign;
       variant: SsotVariant;
     };
 
@@ -212,7 +218,9 @@ function parseButtonLine(
 }
 
 function parseLinkLine(raw: string): { label: string; url: string } | null {
-  const [labelRaw, urlRaw] = raw.split("|").map((part) => part.trim());
+  const separator=raw.indexOf("|");
+  if(separator<0)return null;
+  const labelRaw=raw.slice(0,separator).trim(),urlRaw=raw.slice(separator+1).trim();
 
   if (!labelRaw || !urlRaw) {
     return null;
@@ -281,6 +289,7 @@ export function parseSsotBlocks(input: string): SsotBlock[] {
         body: openBlock.bodyLines.join("\n").trim(),
         headerVariant: openBlock.headerVariant,
         bodyVariant: openBlock.bodyVariant,
+        ...(openBlock.design ? { design: openBlock.design } : {}),
       });
     }
 
@@ -305,6 +314,7 @@ export function parseSsotBlocks(input: string): SsotBlock[] {
       if (items.length > 0) {
         blocks.push({
           kind: "links",
+          ...(openBlock.design ? { design: openBlock.design } : {}),
           items,
           variant: openBlock.variant,
         });
@@ -334,6 +344,7 @@ export function parseSsotBlocks(input: string): SsotBlock[] {
         pendingBlankLines: 0,
         headerVariant: variants.headerVariant,
         bodyVariant: variants.bodyVariant,
+        design: readAccordionDesign(attrs),
       };
 
       return;
@@ -360,6 +371,7 @@ export function parseSsotBlocks(input: string): SsotBlock[] {
       openBlock = {
         type: "links",
         rawLines: rest.trim() ? [rest] : [],
+        design: readLinksDesign(attrs),
         variant: parseVariant(variantRaw, DEFAULTS.links.variant),
       };
 

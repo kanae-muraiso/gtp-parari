@@ -1,6 +1,7 @@
 // apps/tools/parari/src/components/parari/panels/links/parseLinksPanel.ts
 // 2026-06-22 17:35 JST - LINKSパネル parse
 
+import { readLinksDesign, type LinksDesign } from "./linksDesign";
 import type { PanelBlock } from "@/lib/parari/ssot-v2/panelTypes";
 
 export type LinksPanelItem = {
@@ -11,6 +12,7 @@ export type LinksPanelItem = {
 export type LinksPanelData = {
   items: LinksPanelItem[];
   variant?: string;
+  design?: LinksDesign;
   raw: string;
 };
 
@@ -22,10 +24,10 @@ export function parseLinksPanel(
   const lines = normalizedRaw.split("\n");
 
   const firstLine = lines[0] ?? "";
-  const match = firstLine.match(/^\s*\[LINKS(?::([^\]\s]+))?\](.*)$/);
+  const match = firstLine.match(/^\s*\[LINKS(?::([^\]\s]+))?(?:\s+([^\]]+))?\](.*)$/);
 
   const variant = match?.[1] ?? block.variant;
-  const firstLineContent = match?.[2]?.trim() ?? "";
+  const firstLineContent = match?.[3]?.trim() ?? "";
 
   const bodyLines = lines.slice(1);
 
@@ -39,8 +41,10 @@ export function parseLinksPanel(
     .filter((line) => line.length > 0)
     .map(parseLinksLine);
 
+  const design = readLinksDesign(match?.[2]);
   return {
     items,
+    ...(design ? { design } : {}),
     variant,
     raw,
   };

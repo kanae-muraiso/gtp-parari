@@ -422,7 +422,7 @@ function createInitialInlinePanelSsot(tag: PanelizeTag): string {
       return "[BUTTON] ボタン | https://example.com";
 
     case "ACCORDION":
-      return "[ACCORDION]\n開閉タイトル\n\nここに内容を書きます";
+      return "[ACCORDION] 開閉タイトル\nここに内容を書きます";
 
     case "LINKS":
       return "[LINKS]\nリンク | https://example.com";

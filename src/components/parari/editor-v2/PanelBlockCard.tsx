@@ -281,7 +281,7 @@ export function PanelBlockCard({
               <PanelFrame style={panelStyle} defaultWidth={defaultWidthForPanelTag(block.tag)} suppressGap editorBoundary={focusShowBoundary}>
                 {isPageInfoPanel(block.tag) ? <FocusPageTitle raw={block.raw} align={getMetaValue(bookInfoFields,["titleAlign","title_align"],"left")} onChangeRaw={onFocusTitleRawChange??onChangeRaw} onOpen={()=>setMode("edit")}/> : definition.FocusEditor ? renderEditor(definition.FocusEditor) : definition.editableInFocusView ? renderEditor() : Renderer ? <Renderer block={contentBlock} data={data as never} renderNestedPanelViewer={renderNestedPanelViewer} pageTocEntries={pageTocEntries}/> : <PanelRawPreview/>}
               </PanelFrame>
-              {!(focusPageRow&&isPageInfoPanel(block.tag))&&<FocusPanelMenu tag={displayPanelTag(block.tag)} onDesign={()=>setMode("edit")} onDelete={hasMounted?onDelete:undefined} styleControls={canStyle?<PanelStyleControls embedded value={panelStyle} onChange={handleStyleChange} allowWidth={canChangeWidthForPanel(block.tag)} allowTextSpacing={canChangeTextSpacingForPanel(block.tag)} noticePresets={block.tag==="NOTICE"}/>:undefined}/>}
+              {!(focusPageRow&&isPageInfoPanel(block.tag))&&<FocusPanelMenu tag={displayPanelTag(block.tag)} onDesign={()=>setMode("edit")} onDelete={hasMounted?onDelete:undefined} styleControls={canStyle?<PanelStyleControls embedded value={panelStyle} onChange={handleStyleChange} allowWidth={canChangeWidthForPanel(block.tag)} allowTextSpacing={canChangeTextSpacingForPanel(block.tag)} noticePresets={block.tag==="NOTICE"||block.tag==="ACCORDION"} accordionPresets={block.tag==="ACCORDION"}/>:undefined}/>}
             </div>
           ) : mode === "view" ? (
             <div
@@ -354,7 +354,7 @@ export function PanelBlockCard({
                                     : panelFrameClass(block.tag, "edit"),
                                 ].join(" ")}
                               >
-              {focusMode==="edit"&&!isPageInfoPanel(block.tag)&&<div className="relative mb-2 flex min-h-9 flex-wrap items-center justify-end gap-3 pr-9"><span data-focus-panel-name className="mr-auto text-xs font-semibold text-neutral-500">{displayPanelTag(block.tag)}</span>{audienceControl}{focusActions}{(canStyle||hasMounted&&onDelete)&&<FocusPanelMenu tag={displayPanelTag(block.tag)} onDelete={hasMounted?onDelete:undefined} styleControls={canStyle?<PanelStyleControls embedded value={panelStyle} onChange={handleStyleChange} allowWidth={canChangeWidthForPanel(block.tag)} allowTextSpacing={canChangeTextSpacingForPanel(block.tag)} noticePresets={block.tag==="NOTICE"}/>:undefined}/>}</div>}
+              {focusMode==="edit"&&!isPageInfoPanel(block.tag)&&<div className="relative mb-2 flex min-h-9 flex-wrap items-center justify-end gap-3 pr-9"><span data-focus-panel-name className="mr-auto text-xs font-semibold text-neutral-500">{displayPanelTag(block.tag)}</span>{audienceControl}{focusActions}{(canStyle||hasMounted&&onDelete)&&<FocusPanelMenu tag={displayPanelTag(block.tag)} onDelete={hasMounted?onDelete:undefined} styleControls={canStyle?<PanelStyleControls embedded value={panelStyle} onChange={handleStyleChange} allowWidth={canChangeWidthForPanel(block.tag)} allowTextSpacing={canChangeTextSpacingForPanel(block.tag)} noticePresets={block.tag==="NOTICE"||block.tag==="ACCORDION"} accordionPresets={block.tag==="ACCORDION"}/>:undefined}/>}</div>}
               <div className={focusMode||isDirectEditPanel(block.tag) ? "hidden" : "mb-2 flex flex-wrap items-center justify-between gap-2"}>
                 <button
                   type="button"
@@ -425,7 +425,7 @@ export function PanelBlockCard({
                       onChange={handleStyleChange}
                       allowWidth={canChangeWidthForPanel(block.tag)}
                       allowTextSpacing={canChangeTextSpacingForPanel(block.tag)}
-                      noticePresets={block.tag==="NOTICE"}
+                      noticePresets={block.tag==="NOTICE"||block.tag==="ACCORDION"} accordionPresets={block.tag==="ACCORDION"}
                     />
                   ) : null}
                 </div>
@@ -439,7 +439,7 @@ export function PanelBlockCard({
                     onChange={handleStyleChange}
                     allowWidth={canChangeWidthForPanel(block.tag)}
                     allowTextSpacing={canChangeTextSpacingForPanel(block.tag)}
-                    noticePresets={block.tag==="NOTICE"}
+                    noticePresets={block.tag==="NOTICE"||block.tag==="ACCORDION"} accordionPresets={block.tag==="ACCORDION"}
                   />
                 </div>
               ) : null}

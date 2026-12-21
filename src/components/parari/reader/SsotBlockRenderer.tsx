@@ -5,7 +5,7 @@
 
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import {
   parseSsotBlocks,
   type SsotBlock,
@@ -17,6 +17,8 @@ import type { RichDocument, RichTextTheme } from "@/lib/parari/richText/types";
 import { buildListTree, type ListTreeNode } from "@/components/parari/panels/list/listHierarchy";
 import { listFontSize, listSpacingClass, normalizeListDesign, type ListDesign } from "@/components/parari/panels/list/listDesign";
 import { normalizeNoticeDesign, noticeFontSize, noticeTitleStyle } from "@/components/parari/panels/notice/noticeDesign";
+import { accordionTitleStyle, normalizeAccordionDesign } from "@/components/parari/panels/accordion/accordionDesign";
+import { linkItemClass, linksGroupClass, linksItemStyle, normalizeLinksDesign, safeLinksUrl } from "@/components/parari/panels/links/linksDesign";
 import { NoticeIcon } from "@/components/parari/panels/notice/NoticeIcon";
 import type { ListMarker } from "@/components/parari/panels/list/listMarker";
 
@@ -30,7 +32,7 @@ type SsotBlockRendererProps = {
   rich?: boolean;
 };
 
-const variantClasses: Record<
+export const variantClasses: Record<
   SsotVariant,
   {
     border: string;
@@ -237,8 +239,11 @@ function RichAccordion({
   document,
   headerVariant,
   bodyVariant,
+  design: rawDesign,
 }: Extract<LegacyUiDisplayBlock, {kind:"accordion"}>) {
-  const [open, setOpen] = useState(false);
+  const design = normalizeAccordionDesign(rawDesign);
+  const [open, setOpen] = useState(Boolean(design?.open));
+  const bodyId = useId();
 
   const headerClasses = variantClasses[headerVariant];
   const bodyClasses = variantClasses[bodyVariant];
@@ -247,6 +252,8 @@ function RichAccordion({
     <div className="shadow-sm">
       <button
         type="button"
+        aria-expanded={open}
+        aria-controls={open ? bodyId : undefined}
         onClick={() => setOpen((value) => !value)}
           className={[
             "flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-sm font-semibold",
@@ -254,21 +261,21 @@ function RichAccordion({
             headerClasses.text,
           ].join(" ")}
       >
-        <span>{title}</span>
-        <span className="shrink-0 text-xs">
+        <span className="min-w-0 flex-1 break-words" style={accordionTitleStyle(design)}>{title}</span>
+        <span aria-hidden="true" className="shrink-0 text-xs">
           {open ? "▲" : "▼"}
         </span>
       </button>
 
       {open ? (
-        <div
+        <div id={bodyId}
           className={[
             "border-t px-4 py-3 text-neutral-700",
             bodyClasses.softBg,
             bodyClasses.border,
           ].join(" ")}
         >
-          <RichTextRenderer document={document} />
+          {design?.textSize ? <div style={{fontSize:noticeFontSize(design.textSize,16.5)}}><RichTextRenderer document={document} theme={sizedListTheme}/></div> : <RichTextRenderer document={document} />}
         </div>
       ) : null}
     </div>
@@ -325,31 +332,19 @@ function PlainButton({
   );
 }
 
-function RichLinks({
-  items,
-  variant,
-}: {
-  items: { label: string; url: string }[];
-  variant: SsotVariant;
-}) {
+function RichLinks({items,variant,design:rawDesign}: Extract<LegacyUiDisplayBlock,{kind:"links"}>) {
+  const design = normalizeLinksDesign(rawDesign);
   const classes = variantClasses[variant];
-
   return (
-    <div className="my-4 flex flex-wrap gap-2">
-      {items.map((item, index) => (
-        <a
-          key={`${item.label}-${index}`}
-          href={item.url || undefined}
-          target="_blank"
-          rel="noreferrer"
-          className={[
-            "inline-flex items-center justify-center rounded-full px-4 py-2 text-xs font-semibold shadow-sm transition",
-            classes.buttonOutline,
-          ].join(" ")}
-        >
-          {item.label}
-        </a>
-      ))}
+    <div className={"my-4 "+linksGroupClass(design)}>
+      {items.map((item,index) => {
+        const href=safeLinksUrl(item.url);
+        const className=linkItemClass(design)+" "+(design?.layout==="text"?classes.text:classes.buttonOutline);
+        const style=linksItemStyle(design);
+        return href ? <a key={index} href={href} target={design?.target==="same"?"_self":"_blank"}
+          rel="noopener noreferrer" className={className} style={style}><span className="min-w-0 break-words">{item.label}</span></a>
+          : <span key={index} className={className} style={style}>{item.label}</span>;
+      })}
     </div>
   );
 }
@@ -400,7 +395,7 @@ function LegacyUiBlockView({block}: {block: LegacyUiDisplayBlock}) {
     case "text": return <TextBlock document={block.document} />;
     case "card": return <RichCard {...block} />;
     case "accordion": return <RichAccordion {...block} />;
-    case "links": return <RichLinks items={block.items} variant={block.variant} />;
+    case "links": return <RichLinks {...block} />;
   }
 }
 

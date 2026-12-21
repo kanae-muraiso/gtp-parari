@@ -6,6 +6,9 @@ import type { EpubContentBlock } from "./buildEpubModel";
 import { describePanelIssue, type EpubPanelIssue } from "@/lib/parari/authoring/panelSets";
 import { hasPanelVisualStyleAttrs, resolvePanelVisualStyle, stripPanelVisualStyleFromRaw } from "@/lib/parari/ssot-v2/panelStyle";
 import { parseNoticePanel } from "@/components/parari/panels/notice/parseNoticePanel";
+import { normalizeAccordionDesign } from "@/components/parari/panels/accordion/accordionDesign";
+import { normalizeLinksDesign, safeLinksUrl } from "@/components/parari/panels/links/linksDesign";
+import { parseSsotBlocks } from "@/lib/parari/parseSsotBlocks";
 import { parseAccordionPanel } from "@/components/parari/panels/accordion/parseAccordionPanel";
 import { parseListPanel } from "@/components/parari/panels/list/parseListPanel";
 import { parseButtonPanel } from "@/components/parari/panels/button/parseButtonPanel";
@@ -36,14 +39,34 @@ export function convertEpubPanel(block: PanelBlock, location: string, issues: Ep
     }
     case "ACCORDION": {
       const data = parseAccordionPanel(raw, block);
-      return [{ type: "aside", title: data.title, text: data.body }];
+      const design=normalizeAccordionDesign(data.design);
+      const configuredFrame=hasPanelVisualStyleAttrs(block.attrs);
+      const parsed=parseSsotBlocks(raw).find(item=>item.kind==="accordion");
+      const colors=parsed?.kind==="accordion"&&(data.headerVariant||data.bodyVariant||configuredFrame||design)
+        ? {header:parsed.headerVariant,body:parsed.bodyVariant} : undefined;
+      return [{ type:"aside", title:data.title, text:data.body,
+        ...(design ? {noticeDesign:{titleSize:design.titleSize,textSize:design.textSize,align:design.align}} : {}),
+        ...(configuredFrame ? {noticeFrame:resolvePanelVisualStyle(block.tag,block.attrs,block.variant)} : {}),
+        ...(colors ? {accordionColors:colors} : {}),
+      }];
     }
     case "LIST": {
       const data = parseListPanel(raw);
       return [{ type: "list", title: data.title, items: data.items, ...(data.marker ? { marker: data.marker } : {}), ...(data.levels ? { levels: data.levels } : {}), ...(data.design ? { design: data.design } : {}) }];
     }
     case "BUTTON": { const data = parseButtonPanel(raw, block); return [link(data.label, data.url)]; }
-    case "LINKS": return parseLinksPanel(raw, block).items.map(item => link(item.label, item.url));
+    case "LINKS": {
+      const data=parseLinksPanel(raw,block),design=normalizeLinksDesign(data.design);
+      return data.items.map(item=>{
+        const result=link(item.label,item.url);
+        if(result.type!=="link")return result;
+        if(result.url&&(!safeLinksUrl(result.url)||item.url.includes("\\"))){
+          issues.push({tag:block.tag,location,blocking:true,message:"有効なリンク先がありません。リンク先を修正するか本文・画像へ置き換えてください。"});
+          result.url="";
+        }
+        return {...result,...(design&&(design.align||design.size)?{linkDesign:{align:design.align,size:design.size}}:{})};
+      });
+    }
     case "VIDEO": case "AUDIO": case "YOUTUBE": case "INSTAGRAM": {
       const data = block.tag === "VIDEO" ? parseVideoPanel(raw, block) : block.tag === "AUDIO" ? parseAudioPanel(raw, block) : block.tag === "YOUTUBE" ? parseYoutubePanel(raw, block) : parseInstagramPanel(raw);
       const result: EpubContentBlock[] = [link(data.title || `${block.tag}を開く`, data.url)];
