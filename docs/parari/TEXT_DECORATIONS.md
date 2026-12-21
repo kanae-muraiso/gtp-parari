@@ -5,6 +5,7 @@
 - Divider: `⟦hr⟧` on its own paragraph (empty line separators as for headings). Three hyphens, em dashes, and the token in a non-standalone paragraph remain ordinary text. Selecting Divider from the … (other / structure) menu inserts at the cursor or at the end of a selection, without replacing the selected text. A following paragraph supports continuing writing. Selecting the rule and deleting it removes the same SSOT paragraph.
 - The only persisted source is the existing TEXT body. No new panel type, database field, editor-state persistence, or migration. Lexical's horizontal-rule node is a transient TEXT presentation node (not a PARARI structure tag).
 - Public viewer, shared rich text renderer, EPUB and PAGE translation use the same dedicated token recognition. Existing link labels remain links and keep their existing formatting behavior.
+- EPUB3 preserves all eight named foreground colors using the same fixed palette as the editor. Named color alone does not imply bold, including colored underlining; explicit bold/italic are retained. Unnamed legacy red emphasis retains its weight and gains the original red. Size, background and strikethrough combinations continue to preserve their existing colors. Monochrome and reader themes may display the chosen colors differently; the EPUB does not replace them with bold.
 - `npm run test:text-decorations` tests actual WYSIWYG edit actions, roundtrip, viewer, EPUB, SSOT and translation. DOM geometry is simulated; the fixed preview is for manual interaction testing.
 
 ## Relative size and paragraph alignment
