@@ -121,6 +121,7 @@ import { createCoverPanel } from "@/components/parari/panels/cover/coverSsot";
 import { createSubscribePanel } from "@/lib/parari/newsletter/subscribeSsot";
 import { subscribeCopy } from "@/lib/parari/newsletter/subscribeCopy";
 import { createArticlePanel, canNestNewsletterPanel } from "@/components/parari/panels/article/articleSsot";
+import { useEnglishExtension } from "@/components/parari/english/useEnglishExtension";
 import { createTablePanel } from "@/components/parari/panels/table/tableSsot";
 
 const EMPTY_TEXT_BLOCK_ID = "__parari_empty_rich_text_panel__";
@@ -288,6 +289,7 @@ export function PagePanelComposer({
   onSplitPageToBook,
 }: PagePanelComposerProps) {
   const {t,locale}=usePreferredUiLocale("ja");
+  const { enabled: englishExtensionEnabled } = useEnglishExtension();
   const textPlaceholder=suppliedPlaceholder??t("editor.bodyPlaceholder");
   const {enabled:lectureEnabled}=useLectureExtension();
   const {enabled:newsletterEnabled,loading:newsletterLoading}=useNewsletterExtension();
@@ -346,6 +348,7 @@ export function PagePanelComposer({
     () =>
       CONTENT_INSERT_ITEMS.filter((item) => {
         if(hasMixer)return false;
+        if(item.tag==="ETTEXT"&&!englishExtensionEnabled)return false;
         if(item.tag==="TEST"&&(mode!=="page"||newsletterBody))return false;
         if(mode==="card"&&!newsletterBody)return CARD_CONTENT_INSERT_ITEMS.some(entry=>entry.tag===item.tag);
         if(newsletterBody&&!canNestNewsletterPanel(item.tag))return false;
@@ -368,7 +371,7 @@ export function PagePanelComposer({
             return true;
         }
       }),
-    [entitlements, panelSet, bodyPanelSet, codeInsertEnabled,hasMixer,canSelectMixer,bookPage,mode,focusWriting,newsletterBody,newsletterEnabled,newsletterLoading,stepbookEnabled,stepbookLoading,lectureEnabled,fortuneEnabled,fortuneLoading,gameAvailable],
+    [entitlements, panelSet, bodyPanelSet, codeInsertEnabled,hasMixer,canSelectMixer,bookPage,mode,focusWriting,newsletterBody,newsletterEnabled,newsletterLoading,stepbookEnabled,stepbookLoading,lectureEnabled,fortuneEnabled,fortuneLoading,gameAvailable,englishExtensionEnabled],
   );
 const waitForNextPaint = () =>
     new Promise<void>((resolve) => {
@@ -700,6 +703,7 @@ const waitForNextPaint = () =>
       insertIndex: number,
       tag: PanelInsertItem["tag"],
     ) => {
+      if (tag === "ETTEXT" && !englishExtensionEnabled) return;
       preserveWindowScrollForNextRender();
 
       const insertBookStructure =

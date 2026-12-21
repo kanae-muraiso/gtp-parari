@@ -35,6 +35,15 @@ function button(text,scope=document){return [...scope.querySelectorAll("button")
  const menu=document.querySelector("#quiet-insert-menu-active");
  assert.ok(menu);
  await click([...menu.querySelectorAll("button")].find(b=>b.textContent.trim().startsWith("パネル")));
+ assert.equal(button("ETTEXT",document.querySelector("#quiet-insert-menu-active")),undefined,"Specialist panel hidden by default");
+ const beforeEnglish=persisted;
+ user.user_metadata.english_authoring_enabled=true;
+ await act(async()=>{window.dispatchEvent(new Event("focus"));await wait(100);});
+ assert.ok(button("ETTEXT",document.querySelector("#quiet-insert-menu-active")),"Opt-in exposes specialist panel");
+ user.user_metadata.english_authoring_enabled=false;
+ await act(async()=>{window.dispatchEvent(new Event("focus"));await wait(100);});
+ assert.equal(button("ETTEXT",document.querySelector("#quiet-insert-menu-active")),undefined,"Opt-out removes specialist panel");
+ assert.equal(persisted,beforeEnglish,"Opt-in never rewrites the manuscript");
  await click(button("SUBSCRIBE",document.querySelector("#quiet-insert-menu-active")));
  await act(async()=>await wait(200));
  assert.match(persisted,/\[SUBSCRIBE\]/);

@@ -4,6 +4,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import {useEnglishExtension} from "@/components/parari/english/useEnglishExtension";
 import { supabase } from "@/lib/supabaseClient";
 
 const VOICES = [
@@ -25,6 +27,7 @@ const VOICES = [
 const MAX_INPUT_CHARS = 4096;
 
 export default function EnglishTtsToolPage() {
+  const {enabled: englishExtensionEnabled, loading: englishExtensionLoading}=useEnglishExtension();
   const [text, setText] = useState("");
   const [voice, setVoice] = useState("marin");
   const [speed, setSpeed] = useState(0.9);
@@ -155,7 +158,7 @@ export default function EnglishTtsToolPage() {
     }
   }
 
-  if (accessStatus === "checking") {
+  if (accessStatus === "checking" || englishExtensionLoading) {
     return (
       <main
         style={{
@@ -191,6 +194,8 @@ export default function EnglishTtsToolPage() {
       </main>
     );
   }
+
+  if (!englishExtensionEnabled) return <main className="mx-auto max-w-3xl p-8 text-sm"><p>設定で ENGLISH TEACHER を有効にしてください。</p><Link className="underline" href="/my/settings#english-authoring">設定へ</Link></main>;
 
   return (
     <main
