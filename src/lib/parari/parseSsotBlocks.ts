@@ -3,6 +3,7 @@
 // SSOT記法パーサー v0.1
 // [ACCORDION] [NOTICE] [LIST] [PROFILE] [BUTTON] [LINKS] [MENU] を意味ブロックに分解する
 
+import { readNoticeDesign, type NoticeDesign } from "@/components/parari/panels/notice/noticeDesign";
 import { readListDesign, type ListDesign } from "@/components/parari/panels/list/listDesign";
 import { readListMarker, type ListMarker } from "@/components/parari/panels/list/listMarker";
 
@@ -36,6 +37,7 @@ export type SsotCardBlock = {
   role: SsotCardRole;
   marker?: ListMarker;
   design?: ListDesign;
+  noticeDesign?: NoticeDesign;
   title: string;
   body: string;
   variant: SsotVariant;
@@ -89,6 +91,7 @@ type OpenBlock =
       role: SsotCardRole;
       marker?: ListMarker;
       design?: ListDesign;
+      noticeDesign?: NoticeDesign;
       title: string;
       bodyLines: string[];
       pendingBlankLines: number;
@@ -287,6 +290,7 @@ export function parseSsotBlocks(input: string): SsotBlock[] {
         role: openBlock.role,
         ...(openBlock.marker ? { marker: openBlock.marker } : {}),
         ...(openBlock.design ? { design: openBlock.design } : {}),
+        ...(openBlock.noticeDesign ? { noticeDesign: openBlock.noticeDesign } : {}),
         title: openBlock.title.trim(),
         body: openBlock.bodyLines.join("\n").trim(),
         variant: openBlock.variant,
@@ -342,6 +346,7 @@ export function parseSsotBlocks(input: string): SsotBlock[] {
         type: "card",
         role: cardRole,
         ...(cardRole === "list" ? { marker: readListMarker(attrs), design: readListDesign(attrs) } : {}),
+        ...(cardRole === "notice" ? { noticeDesign: readNoticeDesign(attrs) } : {}),
         title: rest,
         bodyLines: [],
         pendingBlankLines: 0,

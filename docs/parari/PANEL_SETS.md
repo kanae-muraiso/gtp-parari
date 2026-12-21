@@ -11,7 +11,7 @@ The selected set is saved as `authoringSet: standard|kindle` in the existing lea
 | Panels | Export |
 | --- | --- |
 | TEXT, IMAGE, TABLE | Existing native output |
-| NOTICE | Simple static box, title and full body |
+| NOTICE | Static box with explicit frame and title/body design, reflow-safe CSS, monochrome fallback and full body |
 | LIST | Semantic list |
 | ACCORDION | Expanded title and full body |
 | BUTTON, LINKS | Safe text hyperlinks |

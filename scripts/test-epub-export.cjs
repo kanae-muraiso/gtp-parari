@@ -137,6 +137,24 @@ async function main() {
   const media = setup({ source: "[PAGE] 動画のPAGE\n[VIDEO] https://example.com/movie\n[TITLE] 動画を見る" });
   const mediaOutput = await readEpub(await media.export());
   assert.equal(mediaOutput.documents.get("EPUB/text/0001.xhtml").querySelector('a[href="https://example.com/movie"]').textContent, "動画を見る");
+  // NOTICE style and safe title/body settings travel through the actual saved PAGE export
+  // and the referenced BOOK resolver without rewriting any author SSOT.
+  const noticePage = "[PAGE] Notice test\n\n[NOTICE:info noticetitle=150 noticetext=120 noticealign=right noticeicon=warning noticedivider=on pstyle.border=thin pstyle.borderColor=yellow pstyle.backgroundColor=yellow pstyle.radius=l pstyle.padding=m] 注意\n**Important** and *readable*.\n";
+  for (const options of [{source:noticePage},{source:"[BOOK]\ntitle: Notice book\ncover: false\ntitlePage: false\ntoc: false\n\n[PAGE_REF id=notice-page]",pages:[row("notice-page",noticePage)]}]) {
+    const savedNotice=setup(options), exported=await readEpub(await savedNotice.export());
+    const content=[...exported.documents.values()].find(d=>d.querySelector("aside.panel-aside"));
+    const notice=content.querySelector("aside.panel-aside");
+    assert.ok(notice.classList.contains("notice-bg-yellow"));
+    assert.ok(notice.classList.contains("notice-border-yellow"));
+    assert.equal(notice.querySelector(".notice-title-text").textContent,"注意");
+    assert.equal(notice.querySelector("h3").getAttribute("style"),"font-size:1.755em;text-align:right");
+    assert.equal(notice.querySelector(".notice-body").getAttribute("style"),"font-size:1.2em");
+    assert.equal(notice.querySelector(".notice-icon").textContent,"!");
+    assert.ok(notice.querySelector(".notice-divider"));
+    assert.equal(notice.querySelector("strong").textContent,"Important");
+    assert.doesNotMatch(notice.outerHTML,/pstyle\.|noticetitle=|\[NOTICE/);
+    savedNotice.sourceUnchanged();
+  }
   const good = setup();
   const output = await readEpub(await good.export());
   good.sourceUnchanged();
@@ -210,6 +228,6 @@ async function main() {
     fs.writeFileSync(destination, output.bytes);
     console.log(`Sample EPUB: ${destination}`);
   }
-  console.log("PASS: saved reference BOOK order, chapter dividers, navigation, cover/images, latest PAGE contents, repeated references, legacy BOOK, missing/foreign/deleted PAGE rejection, authentication, plans, batched reads, XML/resource validity and read-only SSOT.");
+  console.log("PASS: NOTICE design in saved PAGE/reference BOOK, saved reference BOOK order, chapter dividers, navigation, cover/images, latest PAGE contents, repeated references, legacy BOOK, missing/foreign/deleted PAGE rejection, authentication, plans, batched reads, XML/resource validity and read-only SSOT.");
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });

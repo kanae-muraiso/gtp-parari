@@ -1,6 +1,7 @@
 "use client";
 
 import {resolveBackgroundColorClass,resolveBorderColorClass} from "./PanelFrame";
+import { NoticePresetControls } from "../notice/NoticePresetControls";
 import type { PanelVisualStyle } from "@/lib/parari/ssot-v2/panelStyle";
 
 type Props = {
@@ -10,6 +11,7 @@ type Props = {
   allowTextSpacing?: boolean;
   compact?: boolean;
   embedded?: boolean;
+  noticePresets?: boolean;
 };
 
 const WIDTH_OPTIONS = [
@@ -50,6 +52,7 @@ export function PanelStyleControls({
   allowTextSpacing = true,
   compact = false,
   embedded = false,
+  noticePresets = false,
 }: Props) {
   const patch = <K extends keyof PanelVisualStyle>(
     key: K,
@@ -63,6 +66,11 @@ export function PanelStyleControls({
 
   const controls = (
       <div className={embedded ? "grid grid-cols-2 gap-3 text-xs text-neutral-700" : compact ? "absolute right-0 top-full z-[60] mt-2 grid w-72 max-w-[calc(100vw-2rem)] gap-3 rounded-xl border border-neutral-200 bg-white p-3 text-neutral-700 shadow-xl sm:grid-cols-2" : "mt-3 grid gap-3 sm:grid-cols-2"}>
+        {noticePresets ? (
+          <div className={embedded ? "col-span-2" : "sm:col-span-2"}>
+            <NoticePresetControls value={value} onChange={onChange} />
+          </div>
+        ) : null}
         {allowWidth ? (
           <label className="block">
             <span className="mb-1 block text-[11px] font-bold">幅</span>
