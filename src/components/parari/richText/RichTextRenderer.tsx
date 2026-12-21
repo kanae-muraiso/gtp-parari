@@ -17,7 +17,7 @@
  */
 
 import React from "react";
-import { TEXT_DIVIDER_CLASS } from "@/lib/parari/richText/textDecorations";
+import { TEXT_DIVIDER_CLASS, TEXT_HIGHLIGHT_HEX } from "@/lib/parari/richText/textDecorations";
 import type {
   RichBlock,
   RichDocument,
@@ -256,7 +256,7 @@ function renderInline(inline: RichInline, theme: RichTextTheme, key: string) {
       if (inline.italic) content = <em>{content}</em>;
       if (inline.bold) content = <strong className={theme.boldClassName}>{content}</strong>;
       if (inline.underline) content = <u>{content}</u>;
-      return <span key={key} style={{fontSize: `${inline.size}%`, lineHeight: inline.size >= 150 ? 1.35 : undefined, color: inline.color ? RICH_TEXT_COLOR_HEX[inline.color] : undefined}}>{content}</span>;
+      return <span key={key} style={{fontSize: inline.size !== 100 ? `${inline.size}%` : undefined, backgroundColor: inline.background ? TEXT_HIGHLIGHT_HEX[inline.background] : undefined, lineHeight: inline.size >= 150 ? 1.35 : undefined, color: inline.color ? RICH_TEXT_COLOR_HEX[inline.color] : undefined}}>{content}</span>;
     }
     case "underline": {
       let content = inline.text;

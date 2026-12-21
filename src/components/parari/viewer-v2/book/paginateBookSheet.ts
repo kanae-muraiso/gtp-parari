@@ -7,7 +7,7 @@
 // - 画像は自然サイズ比率から表示高さを計算し、残り高さへ本文を詰める
 // - TextBlock以外のPanelBlockを含むPAGEは、安全のため分割対象外として返す
 
-import { SIZE_TOKEN_SOURCE, parseSizedText, readTextAlignment } from "@/lib/parari/richText/textDecorations";
+import { STYLED_TEXT_TOKEN_SOURCE, parseStyledText, readTextAlignment } from "@/lib/parari/richText/textDecorations";
 import { parseBlocks } from "@/lib/parari/ssot-v2/parseBlocks";
 import { DEFAULT_PANEL_VISUAL_STYLE, type PanelVisualStyle } from "@/lib/parari/ssot-v2/panelStyle";
 import type { SafeReaderBlock } from "@/lib/parari/reader/compileReaderView";
@@ -631,15 +631,15 @@ function renderToMeasureBox({
 }
 
 function hasTextLayout(text: string): boolean {
-  return new RegExp(SIZE_TOKEN_SOURCE).test(text) || /^(?:#{2,3} )?⟦a:(?:center|right)⟧/.test(text.trim());
+  return new RegExp(STYLED_TEXT_TOKEN_SOURCE).test(text) || /^(?:#{2,3} )?⟦a:(?:center|right)⟧/.test(text.trim());
 }
 
 function measureInlineLayout(text: string): string {
   let result = "", offset = 0;
-  for (const match of text.matchAll(new RegExp(SIZE_TOKEN_SOURCE, "g"))) {
+  for (const match of text.matchAll(new RegExp(STYLED_TEXT_TOKEN_SOURCE, "g"))) {
     result += escapeHtml(stripInlineMarkers(text.slice(offset, match.index)));
-    const run = parseSizedText(match[0])!;
-    result += `<span style="font-size:${run.size}%;${run.size >= 150 ? "line-height:1.35;" : ""}${run.bold ? "font-weight:700;" : ""}${run.italic ? "font-style:italic;" : ""}">${escapeHtml(run.text)}</span>`;
+    const run = parseStyledText(match[0])!;
+    result += `<span style="${run.size !== 100 ? "font-size:"+run.size+"%;" : ""}${run.size >= 150 ? "line-height:1.35;" : ""}${run.bold ? "font-weight:700;" : ""}${run.italic ? "font-style:italic;" : ""}">${escapeHtml(run.text)}</span>`;
     offset = match.index! + match[0].length;
   }
   return result + escapeHtml(stripInlineMarkers(text.slice(offset)));

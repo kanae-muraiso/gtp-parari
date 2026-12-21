@@ -12,13 +12,16 @@
 
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import type { PanelizeTag } from "@/lib/parari/ssot-v2/patchBlocks";
 import type { RichTextColorName } from "@/lib/parari/richText/textColors";
 
-import type { TextSizePercent, TextAlignment } from "@/lib/parari/richText/textDecorations";
+import { TEXT_HIGHLIGHT_NAMES, TEXT_HIGHLIGHT_HEX, type TextHighlightName, type TextSizePercent, type TextAlignment } from "@/lib/parari/richText/textDecorations";
+import { usePreferredUiLocale } from "@/components/parari/settings/PreferredUiLocale";
+import { textHighlightCopy } from "@/lib/parari/i18n/textHighlightCopy";
 
 export type RichTextInlineMenuAction =
+  | { kind: "highlight"; background: TextHighlightName | null; label: string; title?: string }
   | { kind: "size"; size: TextSizePercent; label: string; title?: string }
   | { kind: "alignment"; alignment: TextAlignment; label: string; title?: string }
   | {
@@ -95,6 +98,7 @@ type RichTextInlineMenuPosition = {
 type RichTextInlineInsertMenuProps = {
   visible: boolean;
   quiet?: boolean;
+  allowHighlight?: boolean;
   textActions: RichTextInlineMenuAction[];
   panelActions: RichTextInlineMenuAction[];
   position?: RichTextInlineMenuPosition | null;
@@ -105,6 +109,7 @@ type RichTextInlineInsertMenuProps = {
 type OpenMenu =
   | "link"
   | "color"
+  | "highlight"
   | "size"
   | "alignment"
   | "media"
@@ -135,6 +140,7 @@ const STRUCTURE_TAGS = new Set<PanelizeTag>([
 export function RichTextInlineInsertMenu({
   visible,
   quiet=false,
+  allowHighlight=false,
   textActions,
   panelActions,
   position,
@@ -219,14 +225,16 @@ export function RichTextInlineInsertMenu({
             action.kind === "size" || action.kind === "alignment" ? (
               <ToolbarDropdown key={action.kind} label={action.kind === "size" ? "A" : "≡"} title={action.kind === "size" ? "文字サイズ" : "文字揃え"} open={openMenu === action.kind} actions={textActions.filter(item => item.kind === action.kind)} onToggle={() => toggleMenu(action.kind)} onSelect={handleAction} />
             ) : action.kind === "format" && action.format === "red" ? (
+              <Fragment key={getActionKey(action)}>
               <ColorToolbarControl
-                key={getActionKey(action)}
                 primaryAction={action}
                 open={openMenu === "color"}
                 colorActions={colorActions}
                 onToggle={() => toggleMenu("color")}
                 onSelect={handleAction}
               />
+              {allowHighlight ? <HighlightToolbarControl open={openMenu === "highlight"} onToggle={() => toggleMenu("highlight")} onSelect={handleAction} /> : null}
+              </Fragment>
             ) : (
               <ToolbarButton
                 key={getActionKey(action)}
@@ -396,6 +404,44 @@ function ColorToolbarControl({
   );
 }
 
+function HighlightToolbarControl({
+  open, onToggle, onSelect,
+}: {
+  open: boolean;
+  onToggle: () => void;
+  onSelect: (action: RichTextInlineMenuAction) => void;
+}) {
+  const { locale } = usePreferredUiLocale("ja");
+  const copy = textHighlightCopy[locale];
+  const [alignRight, setAlignRight] = useState(false);
+  return (
+    <div className="relative">
+      <button type="button" title={copy.title} aria-label={copy.title} aria-expanded={open}
+        onMouseDown={event => { event.preventDefault(); setAlignRight(event.currentTarget.getBoundingClientRect().left + 160 > window.innerWidth - 8); onToggle(); }}
+        className="flex items-center gap-1 rounded-full border border-neutral-200 bg-white px-2 py-1 text-[10px] font-semibold text-neutral-600 shadow-sm hover:bg-neutral-100">
+        <span aria-hidden="true" className="rounded-sm bg-[#fff1a0] px-0.5 font-semibold text-neutral-700">A</span> ▾
+      </button>
+      {open ? (
+        <div className={`absolute ${alignRight ? "right-0" : "left-0"} top-full z-50 mt-1 w-40 rounded-xl border border-neutral-200 bg-white p-2 shadow-lg`}>
+          <div className="grid grid-cols-4 gap-2">
+            {TEXT_HIGHLIGHT_NAMES.map((background, i) => (
+              <button key={background} type="button" title={copy.colors[i]} aria-label={copy.colors[i]}
+                onMouseDown={event => { event.preventDefault(); onSelect({kind:"highlight",background,label:copy.colors[i]}); }}
+                className="h-7 w-7 rounded-md border border-black/10 ring-offset-2 hover:ring-2 hover:ring-neutral-300"
+                style={{backgroundColor: TEXT_HIGHLIGHT_HEX[background]}} />
+            ))}
+          </div>
+          <button type="button" title={copy.clear}
+            onMouseDown={event => { event.preventDefault(); onSelect({kind:"highlight",background:null,label:copy.clear}); }}
+            className="mt-2 w-full rounded-lg px-2 py-1.5 text-left text-[11px] font-semibold text-neutral-500 hover:bg-neutral-100">
+            {copy.clear}
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function ToolbarDropdown({
   label,
   title,
@@ -512,6 +558,7 @@ function filterPanelActions(
 function getActionKey(
   action: RichTextInlineMenuAction,
 ): string {
+  if (action.kind === "highlight") return `highlight-${action.background ?? "none"}`;
   if (action.kind === "size") return `size-${action.size}`;
   if (action.kind === "alignment") return `alignment-${action.alignment}`;
   if (action.kind === "block") {

@@ -139,11 +139,11 @@ console.log("PASS: nine translated reader projections, title synchronization, la
 
 
 // TEXT inline grammar: keep every delimiter and URL from the source.
-const inlineSource=work.content+"\n\n⟦a:center⟧⟦s:150+bold+underline|拡大⟧\n\n**重要** *斜体* !!blue+bold|青色!! [[参照]](https://example.com/path) [[注釈]]{補足説明} [[漢字|かんじ]] [[https://example.com/left|左リンク]] [[右リンク|/local]]";
+const inlineSource=work.content+"\n\n⟦a:center⟧⟦s:150+bold+underline|拡大⟧\n\n⟦bg:green+s:120+bold+blue|着色⟧\n\n**重要** *斜体* !!blue+bold|青色!! [[参照]](https://example.com/path) [[注釈]]{補足説明} [[漢字|かんじ]] [[https://example.com/left|左リンク]] [[右リンク|/local]]";
 const inlineReady=buildSavedPageTranslationManifest({...work,content:inlineSource});
 assert.ok(inlineReady.ok);
 assert.deepEqual(inlineReady.deferred,[]);
-const labels={"拡大":"Large","日本語":"Title","本文です。":"Body","重要":"Important","斜体":"Italic","青色":"Blue","参照":"Reference","注釈":"Note","補足説明":"Explanation","漢字":"Kanji","かんじ":"kanji","左リンク":"Left","右リンク":"Right"};
+const labels={"着色":"Highlight","拡大":"Large","日本語":"Title","本文です。":"Body","重要":"Important","斜体":"Italic","青色":"Blue","参照":"Reference","注釈":"Note","補足説明":"Explanation","漢字":"Kanji","かんじ":"kanji","左リンク":"Left","右リンク":"Right"};
 const inlineFields=inlineReady.manifest.fields;
 assert.ok(inlineFields.some(f=>f.id.endsWith(".ruby.reading")&&f.text==="かんじ"));
 assert.ok(inlineFields.some(f=>f.id.endsWith(".note.body")&&f.text==="補足説明"));
@@ -155,6 +155,7 @@ const inlineResult=applyPageTranslation(inlineReader,inlineReady.manifest,inline
 assert.ok(inlineResult);
 const inlineText=inlineResult.blocksBySheetId[inlineResult.document.book.sheets[0].id].find(b=>b.kind==="text").text;
 assert.ok(inlineText.includes("⟦a:center⟧⟦s:150+bold+underline|Large⟧"));
+assert.ok(inlineText.includes("⟦bg:green+s:120+bold+blue|Highlight⟧"));
 assert.ok(inlineText.includes("**Important** *Italic* !!blue+bold|Blue!! [[Reference]](https://example.com/path) [[Note]]{Explanation} [[Kanji|kanji]] [[https://example.com/left|Left]] [[Right|/local]]"));
 const inlineDoc=new JSDOM(renderToStaticMarkup(React.createElement(ParariViewer,{content:"",workId:work.id,compiledReader:inlineResult}))).window.document;
 assert.ok([...inlineDoc.querySelectorAll("strong")].some(e=>e.textContent==="Important"));

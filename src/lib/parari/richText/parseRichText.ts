@@ -10,7 +10,7 @@ import type {
   RichColorTone,
 } from "./types";
 import { isRichTextColorName } from "./textColors";
-import { isTextDivider, parseUnderline, UNDERLINE_TOKEN_SOURCE, parseSizedText, SIZE_TOKEN_SOURCE, readTextAlignment } from "./textDecorations";
+import { isTextDivider, parseUnderline, UNDERLINE_TOKEN_SOURCE, parseStyledText, STYLED_TEXT_TOKEN_SOURCE, readTextAlignment } from "./textDecorations";
 
 /**
  * PART: 正規化
@@ -100,7 +100,7 @@ export function parseRichInlines(text: string): RichInline[] {
     const colorHalfIndex = rest.indexOf("!!");
     const colorFullIndex = rest.indexOf("！！");
 
-    const sizeMatch = rest.match(new RegExp(SIZE_TOKEN_SOURCE));
+    const sizeMatch = rest.match(new RegExp(STYLED_TEXT_TOKEN_SOURCE));
     const underlineMatch = rest.match(new RegExp(UNDERLINE_TOKEN_SOURCE));
     const italicMatch = rest.match(/\*\*\*[^*\n]+\*\*\*|\*[^*\n]+\*/);
     const candidates = [
@@ -127,7 +127,7 @@ export function parseRichInlines(text: string): RichInline[] {
     }
 
     if (next.type === "size" && sizeMatch) {
-      const parsed = parseSizedText(sizeMatch[0]);
+      const parsed = parseStyledText(sizeMatch[0]);
       if (parsed) result.push({type: "size", ...parsed});
       else pushTextInline(result, sizeMatch[0]);
       rest = rest.slice(sizeMatch[0].length);

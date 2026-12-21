@@ -6,7 +6,7 @@ const path = require('node:path');
 const Module = require('node:module');
 const ts = require('typescript');
 const { JSDOM } = require('jsdom');
-const dom = new JSDOM('<!doctype html><div id="root"></div>', {url:'https://editor.test/', pretendToBeVisual:true});
+const dom = new JSDOM('<!doctype html><div id="root"></div>', {url:'https://editor.test/?lang=ja', pretendToBeVisual:true});
 for (const key of ['window','document','Node','Text','HTMLElement','Element','Event','MouseEvent','KeyboardEvent','MutationObserver','NodeFilter','DOMParser','Range']) global[key]=dom.window[key];
 global.self=dom.window; global.getComputedStyle=dom.window.getComputedStyle;
 global.IS_REACT_ACT_ENVIRONMENT=true;
@@ -25,7 +25,7 @@ const {ViewerTextBlock}=require('../src/components/parari/viewer-v2/ViewerTextBl
 const RichTextRenderer=require('../src/components/parari/richText/RichTextRenderer.tsx').default;
 const {parseRichText}=require('../src/lib/parari/richText/parseRichText.ts');
 const {renderEpubText}=require('../src/lib/parari/epub/renderEpubText.ts');
-const {TEXT_DIVIDER,encodeUnderline,parseUnderline}=require('../src/lib/parari/richText/textDecorations.ts');
+const {TEXT_DIVIDER,encodeUnderline,parseUnderline,encodeStyledText,parseStyledText,TEXT_HIGHLIGHT_NAMES,TEXT_HIGHLIGHT_HEX}=require('../src/lib/parari/richText/textDecorations.ts');
 const {parseBlocks}=require('../src/lib/parari/ssot-v2/parseBlocks.ts');
 const {compileReaderView}=require('../src/lib/parari/reader/compileReaderView.ts');
 const {collectPageTranslationFields}=require('../src/lib/parari/i18n/pageTranslationFields.ts');
@@ -101,9 +101,59 @@ const renderDoc=html=>new JSDOM(html).window.document;
   await select(editor,'先頭と末尾',2,2);await press('文字サイズ');await press('文字サイズ 120%');
   await React.act(async()=>editor.update(()=>$getSelection().insertText('追加'),{discrete:true}));await settle();
   assert.equal(saved,'先頭⟦s:120|追加⟧と末尾');
+  const highlightEscaped=encodeStyledText({text:'日本語⟧\\🏝️',size:150,bold:true,italic:true,underline:true,color:'blue',background:'yellow'});
+  assert.deepEqual(parseStyledText(highlightEscaped),{text:'日本語⟧\\🏝️',size:150,bold:true,italic:true,underline:true,color:'blue',background:'yellow'});
+  assert.equal(parseStyledText('⟦bg:bad|Bad⟧'),null);
+  assert.equal(parseStyledText('⟦bg:yellow+s:999|Bad⟧'),null);
+  assert.equal(parseStyledText('⟦bg:yellow+url(foo)|Bad⟧'),null);
+  editor=await mount('前半と後半');
+  await select(editor,'前半と後半',2,3);await press('文字の背景色');await press('黄色');
+  assert.equal(saved,'前半⟦bg:yellow|と⟧後半');
+  const names=['黄色','ピンク','オレンジ','緑','青','紫','グレー'];
+  for(let i=0;i<names.length;i++){
+    await select(editor,'と',0,1);await press('文字の背景色');await press(names[i]);
+    assert.equal(saved,'前半⟦bg:'+TEXT_HIGHLIGHT_NAMES[i]+'|と⟧後半');
+  }
+  await select(editor,'と',0,1);await press('文字の背景色');await press('背景色を解除');
+  assert.equal(saved,'前半と後半');
+  editor=await mount(layoutBody);
+  await select(editor,'こんにちは',0,5);await press('文字の背景色');await press('黄色');
+  await select(editor,'見出し',0,3);await press('文字の背景色');await press('青');
+  const highlighted=saved;
+  assert.equal(highlighted,'⟦a:center⟧⟦bg:yellow+s:150+bold+italic+underline+red|こんにちは⟧世界\n\n## ⟦a:right⟧⟦bg:blue+s:120|見出し⟧\n\n最後');
+  editor=await mount(highlighted);
+  editor.getEditorState().read(()=>{const n=$getRoot().getAllTextNodes()[0];assert.match(n.getStyle(),/background-color: #fff1a0/);assert.match(n.getStyle(),/color: #dc2626/);assert.match(n.getStyle(),/font-size: 150%/);assert.ok(n.hasFormat('bold')&&n.hasFormat('italic')&&n.hasFormat('underline'));});
+  for(const html of [renderToStaticMarkup(React.createElement(ViewerTextBlock,{text:highlighted})),renderToStaticMarkup(React.createElement(RichTextRenderer,{document:parseRichText(highlighted)})),renderEpubText(highlighted,{notes:[],warnings:[]})]){
+    const d=renderDoc(html);const span=d.querySelector('p span');assert.equal(span.style.backgroundColor,'rgb(255, 241, 160)');assert.equal(span.style.color,'rgb(220, 38, 38)');assert.equal(span.style.fontSize,'150%');assert.equal(d.querySelector('p').style.textAlign,'center');assert.equal(d.querySelector('p u').textContent,'こんにちは');assert.equal(d.querySelector('h2 span,h1 span').style.backgroundColor,'rgb(209, 233, 251)');assert.ok(!d.body.textContent.includes('⟦'));
+  }
+  assert.deepEqual(extractTextBlockHeadings(highlighted),[{level:2,title:'見出し'}]);
+  await select(editor,'こんにちは',0,5);await press('赤字');
+  assert.ok(saved.includes('⟦bg:yellow+s:150+bold+italic+underline|こんにちは⟧'));
+  await select(editor,'こんにちは',0,5);await press('赤字');assert.equal(saved,highlighted);
+  await select(editor,'こんにちは',0,5);await press('文字サイズ');await press('文字サイズ 100%');
+  assert.ok(saved.includes('⟦bg:yellow+bold+italic+underline+red|こんにちは⟧'));
+  await select(editor,'こんにちは',0,5);await press('文字の背景色');await press('背景色を解除');
+  assert.ok(saved.includes('⟦u+bold+italic+red|こんにちは⟧'));
+  await select(editor,'見出し',0,3);await press('文字の背景色');await press('背景色を解除');
+  assert.ok(saved.includes('⟦s:120|見出し⟧'));
+  editor=await mount('先頭と末尾');
+  await select(editor,'先頭と末尾',2,2);await press('文字の背景色');await press('ピンク');
+  await React.act(async()=>editor.update(()=>$getSelection().insertText('追加'),{discrete:true}));await settle();
+  assert.equal(saved,'先頭⟦bg:pink|追加⟧と末尾');
+  const hm=collectPageTranslationFields(compileReaderView('[PAGE]\ntitle: Test\n\n[T]\n'+highlighted,'highlight-fixture'));
+  assert.ok(hm.fields.some(f=>f.text==='こんにちは'&&f.id.endsWith('.highlight')));assert.equal(hm.deferred.length,0);assert.ok(!JSON.stringify(hm.fields).includes('⟦'));
+  const {textHighlightCopy}=require('../src/lib/parari/i18n/textHighlightCopy.ts');
+  for(const [locale,copy] of Object.entries(textHighlightCopy)){
+    window.history.replaceState({},'', '?lang='+locale);
+    editor=await mount('Locale');
+    await select(editor,'Locale',0,6);await press(copy.title);
+    for(const label of copy.colors) assert.ok([...document.querySelectorAll('button')].some(b=>b.title===label),locale+': '+label);
+    await press(copy.colors[0]);assert.equal(saved,'⟦bg:yellow|Locale⟧');
+  }
+  window.history.replaceState({},'', '?lang=ja');
   const ssot=`[PAGE]\ntitle: Test\n\n[T]\n${body}`;
   assert.ok(parseBlocks(ssot).some(b=>b.kind==='text'&&b.raw.includes(TEXT_DIVIDER)));
   const manifest=collectPageTranslationFields(compileReaderView(ssot,'fixture'));
   assert.ok(manifest.fields.some(f=>f.text==='こんにちは'));assert.ok(manifest.fields.some(f=>f.text==='太斜体'));assert.equal(manifest.deferred.length,0);assert.ok(!JSON.stringify(manifest.fields).includes('⟦'));
-  await React.act(async()=>root.unmount());dom.window.close();console.log('PASS: real WYSIWYG formatting, toggle, divider insert/delete/reopen, SSOT, viewer, EPUB, translation');
+  await React.act(async()=>root.unmount());dom.window.close();console.log('PASS: real WYSIWYG formatting, highlight palette/apply/clear/typing/reopen, divider, SSOT, viewer, EPUB, translation');
 })().catch(async err=>{console.error(err);if(root)await React.act(async()=>root.unmount());dom.window.close();process.exitCode=1;});

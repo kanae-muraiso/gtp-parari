@@ -51,7 +51,7 @@ import { RichTextPlugin } from "@lexical/react/LexicalRichTextPlugin";
 import { ContentEditable } from "@lexical/react/LexicalContentEditable";
 import { HorizontalRuleNode, $createHorizontalRuleNode, $isHorizontalRuleNode } from "@lexical/react/LexicalHorizontalRuleNode";
 import { $insertNodeToNearestRoot } from "@lexical/utils";
-import { TEXT_DIVIDER, TEXT_DIVIDER_CLASS, isTextDivider, UNDERLINE_TOKEN_SOURCE, encodeUnderline, parseUnderline, TEXT_SIZE_OPTIONS, type TextSizePercent, SIZE_TOKEN_SOURCE, encodeSizedText, parseSizedText, readTextAlignment, withTextAlignment } from "@/lib/parari/richText/textDecorations";
+import { TEXT_DIVIDER, TEXT_DIVIDER_CLASS, isTextDivider, UNDERLINE_TOKEN_SOURCE, encodeUnderline, parseUnderline, TEXT_SIZE_OPTIONS, type TextSizePercent, STYLED_TEXT_TOKEN_SOURCE, encodeStyledText, parseStyledText, readTextAlignment, withTextAlignment, TEXT_HIGHLIGHT_NAMES, TEXT_HIGHLIGHT_HEX, type TextHighlightName } from "@/lib/parari/richText/textDecorations";
 import { HistoryPlugin } from "@lexical/react/LexicalHistoryPlugin";
 import { AutoFocusPlugin } from "@lexical/react/LexicalAutoFocusPlugin";
 import { OnChangePlugin } from "@lexical/react/LexicalOnChangePlugin";
@@ -1013,6 +1013,14 @@ function RichTextToolbar({
         return;
       }
 
+      if (action.kind === "highlight") {
+        editor.update(() => {
+          const selection = $getSelection();
+          if ($isRangeSelection(selection)) $patchStyleText(selection, { "background-color": action.background ? TEXT_HIGHLIGHT_HEX[action.background] : null });
+        });
+        editor.focus();
+        return;
+      }
       if (action.kind === "size") {
         editor.update(() => {
           const selection = $getSelection();
@@ -1103,6 +1111,7 @@ function RichTextToolbar({
           ) : null}
           <RichTextInlineInsertMenu
             quiet={quiet}
+            allowHighlight={!inlineOnly}
             visible={visible}
             textActions={textActions}
             panelActions={panelActions}
@@ -1443,8 +1452,10 @@ function serializeNodeToSsot(node: LexicalNode, marker?: string): string {
       }
 
       const size = node.getStyle().match(/(?:^|;)\s*font-size:\s*(80|120|150|200)%\s*(?:;|$)/)?.[1];
-      if (size) {
-        const encode = (body: string) => body ? encodeSizedText({ text: body, size: Number(size) as Exclude<TextSizePercent, 100>, bold: node.hasFormat("bold"), italic: node.hasFormat("italic"), underline: node.hasFormat("underline"), color: getTextColorName(node) ?? undefined }) : "";
+      const backgroundValue = node.getStyle().match(/(?:^|;)\s*background-color:\s*([^;]+)(?:;|$)/i)?.[1]?.trim().toLowerCase();
+      const background = TEXT_HIGHLIGHT_NAMES.find(name => TEXT_HIGHLIGHT_HEX[name] === backgroundValue);
+      if (size || background) {
+        const encode = (body: string) => body ? encodeStyledText({ text: body, size: (size ? Number(size) : 100) as TextSizePercent, background, bold: node.hasFormat("bold"), italic: node.hasFormat("italic"), underline: node.hasFormat("underline"), color: getTextColorName(node) ?? undefined }) : "";
         return marker && text.includes(marker) ? text.split(marker).map(encode).join(marker) : encode(text);
       }
       if (node.hasFormat("underline")) {
@@ -1539,7 +1550,7 @@ function appendInlineMarkdownLikeText(
       textNode.toggleFormat("bold");
     }
 
-      const styles = [part.color && `color: ${RICH_TEXT_COLOR_HEX[part.color]};`, part.size && `font-size: ${part.size}%;`, part.size && part.size >= 150 && "line-height: 1.35;"].filter(Boolean);
+      const styles = [part.color && `color: ${RICH_TEXT_COLOR_HEX[part.color]};`, part.size && part.size !== 100 && `font-size: ${part.size}%;`, part.size && part.size >= 150 && "line-height: 1.35;", part.background && `background-color: ${TEXT_HIGHLIGHT_HEX[part.background]};`].filter(Boolean);
       if (styles.length) textNode.setStyle(styles.join(" "));
       
     if (part.italic) {
@@ -1564,13 +1575,14 @@ type InlinePart = {
   italic?: boolean;
   underline?: boolean;
   size?: TextSizePercent;
+  background?: TextHighlightName;
   color?: RichTextColorName;
   linkUrl?: string;
 };
 
 function parseInlineMarkdownLikeText(line: string): InlinePart[] {
   const parts: InlinePart[] = [];
-    const pattern = new RegExp(String.raw`\[\[[^\]]+\]\]\([^)]+\)|\[\[[^\]]+\]\]\{[^}]+\}|${UNDERLINE_TOKEN_SOURCE}|${SIZE_TOKEN_SOURCE}|!![^!]+!!|\*\*\*[^*]+\*\*\*|\*\*[^*]+\*\*|\*[^*]+\*`, "g");
+    const pattern = new RegExp(String.raw`\[\[[^\]]+\]\]\([^)]+\)|\[\[[^\]]+\]\]\{[^}]+\}|${UNDERLINE_TOKEN_SOURCE}|${STYLED_TEXT_TOKEN_SOURCE}|!![^!]+!!|\*\*\*[^*]+\*\*\*|\*\*[^*]+\*\*|\*[^*]+\*`, "g");
   let lastIndex = 0;
   let match: RegExpExecArray | null;
 
@@ -1582,7 +1594,7 @@ function parseInlineMarkdownLikeText(line: string): InlinePart[] {
     }
 
     const token = match[0];
-    const sized = parseSizedText(token);
+    const sized = parseStyledText(token);
     if (sized) {
       parts.push(sized);
       lastIndex = match.index + token.length;
@@ -1682,7 +1694,7 @@ function getTextColorName(node: LexicalNode): RichTextColorName | null {
     return null;
   }
 
-  const style = node.getStyle().toLowerCase();
+  const style = node.getStyle().toLowerCase().match(/(?:^|;)\s*color:\s*([^;]+)(?:;|$)/)?.[1]?.trim() ?? "";
 
   for (const colorName of RICH_TEXT_COLOR_NAMES) {
     const hex = RICH_TEXT_COLOR_HEX[colorName].toLowerCase();
@@ -1692,7 +1704,7 @@ function getTextColorName(node: LexicalNode): RichTextColorName | null {
     }
   }
 
-  if (style.includes("rgb(220, 38, 38)") || style.includes("color: red")) {
+  if (style.includes("rgb(220, 38, 38)") || style === "red") {
     return "red";
   }
 
