@@ -1,0 +1,20 @@
+// src/components/parari/panels/table/tableGridCopy.ts
+// 2026-12-21 JST
+// PART: Localized STEP 3 editing controls and feedback.
+import type { UiLocale } from "@/lib/parari/i18n/locale";
+
+type GridCopy = [paste: string, move: string, up: string, down: string, left: string, right: string,
+  pasteHint: string, format: string, pasteInput: string, apply: string, empty: string, invalid: string,
+  tooLarge: string, overwrite: string];
+export const tableGridCopy: Record<UiLocale, GridCopy> = {
+  ja: ["一括貼り付け", "移動", "行を上へ", "行を下へ", "列を左へ", "列を右へ", "Excelなどからコピーした表を選択セルから貼り付けます。", "形式", "コピーした表", "貼り付ける", "貼り付けるデータがありません。", "引用符の形式を確認してください。", "貼り付けが大きすぎます（最大10,000セル・100万文字）。分けて貼り付けてください。", "入力済みの{n}セルが上書きされます。貼り付けますか？"],
+  en: ["Paste grid", "Move", "Move row up", "Move row down", "Move column left", "Move column right", "Paste a copied spreadsheet range starting at the selected cell.", "Format", "Copied grid", "Paste", "There is nothing to paste.", "Check the quoted field format.", "The paste is too large (up to 10,000 cells or 1 million characters). Paste smaller ranges.", "{n} existing cells will be overwritten. Paste?"],
+  ko: ["여러 셀 붙여넣기", "이동", "행 위로", "행 아래로", "열 왼쪽으로", "열 오른쪽으로", "복사한 스프레드시트 범위를 선택한 셀부터 붙여넣습니다.", "형식", "복사한 표", "붙여넣기", "붙여넣을 데이터가 없습니다.", "따옴표 형식을 확인하세요.", "붙여넣기 범위가 너무 큽니다(최대 10,000셀 또는 100만 자). 나누어 붙여넣으세요.", "기존 셀 {n}개를 덮어씁니다. 계속할까요?"],
+  "zh-CN": ["批量粘贴", "移动", "上移行", "下移行", "左移列", "右移列", "从所选单元格开始粘贴复制的表格区域。", "格式", "复制的表格", "粘贴", "没有可粘贴的数据。", "请检查引号格式。", "粘贴范围过大（最多10,000个单元格或100万字符）。请分批粘贴。", "将覆盖{n}个已有单元格。继续粘贴吗？"],
+  "zh-TW": ["批次貼上", "移動", "上移列", "下移列", "左移欄", "右移欄", "從所選儲存格開始貼上複製的試算表範圍。", "格式", "複製的表格", "貼上", "沒有可貼上的資料。", "請檢查引號格式。", "貼上範圍過大（最多10,000個儲存格或100萬字元）。請分批貼上。", "將覆寫{n}個現有儲存格。繼續貼上嗎？"],
+  es: ["Pegar tabla", "Mover", "Subir fila", "Bajar fila", "Mover columna a la izquierda", "Mover columna a la derecha", "Pega un rango copiado desde la celda seleccionada.", "Formato", "Tabla copiada", "Pegar", "No hay datos para pegar.", "Comprueba las comillas.", "El rango es demasiado grande (hasta 10.000 celdas o 1 millón de caracteres). Pega rangos más pequeños.", "Se sobrescribirán {n} celdas. ¿Pegar?"],
+  "pt-BR": ["Colar tabela", "Mover", "Subir linha", "Descer linha", "Mover coluna à esquerda", "Mover coluna à direita", "Cole um intervalo copiado a partir da célula selecionada.", "Formato", "Tabela copiada", "Colar", "Não há dados para colar.", "Verifique o formato das aspas.", "O intervalo é muito grande (até 10.000 células ou 1 milhão de caracteres). Cole em partes.", "{n} células existentes serão sobrescritas. Colar?"],
+  de: ["Tabelle einfügen", "Verschieben", "Zeile nach oben", "Zeile nach unten", "Spalte nach links", "Spalte nach rechts", "Kopierten Tabellenbereich ab der ausgewählten Zelle einfügen.", "Format", "Kopierte Tabelle", "Einfügen", "Keine Daten zum Einfügen.", "Anführungszeichen prüfen.", "Der Bereich ist zu groß (maximal 10.000 Zellen oder 1 Million Zeichen). In kleineren Bereichen einfügen.", "{n} vorhandene Zellen werden überschrieben. Einfügen?"],
+  fr: ["Coller tableau", "Déplacer", "Monter la ligne", "Descendre la ligne", "Déplacer la colonne à gauche", "Déplacer la colonne à droite", "Collez une plage copiée à partir de la cellule sélectionnée.", "Format", "Tableau copié", "Coller", "Aucune donnée à coller.", "Vérifiez le format des guillemets.", "La plage est trop grande (10 000 cellules ou 1 million de caractères maximum). Collez par petites plages.", "{n} cellules existantes seront écrasées. Coller ?"],
+  it: ["Incolla tabella", "Sposta", "Sposta riga in alto", "Sposta riga in basso", "Sposta colonna a sinistra", "Sposta colonna a destra", "Incolla un intervallo copiato a partire dalla cella selezionata.", "Formato", "Tabella copiata", "Incolla", "Non ci sono dati da incollare.", "Controlla il formato delle virgolette.", "L'intervallo è troppo grande (massimo 10.000 celle o 1 milione di caratteri). Incolla in parti.", "{n} celle esistenti verranno sovrascritte. Incollare?"],
+};
