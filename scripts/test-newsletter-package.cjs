@@ -38,6 +38,7 @@ const {newsletterCopy,newsletterBookCopy,newsletterIntroCopy}=load("src/lib/para
 const {UI_LOCALES}=load("src/lib/parari/i18n/locale.ts");
 const {extensionSetup,isExtensionId,extensionStartHref,extensionCreationHref}=load("src/lib/parari/extensions/setup.ts");
 const {extensionCatalog}=load("src/lib/parari/extensions/catalog.ts");
+const {extensionGroupLabels}=load("src/lib/parari/extensions/groupLabels.ts");
 const {translate}=load("src/lib/parari/i18n/messages.ts");
 const {readPanelSet,writePanelSet,panelInSet}=load("src/lib/parari/authoring/panelSets.ts");
 const {isNewsletterBook,makeNewsletterDraft,isNewsletterDraft,nextNewsletterIssueNumber}=load("src/lib/parari/newsletter/issues.ts");
@@ -51,6 +52,7 @@ assert.equal(isExtensionId("newsletter"),true);
 assert.equal(extensionCreationHref("newsletter"),"/editor/new?extension=newsletter#extensions");
 assert.equal(extensionCatalog.find(t=>t.id==="newsletter").languages.length,10);
 for(const {code} of UI_LOCALES) {
+ assert.equal(extensionGroupLabels[code].length,5);assert.ok(extensionGroupLabels[code].every(v=>v.trim()));
  const c=newsletterCopy[code], template=makeNewsletterTemplate(code);
  assert.equal(c.length,9);assert.ok(c.every(x=>x.trim()));
  const bookCopy=newsletterBookCopy[code],book=makeNewsletterBookTemplate(code);
@@ -119,9 +121,9 @@ async function testCreationUI(){
  const dom=new JSDOM('<div id="root"></div>',{url:"https://preview.parari.app/editor/new?extension=newsletter#extensions"});
  for(const key of ["window","document","HTMLElement","localStorage","location"])global[key]=dom.window[key];
  global.IS_REACT_ACT_ENVIRONMENT=true;
- const originalFetch=global.fetch,requests=[],destinations=[];let enabled=false;
- const off=()=>({loading:false,enabled:false});
- const preferenceMocks={useCalendarPageExtension:off,useExchangeDiaryExtension:off,useLectureExtension:off,useVideoMixerExtension:off,useCollaborationExtension:off,useFortuneExtension:off,useGameExtension:off,useMultilingualExtension:off,useNewsletterExtension:()=>({loading:false,enabled}),useStepbookExtension:off};
+ const originalFetch=global.fetch,requests=[],destinations=[];let enabled=null,loading=false;
+ const hooks={useCalendarPageExtension:"calendar-panel",useExchangeDiaryExtension:"exchange-diary",useLectureExtension:"lecture",useVideoMixerExtension:"video-mixer",useCollaborationExtension:"collaboration",useFortuneExtension:"fortune",useGameExtension:"game",useMultilingualExtension:"multilingual",useNewsletterExtension:"newsletter",useStepbookExtension:"stepbook"};
+ const preferenceMocks=Object.fromEntries(Object.entries(hooks).map(([hook,id])=>[hook,()=>({loading,enabled:enabled===id})]));
  const router={push:href=>destinations.push(href),prefetch:()=>{}};
  const uiLoad=loader({
   "next/navigation":{useRouter:()=>router,usePathname:()=>"/editor/new"},
@@ -141,8 +143,22 @@ async function testCreationUI(){
  let container=createRoot(document.getElementById("root"));
  try{
   await React.act(async()=>container.render(React.createElement(EditorNew)));
-  assert.equal(button("NEWSLETTER"),undefined);assert.equal(button("STEPBOOK"),undefined);assert.equal(button("HTMLメール用PAGEを作る"),undefined);
-  enabled=true;await React.act(async()=>container.render(React.createElement(EditorNew)));
+  const toolNames=Object.fromEntries(extensionCatalog.map(tool=>[tool.id,tool.id==="exchange-diary"?translate("ja","diary.exchangeName"):tool.name]));
+  const checkCards=expected=>{
+   for(const [id,name] of Object.entries(toolNames))assert.equal(Boolean(button(name)),id===expected,`creation card ${id}, expected ${expected}`);
+   assert.ok(document.querySelector('a[href="/my/settings#extensions"]'));
+   assert.equal(Boolean(document.querySelector('#extensions h2')),Boolean(expected));
+  };
+  checkCards(null);assert.equal(button("HTMLメール用PAGEを作る"),undefined);
+  for(const id of Object.keys(toolNames)){
+   enabled=id;
+   await React.act(async()=>container.render(React.createElement(EditorNew)));
+   checkCards(id);
+  }
+  enabled="newsletter";loading=true;await React.act(async()=>container.render(React.createElement(EditorNew)));
+  checkCards(null);assert.equal(document.querySelector('a[href^="/extension/start?"]'),null);
+  loading=false;await React.act(async()=>container.render(React.createElement(EditorNew)));
+  checkCards("newsletter");
   assert.ok(button("NEWSLETTER"));assert.equal(button("HTMLメール用PAGEを作る"),undefined);
   await React.act(async()=>button("NEWSLETTER").click());
   assert.equal(requests.length,1);assert.equal(requests[0].template.kind,"book");assert.equal(requests[0].template.privateWork,true);assert.ok(isNewsletterBook(requests[0].template.ssot));assert.deepEqual(destinations,["/editor/book/created-1"]);

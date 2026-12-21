@@ -65,6 +65,10 @@ export default function EditorNewPage() {
   const diaryRequest=React.useRef<{id:string;slug:string}|null>(null);
   const diaryCreating=React.useRef(false);
   const diaryModes=availableDiaryModes(!diary.loading&&diary.enabled,!exchange.loading&&exchange.enabled);
+  const extensionPreferences={"calendar-panel":diary,"exchange-diary":exchange,lecture,"video-mixer":video,collaboration,fortune,game,multilingual,newsletter,stepbook};
+  const extensionCardsVisible=Object.values(extensionPreferences).some(pref=>!pref.loading&&pref.enabled);
+  const selectedPreference=isExtensionId(selectedExtension)?extensionPreferences[selectedExtension]:null;
+  const selectedExtensionNeedsSetup=!!selectedPreference&&!selectedPreference.loading&&!selectedPreference.enabled;
   const [videoAccess,setVideoAccess]=React.useState<VideoAccess|null>(null);
   React.useEffect(()=>{let live=true;void loadVideoAccess().then(a=>{if(live)setVideoAccess(a)}).catch(()=>{});return()=>{live=false};},[]);
   React.useEffect(()=>{router.prefetch("/writing/new");},[router]);
@@ -362,8 +366,8 @@ export default function EditorNewPage() {
 
           </div>
           {!videoOnly&&<section id="extensions" className="mt-7 scroll-mt-4 border-t border-neutral-200 pt-5">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 className="text-sm font-bold text-neutral-700">PARARI EXTENSIONS</h2><a href="/my/settings#extensions" className="rounded-lg border px-3 py-2 text-xs font-semibold">{msg("common.settings")}</a></div>
-            <div className="grid gap-3 sm:grid-cols-2">
+            {extensionCardsVisible?<div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 className="text-sm font-bold text-neutral-700">PARARI EXTENSIONS</h2><a href="/my/settings#extensions" className="rounded-lg border px-3 py-2 text-xs font-semibold">{msg("common.settings")}</a></div>:<a href="/my/settings#extensions" className="text-xs font-semibold text-neutral-600 underline underline-offset-4">EXTENSIONS · {msg("common.settings")}</a>}
+            {extensionCardsVisible&&<div className="grid gap-3 sm:grid-cols-2">
              {defaultParariTemplates.filter(template=>template.id==="collaboration-book"&&!collaboration.loading&&collaboration.enabled).map(template=>{
                const id="collaboration";
                return <button key={template.id} type="button" disabled={state.type==="creating"} onClick={()=>void createFromTemplate(template)} className={"rounded-2xl border bg-emerald-50/50 p-5 text-left hover:bg-emerald-50 disabled:opacity-50 "+(selectedExtension===id?"border-emerald-700 ring-2 ring-emerald-200":"border-emerald-200")}>
@@ -390,9 +394,8 @@ export default function EditorNewPage() {
              {defaultParariTemplates.filter(template=>template.id==="video-composition"&&!video.loading&&video.enabled).map(template=><button key={template.id} type="button" disabled={state.type==="creating"||!videoAccess?.canCreate} onClick={()=>void createFromTemplate(template)} className={"rounded-2xl border bg-emerald-50/50 p-5 text-left hover:bg-emerald-50 disabled:opacity-50 "+(selectedExtension==="video-mixer"?"border-emerald-700 ring-2 ring-emerald-200":"border-emerald-200")}>
                <span className="block font-bold">VIDEO MIXER</span><span className="mt-2 block text-sm text-neutral-600">{msg("create.video")}</span>
              </button>)}
-            </div>
-            {!video.enabled&&!lecture.enabled&&!collaboration.enabled&&!fortune.enabled&&!game.enabled&&!multilingual.enabled&&!newsletter.enabled&&!stepbook.enabled&&!diaryModes.length&&<p className="mt-3 text-sm text-neutral-500">{msg("create.noExtensions")} <a href="/extension" className="underline">{msg("extensions.tools")} →</a></p>}
-            {isExtensionId(selectedExtension)&&!(selectedExtension==="calendar-panel"?diary.enabled:selectedExtension==="exchange-diary"?exchange.enabled:selectedExtension==="video-mixer"?video.enabled:selectedExtension==="lecture"?lecture.enabled:selectedExtension==="fortune"?fortune.enabled:selectedExtension==="game"?game.enabled:selectedExtension==="multilingual"?multilingual.enabled:selectedExtension==="newsletter"?newsletter.enabled:selectedExtension==="stepbook"?stepbook.enabled:collaboration.enabled)&&<a href={extensionStartHref(selectedExtension,locale)} className="mt-3 inline-flex rounded-lg border px-3 py-2 text-sm">{extensionSetup[selectedExtension].name} · {msg("common.settings")}</a>}
+            </div>}
+            {isExtensionId(selectedExtension)&&selectedExtensionNeedsSetup&&<a href={extensionStartHref(selectedExtension,locale)} className="mt-3 block w-fit rounded-lg border px-3 py-2 text-sm">{extensionSetup[selectedExtension].name} · {msg("common.settings")}</a>}
           </section>}
 
           {state.message ? (

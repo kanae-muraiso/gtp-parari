@@ -296,7 +296,7 @@ export function PagePanelComposer({
   const {enabled:stepbookEnabled,loading:stepbookLoading}=useStepbookExtension();
    const {enabled:fortuneEnabled,loading:fortuneLoading}=useFortuneExtension();
    const {enabled:gameEnabled,loading:gameLoading}=useGameExtension();
-   const gameAvailable=process.env.NEXT_PUBLIC_PARARI_GAME_PREVIEW==="1"||(!gameLoading&&gameEnabled);
+   const gameAvailable=!gameLoading&&gameEnabled;
   const panelSet = authoringSet ?? readPanelSet(value);
   // A newsletter preset limits the PAGE menu, not the body inside ARTICLE/SUBSCRIBE.
   const bodyPanelSet=newsletterBody&&panelSet==="newsletter"?"standard":panelSet;
@@ -800,7 +800,7 @@ const waitForNextPaint = () =>
         return;
       }
       if(hasMixer)return;
-      if((mode==="card"||tag==="ARTICLE"||tag==="SUBSCRIBE"||tag==="GAME")&&!visibleContentInsertItems.some(item=>item.tag===tag))return;
+      if((mode==="card"||tag==="ARTICLE"||tag==="SUBSCRIBE"||tag==="GAME"||tag==="FORTUNE"||tag==="LECTURE"||tag==="ETTEXT")&&!visibleContentInsertItems.some(item=>item.tag===tag))return;
       const nextRaw = createInitialPanelSsot(tag);
 
       if (!isMeaningfulRaw(nextRaw)) {
