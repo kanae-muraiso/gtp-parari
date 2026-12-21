@@ -144,7 +144,7 @@ function compileBlocks(body: string, depth = 0, privateLectureOwnerId?: string, 
           // link lists. Keep their labels, not that source syntax.
           if (item.kind === "text" && panel.tag === "LINKS" && /^\[LINKS\]/i.test(item.text)) {
             const fallback = parseLinksPanel(raw, contentPanel);
-            blocks.push({kind:"links", variant:"primary", items:fallback.items.map(i=>({label:i.label,url:safeReaderLink(i.url)}))});
+            blocks.push({kind:"links", variant:"primary", ...(fallback.design ? {design:fallback.design} : {}), items:fallback.items.map(i=>({label:i.label,url:safeReaderLink(i.url)}))});
             continue;
           }
           const visible = projectLegacyUiBlock(item);

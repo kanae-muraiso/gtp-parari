@@ -155,6 +155,24 @@ async function main() {
     assert.doesNotMatch(notice.outerHTML,/pstyle\.|noticetitle=|\[NOTICE/);
     savedNotice.sourceUnchanged();
   }
+  // Combined LINKS + ACCORDION: real saved PAGE and reference BOOK export route.
+  const combinedPage="[PAGE] Links and details\n\n[LINKS:success linkslayout=vertical linksalign=right linkssize=large linkstarget=same]\nReference | /p/sample\n\n[ACCORDION:success/warning accordiontitle=150 accordiontext=120 accordionalign=center accordionopen=on pstyle.border=thin pstyle.borderColor=purple pstyle.backgroundColor=purple pstyle.radius=l pstyle.padding=m] Details\n**Always visible** and *readable*.\n";
+  for(const options of [{source:combinedPage},{source:"[BOOK]\ntitle: Combined\ncover: false\ntitlePage: false\ntoc: false\n\n[PAGE_REF id=combined-page]",pages:[row("combined-page",combinedPage)]}]){
+    const saved=setup(options),exported=await readEpub(await saved.export());
+    const content=[...exported.documents.values()].find(d=>d.querySelector("aside.panel-aside"));
+    const aside=content.querySelector("aside.panel-aside");
+    assert.ok(aside.classList.contains("notice-bg-purple"));
+    assert.equal(aside.querySelector("h3").getAttribute("style"),"font-size:1.755em;text-align:center");
+    assert.equal(aside.querySelector("strong").textContent,"Always visible");
+    assert.equal(aside.querySelector(".accordion-body").getAttribute("style"),"font-size:1.2em");
+    const anchor=content.querySelector('a[href="https://www.parari.app/p/sample"]');
+    assert.equal(anchor.textContent,"Reference");assert.equal(anchor.getAttribute("target"),null);
+    assert.equal(anchor.parentElement.getAttribute("style"),"font-size:1.2em;text-align:right");
+    saved.sourceUnchanged();
+  }
+  const unsafeLinks=setup({source:"[PAGE] Unsafe\n\n[LINKS linkstarget=same]\nBad | javascript:alert(1)"});
+  assert.equal((await unsafeLinks.export()).status,422);
+  unsafeLinks.sourceUnchanged();
   const good = setup();
   const output = await readEpub(await good.export());
   good.sourceUnchanged();

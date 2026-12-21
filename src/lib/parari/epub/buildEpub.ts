@@ -6,6 +6,8 @@
 
 import JSZip from "jszip";
 import { normalizeNoticeDesign, noticeFontSize } from "@/components/parari/panels/notice/noticeDesign";
+import { accordionEpubColorClass, accordionEpubCss } from "./accordionEpubDesign";
+import { normalizeLinksDesign } from "@/components/parari/panels/links/linksDesign";
 import { noticeEpubCss, noticeEpubFrameClasses, noticeEpubIcon } from "./noticeEpubDesign";
 import { listEpubGapClass, listFontSize, normalizeListDesign } from "@/components/parari/panels/list/listDesign";
 import { buildListTree, type ListTreeNode } from "@/components/parari/panels/list/listHierarchy";
@@ -489,15 +491,17 @@ function renderContentBlock(
   if (block.type === "aside") {
     const design = normalizeNoticeDesign(block.noticeDesign);
     const frame = noticeEpubFrameClasses(block.noticeFrame);
-    if (!frame && !design) return `<aside class="panel-aside">${block.title ? `<h3>${escapeXml(block.title)}</h3>` : ""}${renderEpubText(block.text, context)}</aside>`;
+    const headerColor=accordionEpubColorClass(block.accordionColors?.header);
+    const bodyColor=accordionEpubColorClass(block.accordionColors?.body);
+    if (!frame && !design && !headerColor && !bodyColor) return `<aside class="panel-aside">${block.title ? `<h3>${escapeXml(block.title)}</h3>` : ""}${renderEpubText(block.text, context)}</aside>`;
     const titleSize = noticeFontSize(design?.titleSize, 1.17, "em");
     const bodySize = noticeFontSize(design?.textSize, 1, "em");
     const titleCss = [titleSize && "font-size:" + titleSize, design?.align && "text-align:" + design.align].filter(Boolean).join(";");
     const icon = noticeEpubIcon(design?.icon);
-    const title = block.title ? `<h3${titleCss ? ` style="${titleCss}"` : ""}>${icon ? `<span class="notice-icon" aria-hidden="true">${escapeXml(icon)}</span>` : ""}<span class="notice-title-text">${escapeXml(block.title)}</span></h3>` : "";
+    const title = block.title ? `<h3${headerColor ? ` class="accordion-heading ${headerColor}"` : ""}${titleCss ? ` style="${titleCss}"` : ""}>${icon ? `<span class="notice-icon" aria-hidden="true">${escapeXml(icon)}</span>` : ""}<span class="notice-title-text">${escapeXml(block.title)}</span></h3>` : "";
     const body = renderEpubText(block.text, context);
     const divider = design?.divider && title && body ? '<hr class="notice-divider"/>' : "";
-    return `<aside class="panel-aside${frame ? " " + frame : ""}">${title}${divider}${body ? `<div class="notice-body"${bodySize ? ` style="font-size:${bodySize}"` : ""}>${body}</div>` : ""}</aside>`;
+    return `<aside class="panel-aside${frame ? " " + frame : ""}">${title}${divider}${body ? `<div class="notice-body${bodyColor ? " accordion-body " + bodyColor : ""}"${bodySize ? ` style="font-size:${bodySize}"` : ""}>${body}</div>` : ""}</aside>`;
   }
   if (block.type === "list") {
     const tag = block.marker === "number" ? "ol" : "ul";
@@ -522,7 +526,11 @@ function renderContentBlock(
     };
     return `<section>${block.title ? `<h3${titleSize ? ` style="font-size:${titleSize}"` : ""}>${escapeXml(block.title)}</h3>` : ""}${renderList(buildListTree(block.items,block.levels))}</section>`;
   }
-  if (block.type === "link") return `<p><a href="${escapeXml(block.url)}">${escapeXml(block.label)}</a></p>`;
+  if (block.type === "link") {
+    const design=normalizeLinksDesign(block.linkDesign);
+    const css=[design?.size ? "font-size:"+(design.size==="small"?"0.8em":"1.2em") : "", design?.align ? "text-align:"+design.align : ""].filter(Boolean).join(";");
+    return `<p${css ? ` style="${css}"` : ""}><a href="${escapeXml(block.url)}">${escapeXml(block.label)}</a></p>`;
+  }
 
   if (block.type === "table") {
     const cellText = (value: string) => escapeXml(value).replace(/\r\n?|\n/g, "<br/>");
@@ -650,6 +658,7 @@ img {
 
 .panel-aside { border: 1px solid #888; padding: 0.8em; margin: 1em 0; }
 ${noticeEpubCss()}
+${accordionEpubCss()}
 blockquote { margin: 1em 0 1em 1em; padding-left: 1em; border-left: 2px solid #888; }
 .noteref { vertical-align: super; font-size: smaller; line-height: normal; }
 .footnotes { margin-top: 2em; border-top: 1px solid #888; padding-top: 0.5em; font-size: 0.9em; }

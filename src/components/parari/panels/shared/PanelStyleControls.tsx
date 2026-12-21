@@ -2,6 +2,9 @@
 
 import {resolveBackgroundColorClass,resolveBorderColorClass} from "./PanelFrame";
 import { NoticePresetControls } from "../notice/NoticePresetControls";
+import { usePreferredUiLocale } from "@/components/parari/settings/PreferredUiLocale";
+import { linksAccordionCopy } from "./linksAccordionCopy";
+import { resolvePanelVisualStyle } from "@/lib/parari/ssot-v2/panelStyle";
 import type { PanelVisualStyle } from "@/lib/parari/ssot-v2/panelStyle";
 
 type Props = {
@@ -12,6 +15,7 @@ type Props = {
   compact?: boolean;
   embedded?: boolean;
   noticePresets?: boolean;
+  accordionPresets?: boolean;
 };
 
 const WIDTH_OPTIONS = [
@@ -53,7 +57,9 @@ export function PanelStyleControls({
   compact = false,
   embedded = false,
   noticePresets = false,
+  accordionPresets = false,
 }: Props) {
+  const {locale}=usePreferredUiLocale("ja");
   const patch = <K extends keyof PanelVisualStyle>(
     key: K,
     nextValue: PanelVisualStyle[K],
@@ -69,6 +75,7 @@ export function PanelStyleControls({
         {noticePresets ? (
           <div className={embedded ? "col-span-2" : "sm:col-span-2"}>
             <NoticePresetControls value={value} onChange={onChange} />
+            {accordionPresets&&<button type="button" className="mt-2 text-xs underline" onClick={()=>{const d=resolvePanelVisualStyle("ACCORDION");onChange({...value,border:d.border,borderColor:d.borderColor,backgroundColor:d.backgroundColor,radius:d.radius,padding:d.padding});}}>{linksAccordionCopy[locale][17]}</button>}
           </div>
         ) : null}
         {allowWidth ? (

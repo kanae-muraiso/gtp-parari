@@ -25,6 +25,7 @@ import {BookEditorSettings,BookEditorTitle} from "@/components/parari/panels/boo
 import {BookInfoPanelEditor} from "@/components/parari/panels/bookinfo/BookInfoPanelEditor";
 import {bookInfoDefinition} from "@/components/parari/panels/bookinfo/bookInfoDefinition";
 import {getMetaValue,parseMetaFields} from "@/components/parari/panels/shared/metaFields";
+import {linksAccordionCopy} from "@/components/parari/panels/shared/linksAccordionCopy";
 import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
 
 import { VideoMixerPanelEditor } from "@/components/parari/panels/videoMixer/VideoMixerPanel";
@@ -1020,10 +1021,10 @@ const waitForNextPaint = () =>
           return "[BUTTON] ボタン | https://example.com";
 
         case "ACCORDION":
-          return "[ACCORDION]\n開閉タイトル\n\nここに内容を書きます";
+          return "[ACCORDION] "+linksAccordionCopy[locale][15]+"\n"+linksAccordionCopy[locale][16];
 
         case "LINKS":
-          return "[LINKS]\nリンク | https://example.com";
+          return "[LINKS]\n"+linksAccordionCopy[locale][5]+" | https://example.com";
 
         case "TEST":
           return createTestPanel();
@@ -1274,7 +1275,7 @@ const waitForNextPaint = () =>
                                       }
                                       onReplaceWithSsot={(nextSsot)=>replaceBlockWithSsot(block.id,nextSsot)}
                                       onChangeRaw={(nextRaw) => {
-                                        if (block.tag === "TABLE" || block.tag === "BUTTON" || block.tag === "LIST" || block.tag === "NOTICE" || block.tag === "GAME" || block.tag === "FORTUNE" || block.tag === "VIDEO_MIXER" || block.tag === "LECTURE" || block.tag === "ARTICLE" || block.tag === "COVER" || block.tag === "SUBSCRIBE" || block.tag === "TEST" || block.tag === "INSTAGRAM" || block.tag === "YOUTUBE") replaceBlockRaw(block.id, nextRaw);
+                                        if (block.tag === "TABLE" || block.tag === "BUTTON" || block.tag === "LIST" || block.tag === "NOTICE" || block.tag === "LINKS" || block.tag === "ACCORDION" || block.tag === "GAME" || block.tag === "FORTUNE" || block.tag === "VIDEO_MIXER" || block.tag === "LECTURE" || block.tag === "ARTICLE" || block.tag === "COVER" || block.tag === "SUBSCRIBE" || block.tag === "TEST" || block.tag === "INSTAGRAM" || block.tag === "YOUTUBE") replaceBlockRaw(block.id, nextRaw);
                                         else void runLockedMutation(() => replaceBlockRaw(block.id, nextRaw));
                                       }}
                                       onDelete={
