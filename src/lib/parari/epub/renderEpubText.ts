@@ -57,9 +57,14 @@ export function renderEpubInlines(text: string, context: EpubTextContext, depth 
       const inner = match[11] ?? match[12];
       const color = inner.match(/^([a-z]+(?:\+[a-z]+)*)\|([\s\S]*)$/i);
       const modifiers = color?.[1].toLowerCase().split("+") ?? [];
-      const knownColor = isRichTextColorName(modifiers[0] ?? "");
-      const body = inline(knownColor && color ? color[2] : inner);
-      output += `<strong>${knownColor && modifiers.includes("italic") ? `<em>${body}</em>` : body}</strong>`;
+      const candidate = modifiers[0] ?? "";
+      const namedColor = isRichTextColorName(candidate) ? candidate : null;
+      // Named colors are independent of weight. Unnamed legacy red emphasis
+      // retains its existing weight, while also preserving its red color.
+      let body = inline(namedColor && color ? color[2] : inner);
+      if (namedColor && modifiers.includes("italic")) body = `<em>${body}</em>`;
+      if (!namedColor || modifiers.includes("bold")) body = `<strong>${body}</strong>`;
+      output += `<span style="color:${RICH_TEXT_COLOR_HEX[namedColor ?? "red"]};">${body}</span>`;
     } else if (match[13] !== undefined) output += `<strong><em>${inline(match[13])}</em></strong>`;
     else if (match[14] !== undefined) output += `<strong>${inline(match[14])}</strong>`;
     else if (match[16] !== undefined) {
@@ -67,8 +72,8 @@ export function renderEpubInlines(text: string, context: EpubTextContext, depth 
       if (run) {
         let body = escape(run.text);
         if (run.italic) body = `<em>${body}</em>`;
-        if (run.bold || run.color) body = `<strong>${body}</strong>`;
-        output += `<u>${body}</u>`;
+        if (run.bold) body = `<strong>${body}</strong>`;
+        output += `<u${run.color ? ` style="color:${RICH_TEXT_COLOR_HEX[run.color]};"` : ""}>${body}</u>`;
       } else output += escape(match[16]);
     } else if (match[17] !== undefined) {
       const run = parseStyledText(match[17]);

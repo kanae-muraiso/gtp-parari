@@ -27,6 +27,7 @@ const JSZip = require('jszip');
 const {buildEpubModel} = require('../src/lib/parari/epub/buildEpubModel.ts');
 const {buildEpub} = require('../src/lib/parari/epub/buildEpub.ts');
 const {renderEpubInlines, renderEpubText} = require('../src/lib/parari/epub/renderEpubText.ts');
+const {RICH_TEXT_COLOR_NAMES,RICH_TEXT_COLOR_HEX} = require('../src/lib/parari/richText/textColors.ts');
 const source = `[BOOK]
 title: PARARI 本文表現の確認
 subtitle: 見出し・ルビ・リンク・引用・脚注
@@ -41,6 +42,8 @@ toc: true
 
 通常の本文です。**太字**、*斜体*、***太字と斜体***、!!red|赤色の強調!!、!!blue+italic|青色と斜体!!を確認します。
 一度の改行は、段落内の改行です。
+
+!!green+bold|緑の太字!!、⟦u+purple|紫の下線⟧、⟦u+orange+bold+italic|橙色の太字斜体下線⟧、⟦bg:yellow+s:150+red|赤色と背景色と文字サイズ⟧、！！以前の赤色強調！！。
 
 ### 小見出しの確認
 
@@ -85,7 +88,29 @@ async function main() {
   assert.equal(first.querySelector('h3').textContent, '小見出しの確認');
   assert.equal(first.querySelectorAll('ruby').length, 2);
   assert.equal(first.querySelector('ruby rt').textContent, 'かんじ');
-  assert.ok([...first.querySelectorAll('strong')].some(e=>e.textContent==='赤色の強調'));
+  const exact=(selector,body)=>[...first.querySelectorAll(selector)].find(e=>e.textContent===body);
+  const plainRed=exact('span','赤色の強調');
+  assert.equal(plainRed.getAttribute('style'),'color:#dc2626;');
+  assert.equal(plainRed.closest('strong'),null);
+  assert.equal(plainRed.querySelector('strong'),null);
+  const italicBlue=exact('span','青色と斜体');
+  assert.equal(italicBlue.getAttribute('style'),'color:#2563eb;');
+  assert.ok(italicBlue.querySelector('em'));
+  assert.equal(italicBlue.querySelector('strong'),null);
+  assert.ok(exact('span','緑の太字').querySelector('strong'));
+  assert.equal(exact('span','緑の太字').getAttribute('style'),'color:#16a34a;');
+  const purpleUnderline=exact('u','紫の下線');
+  assert.equal(purpleUnderline.getAttribute('style'),'color:#9333ea;');
+  assert.equal(purpleUnderline.querySelector('strong'),null);
+  assert.ok(exact('u','橙色の太字斜体下線').querySelector('strong em'));
+  assert.equal(exact('u','橙色の太字斜体下線').getAttribute('style'),'color:#ea580c;');
+  const styled=exact('span','赤色と背景色と文字サイズ');
+  assert.match(styled.getAttribute('style'),/color:#dc2626;/);
+  assert.match(styled.getAttribute('style'),/background-color:#fff1a0;/);
+  assert.match(styled.getAttribute('style'),/font-size:150%;/);
+  const legacyRed=exact('span','以前の赤色強調');
+  assert.equal(legacyRed.getAttribute('style'),'color:#dc2626;');
+  assert.ok(legacyRed.querySelector('strong'));
   assert.ok([...first.querySelectorAll('strong em')].some(e=>e.textContent==='太字と斜体'));
   assert.ok(first.querySelector('blockquote strong'));
   assert.ok(!first.querySelector('blockquote').textContent.includes('引用の後'));
@@ -116,6 +141,24 @@ async function main() {
   assert.equal(safeDoc.querySelector('script,a'),null);
   assert.equal(c.warnings.length,1);
   assert.ok(safeDoc.body.textContent.includes('<script>'));
+  // All eight palette colors preserve the chosen weight in both normal and
+  // underlined runs. Legacy full-width tokens also accept named colors.
+  for(const name of RICH_TEXT_COLOR_NAMES){
+    for(const flags of ['', '+bold', '+italic', '+bold+italic']){
+      for(const [token,tag] of [[`!!${name}${flags}|本文!!`,'span'],[`！！${name}${flags}|本文！！`,'span'],[`⟦u+${name}${flags}|本文⟧`,'u']]){
+        const d=new JSDOM(`<div>${renderEpubInlines(token,context())}</div>`).window.document;
+        const element=d.querySelector(tag);
+        assert.equal(element.getAttribute('style'),`color:${RICH_TEXT_COLOR_HEX[name]};`,token);
+        assert.equal(element.textContent,'本文',token);
+        assert.equal(!!element.querySelector('strong'),flags.includes('bold'),token);
+        assert.equal(!!element.querySelector('em'),flags.includes('italic'),token);
+      }
+    }
+  }
+  const hostile=new JSDOM(`<div>${renderEpubInlines('!!unknown|<script>alert(1)</script>!!',context())}</div>`).window.document;
+  assert.equal(hostile.querySelector('script'),null);
+  assert.equal(hostile.querySelector('span').getAttribute('style'),'color:#dc2626;');
+  assert.equal(hostile.querySelector('span').textContent,'unknown|<script>alert(1)</script>');
   for(const token of ['[[表示]](https://example.com/?a=1&b=2)','[[https://example.com|表示]]','[[表示|https://example.com]]','⟦lk:https://example.com|表示⟧','[表示](https://example.com)','[[メール]](mailto:someone@example.com)','[[サイト内]](/my/works)']) {
     const doc=new JSDOM(`<div>${renderEpubInlines(token,context())}</div>`).window.document;
     assert.ok(doc.querySelector('a'), token);
@@ -126,6 +169,6 @@ async function main() {
   assert.match(renderEpubText('左\n右\n\n次',context()),/<p>左<br\/>右<\/p>\n<p>次<\/p>/);
   const sample=process.argv.indexOf('--sample');
   if(sample>=0) fs.writeFileSync(process.argv[sample+1],bytes);
-  console.log('PASS: rich EPUB headings, ruby, emphasis, quotes, safe links, notes/backlinks across panels and PAGEs, table regression and page breaks.');
+  console.log('PASS: rich EPUB headings, ruby, all eight foreground colors and explicit formatting, legacy colors, quotes, safe links, notes/backlinks across panels and PAGEs, table regression and page breaks.');
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});
