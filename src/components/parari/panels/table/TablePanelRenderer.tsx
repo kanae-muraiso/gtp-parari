@@ -2,11 +2,12 @@
 // PART: Semantic, escaped table display shared by editor and reader.
 import type { PanelRendererProps } from "../panelDefinitionTypes";
 import type { TablePanelData } from "./tableSsot";
-import { cellAlignment, columnPercentages } from "./tableLayout";
+import { columnPercentages } from "./tableLayout";
+import { tableCellDisplayStyle } from "./tableCellStyles";
 
 export function TablePanelRenderer({ data }: PanelRendererProps<TablePanelData>) {
   const widths = columnPercentages(data.columnWidths, data.rows[0]?.length ?? 1);
-  const style = (r: number, c: number) => data.cellAlignments ? {textAlign: cellAlignment(data, r, c)} : undefined;
+  const style = (r: number, c: number) => tableCellDisplayStyle(data, r, c);
   return <div className="max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label={data.caption || "表"}>
     <table className="w-full border-collapse text-left text-sm" style={widths ? {tableLayout: "fixed", minWidth: widths.length * 64} : undefined}>
       {data.caption ? <caption className="mb-2 text-left font-semibold whitespace-pre-wrap">{data.caption}</caption> : null}

@@ -86,7 +86,7 @@ const source=[
  "[T pstyle.width=75]","## 見出し","","本文です。","",
  "[BUTTON:red:right pstyle.width=50] 詳しくはこちら | https://example.com/button","",
  "[IMAGE] https://example.com/image.jpg","[CAPTION] 写真説明","",
- "[TABLE]","caption: 表の説明","header: true","widths: 3000,7000","alignments: center,left;left,right","|名前|数量|","|りんご|123|","[/TABLE]","",
+ "[TABLE]","caption: 表の説明","header: true","widths: 3000,7000","alignments: center,left;left,right","cellStyles: bold+bg:blue,-;-,fg:red+underline+bg:yellow","borders: 2,purple","|名前|数量|","|りんご|123|","[/TABLE]","",
  "[NOTICE:danger] 注意","**重要**","",
  "[LINKS:danger] 公式 | https://example.com/official","",
  "[T]","最後の文章"
@@ -117,6 +117,8 @@ for(const {code} of UI_LOCALES.filter(l=>l.code!=="ja")){
   assert.deepEqual(table.rows.map(row=>row.length),[2,2]);
   assert.deepEqual(table.columnWidths,[3000,7000]);
   assert.deepEqual(table.cellAlignments,[["center","left"],["left","right"]]);
+  assert.deepEqual(table.cellStyles,[[{weight:"bold",background:"blue"},{}],[{},{underline:true,color:"red",background:"yellow"}]]);
+  assert.deepEqual(table.borders,{width:2,color:"purple"});
   assert.doesNotMatch(JSON.stringify(ready.manifest.fields),/3000|7000|center,left|left,right/);
   const title=blocks.find(b=>b.kind==="pageInfo").data.title;
   assert.equal(view.document.book.title,title);
@@ -129,6 +131,12 @@ for(const {code} of UI_LOCALES.filter(l=>l.code!=="ja")){
   assert.equal(doc.querySelector('table col').style.width,'30%');
   assert.equal(doc.querySelector('table th').style.textAlign,'center');
   assert.equal(doc.querySelectorAll('table td')[1].style.textAlign,'right');
+  assert.equal(doc.querySelector('table th').style.backgroundColor,'rgb(209, 233, 251)');
+  assert.equal(doc.querySelectorAll('table td')[1].style.color,'rgb(220, 38, 38)');
+  assert.equal(doc.querySelectorAll('table td')[1].style.textDecoration,'underline');
+  assert.equal(doc.querySelectorAll('table td')[1].style.borderWidth,'2px');
+  assert.equal(doc.querySelectorAll('table td')[1].style.borderColor,'rgb(147, 51, 234)');
+  assert.doesNotMatch(JSON.stringify(ready.manifest.fields),/bg:blue|fg:red|borders:|cellStyles:/);
   assert.ok([...doc.querySelectorAll("strong")].some(el=>el.textContent.includes(languageSamples[code])));
   const first=ready.manifest.fields[0].id;
   assert.equal(applyPageTranslation(base,ready.manifest,{...edition,values:{...values,[first]:"[[bad]](https://evil.example)"}}),null);

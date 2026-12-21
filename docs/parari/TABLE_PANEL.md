@@ -37,3 +37,25 @@ alignments: center,left;left,right
 ```
 
 Widths are positive integer weights (1–10000 per column); rendered widths are proportional to their sum. Without the field, the previous automatic column layout remains unchanged. Alignments are row-major, comma-separated per row and semicolon-separated between rows, with values left, center or right. Omit the field when every cell is left-aligned. Invalid dimensions or values are ignored rather than altering text. Drag a separator between first-row cells to resize its neighboring columns; arrow keys also adjust the separator. Dragging previews the layout without saving until pointer-up. Reset widths restores automatic layout. Align the selected cell independently, including headings. Row/column insertion and removal keep the layout attached to its cells; adding a column divides the selected column's width when custom widths exist. The public reader, translated reader and EPUB use the same optional metadata. No DB changes or migrations.
+
+## Cell styling and table borders (Step 2)
+
+Optional body fields, extending the approved Step 1 notation without changing cell text:
+
+```text
+[TABLE]
+caption: 比較表
+header: true
+widths: 3000,7000
+alignments: center,left;left,right
+cellStyles: bold+bg:blue,-;-,underline+fg:red+bg:yellow
+borders: 2,purple
+|項目|内容|
+|A|説明|
+[/TABLE]
+```
+
+- `cellStyles`: row-major matrix using comma-separated cells and semicolon-separated rows, `-` for default, and `+`-joined flags: `bold`, `normal`, `italic`, `underline`, `strike`, `fg:<TEXT color>`, `bg:<TEXT highlight color>`. Only the named TEXT palettes are accepted; no arbitrary CSS. A default heading retains its existing bold and shaded appearance; `normal` overrides the heading weight. Reset restores the default whole-cell style without changing alignment or cell contents.
+- `borders`: table grid width (0, 1, 2 or 3 pixels) and a named TEXT color or `default`. Width 0 hides the grid; 1 with default color is the existing grid. These are table grid settings, not the enclosing panel's existing frame border.
+- Omit default metadata. Invalid style metadata is ignored without changing cells. Row/column insertion/removal carries each cell's formatting and alignment with its text. Translation extracts cell text only; rendering applies style metadata in the editor, reader and EPUB. No Lexical state, other panel changes, DB changes or migration.
+- Two expandable editing menus (Text & background, Borders) keep the toolbar compact. Controls use the configured UI locale. Cell styles apply to the entire selected cell, not a text substring.
