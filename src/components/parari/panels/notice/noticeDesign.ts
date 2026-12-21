@@ -41,9 +41,9 @@ export function serializeNoticeDesign(input?: NoticeDesign): string {
     d?.align && "noticealign=" + d.align, d?.icon && "noticeicon=" + d.icon, d?.divider && "noticedivider=on"]
     .filter(Boolean).map(token => " " + token).join("");
 }
-export function noticeFontSize(value: unknown, base: number): string | undefined {
+export function noticeFontSize(value: unknown, base: number, unit: "px" | "em" = "px"): string | undefined {
   const valid = size(value);
-  return valid ? Number((base * Number(valid) / 100).toFixed(3)) + "px" : undefined;
+  return valid ? Number((base * Number(valid) / 100).toFixed(3)) + unit : undefined;
 }
 export function noticeTitleStyle(design?: NoticeDesign) {
   return {

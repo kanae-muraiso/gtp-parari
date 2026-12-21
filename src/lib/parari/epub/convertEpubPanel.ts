@@ -4,7 +4,7 @@
 import type { PanelBlock } from "@/lib/parari/ssot-v2/panelTypes";
 import type { EpubContentBlock } from "./buildEpubModel";
 import { describePanelIssue, type EpubPanelIssue } from "@/lib/parari/authoring/panelSets";
-import { stripPanelVisualStyleFromRaw } from "@/lib/parari/ssot-v2/panelStyle";
+import { hasPanelVisualStyleAttrs, resolvePanelVisualStyle, stripPanelVisualStyleFromRaw } from "@/lib/parari/ssot-v2/panelStyle";
 import { parseNoticePanel } from "@/components/parari/panels/notice/parseNoticePanel";
 import { parseAccordionPanel } from "@/components/parari/panels/accordion/parseAccordionPanel";
 import { parseListPanel } from "@/components/parari/panels/list/parseListPanel";
@@ -27,8 +27,15 @@ export function convertEpubPanel(block: PanelBlock, location: string, issues: Ep
     return { type: "link", label: label || url || block.tag, url: safe ?? "" };
   };
   switch (block.tag) {
-    case "NOTICE": case "ACCORDION": {
-      const data = block.tag === "NOTICE" ? parseNoticePanel(raw, block) : parseAccordionPanel(raw, block);
+    case "NOTICE": {
+      const data = parseNoticePanel(raw, block);
+      return [{ type: "aside", title: data.title, text: data.body,
+        ...(data.design ? { noticeDesign: data.design } : {}),
+        ...(hasPanelVisualStyleAttrs(block.attrs) ? { noticeFrame: resolvePanelVisualStyle(block.tag, block.attrs, block.variant) } : {}),
+      }];
+    }
+    case "ACCORDION": {
+      const data = parseAccordionPanel(raw, block);
       return [{ type: "aside", title: data.title, text: data.body }];
     }
     case "LIST": {

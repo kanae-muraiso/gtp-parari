@@ -227,18 +227,88 @@ async function main(){
  await React.act(async()=>reloaded.render(React.createElement(NoticePresetControls,{value:style(saved),onChange:()=>{}})));
  assert.equal(document.querySelector('[data-notice-preset="tip"]').getAttribute("aria-pressed"),"true");
  await React.act(async()=>reloaded.unmount());
- for(const raw of [...NOTICE_PRESETS.map(styled),designed]){
-  const model=buildEpubModel(book(raw));
-  const aside=model.items.flatMap(i=>i.blocks).find(b=>b.type==="aside");
-  assert.equal(aside.title,"Travel note");
+ async function archive(source){
+  const model=buildEpubModel(source);
+  const result=await buildEpub(model),zip=await JSZip.loadAsync(await result.blob.arrayBuffer());
+  const name=Object.keys(zip.files).find(n=>/^EPUB\/text\/\d+\.xhtml$/.test(n));assert.ok(name);
+  const html=await zip.file(name).async("string"),d=new JSDOM(html,{contentType:"application/xhtml+xml"}).window.document;
+  const css=await zip.file("EPUB/styles/book.css").async("string");
+  assert.doesNotMatch(html,/pstyle\.|\[NOTICE|noticetitle=|noticeicon=|<svg|<script/);
+  assert.equal(d.querySelector("aside strong")?.textContent,"Passport");
+  assert.equal(d.querySelector("aside em")?.textContent,"ticket");
+  assert.equal(d.querySelector('aside a[href^="https://example.com"]')?.textContent,"Details");
+  return {model,html,d,css,aside:d.querySelector("aside.panel-aside")};
+ }
+ // Unconfigured legacy NOTICE and ACCORDION retain the original box HTML exactly.
+ for(const tag of ["NOTICE:info","ACCORDION"]){
+  const raw=normal.replace("NOTICE:info",tag);
+  const {aside,model}=await archive(book(raw));
+  assert.equal(aside.getAttribute("class"),"panel-aside");
+  assert.equal(aside.querySelector("h3").textContent,"Travel note");
+  const data=model.items.flatMap(i=>i.blocks).find(b=>b.type==="aside");
+  assert.equal(data.noticeDesign,undefined);assert.equal(data.noticeFrame,undefined);
+  assert.equal(aside.querySelector(".notice-body"),null);
+ }
+ const backgroundPalette={gray:"#f5f5f5",blue:"#eff6ff",green:"#f0fdf4",yellow:"#fefce8",red:"#fef2f2",purple:"#faf5ff"};
+ for(const preset of NOTICE_PRESETS){
+  const raw=styled(preset),color=NOTICE_PRESET_COLORS[preset];
+  for(const source of [page(raw),book(raw)]){
+   const {model,aside,css}=await archive(source);
+   const data=model.items.flatMap(i=>i.blocks).find(b=>b.type==="aside");
+   assert.equal(data.title,"Travel note");assert.deepEqual(data.noticeFrame,style(raw));
+   assert.equal(aside.querySelector("h3").textContent,"Travel note");
+   for(const cls of ["notice-bg-"+color,"notice-border-"+color,"notice-radius-l","notice-padding-m","notice-gap-l","notice-line-1500","notice-paragraph-750"])assert.ok(aside.classList.contains(cls),cls);
+   assert.ok(css.includes(".notice-bg-"+color+" { background-color: "+backgroundPalette[color]));
+   assert.ok(css.includes(".notice-border-"+color+" { border: 1px solid "));
+   assert.match(css, /@media \(monochrome\) \{/);
+   const mono=css.split("@media (monochrome) {")[1];
+   assert.ok(mono.includes(".notice-bg-"+color+" { background-color: "));
+   assert.ok(mono.includes(".notice-border-"+color+" { border-color: #555; }"));
+   assert.match(css,/\.notice-paragraph-750 \.notice-body p \{ margin-bottom: 0.75em; \}/);
+   assert.match(css,/\.notice-line-1500 \.notice-body p \{ line-height: 1.5; \}/);
+   assert.doesNotMatch(aside.getAttribute("class"),/width/);
+  }
+ }
+ for(const source of [page(designed),book(designed)]){
+  const {model,aside}=await archive(source);
+  const data=model.items.flatMap(i=>i.blocks).find(b=>b.type==="aside");
+  assert.deepEqual(data.noticeDesign,fullDesign);
+  assert.equal(aside.querySelector(".notice-title-text").textContent,"Travel note");
+  assert.equal(aside.querySelector("h3").getAttribute("style"),"font-size:1.755em;text-align:center");
+  assert.equal(aside.querySelector(".notice-body").getAttribute("style"),"font-size:1.2em");
+  assert.equal(aside.querySelector(".notice-icon").getAttribute("aria-hidden"),"true");
+  assert.ok(aside.querySelector(".notice-divider"));
+  assert.ok(aside.classList.contains("notice-bg-green"));
+ }
+ const {noticeEpubFrameClasses,noticeEpubIcon}=require("../src/lib/parari/epub/noticeEpubDesign.ts");
+ for(const icon of NOTICE_ICONS){
+  const {aside}=await archive(book(serializeNoticePanel({...notice(normal),design:{icon}})));
+  assert.equal(aside.querySelector(".notice-icon").textContent,noticeEpubIcon(icon));
+  assert.equal(aside.querySelector(".notice-title-text").textContent,"Travel note");
+  assert.equal(aside.getAttribute("class"),"panel-aside"); // STEP 2 without new frame preserves legacy box.
+ }
+ const custom=applyPanelVisualStyleToRaw(normal,{...original,border:"none",backgroundColor:"black",radius:"none",padding:"s",gap:"zero",lineHeight:"1.25",paragraphGap:"2"});
+ const {aside:customAside,css:customCss}=await archive(book(custom));
+ for(const cls of ["notice-border-none","notice-bg-black","notice-radius-none","notice-padding-s","notice-gap-zero","notice-line-1250","notice-paragraph-2500"])assert.ok(customAside.classList.contains(cls));
+ assert.match(customCss,/\.notice-bg-black \{ background-color: #e4e4e7; color: #222;/);
+ assert.match(customCss,/\.notice-border-none \{ border: none; \}/);
+ assert.doesNotMatch(noticeEpubFrameClasses({backgroundColor:"evil",border:"thin",borderColor:"constructor",radius:"evil",padding:"evil",gap:"evil",lineHeight:"evil",paragraphGap:"evil"}),/evil|constructor/);
+ const invalid=normal.replace(":info]",":info noticeicon=bad noticetitle=999 noticetext=120 noticetext=80 noticealign=bad noticedivider=off]");
+ assert.equal((await archive(book(invalid))).aside.getAttribute("class"),"panel-aside");
+ // EPUB uses existing semantic inline rendering (including ruby, notes and safe links).
+ const rich=serializeNoticePanel({...notice(normal),title:"Notice & <book>",body:notice(normal).body+"\n\n[[旅|たび]] [[note]]{Explanation}",design:fullDesign});
+ const richOut=await archive(book(rich));
+ assert.equal(richOut.aside.querySelector(".notice-title-text").textContent,"Notice & <book>");
+ assert.equal(richOut.aside.querySelector("ruby rt").textContent,"たび");
+ assert.equal(richOut.aside.querySelector(".noteref").getAttribute("href"),"#note-1");
+ assert.ok(richOut.d.querySelector("aside#note-1").textContent.includes("Explanation"));
+ // No divider without both author title and body.
+ for(const patch of [{title:""},{body:""}]){
+  const model=buildEpubModel(book(serializeNoticePanel({...notice(normal),...patch,design:fullDesign})));
   const result=await buildEpub(model),zip=await JSZip.loadAsync(await result.blob.arrayBuffer());
   const name=Object.keys(zip.files).find(n=>/^EPUB\/text\/\d+\.xhtml$/.test(n));
-  const html=await zip.file(name).async("string"),d=new JSDOM(html,{contentType:"application/xhtml+xml"}).window.document;
-  assert.equal(d.querySelector("aside.panel-aside h3").textContent,"Travel note");
-  assert.equal(d.querySelector("aside strong").textContent,"Passport");
-  assert.equal(d.querySelector("aside em").textContent,"ticket");
-  assert.doesNotMatch(html,/pstyle\.|\[NOTICE|noticetitle=|noticeicon=/);
+  assert.doesNotMatch(await zip.file(name).async("string"),/class="notice-divider"/);
  }
- console.log("NOTICE: six presets, five optional title/body design settings, legacy pstyle, ten locales, focus editor, rich editing, reset, PAGE/BOOK projection and EPUB compatibility passed.");
+ console.log("NOTICE: six presets, five optional title/body design settings, legacy pstyle, ten locales, focus editor, rich editing, reset, PAGE/BOOK projection, EPUB3 preset and design CSS, monochrome fallback, rich content and legacy aside passed.");
 }
 main().then(()=>{dom.window.close();process.exit(0);}).catch(e=>{console.error(e);process.exit(1);});

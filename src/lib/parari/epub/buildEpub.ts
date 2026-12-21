@@ -5,6 +5,8 @@
 // Viewerの物理ページネーションは使用しない。
 
 import JSZip from "jszip";
+import { normalizeNoticeDesign, noticeFontSize } from "@/components/parari/panels/notice/noticeDesign";
+import { noticeEpubCss, noticeEpubFrameClasses, noticeEpubIcon } from "./noticeEpubDesign";
 import { listEpubGapClass, listFontSize, normalizeListDesign } from "@/components/parari/panels/list/listDesign";
 import { buildListTree, type ListTreeNode } from "@/components/parari/panels/list/listHierarchy";
 import { columnPercentages } from "@/components/parari/panels/table/tableLayout";
@@ -484,7 +486,19 @@ function renderContentBlock(
     return renderEpubText(block.text, context);
   }
 
-  if (block.type === "aside") return `<aside class="panel-aside">${block.title ? `<h3>${escapeXml(block.title)}</h3>` : ""}${renderEpubText(block.text, context)}</aside>`;
+  if (block.type === "aside") {
+    const design = normalizeNoticeDesign(block.noticeDesign);
+    const frame = noticeEpubFrameClasses(block.noticeFrame);
+    if (!frame && !design) return `<aside class="panel-aside">${block.title ? `<h3>${escapeXml(block.title)}</h3>` : ""}${renderEpubText(block.text, context)}</aside>`;
+    const titleSize = noticeFontSize(design?.titleSize, 1.17, "em");
+    const bodySize = noticeFontSize(design?.textSize, 1, "em");
+    const titleCss = [titleSize && "font-size:" + titleSize, design?.align && "text-align:" + design.align].filter(Boolean).join(";");
+    const icon = noticeEpubIcon(design?.icon);
+    const title = block.title ? `<h3${titleCss ? ` style="${titleCss}"` : ""}>${icon ? `<span class="notice-icon" aria-hidden="true">${escapeXml(icon)}</span>` : ""}<span class="notice-title-text">${escapeXml(block.title)}</span></h3>` : "";
+    const body = renderEpubText(block.text, context);
+    const divider = design?.divider && title && body ? '<hr class="notice-divider"/>' : "";
+    return `<aside class="panel-aside${frame ? " " + frame : ""}">${title}${divider}${body ? `<div class="notice-body"${bodySize ? ` style="font-size:${bodySize}"` : ""}>${body}</div>` : ""}</aside>`;
+  }
   if (block.type === "list") {
     const tag = block.marker === "number" ? "ol" : "ul";
     const noDefaultMarker = block.marker === "check" || block.marker === "none";
@@ -635,6 +649,7 @@ img {
 }
 
 .panel-aside { border: 1px solid #888; padding: 0.8em; margin: 1em 0; }
+${noticeEpubCss()}
 blockquote { margin: 1em 0 1em 1em; padding-left: 1em; border-left: 2px solid #888; }
 .noteref { vertical-align: super; font-size: smaller; line-height: normal; }
 .footnotes { margin-top: 2em; border-top: 1px solid #888; padding-top: 0.5em; font-size: 0.9em; }
