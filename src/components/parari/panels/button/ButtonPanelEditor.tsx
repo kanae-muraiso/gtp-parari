@@ -8,6 +8,7 @@ import { serializeButtonPanel } from "./serializeButtonPanel";
 import { usePreferredUiLocale } from "@/components/parari/settings/PreferredUiLocale";
 import { BUTTON_COLORS, BUTTON_COLOR_HEX, BUTTON_SHAPES, BUTTON_SIZES, buttonDesignClasses, buttonDesignStyle, normalizeButtonDesign, type ButtonColor, type ButtonDesign, type ButtonShape, type ButtonSize } from "./buttonDesign";
 import { buttonColorLabel, buttonDesignCopy } from "./buttonDesignCopy";
+import { ButtonLinkControls } from "./ButtonLinkControls";
 
 const VARIANTS = ["", "dark", "primary", "green", "red", "amber", "outline", "light"] as const;
 const ALIGNS = ["left", "center", "right"] as const;
@@ -68,10 +69,7 @@ export function ButtonPanelEditor({ data, onChangeRaw }: PanelEditorProps<Button
       <button type="button" className={menuButton} aria-expanded={menu==="link"} aria-controls={menu==="link"?id:undefined} onClick={()=>setMenu(menu==="link"?null:"link")}>{copy.link} <span aria-hidden="true">▾</span></button>
     </div>
     {menu&&<div id={id} className="mt-2 space-y-3 rounded-md border border-neutral-200 bg-white p-2" onKeyDown={e=>{if(e.key==="Escape"){e.stopPropagation();setMenu(null);}}}>
-      {menu==="link"?<label className="block text-xs text-neutral-600">
-        <span className="mb-1 block">URL</span>
-        <input value={draftData.url} onChange={e=>setDraftData(current=>({...current,url:e.target.value}))} onBlur={()=>commit()} className="w-full rounded-md border border-neutral-200 bg-white px-2 py-1.5 text-sm outline-none" placeholder="https://..." />
-      </label>:<>
+      {menu==="link"?<ButtonLinkControls locale={locale} url={draftData.url} target={draftData.target} onUrl={url=>update({url})} onTarget={target=>update({target})}/>:<>
         <div role="group" aria-label={copy.preset}>
           <span className="mb-1 block text-xs text-neutral-600">{copy.preset}</span>
           <div className="flex flex-wrap gap-1.5">

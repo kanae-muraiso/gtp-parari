@@ -13,8 +13,9 @@ const {JSDOM} = require("jsdom");
 const root = path.resolve(__dirname,"..");
 const resolve = Module._resolveFilename;
 Module._resolveFilename = function(name,...args){return resolve.call(this,name.startsWith("@/")?path.join(root,"src",name.slice(2)):name,...args);};
+let pickerClient;
 const load = Module._load;
-Module._load = function(name,...args){if(name==="server-only")return {};return load.call(this,name,...args);};
+Module._load = function(name,...args){if(name==="server-only")return {};if(name==="@/lib/supabaseClient"&&args[0]?.filename?.endsWith("ButtonWorkPicker.tsx"))return {get supabase(){return pickerClient;}};return load.call(this,name,...args);};
 for (const extension of [".ts",".tsx"]) require.extensions[extension]=(mod,filename)=>mod._compile(ts.transpileModule(fs.readFileSync(filename,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText,filename);
 const {parseBlocks}=require("../src/lib/parari/ssot-v2/parseBlocks.ts");
 const {serializeBlocks}=require("../src/lib/parari/ssot-v2/serializeBlocks.ts");
@@ -91,6 +92,60 @@ for(const [locale,copy] of Object.entries(buttonDesignCopy)){
 }
 assert.equal(Object.keys(buttonDesignCopy).length,10);
 
+const {safeButtonUrl,normalizeButtonLinkDraft}=require("../src/components/parari/panels/button/buttonLink.ts");
+const {buttonWorkChoice,buttonWorkHref,loadButtonWorkChoices,BUTTON_WORK_PAGE_SIZE}=require("../src/components/parari/panels/button/buttonWorkChoices.ts");
+const {buttonLinkCopy}=require("../src/components/parari/panels/button/buttonLinkCopy.ts");
+const {safeEpubLink}=require("../src/lib/parari/epub/renderEpubText.ts");
+const targetRaw=serializeButtonPanel({...parse(raw),target:"same"});
+assert.match(targetRaw,/:btarget-same:center/);
+assert.equal(parse(targetRaw).target,"same");
+assert.deepEqual(parse(targetRaw).design,design);
+assert.equal(serializeButtonPanel({...parse(targetRaw),target:undefined}),raw);
+assert.equal(parse(normal).target,undefined);
+assert.equal(parse(normal.replace(":center",":btarget-invalid:center")).target,undefined);
+assert.equal(new JSDOM(renderToStaticMarkup(React.createElement(ButtonPanelRenderer,{data:parse(targetRaw),block:getBlock(targetRaw)}))).window.document.querySelector("a").target,"_self");
+const targetCompiled=compileReaderView("[PAGE] Link\n\n"+targetRaw,"link-test");
+assert.equal(targetCompiled.blocksBySheetId["reader-page-1"].find(b=>b.kind==="button").target,"same");
+assert.equal(new JSDOM(renderToStaticMarkup(React.createElement(SafeReaderBody,{blocks:targetCompiled.blocksBySheetId["reader-page-1"]}))).window.document.querySelector('a[href="https://example.com/go"]').target,"_self");
+for(const unsafe of ["javascript:alert(1)","data:text/html,x","//evil.test","/\\evil.test","https://user:pass@evil.test","tel:bad","#fragment","https://"]){
+ assert.equal(safeButtonUrl(unsafe),null,unsafe);
+ assert.equal(normalizeButtonLinkDraft(unsafe,"url"),null,unsafe);
+}
+assert.equal(normalizeButtonLinkDraft("page:about","url"),"page:about");
+assert.equal(normalizeButtonLinkDraft("name+tag@example.com","email"),"mailto:name+tag@example.com");
+assert.equal(normalizeButtonLinkDraft("not an email","email"),null);
+assert.equal(normalizeButtonLinkDraft("+81 90 1234 5678","phone"),"tel:+81 90 1234 5678");
+assert.equal(normalizeButtonLinkDraft("wrong","phone"),null);
+assert.equal(normalizeButtonLinkDraft("","url"),"");
+assert.equal(Object.keys(buttonLinkCopy).length,10);
+for(const [locale,copy] of Object.entries(buttonLinkCopy))assert.equal(copy.length,22,locale);
+const uid="00000000-0000-4000-8000-000000000001";
+const owned={id:"00000000-0000-4000-8000-000000000011",owner:uid,title:"Owned PAGE",content:"[PAGE] Example",visibility:"public",is_deleted:false,expires_at:null};
+const ownedBook={...owned,id:"00000000-0000-4000-8000-000000000012",title:"Owned BOOK",content:"[BOOK] Example",visibility:"unlisted"};
+const denied=[
+ {...owned,id:"00000000-0000-4000-8000-000000000013",title:"PRIVATE",visibility:"private"},
+ {...owned,id:"00000000-0000-4000-8000-000000000014",title:"OTHER",owner:"other"},
+ {...owned,id:"00000000-0000-4000-8000-000000000015",title:"DELETED",is_deleted:true},
+ {...owned,id:"00000000-0000-4000-8000-000000000016",title:"EXPIRED",expires_at:"2000-01-01T00:00:00Z"},
+ {...owned,id:"00000000-0000-4000-8000-000000000017",title:"WEB",content:"[WEB] Website"},
+ {...owned,id:"invalid",title:"BAD ID"},
+];
+assert.equal(buttonWorkChoice(owned,uid).kind,"PAGE");
+assert.equal(buttonWorkChoice(ownedBook,uid).kind,"BOOK");
+for(const row of denied)assert.equal(buttonWorkChoice(row,uid),null,row.title);
+assert.equal(buttonWorkHref(ownedBook.id),"/p/"+ownedBook.id);
+assert.equal(safeEpubLink(buttonWorkHref(ownedBook.id)),"https://www.parari.app/p/"+ownedBook.id);
+assert.equal(buttonWorkHref("//example.com"),null);
+const calls=[];
+function mockPicker(rows=[owned,ownedBook,...denied],session={user:{id:uid}}){
+ return {auth:{getSession:async()=>({data:{session},error:null})},from(table){
+  calls.push(["from",table]);const q={};
+  for(const method of ["select","eq","in","or","ilike","order"])q[method]=(...args)=>{calls.push([method,...args]);return q;};
+  q.range=async(...args)=>{calls.push(["range",...args]);return {data:rows,error:null};};
+  return q;
+ }};
+}
+pickerClient=mockPicker();
 async function main(){
  const dom=new JSDOM('<div id="root"></div>',{url:"https://button.test/?lang=ja"});
  for(const key of ["window","document","HTMLElement","Event","KeyboardEvent","MouseEvent","HTMLInputElement","HTMLSelectElement"])global[key]=dom.window[key];
@@ -116,12 +171,49 @@ async function main(){
  assert.equal(visual.style.borderColor,"rgb(220, 38, 38)");
  for(const token of ["rounded-none","py-4","text-xs"])assert.ok(visual.classList.contains(token));
  await click("リンク ▾");assert.ok(document.querySelector('input[placeholder="https://..."]'));
- assert.equal(document.querySelectorAll("select").length,0);
+ assert.equal(document.querySelectorAll("select").length,2);
  const input=document.querySelector('input[placeholder="https://..."]');
  await React.act(async()=>input.focus());
  await React.act(async()=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(input,"https://example.com/new");input.dispatchEvent(new Event("input",{bubbles:true}));});
  await React.act(async()=>input.blur());
  assert.equal(parse(saved).url,"https://example.com/new");assert.deepEqual(parse(saved).design,design);
+ // URL change alone never fetches the catalog.
+ assert.equal(calls.length,0);
+ await change("開き方","same");
+ assert.equal(parse(saved).target,"same");
+ assert.deepEqual(parse(saved).design,design);
+ const enter=async(value)=>{
+  const field=[...document.querySelectorAll("input")].find(e=>["https://...","name@example.com","+81 90 1234 5678"].includes(e.placeholder));assert.ok(field);
+  await React.act(async()=>field.focus());
+  await React.act(async()=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(field,value);field.dispatchEvent(new Event("input",{bubbles:true}));});
+  await React.act(async()=>field.blur());
+ };
+ await enter("javascript:alert(1)");
+ assert.equal(parse(saved).url,"https://example.com/new");
+ assert.ok(document.querySelector("[role=alert]"));
+ await change("リンクの種類","email");
+ // Changing the type without input must not clear the saved link.
+ const emptyField=document.querySelector('input[placeholder="name@example.com"]');
+ await React.act(async()=>emptyField.focus());await React.act(async()=>emptyField.blur());
+ assert.equal(parse(saved).url,"https://example.com/new");
+ await enter("name@example.com");assert.equal(parse(saved).url,"mailto:name@example.com");
+ await change("リンクの種類","phone");await enter("+81 90 1234 5678");
+ assert.equal(parse(saved).url,"tel:+81 90 1234 5678");
+ assert.equal(parse(saved).target,"same");
+ await click("自分の作品から選ぶ ▾");
+ assert.ok(calls.some(c=>c[0]==="eq"&&c[1]==="owner"&&c[2]===uid));
+ assert.ok(calls.some(c=>c[0]==="in"&&c[1]==="visibility"&&c[2].includes("unlisted")));
+ assert.ok(calls.some(c=>c[0]==="range"&&c[1]===0&&c[2]===BUTTON_WORK_PAGE_SIZE-1));
+ for(const row of denied)assert.ok(!document.body.textContent.includes(row.title),row.title);
+ const ownedOption=[...document.querySelectorAll("button")].find(b=>b.textContent.includes("Owned BOOK"));
+ assert.ok(ownedOption,"own unlisted BOOK is selectable");
+ await React.act(async()=>ownedOption.click());
+ assert.equal(parse(saved).url,"/p/"+ownedBook.id);
+ assert.equal(parse(saved).target,"same");
+ assert.deepEqual(parse(saved).design,design);
+ assert.ok(document.querySelector('a[href="/p/'+ownedBook.id+'"]'));
+ await change("開き方","new");
+ assert.equal(parse(saved).target,undefined);
  await click("デザイン ▾");
  await click("青");
  assert.deepEqual(parse(saved).design,{shape:"square",height:"large",textSize:"small"});
@@ -134,6 +226,10 @@ async function main(){
   await React.act(async()=>r.render(React.createElement(Harness)));
   await click(copy.design+" ▾");
   for(const label of [copy.background,copy.foreground,copy.border])assert.ok([...document.querySelectorAll("select")].some(s=>s.getAttribute("aria-label")===label));
+  await click(copy.link+" ▾");
+  const links=buttonLinkCopy[locale];
+  assert.ok([...document.querySelectorAll("select")].some(s=>s.closest("label")?.querySelector("span")?.textContent===links[4]));
+  assert.ok([...document.querySelectorAll("button")].some(b=>b.textContent===links[7]+" ▾"));
   await React.act(async()=>r.unmount());
  }
  dom.reconfigure({url:"https://button.test/?lang=ja"});
@@ -162,6 +258,13 @@ async function main(){
  assert.match(saved,/Before/);assert.match(saved,/After/);
  assert.equal(parse(saved).url,"https://example.com/go");
  await React.act(async()=>composer.unmount());
- console.log("BUTTON design: old SSOT, validated new choices, common panel styles, PAGE/BOOK reader projection, actual controls, URL preservation, reset and ten locales passed.");
+ const result=await loadButtonWorkChoices(mockPicker(),"a_b%",25);
+ assert.equal(result.status,"ready");assert.equal(result.choices.length,2);
+ assert.ok(calls.some(c=>c[0]==="ilike"&&c[1]==="title"));
+ assert.ok(calls.some(c=>c[0]==="range"&&c[1]===25&&c[2]===49));
+ const noSession=await loadButtonWorkChoices(mockPicker([],null),"",0);
+ assert.equal(noSession.status,"login");
+
+ console.log("BUTTON design: old SSOT, validated new choices, common panel styles, PAGE/BOOK reader projection, actual controls, URL preservation, reset, link targets, typed validation, lazy owner-scoped works and ten locales passed.");
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});

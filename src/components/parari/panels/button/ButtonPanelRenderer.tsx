@@ -4,6 +4,7 @@
 import type { PanelRendererProps } from "../panelDefinitionTypes";
 import {normalizeButtonWidth,type ButtonPanelData,type ButtonAlign} from "./parseButtonPanel";
 import {buttonDesignClasses,buttonDesignStyle} from "./buttonDesign";
+import {safeButtonUrl} from "./buttonLink";
 
 export const BUTTON_VARIANT_CLASSES: Record<string, string> = {
   primary: "bg-blue-600 parari-tone-bg-blue-600 text-white hover:bg-blue-700 parari-tone-hover-bg-blue-700",
@@ -28,7 +29,7 @@ export function ButtonPanelRenderer({
   data,
 }: PanelRendererProps<ButtonPanelData>) {
   const label = data.label.trim();
-  const url = sanitizeButtonUrl(data.url);
+  const url = safeButtonUrl(data.url);
   const variant = String(data.variant ?? "dark").trim().toLowerCase();
   const align = normalizeButtonAlign(data.align);
 
@@ -58,7 +59,7 @@ export function ButtonPanelRenderer({
   return (
     <div className={["my-4 flex w-full", justifyClass].join(" ")}>
       {url ? (
-        <a href={url} target="_blank" rel="noreferrer" className={"block max-w-full "+widthClass}>
+        <a href={url} target={data.target==="same"?"_self":"_blank"} rel="noreferrer" className={"block max-w-full "+widthClass}>
           {body}
         </a>
       ) : (
@@ -86,22 +87,4 @@ function getButtonAlignClass(align: ButtonAlign): string {
   }
 
   return "justify-start";
-}
-
-function sanitizeButtonUrl(value: string): string {
-  const text = String(value ?? "").trim();
-
-  if (!text) {
-    return "";
-  }
-
-  if (/^(https?:|mailto:|tel:)/i.test(text)) {
-    return text;
-  }
-
-  if (text.startsWith("/")) {
-    return text;
-  }
-
-  return "";
 }

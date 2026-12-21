@@ -15,3 +15,11 @@ The existing single-line BUTTON SSOT remains the only authored source. Existing 
 - The editor, legacy display and compiled public reader share appearance helpers; reader projection includes only validated display fields. Existing email/EPUB button link semantics remain unchanged; custom visual styling is limited to PARARI's editor and web reader for this step.
 
 `npm run test:button-design` exercises old and new SSOT, PAGE and legacy BOOK projection, actual editor controls, URL preservation, reset, colors and ten locales. Included in the regular build gate.
+
+## STEP 2 — Links (2026-12-21 JST)
+
+- Optional `btarget-same` token: opens in the same tab. Omission preserves the original new-tab behaviour. All STEP 1 design tokens coexist unchanged.
+- URL, email and telephone shortcuts use the original URL portion of the SSOT. A malformed nonempty draft is not committed; an explicit clearing of the field is supported. URL checking opens only the current valid, saved link and always uses a new tab to preserve the editor. This validates URL syntax and safe protocols, not destination availability. WEB `page:slug` notation remains supported by its reader.
+- The author's own public and unlisted PAGE/BOOK picker uses the existing authenticated owner-scoped parari_books query (25 results per request, explicit user-initiated search/pagination). The picker is lazy, uses no privileged key, and excludes private, deleted, expired, foreign, WEB and local-tool works. It saves `/p/<work-id>`, the existing stable reader path; EPUB converts relative links using its existing canonical-domain logic. Access controls and any paid/subscriber reader gate are unchanged. No DB migration.
+- Public reader and legacy/editor display share the link safety check and target. EPUB/email retain their existing export handling, including their prior phone-link limitations.
+- Regression suite includes real React link controls, mocked owner-scoped work loading and filtering, invalid draft retention, PAGE/BOOK projections, design and link coexistence, and localization.

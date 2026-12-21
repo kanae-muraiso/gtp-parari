@@ -11,7 +11,7 @@ export function serializeButtonPanel(data: ButtonPanelData): string {
     : "";
 
   const width=normalizeButtonWidth(data.width);
-  const variantTokens = [variant, width==="auto"?"":"w"+width, ...buttonDesignTokens(data.design), align].filter(Boolean);
+  const variantTokens = [variant, width==="auto"?"":"w"+width, ...buttonDesignTokens(data.design), data.target==="same"?"btarget-same":"", align].filter(Boolean);
   const tag =
     variantTokens.length > 0
       ? `[BUTTON:${variantTokens.join(":")}]`
