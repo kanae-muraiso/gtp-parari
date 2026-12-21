@@ -20,3 +20,20 @@ Each row starts and ends with a pipe; empty cells are retained. Backslash, pipe,
 The shared panel registry renders a semantic table with caption and column headers. React escapes text, and the table region can scroll horizontally on small screens. EPUB uses escaped XHTML table/thead/tbody/th/td and line breaks, with simple borders and wrapping. This is a reflow table, not an image or interactive widget.
 
 Validation: `npm run test:table-panel`, `npm run test:epub-export`, the existing unified-viewer and legacy-route regressions, and typecheck. The table test exercises real React DOM cell entry and row/column operations with jsdom, round-trip through block serialization, and the actual EPUB writer. It is not a visual Kindle device test.
+
+## Layout editing (Step 1)
+
+Optional TABLE body fields (approved backward-compatible SSOT extension):
+
+```text
+[TABLE]
+caption: 比較表
+header: true
+widths: 3000,7000
+alignments: center,left;left,right
+|項目|内容|
+|A|説明|
+[/TABLE]
+```
+
+Widths are positive integer weights (1–10000 per column); rendered widths are proportional to their sum. Without the field, the previous automatic column layout remains unchanged. Alignments are row-major, comma-separated per row and semicolon-separated between rows, with values left, center or right. Omit the field when every cell is left-aligned. Invalid dimensions or values are ignored rather than altering text. Drag a separator between first-row cells to resize its neighboring columns; arrow keys also adjust the separator. Dragging previews the layout without saving until pointer-up. Reset widths restores automatic layout. Align the selected cell independently, including headings. Row/column insertion and removal keep the layout attached to its cells; adding a column divides the selected column's width when custom widths exist. The public reader, translated reader and EPUB use the same optional metadata. No DB changes or migrations.

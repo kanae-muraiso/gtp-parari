@@ -5,6 +5,7 @@
 // Viewerの物理ページネーションは使用しない。
 
 import JSZip from "jszip";
+import { cellAlignment, columnPercentages } from "@/components/parari/panels/table/tableLayout";
 import { renderEpubText, renderEpubFootnotes, type EpubTextContext } from "./renderEpubText";
 
 import type {
@@ -486,8 +487,15 @@ function renderContentBlock(
 
   if (block.type === "table") {
     const cellText = (value: string) => escapeXml(value).replace(/\r\n?|\n/g, "<br/>");
-    const rowHtml = (row: string[], heading = false) => `<tr>${row.map(cell => heading ? `<th scope="col">${cellText(cell)}</th>` : `<td>${cellText(cell)}</td>`).join("")}</tr>`;
-    return `<table>${block.caption ? `<caption>${cellText(block.caption)}</caption>` : ""}${block.header ? `<thead>${rowHtml(block.rows[0], true)}</thead>` : ""}<tbody>${block.rows.slice(block.header ? 1 : 0).map(row => rowHtml(row)).join("")}</tbody></table>`;
+    const widths = columnPercentages(block.columnWidths, block.rows[0]?.length ?? 1);
+    const colgroup = widths ? `<colgroup>${widths.map(w => `<col style="width:${w}%"/>`).join("")}</colgroup>` : "";
+    const rowHtml = (row: string[], r: number, heading = false) => `<tr>${row.map((cell, c) => {
+      const alignment = cellAlignment(block, r, c);
+      const style = alignment !== "left" ? ` style="text-align:${alignment}"` : "";
+      return heading ? `<th scope="col"${style}>${cellText(cell)}</th>` : `<td${style}>${cellText(cell)}</td>`;
+    }).join("")}</tr>`;
+    const start = block.header ? 1 : 0;
+    return `<table>${block.caption ? `<caption>${cellText(block.caption)}</caption>` : ""}${colgroup}${block.header ? `<thead>${rowHtml(block.rows[0], 0, true)}</thead>` : ""}<tbody>${block.rows.slice(start).map((row, i) => rowHtml(row, i + start)).join("")}</tbody></table>`;
   }
 
   const storedImage = imageByUrl.get(block.url);

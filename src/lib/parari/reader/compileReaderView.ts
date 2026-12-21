@@ -24,7 +24,7 @@ import { parsePageInfoDisplay, type PageInfoDisplay } from "@/components/parari/
 import { parseQaPanel } from "@/components/parari/panels/qa/parseQaPanel";
 import { parseGamePanel } from "@/components/parari/panels/game/gameConfig";
 import { parseFortunePanel } from "@/components/parari/panels/fortune/fortuneSsot";
-import { parseTablePanel } from "@/components/parari/panels/table/tableSsot";
+import { parseTablePanel, type TablePanelData } from "@/components/parari/panels/table/tableSsot";
 import { parseImagePanel, type ImageWidthMode } from "@/components/parari/panels/image/parseImagePanel";
 import { parseLinksPanel } from "@/components/parari/panels/links/parseLinksPanel";
 import { parseSsotBlocks } from "@/lib/parari/parseSsotBlocks";
@@ -53,7 +53,7 @@ export type SafeReaderBlock =
   | { kind: "text"; text: string; style?: PanelVisualStyle }
   | { kind: "pageInfo"; data: PageInfoDisplay; style: PanelVisualStyle; gap: "default" | "zero" }
   | { kind: "legacyUi"; tag: "NOTICE" | "LIST" | "ACCORDION" | "LINKS"; blocks: LegacyUiDisplayBlock[]; style: PanelVisualStyle; gap: "default" | "zero" }
-  | { kind: "table"; caption: string; header: boolean; rows: string[][]; style: PanelVisualStyle; gap: "default" | "zero" }
+  | ({ kind: "table"; style: PanelVisualStyle; gap: "default" | "zero" } & TablePanelData)
   | { kind: "qa"; type: "yesno" | "select" | "text" | "order"; question: string; options: { text: string; correct: boolean }[]; answer: string; guide: string; placeholder: string; style: PanelVisualStyle; gap: "default" | "zero" }
   | { kind: "image"; src: string; caption: string; link: string; imageWidth: ImageWidthMode; style: PanelVisualStyle; gap: "default" | "zero" }
   | { kind: "button"; label: string; url: string; variant?: string; align: ButtonAlign; width?: ButtonWidth; style: PanelVisualStyle; gap: "default" | "zero" }
@@ -166,7 +166,7 @@ function compileBlocks(body: string, depth = 0, privateLectureOwnerId?: string, 
       }
       case "TABLE": {
         const data = parseTablePanel(contentRaw);
-        output.push({ kind: "table", caption: data.caption, header: data.header, rows: data.rows, ...frame });
+        output.push({ kind: "table", ...data, ...frame });
         break;
       }
       case "TEST": {

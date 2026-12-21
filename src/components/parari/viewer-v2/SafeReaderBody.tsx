@@ -71,7 +71,7 @@ export function SafeReaderBody({
       case "table":
         return <PanelFrame key={index} style={block.style} gap={block.gap} defaultWidth="panel">
           <TablePanelRenderer block={{id:"reader-table-"+index,kind:"panel",tag:"TABLE",raw:"",start:0,end:0,implemented:true}}
-            data={{caption:block.caption,header:block.header,rows:block.rows}} />
+            data={{caption:block.caption,header:block.header,rows:block.rows,columnWidths:block.columnWidths,cellAlignments:block.cellAlignments}} />
         </PanelFrame>;
       case "test":
         return <PanelFrame key={block.data.id} style={block.style} gap={block.gap} defaultWidth="panel"><TestReader data={block.data}/></PanelFrame>;

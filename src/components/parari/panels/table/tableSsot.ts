@@ -1,7 +1,8 @@
 // src/components/parari/panels/table/tableSsot.ts
 // 2026-10-30 JST
 // PART: TABLE SSOT codec. Cell text remains in the work's sole SSOT.
-export type TablePanelData = { caption: string; header: boolean; rows: string[][] };
+import { validCellAlignments, validColumnWidths, type TableCellAlignment, type TableLayout } from "./tableLayout";
+export type TablePanelData = { caption: string; header: boolean; rows: string[][] } & TableLayout;
 
 function encode(value: string): string {
   return value.replace(/\\/g, "\\\\").replace(/\r/g, "\\r").replace(/\n/g, "\\n").replace(/\|/g, "\\|");
@@ -16,10 +17,14 @@ export function parseTablePanel(raw: string): TablePanelData {
   const rows: string[][] = [];
   let caption = "";
   let header = true;
+  let columnWidths: number[] | undefined;
+  let cellAlignments: TableCellAlignment[][] | undefined;
   for (const line of lines.slice(1)) {
     if (line === "[/TABLE]") break;
     if (line.startsWith("caption: ")) caption = decode(line.slice(9));
     else if (line.startsWith("header: ")) header = line.slice(8).trim() !== "false";
+    else if (line.startsWith("widths: ")) columnWidths = line.slice(8).split(",").map(Number);
+    else if (line.startsWith("alignments: ")) cellAlignments = line.slice(12).split(";").map(row => row.split(",") as TableCellAlignment[]);
     else if (line.startsWith("|") && line.endsWith("|")) {
       const cells: string[] = [];
       let cell = "";
@@ -32,11 +37,19 @@ export function parseTablePanel(raw: string): TablePanelData {
     }
   }
   const width = Math.max(1, ...rows.map(row => row.length));
-  return { caption, header, rows: rows.length ? rows.map(row => [...row, ...Array(width - row.length).fill("")]) : [[""]] };
+  const padded = rows.length ? rows.map(row => [...row, ...Array(width - row.length).fill("")]) : [[""]];
+  const widths = validColumnWidths(columnWidths, width);
+  const alignments = validCellAlignments(cellAlignments, padded);
+  return { caption, header, rows: padded, ...(widths ? { columnWidths: widths } : {}), ...(alignments ? {cellAlignments: alignments} : {}) };
 }
 
 export function serializeTablePanel(data: TablePanelData): string {
-  return ["[TABLE]", `caption: ${encode(data.caption)}`, `header: ${data.header}`, ...data.rows.map(row => `|${row.map(encode).join("|")}|`), "[/TABLE]"].join("\n");
+  const widths = validColumnWidths(data.columnWidths, data.rows[0]?.length ?? 1);
+  const alignments = validCellAlignments(data.cellAlignments, data.rows);
+  return ["[TABLE]", `caption: ${encode(data.caption)}`, `header: ${data.header}`,
+    ...(widths ? [`widths: ${widths.join(",")}`] : []),
+    ...(alignments ? [`alignments: ${alignments.map(row => row.join(",")).join(";")}`] : []),
+    ...data.rows.map(row => `|${row.map(encode).join("|")}|`), "[/TABLE]"].join("\n");
 }
 
 export function createTablePanel(): string {
