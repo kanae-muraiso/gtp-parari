@@ -1,12 +1,18 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { PanelEditorProps } from "../panelDefinitionTypes";
 import { RichTextField } from "../richText/RichTextField";
 import type { ListPanelData } from "./parseListPanel";
 import { serializeListPanel } from "./serializeListPanel";
 import { listMarkerText, normalizeListMarker } from "./listMarker";
 import { listMarkerCopy } from "./listMarkerCopy";
+import { listEditingCopy } from "./listEditingCopy";
+import {
+  normalizeListLevels, optionalListLevels, listSiblingNumbers, subtreeEnd,
+  siblingIndex, moveListSubtree, indentListSubtree, deleteListRow,
+  parseBulkListLines, MAX_BULK_LIST_CHARS, type ListRow,
+} from "./listHierarchy";
 import { usePreferredUiLocale } from "@/components/parari/settings/PreferredUiLocale";
 
 const LIST_VARIANTS = [
@@ -21,107 +27,179 @@ const LIST_VARIANTS = [
   { value: "dark", label: "dark" },
 ];
 
-export function ListPanelEditor({
-  data,
-  onChangeRaw,
-}: PanelEditorProps<ListPanelData>) {
+type DraftRow = ListRow & { id: number };
+type Draft = Omit<ListPanelData, "items" | "levels"> & { rows: DraftRow[] };
+
+function toData(draft: Draft): ListPanelData {
+  const { rows, ...settings } = draft;
+  return { ...settings, items: rows.map(row => row.text),
+    levels: optionalListLevels(rows.map(row => row.level), rows.length) };
+}
+
+export function ListPanelEditor({ data, onChangeRaw }: PanelEditorProps<ListPanelData>) {
   const { locale } = usePreferredUiLocale("ja");
   const copy = listMarkerCopy[locale];
-  const [draftData, setDraftData] = useState<ListPanelData>(data);
+  const edit = listEditingCopy[locale];
+  const nextId = useRef(0);
+  const makeDraft = ({ items, levels, ...settings }: ListPanelData): Draft => {
+    const normalized = normalizeListLevels(levels, items.length);
+    return { ...settings, rows: items.map((text, i) => ({ text, level: normalized[i], id: nextId.current++ })) };
+  };
+  const [draftData, setDraftData] = useState<Draft>(() => makeDraft(data));
+  const draftRef = useRef(draftData);
+  const lastCommitted = useRef(serializeListPanel(data));
+  const [focusId, setFocusId] = useState<number | null>(null);
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [bulkText, setBulkText] = useState("");
+  const [bulkError, setBulkError] = useState(false);
+  const dragId = useRef<number | null>(null);
+  const [dropTarget, setDropTarget] = useState<{ id: number; after: boolean } | null>(null);
+  const incoming = serializeListPanel(data);
 
   useEffect(() => {
-    setDraftData(data);
-  }, [data.title, data.variant, data.marker, JSON.stringify(data.items)]);
+    // The parent echoes serialized edits. Keep local empty rows and editor IDs.
+    if (incoming === lastCommitted.current || incoming === serializeListPanel(toData(draftRef.current))) return;
+    const next = makeDraft(data);
+    draftRef.current = next;
+    lastCommitted.current = incoming;
+    setDraftData(next);
+    setFocusId(null);
+  }, [incoming]);
 
-  const commitData = (nextData: ListPanelData = draftData) => {
-    onChangeRaw?.(serializeListPanel(nextData));
+  const apply = (next: Draft, save = true) => {
+    draftRef.current = next;
+    setDraftData(next);
+    if (save) {
+      const raw = serializeListPanel(toData(next));
+      if (raw !== lastCommitted.current) {
+        lastCommitted.current = raw;
+        onChangeRaw?.(raw);
+      }
+    }
   };
-
-  const updateDraftData = (partial: Partial<ListPanelData>) => {
-    setDraftData((current) => ({ ...current, ...partial }));
+  const updateAndCommitData = (partial: Partial<Draft>) => apply({ ...draftRef.current, ...partial });
+  const updateRows = (rows: DraftRow[]) => {
+    if (rows !== draftRef.current.rows) updateAndCommitData({ rows });
   };
-
-  const updateAndCommitData = (partial: Partial<ListPanelData>) => {
-    const nextData = { ...draftData, ...partial };
-    setDraftData(nextData);
-    commitData(nextData);
+  const findIndex = (id: number) => draftRef.current.rows.findIndex(row => row.id === id);
+  const updateItem = (id: number, text: string) =>
+    updateRows(draftRef.current.rows.map(row => row.id === id ? { ...row, text } : row));
+  const addItem = (afterId?: number) => {
+    const rows = [...draftRef.current.rows];
+    const index = afterId === undefined ? -1 : findIndex(afterId);
+    const row: DraftRow = { id: nextId.current++, text: "", level: rows[index]?.level ?? 0 };
+    rows.splice(index < 0 ? rows.length : subtreeEnd(rows, index), 0, row);
+    updateRows(rows);
+    setFocusId(row.id);
   };
-
-  const updateItem = (index: number, value: string) => {
-    const nextData: ListPanelData = {
-      ...draftData,
-      items: draftData.items.map((item, itemIndex) =>
-        itemIndex === index ? value : item,
-      ),
-    };
-
-    setDraftData(nextData);
-    commitData(nextData);
+  const moveItem = (id: number, direction: "up" | "down") => {
+    const rows = draftRef.current.rows, index = findIndex(id);
+    const target = siblingIndex(rows, index, direction);
+    if (target >= 0) updateRows(moveListSubtree(rows, index, target, direction === "down"));
   };
-
-  const addItem = (afterIndex?: number) => {
-    const nextItems = [...draftData.items];
-    const insertAt =
-      typeof afterIndex === "number"
-        ? Math.min(afterIndex + 1, nextItems.length)
-        : nextItems.length;
-    nextItems.splice(insertAt, 0, "");
-    updateAndCommitData({ items: nextItems });
+  const changeIndent = (id: number, delta: 1 | -1) => {
+    const rows = draftRef.current.rows, next = indentListSubtree(rows, findIndex(id), delta);
+    if (next === rows) return false;
+    updateRows(next);
+    return true;
   };
-
-  const removeItem = (index: number) => {
-    updateAndCommitData({
-      items: draftData.items.filter((_, itemIndex) => itemIndex !== index),
-    });
+  const appendBulk = () => {
+    const lines = parseBulkListLines(bulkText);
+    if (!lines?.length) { setBulkError(true); return; }
+    const added: DraftRow[] = lines.map(text => ({ text, level: 0, id: nextId.current++ }));
+    updateRows([...draftRef.current.rows, ...added]);
+    setFocusId(added[0].id);
+    setBulkText("");
+    setBulkError(false);
+    setBulkOpen(false);
   };
-
-  const moveItem = (index: number, direction: "up" | "down") => {
-    const nextIndex = direction === "up" ? index - 1 : index + 1;
-    if (nextIndex < 0 || nextIndex >= draftData.items.length) return;
-    const nextItems = [...draftData.items];
-    [nextItems[index], nextItems[nextIndex]] = [nextItems[nextIndex], nextItems[index]];
-    updateAndCommitData({ items: nextItems });
-  };
-
+  const clearDrag = () => { dragId.current = null; setDropTarget(null); };
+  const numbers = listSiblingNumbers(draftData.rows);
   const classes = listDirectEditClasses(draftData.variant);
 
   return (
     <div className={["shadow-sm", classes.bg].join(" ")}>
       <input
         value={draftData.title}
-        onChange={(event) => updateDraftData({ title: event.target.value })}
-        onBlur={() => commitData()}
+        onChange={event => apply({ ...draftRef.current, title: event.target.value }, false)}
+        onBlur={() => apply(draftRef.current)}
         className={["mb-2 w-full border-0 bg-transparent p-0 text-base font-semibold outline-none placeholder:opacity-50", classes.text].join(" ")}
-        placeholder="リストのタイトル（任意）"
+        placeholder={edit.title}
       />
 
       <div className="space-y-1">
-        {draftData.items.map((item, index) => (
-          <div key={`list-item-${index}`} className="group flex items-start gap-2">
-            {draftData.marker !== "none" && <span data-list-editor-marker className={["mt-2.5 shrink-0 text-sm tabular-nums", classes.text].join(" ")} aria-hidden="true">{listMarkerText(draftData.marker, index)}</span>}
-            <div className="min-w-0 flex-1">
-              <RichTextField
-                value={item}
-                onChange={(value) => updateItem(index, value)}
-                onEnter={() => addItem(index)}
-                placeholder={`項目 ${index + 1}`}
-                minHeightClassName="min-h-[32px]"
-                borderless
-                inlineOnly
-              />
+        {draftData.rows.map((row, index) => (
+          <div key={row.id} data-list-row data-list-level={row.level}
+            style={{ marginInlineStart: row.level * 18 }}
+            className={["group flex items-start gap-1 border-y border-transparent",
+              dropTarget?.id === row.id ? (dropTarget.after ? "border-b-sky-500" : "border-t-sky-500") : ""].join(" ")}
+            onDragOver={event => {
+              if (dragId.current === null || dragId.current === row.id) return;
+              const bounds = event.currentTarget.getBoundingClientRect();
+              const after = event.clientY > bounds.top + bounds.height / 2;
+              const rows = draftRef.current.rows;
+              if (moveListSubtree(rows, findIndex(dragId.current), findIndex(row.id), after) === rows) {
+                setDropTarget(null); return;
+              }
+              event.preventDefault();
+              event.dataTransfer.dropEffect = "move";
+              setDropTarget({ id: row.id, after });
+            }}
+            onDrop={event => {
+              if (dragId.current === null) return;
+              event.preventDefault();
+              const bounds = event.currentTarget.getBoundingClientRect();
+              const rows = draftRef.current.rows;
+              updateRows(moveListSubtree(rows, findIndex(dragId.current), findIndex(row.id), event.clientY > bounds.top + bounds.height / 2));
+              clearDrag();
+            }}>
+            <span draggable onDragStart={event => {
+              dragId.current = row.id;
+              event.dataTransfer.effectAllowed = "move";
+              event.dataTransfer.setData("text/plain", "parari-list-item");
+            }} onDragEnd={clearDrag} aria-label={edit.drag} title={edit.drag}
+              className="mt-2 cursor-grab select-none text-xs text-neutral-400 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">⠿</span>
+            {draftData.marker !== "none" && <span data-list-editor-marker className={["mt-2.5 shrink-0 text-sm tabular-nums", classes.text].join(" ")} aria-hidden="true">{listMarkerText(draftData.marker, numbers[index] - 1)}</span>}
+            <div className="min-w-0 flex-1" onKeyDownCapture={event => {
+              if (event.key !== "Tab" || event.altKey || event.ctrlKey || event.metaKey || event.nativeEvent.isComposing ||
+                !(event.target instanceof Element) || !event.target.closest('[contenteditable="true"]')) return;
+              if (changeIndent(row.id, event.shiftKey ? -1 : 1)) {
+                event.preventDefault();
+                event.stopPropagation();
+              }
+            }}>
+              <RichTextField value={row.text} onChange={value => updateItem(row.id, value)}
+                onEnter={() => addItem(row.id)} autoFocus={focusId === row.id}
+                placeholder={edit.item + " " + (index + 1)} minHeightClassName="min-h-[32px]"
+                borderless inlineOnly />
             </div>
-            <div className="mt-1 flex opacity-0 transition group-hover:opacity-100 group-focus-within:opacity-100">
-              <button type="button" onClick={() => moveItem(index, "up")} disabled={index === 0} className="px-1 text-xs text-neutral-400 disabled:opacity-20">↑</button>
-              <button type="button" onClick={() => moveItem(index, "down")} disabled={index === draftData.items.length - 1} className="px-1 text-xs text-neutral-400 disabled:opacity-20">↓</button>
-              <button type="button" onClick={() => removeItem(index)} className="px-1 text-xs text-neutral-400 hover:text-rose-600">×</button>
+            <div className="mt-1 flex flex-wrap justify-end sm:opacity-0 transition sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
+              <button type="button" aria-label={edit.outdent} title={edit.outdent} onClick={() => changeIndent(row.id, -1)} disabled={indentListSubtree(draftData.rows, index, -1) === draftData.rows} className="px-1 text-xs text-neutral-400 disabled:opacity-20">⇤</button>
+              <button type="button" aria-label={edit.indent} title={edit.indent} onClick={() => changeIndent(row.id, 1)} disabled={indentListSubtree(draftData.rows, index, 1) === draftData.rows} className="px-1 text-xs text-neutral-400 disabled:opacity-20">⇥</button>
+              <button type="button" aria-label={edit.up} title={edit.up} onClick={() => moveItem(row.id, "up")} disabled={siblingIndex(draftData.rows, index, "up") < 0} className="px-1 text-xs text-neutral-400 disabled:opacity-20">↑</button>
+              <button type="button" aria-label={edit.down} title={edit.down} onClick={() => moveItem(row.id, "down")} disabled={siblingIndex(draftData.rows, index, "down") < 0} className="px-1 text-xs text-neutral-400 disabled:opacity-20">↓</button>
+              <button type="button" aria-label={edit.remove} title={edit.remove} onClick={() => updateRows(deleteListRow(draftRef.current.rows, findIndex(row.id)))} className="px-1 text-xs text-neutral-400 hover:text-rose-600">×</button>
             </div>
           </div>
         ))}
       </div>
 
-      <button type="button" onClick={() => addItem()} className="mt-2 text-xs font-bold text-neutral-400 hover:text-neutral-700">
-        ＋ 項目
-      </button>
+      <div className="mt-2 flex flex-wrap gap-3 text-xs font-bold text-neutral-400">
+        <button type="button" onClick={() => addItem()} className="hover:text-neutral-700">＋ {edit.item}</button>
+        <button type="button" onClick={() => { setBulkOpen(open => !open); setBulkError(false); }} aria-expanded={bulkOpen} className="hover:text-neutral-700">{edit.bulk}</button>
+      </div>
+      {bulkOpen && <div className="mt-2 space-y-2 text-xs text-neutral-600">
+        <label className="block">
+          <span>{edit.bulkHint}</span>
+          <textarea value={bulkText} onChange={event => { setBulkText(event.target.value); setBulkError(false); }}
+            maxLength={MAX_BULK_LIST_CHARS + 1} rows={4} className="mt-1 block w-full rounded border border-neutral-200 bg-white p-2 text-sm" />
+        </label>
+        {bulkError && <div role="alert" className="text-rose-600">{edit.invalid}</div>}
+        <div className="flex gap-3">
+          <button type="button" className="rounded border border-neutral-300 bg-white px-3 py-1" onClick={appendBulk}>{edit.apply}</button>
+          <button type="button" onClick={() => { setBulkOpen(false); setBulkText(""); setBulkError(false); }}>{edit.cancel}</button>
+        </div>
+      </div>}
 
       <details className="mt-3 text-xs text-neutral-500">
         <summary className="cursor-pointer select-none font-bold">{copy[0]}</summary>

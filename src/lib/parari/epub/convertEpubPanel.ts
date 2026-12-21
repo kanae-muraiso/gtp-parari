@@ -33,7 +33,7 @@ export function convertEpubPanel(block: PanelBlock, location: string, issues: Ep
     }
     case "LIST": {
       const data = parseListPanel(raw);
-      return [{ type: "list", title: data.title, items: data.items, ...(data.marker ? { marker: data.marker } : {}) }];
+      return [{ type: "list", title: data.title, items: data.items, ...(data.marker ? { marker: data.marker } : {}), ...(data.levels ? { levels: data.levels } : {}) }];
     }
     case "BUTTON": { const data = parseButtonPanel(raw, block); return [link(data.label, data.url)]; }
     case "LINKS": return parseLinksPanel(raw, block).items.map(item => link(item.label, item.url));

@@ -8,9 +8,11 @@
 // - [ITEM] / {ITEM} 自体はitemsには混ぜない
 
 import { readListMarker, type ListMarker } from "./listMarker";
+import { readListItemHeader, optionalListLevels, type ListLevel } from "./listHierarchy";
 
 export type ListPanelData = {
   marker?: ListMarker;
+  levels?: ListLevel[];
   variant: string;
   title: string;
   items: string[];
@@ -31,18 +33,21 @@ export function parseListPanel(raw: string): ListPanelData {
   const marker = readListMarker(headerMatch?.[2]);
   const title = headerMatch?.[3]?.trim() ?? "";
 
-  const items = parseListItems(bodyLines);
+  const { items, levels } = parseListItems(bodyLines);
 
   return {
     variant,
     ...(marker ? { marker } : {}),
+    ...(levels ? { levels } : {}),
     title,
     items,
   };
 }
 
-function parseListItems(lines: string[]): string[] {
+function parseListItems(lines: string[]): { items: string[]; levels?: ListLevel[] } {
   const items: string[] = [];
+  const levels: ListLevel[] = [];
+  let currentLevel: ListLevel = 0;
   let currentItemLines: string[] = [];
   let sawItemTag = false;
 
@@ -54,18 +59,20 @@ function parseListItems(lines: string[]): string[] {
 
     if (item.length > 0) {
       items.push(item);
+      levels.push(currentLevel);
     }
 
     currentItemLines = [];
   };
 
   for (const line of lines) {
-    const itemTagMatch = matchItemTagLine(line);
+    const itemTagMatch = readListItemHeader(line);
 
     if (itemTagMatch) {
       sawItemTag = true;
 
       flushCurrentItem();
+      currentLevel = itemTagMatch.level;
 
       if (itemTagMatch.inlineValue.length > 0) {
         currentItemLines.push(itemTagMatch.inlineValue);
@@ -83,24 +90,13 @@ function parseListItems(lines: string[]): string[] {
 
     if (normalizedLine.trim().length > 0) {
       items.push(normalizedLine);
+      levels.push(0);
     }
   }
 
   flushCurrentItem();
 
-  return items;
-}
-
-function matchItemTagLine(line: string): { inlineValue: string } | null {
-  const match = line.match(/^\s*[\[\{]ITEM[\]\}]\s*(.*)$/i);
-
-  if (!match) {
-    return null;
-  }
-
-  return {
-    inlineValue: match[1] ?? "",
-  };
+  return { items, levels: optionalListLevels(levels, items.length) };
 }
 
 function normalizeListItemLine(line: string, explicitItem = false): string {

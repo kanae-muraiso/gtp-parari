@@ -14,6 +14,8 @@ import {
 import RichTextRenderer from "@/components/parari/richText/RichTextRenderer";
 import { projectLegacyUiBlock, type LegacyUiDisplayBlock } from "@/lib/parari/reader/legacyUiDisplay";
 import type { RichDocument } from "@/lib/parari/richText/types";
+import { buildListTree, type ListTreeNode } from "@/components/parari/panels/list/listHierarchy";
+import type { ListMarker } from "@/components/parari/panels/list/listMarker";
 
 type SsotBlockRendererProps = {
   text: string;
@@ -142,6 +144,16 @@ function PlainBlock({
   );
 }
 
+function NestedRichList({nodes,marker,depth=0}:{nodes:ListTreeNode<RichDocument>[];marker?:ListMarker;depth?:number}) {
+  const Tag=marker==="number"?"ol":"ul";
+  return <Tag role={marker==="number"?undefined:"list"} className={["space-y-2",marker==="number"?"list-decimal pl-6":"list-none",depth>0&&marker!=="number"?"pl-5":""].filter(Boolean).join(" ")}>
+    {nodes.map((node,i)=><li key={i} className={marker==="number"?"pl-1":undefined}>
+      {marker==="number"||marker==="none"?<RichTextRenderer document={node.text}/>:<div className="flex items-start gap-2"><span aria-hidden="true" className="mt-[0.55em] shrink-0 text-xs">{marker==="check"?"✓":"•"}</span><div className="min-w-0 flex-1"><RichTextRenderer document={node.text}/></div></div>}
+      {node.children.length>0&&<NestedRichList nodes={node.children} marker={marker} depth={depth+1}/>}
+    </li>)}
+  </Tag>;
+}
+
 function RichCard({
   title,
   hasBody,
@@ -150,6 +162,7 @@ function RichCard({
   variant,
   role,
   marker,
+  levels,
 }: Extract<LegacyUiDisplayBlock, {kind:"card"}>) {
   void variant;
 
@@ -162,7 +175,9 @@ function RichCard({
       ) : null}
 
       {hasBody ? (
-        role === "list" ? marker === "number" ? (
+        role === "list" ? levels?.some(Boolean) ? (
+          <NestedRichList nodes={buildListTree(items,levels)} marker={marker}/>
+        ) : marker === "number" ? (
           <ol className="list-decimal space-y-2 pl-6">
             {items.map((item,index) => <li key={`list-item-${index}`} className="pl-1"><RichTextRenderer document={item} /></li>)}
           </ol>

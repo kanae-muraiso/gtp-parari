@@ -4,6 +4,7 @@
 
 import type { ListPanelData } from "./parseListPanel";
 import { normalizeListMarker } from "./listMarker";
+import { normalizeListLevels } from "./listHierarchy";
 
 export function serializeListPanel(data: ListPanelData): string {
   const variant = data.variant.trim();
@@ -14,10 +15,9 @@ export function serializeListPanel(data: ListPanelData): string {
 
   const header = title.length > 0 ? `${tag} ${title}` : tag;
 
-  const itemBlocks = data.items
-    .map((item) => item.trim())
-    .filter((item) => item.length > 0)
-    .map((item) => `[ITEM]\n${item}`);
+  const rows = data.items.map((item,index)=>({text:item.trim(),level:data.levels?.[index]??0})).filter(row=>row.text.length>0);
+  const levels = normalizeListLevels(rows.map(row=>row.level),rows.length);
+  const itemBlocks = rows.map((row,index)=>`[ITEM${levels[index]? " level="+levels[index] : ""}]\n${row.text}`);
 
   if (itemBlocks.length === 0) {
     return header;

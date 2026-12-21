@@ -19,6 +19,8 @@ const React=require("react"),{createRoot}=require("react-dom/client"),{renderToS
 const {parseListPanel}=require("../src/components/parari/panels/list/parseListPanel.ts");
 const {serializeListPanel}=require("../src/components/parari/panels/list/serializeListPanel.ts");
 const {LIST_MARKERS,readListMarker,listMarkerText}=require("../src/components/parari/panels/list/listMarker.ts");
+const {listEditingCopy}=require("../src/components/parari/panels/list/listEditingCopy.ts");
+const {normalizeListLevels,buildListTree,moveListSubtree,indentListSubtree,deleteListRow,parseBulkListLines,listSiblingNumbers}=require("../src/components/parari/panels/list/listHierarchy.ts");
 const {listMarkerCopy}=require("../src/components/parari/panels/list/listMarkerCopy.ts");
 const {ListPanelEditor}=require("../src/components/parari/panels/list/ListPanelEditor.tsx");
 const {parseBlocks}=require("../src/lib/parari/ssot-v2/parseBlocks.ts");
@@ -76,7 +78,44 @@ for(const marker of [undefined,...LIST_MARKERS]){
   assert.equal(parseListPanel(parseBlocks(serializeBlocks(parseBlocks(src))).find(b=>b.tag==="LIST").raw).marker,marker);
  }
 }
+const nested="[LIST:primary listmarker=number] Travel\n[ITEM]\n**Passport**\n[ITEM level=1]\n*Ticket*\n[ITEM level=2]\n1. User number\n[ITEM level=1]\nHotel\n[ITEM]\nAirport";
+const nestedData=parseListPanel(nested);
+assert.deepEqual(nestedData.levels,[0,1,2,1,0]);
+assert.equal(serializeListPanel(nestedData),nested);
+assert.deepEqual(normalizeListLevels([2,2,2,0,2,99],6),[0,1,2,0,1,0]);
+assert.equal(parseListPanel("[LIST]\n[ITEM level=bad] First\n{ITEM} Second").levels,undefined);
+const tree=buildListTree(nestedData.items,nestedData.levels);
+assert.deepEqual(tree.map(n=>n.text),["**Passport**","Airport"]);
+assert.equal(tree[0].children[0].children[0].text,"1. User number");
+const rows=nestedData.items.map((text,i)=>({text,level:nestedData.levels[i]}));
+assert.deepEqual(listSiblingNumbers(rows),[1,1,1,2,2]);
+assert.equal(moveListSubtree(rows,0,1,true),rows);
+assert.deepEqual(moveListSubtree(rows,0,4,true).map(r=>r.text),["Airport","**Passport**","*Ticket*","1. User number","Hotel"]);
+assert.deepEqual(moveListSubtree(rows,0,4,true).map(r=>r.level),[0,0,1,2,1]);
+assert.equal(indentListSubtree(rows,0,1),rows);
+assert.equal(indentListSubtree(rows,3,1)[3].level,2);
+assert.deepEqual(indentListSubtree(rows,1,-1).map(r=>r.level),[0,1,0,1,0]);
+assert.deepEqual(deleteListRow(rows,0).map(r=>r.level),[0,1,0,0]);
+assert.deepEqual(parseBulkListLines("  Alpha\r\n\r\n- Beta\n• Gamma\n1. Manual"),["Alpha","Beta","Gamma","1. Manual"]);
+assert.equal(parseBulkListLines("[ITEM level=1] Bad"),null);
+assert.equal(parseBulkListLines("- [ITEM level=1] Bad"),null);
+assert.equal(parseBulkListLines("x\n".repeat(501)),null);
+assert.equal(parseBulkListLines("a".repeat(50001)),null);
+for(const marker of [undefined,...LIST_MARKERS]){
+ const raw=serializeListPanel({...nestedData,marker});
+ const listTag=marker==="number"?"ol":"ul";
+ for(const d of [legacyDoc(raw),readerDoc(getListBlocks(page(raw))),readerDoc(getListBlocks(book(raw)))]){
+  assert.ok(d.querySelector(listTag+" > li > "+listTag+" > li > "+listTag),marker);
+  assert.equal(d.querySelectorAll("li").length,5);
+  assert.equal(d.querySelector("strong").textContent,"Passport");
+  assert.doesNotMatch(d.body.textContent,/\[ITEM|listmarker=/);
+ }
+ const parsed=parseBlocks(page(raw)).filter(b=>b.tag==="LIST");
+ assert.equal(parsed.length,1);assert.deepEqual(parseListPanel(parsed[0].raw).levels,nestedData.levels);
+ assert.deepEqual(parseListPanel(parseBlocks(serializeBlocks(parseBlocks(page(raw)))).find(b=>b.tag==="LIST").raw).levels,nestedData.levels);
+}
 assert.equal(Object.keys(listMarkerCopy).length,10);
+assert.equal(Object.keys(listEditingCopy).length,10);
 async function main(){
  const r=createRoot(document.getElementById("root"));let saved=normal;
  function Harness(){const [value,setValue]=React.useState(saved);return React.createElement(ListPanelEditor,{data:parseListPanel(value),block:parseBlocks(value)[0],onChangeRaw:raw=>{saved=raw;setValue(raw);}});}
@@ -93,12 +132,49 @@ async function main(){
  await change("背景色","success");assert.equal(parseListPanel(saved).variant,"success");assert.equal(parseListPanel(saved).marker,"check");
  await change("リスト形式","none");assert.equal(markers().length,0);assert.equal(parseListPanel(saved).marker,"none");
  await change("リスト形式","");assert.equal(parseListPanel(saved).marker,undefined);assert.doesNotMatch(saved,/listmarker=/);assert.equal(parseListPanel(saved).variant,"success");
+ // Actual keyboard and bulk-entry controls, and a real in-editor drag.
+ const rowElements=()=>[...document.querySelectorAll("[data-list-row]")];
+ const levelValues=()=>rowElements().map(e=>Number(e.dataset.listLevel));
+ const editable=i=>rowElements()[i].querySelector('[contenteditable="true"]');
+ await change("リスト形式","number");
+ await React.act(async()=>editable(1).dispatchEvent(new KeyboardEvent("keydown",{key:"Tab",bubbles:true,cancelable:true})));
+ assert.deepEqual(levelValues(),[0,1,0]);
+ assert.deepEqual(parseListPanel(saved).levels,[0,1]);
+ assert.deepEqual(markers(),["1.","1.","2."]);
+ await React.act(async()=>editable(1).dispatchEvent(new KeyboardEvent("keydown",{key:"Tab",shiftKey:true,bubbles:true,cancelable:true})));
+ assert.deepEqual(levelValues(),[0,0,0]);assert.equal(parseListPanel(saved).levels,undefined);
+ await click("一括入力");
+ const textarea=document.querySelector("textarea");
+ const setTextarea=async value=>React.act(async()=>{Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype,"value").set.call(textarea,value);textarea.dispatchEvent(new Event("input",{bubbles:true}));});
+ await setTextarea("[ITEM level=1] invalid");await click("追加");assert.ok(document.querySelector('[role="alert"]'));
+ await setTextarea("Hotel\n\n- Airport\n1. Manual");await click("追加");
+ assert.deepEqual(parseListPanel(saved).items,["*Ticket*","1. User number","Hotel","Airport","1. Manual"]);
+ assert.deepEqual(levelValues(),[0,0,0,0,0,0]);
+ assert.equal(document.activeElement,editable(3));
+ const {getNearestEditorFromDOMNode,KEY_ENTER_COMMAND,$getRoot,$createTextNode}=require("lexical");
+ const editor=getNearestEditorFromDOMNode(editable(3));assert.ok(editor);
+ await React.act(async()=>editor.dispatchCommand(KEY_ENTER_COMMAND,new KeyboardEvent("keydown",{key:"Enter",bubbles:true,cancelable:true})));
+ assert.equal(rowElements().length,7);
+ assert.equal(document.activeElement,editable(4));
+ const newEditor=getNearestEditorFromDOMNode(editable(4));
+ await React.act(async()=>newEditor.update(()=>$getRoot().getFirstChild().append($createTextNode("New sibling"))));
+ assert.deepEqual(parseListPanel(saved).items,["*Ticket*","1. User number","Hotel","New sibling","Airport","1. Manual"]);
+ // Indent first child and reorder its parent including the subtree.
+ await React.act(async()=>editable(1).dispatchEvent(new KeyboardEvent("keydown",{key:"Tab",bubbles:true,cancelable:true})));
+ assert.deepEqual(levelValues().slice(0,2),[0,1]);
+ const transfer={setData(){},effectAllowed:"",dropEffect:""};
+ const dragEvent=(type,element,y=30)=>{const e=new MouseEvent(type,{bubbles:true,cancelable:true,clientY:y});Object.defineProperty(e,"dataTransfer",{value:transfer});element.dispatchEvent(e);};
+ await React.act(async()=>{dragEvent("dragstart",rowElements()[0].querySelector("[draggable=true]"));dragEvent("dragover",rowElements()[5],5);dragEvent("drop",rowElements()[5],5);});
+ assert.deepEqual(parseListPanel(saved).items,["Hotel","New sibling","*Ticket*","1. User number","Airport","1. Manual"]);
+ assert.deepEqual(parseListPanel(saved).levels,[0,0,0,1,0,0]);
  await React.act(async()=>r.unmount());
  for(const [locale,copy] of Object.entries(listMarkerCopy)){
   dom.reconfigure({url:"https://list.test/?lang="+locale});
   const v=createRoot(document.getElementById("root"));await React.act(async()=>v.render(React.createElement(Harness)));
   const select=document.querySelector('select[aria-label="'+copy[1]+'"]');assert.ok(select,locale);
   assert.deepEqual([...select.options].map(o=>o.textContent),copy.slice(2,6));
+  assert.ok([...document.querySelectorAll("button")].some(b=>b.textContent===listEditingCopy[locale].bulk),locale);
+  assert.ok([...document.querySelectorAll("button")].some(b=>b.getAttribute("aria-label")===listEditingCopy[locale].indent),locale);
   await React.act(async()=>v.unmount());
  }
  dom.reconfigure({url:"https://list.test/?lang=ja"});
@@ -112,6 +188,11 @@ async function main(){
  }
  await change("リスト形式","number");await React.act(async()=>{await new Promise(resolve=>setTimeout(resolve,80));});assert.match(saved,/listmarker=number/);assert.match(saved,/pstyle.width=75/);assert.match(saved,/pstyle.radius=m/);assert.match(saved,/Before/);assert.match(saved,/After/);
  assert.deepEqual(parseListPanel(parseBlocks(saved).find(b=>b.tag==="LIST").raw).items,parseListPanel(normal).items);
+ // The composer must preserve panel styling and the parent/child levels across rapid changes.
+ const composerEditables=[...document.querySelectorAll('[data-list-row] [contenteditable="true"]')];
+ await React.act(async()=>{composerEditables[1].dispatchEvent(new KeyboardEvent("keydown",{key:"Tab",bubbles:true,cancelable:true}));});
+ assert.deepEqual(parseListPanel(parseBlocks(saved).find(b=>b.tag==="LIST").raw).levels,[0,1,0]);
+ assert.match(saved,/pstyle.width=75/);
  await React.act(async()=>composer.unmount());
  for(const marker of [undefined,...LIST_MARKERS]){
   const model=buildEpubModel(book(ssot(marker)));
@@ -128,6 +209,18 @@ async function main(){
   assert.equal((list.textContent.match(/✓/g)||[]).length,marker==="check"?3:0);
   assert.doesNotMatch(html,/listmarker=|\[ITEM\]/);
  }
- console.log("LIST: four markers, legacy SSOT, PAGE/BOOK web projection, actual controls/reorder/delete/add, panel style and rich text preservation, ten locales and EPUB archive passed.");
+ for(const marker of [undefined,...LIST_MARKERS]){
+  const model=buildEpubModel(book(serializeListPanel({...nestedData,marker})));
+  const block=model.items.flatMap(x=>x.blocks).find(b=>b.type==="list");assert.deepEqual(block.levels,nestedData.levels);
+  const result=await buildEpub(model),zip=await JSZip.loadAsync(await result.blob.arrayBuffer());
+  const name=Object.keys(zip.files).find(n=>/^EPUB\/text\/\d+\.xhtml$/.test(n));
+  const html=await zip.file(name).async("string"), epub=new JSDOM(html,{contentType:"application/xhtml+xml"}).window.document;
+  const tag=marker==="number"?"ol":"ul";
+  assert.ok(epub.querySelector(tag+" > li > "+tag+" > li > "+tag),marker);
+  assert.equal(epub.querySelectorAll("section li").length,5);
+  assert.equal(epub.querySelector("strong").textContent,"Passport");
+  assert.doesNotMatch(html,/\[ITEM|listmarker=/);
+ }
+ console.log("LIST: four markers, legacy SSOT, PAGE/BOOK web projection, actual controls/reorder/delete/add, panel style and rich text preservation, ten locales, three-level hierarchy, bulk input, Tab/Shift+Tab, Enter/focus, parent-subtree dragging, and EPUB archive passed.");
 }
 main().then(()=>{dom.window.close();process.exit(0);}).catch(e=>{console.error(e);process.exit(1);});

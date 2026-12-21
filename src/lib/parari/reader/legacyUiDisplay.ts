@@ -6,35 +6,39 @@ import type { SsotBlock, SsotVariant, SsotCardRole } from "../parseSsotBlocks";
 import { parseRichText } from "../richText/parseRichText";
 import type { RichDocument } from "../richText/types";
 import { normalizeListMarker, type ListMarker } from "@/components/parari/panels/list/listMarker";
+import { readListItemHeader, optionalListLevels, type ListLevel } from "@/components/parari/panels/list/listHierarchy";
 
 export type LegacyUiDisplayBlock =
   | { kind: "text"; document: RichDocument }
-  | { kind: "card"; title: string; role: SsotCardRole; marker?: ListMarker; variant: SsotVariant; hasBody: boolean; document: RichDocument; items: RichDocument[] }
+  | { kind: "card"; title: string; role: SsotCardRole; marker?: ListMarker; levels?: ListLevel[]; variant: SsotVariant; hasBody: boolean; document: RichDocument; items: RichDocument[] }
   | { kind: "accordion"; title: string; headerVariant: SsotVariant; bodyVariant: SsotVariant; document: RichDocument }
   | { kind: "links"; variant: SsotVariant; items: { label: string; url: string }[] };
 
-function parseRichListItems(body: string): string[] {
+function parseRichListItems(body: string): { items: string[]; levels?: ListLevel[] } {
   const normalized = String(body ?? "").replace(/\r\n/g, "\n");
   const lines = normalized.split("\n");
 
-  if (!lines.some((line) => /^\s*[\[{]ITEM[\]}]\s*/i.test(line))) {
-    return lines.map((line) => line.trim()).filter(Boolean);
+  if (!lines.some(line => readListItemHeader(line))) {
+    return { items: lines.map((line) => line.trim()).filter(Boolean) };
   }
 
   const items: string[] = [];
+  const levels: ListLevel[] = [];
+  let level: ListLevel = 0;
   let current: string[] = [];
 
   const flush = () => {
     const value = current.join("\n").trim();
-    if (value) items.push(value);
+    if (value) { items.push(value); levels.push(level); }
     current = [];
   };
 
   for (const line of lines) {
-    const marker = line.match(/^\s*[\[{]ITEM[\]}]\s*(.*)$/i);
+    const marker = readListItemHeader(line);
     if (marker) {
       flush();
-      if (marker[1]) current.push(marker[1]);
+      level=marker.level;
+      if (marker.inlineValue) current.push(marker.inlineValue);
       continue;
     }
 
@@ -42,7 +46,7 @@ function parseRichListItems(body: string): string[] {
   }
 
   flush();
-  return items;
+  return { items, levels: optionalListLevels(levels,items.length) };
 }
 
 
@@ -50,14 +54,17 @@ export function projectLegacyUiBlock(block: SsotBlock): LegacyUiDisplayBlock | n
   switch (block.kind) {
     case "text":
       return {kind:"text", document:parseRichText(block.text)};
-    case "card":
+    case "card": {
+      const list = block.role === "list" ? parseRichListItems(block.body) : { items: [] };
       return {
         kind:"card", title:block.title, role:block.role, variant:block.variant,
         ...(block.role === "list" && normalizeListMarker(block.marker) ? { marker: normalizeListMarker(block.marker) } : {}),
         hasBody:Boolean(block.body),
         document:block.role === "list" ? {blocks:[]} : parseRichText(block.body),
-        items:block.role === "list" ? parseRichListItems(block.body).map(item => parseRichText(item)) : [],
+        ...(list.levels ? { levels:list.levels } : {}),
+        items:list.items.map(item => parseRichText(item)),
       };
+    }
     case "accordion":
       return {kind:"accordion", title:block.title, headerVariant:block.headerVariant, bodyVariant:block.bodyVariant, document:parseRichText(block.body)};
     case "links":

@@ -5,6 +5,7 @@
 // Viewerの物理ページネーションは使用しない。
 
 import JSZip from "jszip";
+import { buildListTree, type ListTreeNode } from "@/components/parari/panels/list/listHierarchy";
 import { columnPercentages } from "@/components/parari/panels/table/tableLayout";
 import { tableCellEpubCss } from "@/components/parari/panels/table/tableCellStyles";
 import { renderEpubText, renderEpubFootnotes, type EpubTextContext } from "./renderEpubText";
@@ -487,16 +488,19 @@ function renderContentBlock(
     const tag = block.marker === "number" ? "ol" : "ul";
     const noDefaultMarker = block.marker === "check" || block.marker === "none";
     const attrs = noDefaultMarker ? ' style="list-style-type:none;padding-left:0"' : "";
-    const items = block.items.map(item => {
-      const html = renderEpubText(item, context);
-      const check = '<span aria-hidden="true">✓ </span>';
-      // Use literal text rather than a CSS-generated glyph, including on reflowable readers.
-      const content = block.marker === "check"
-        ? (/^<p(?: [^>]*)?>/.test(html) ? html.replace(/^<p(?: [^>]*)?>/, match => match + check) : check + html)
-        : html;
-      return `<li>${content}</li>`;
-    }).join("");
-    return `<section>${block.title ? `<h3>${escapeXml(block.title)}</h3>` : ""}<${tag}${attrs}>${items}</${tag}></section>`;
+    const renderList = (nodes: ListTreeNode<string>[], depth = 0): string => {
+      const items = nodes.map(node => {
+        const html = renderEpubText(node.text, context);
+        const check = '<span aria-hidden="true">✓ </span>';
+        const content = block.marker === "check"
+          ? (/^<p(?: [^>]*)?>/.test(html) ? html.replace(/^<p(?: [^>]*)?>/, match => match + check) : check + html)
+          : html;
+        return `<li>${content}${node.children.length ? renderList(node.children,depth+1) : ""}</li>`;
+      }).join("");
+      const nestedAttrs = noDefaultMarker && depth>0 ? ' style="list-style-type:none;padding-left:1.5em"' : attrs;
+      return `<${tag}${nestedAttrs}>${items}</${tag}>`;
+    };
+    return `<section>${block.title ? `<h3>${escapeXml(block.title)}</h3>` : ""}${renderList(buildListTree(block.items,block.levels))}</section>`;
   }
   if (block.type === "link") return `<p><a href="${escapeXml(block.url)}">${escapeXml(block.label)}</a></p>`;
 
