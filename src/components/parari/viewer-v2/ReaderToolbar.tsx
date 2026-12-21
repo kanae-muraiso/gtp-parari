@@ -30,6 +30,7 @@ export function ReaderToolbar({
   fontSize,
   fontFamily,
   dictionaryMode,
+  englishExtensionEnabled = false,
   rubyMode,
   onChangeFontSize,
   onChangeFontFamily,
@@ -54,6 +55,7 @@ export function ReaderToolbar({
   fontSize: ReaderFontSize;
   fontFamily: ReaderFontFamily;
   dictionaryMode: ReaderDictionaryMode;
+  englishExtensionEnabled?: boolean;
   rubyMode: ReaderRubyMode;
   onChangeFontSize: (value: ReaderFontSize) => void;
   onChangeFontFamily: (value: ReaderFontFamily) => void;
@@ -149,6 +151,7 @@ export function ReaderToolbar({
               fontSize={fontSize}
               fontFamily={fontFamily}
               dictionaryMode={dictionaryMode}
+              englishExtensionEnabled={englishExtensionEnabled}
               rubyMode={rubyMode}
               onChangeFontSize={onChangeFontSize}
               onChangeFontFamily={onChangeFontFamily}
@@ -220,6 +223,7 @@ function ReaderSettingsMenu({
   fontSize,
   fontFamily,
   dictionaryMode,
+  englishExtensionEnabled,
   rubyMode,
   onChangeFontSize,
   onChangeFontFamily,
@@ -233,6 +237,7 @@ function ReaderSettingsMenu({
   fontSize: ReaderFontSize;
   fontFamily: ReaderFontFamily;
   dictionaryMode: ReaderDictionaryMode;
+  englishExtensionEnabled: boolean;
   rubyMode: ReaderRubyMode;
   onChangeFontSize: (value: ReaderFontSize) => void;
   onChangeFontFamily: (value: ReaderFontFamily) => void;
@@ -303,7 +308,7 @@ function ReaderSettingsMenu({
         </SettingButton>
       </SettingGroup>
 
-      <SettingGroup label={t("reader.dictionary")}>
+      {englishExtensionEnabled && <SettingGroup label={t("reader.dictionary")}>
         <SettingButton
           active={dictionaryMode === "off"}
           onClick={() => onChangeDictionaryMode("off")}
@@ -322,7 +327,7 @@ function ReaderSettingsMenu({
         >
           {t("reader.study")}
         </SettingButton>
-      </SettingGroup>
+      </SettingGroup>}
 
       <SettingGroup label={t("reader.ruby")}>
         <SettingButton

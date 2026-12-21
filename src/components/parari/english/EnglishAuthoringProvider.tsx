@@ -5,7 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { supabase } from "@/lib/supabaseClient";
 import { ENGLISH_AUTHORING_PREFERENCE, type DictionaryLookup, type DictionaryResults } from "@/lib/parari/english/dictionary";
 
-type Access = { allowed: boolean; enabled: boolean };
+type Access = { allowed: boolean; enabled: boolean; optedIn: boolean };
 type EnglishAuthoring = Access & {
   loading: boolean;
   saving: boolean;
@@ -14,7 +14,7 @@ type EnglishAuthoring = Access & {
   lookupWords: DictionaryLookup;
 };
 
-const OFF: Access = { allowed: false, enabled: false };
+const OFF: Access = { allowed: false, enabled: false, optedIn: false };
 const EnglishAuthoringContext = createContext<EnglishAuthoring | null>(null);
 export const useEnglishAuthoring = () => useContext(EnglishAuthoringContext);
 
@@ -43,7 +43,7 @@ export function EnglishAuthoringProvider({ children }: { children: ReactNode }) 
     try {
       const next = await request();
       if (current === generation.current) {
-        setAccess({ allowed: next.allowed === true, enabled: next.allowed === true && next.enabled === true });
+        setAccess({ allowed: next.allowed === true, enabled: next.allowed === true && next.enabled === true, optedIn: next.optedIn === true });
         setError("");
       }
     } catch (cause) {
@@ -77,7 +77,7 @@ export function EnglishAuthoringProvider({ children }: { children: ReactNode }) 
   }, [reload]);
 
   const setEnabled = useCallback(async (enabled: boolean) => {
-    if (!supabase || saving || (enabled && !access.allowed)) return;
+    if (!supabase || saving) return;
     setSaving(true);
     setError("");
     try {
@@ -89,7 +89,7 @@ export function EnglishAuthoringProvider({ children }: { children: ReactNode }) 
     } finally {
       setSaving(false);
     }
-  }, [access.allowed, reload, saving]);
+  }, [reload, saving]);
 
   const lookupWords = useCallback<DictionaryLookup>(async (words, signal) => {
     const body = await request({ method: "POST", body: JSON.stringify({ words }), signal });

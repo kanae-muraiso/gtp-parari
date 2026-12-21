@@ -1220,7 +1220,7 @@ export default function BookPanelSequenceEditorPage() {
                     window.history.replaceState(window.history.state,"",url);
                     setClassicBookUi(false);
                   }}>{locale==="ja"?"標準エディタ":"Standard editor"}</button>}
-                  {!modernBookUi&&<a href="/my/settings#english-authoring" target="_blank" rel="noopener noreferrer" className="rounded-full border border-neutral-300 bg-white px-3 py-1.5 text-xs font-bold text-neutral-600">
+                  {!modernBookUi&&<a href="/my/settings" target="_blank" rel="noopener noreferrer" className="rounded-full border border-neutral-300 bg-white px-3 py-1.5 text-xs font-bold text-neutral-600">
                     {t("editor.settings")}
                   </a>}
                   <ParariTopBarButton quiet={modernBookUi} href={publicPath}>
@@ -1435,7 +1435,7 @@ export default function BookPanelSequenceEditorPage() {
                />
              )}
            </div>
-           {modernBookUi&&<details className="mt-8 border-t border-neutral-100 pt-2 text-xs text-neutral-500"><summary className="cursor-pointer">{t("editor.options")}</summary><div className="flex flex-wrap gap-3 py-2"><a href="/my/settings#english-authoring" target="_blank" rel="noopener noreferrer">{t("editor.settings")}</a><button type="button" onClick={handleCopyPublicUrl}>{copyMessage||t("works.copyURL")}</button>{entitlements.canExportEpub&&<button type="button" disabled={isDirty||isExportingEpub} onClick={handleExportEpub}>{t("editor.epubExport")}</button>}</div></details>}
+           {modernBookUi&&<details className="mt-8 border-t border-neutral-100 pt-2 text-xs text-neutral-500"><summary className="cursor-pointer">{t("editor.options")}</summary><div className="flex flex-wrap gap-3 py-2"><a href="/my/settings" target="_blank" rel="noopener noreferrer">{t("editor.settings")}</a><button type="button" onClick={handleCopyPublicUrl}>{copyMessage||t("works.copyURL")}</button>{entitlements.canExportEpub&&<button type="button" disabled={isDirty||isExportingEpub} onClick={handleExportEpub}>{t("editor.epubExport")}</button>}</div></details>}
            
            </div>
            

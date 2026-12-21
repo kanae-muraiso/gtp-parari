@@ -1,5 +1,7 @@
 "use client";
 
+import { EnglishAuthoringProvider } from "@/components/parari/english/EnglishAuthoringProvider";
+
 import { PageOpeningLanguageContext } from "@/components/parari/panels/pageinfo/PageOpeningLanguageContext";
 import type {PageOpeningLanguage} from "@/lib/parari/i18n/pageViewerLanguage";
 import { pageTranslationSourceOnly,readPageTranslationFooter } from "@/lib/parari/i18n/pageTranslationSsot";
@@ -40,6 +42,10 @@ type WorkRow = {
 };
 
 export default function WritingWorkPage() {
+  return <EnglishAuthoringProvider><WritingWorkPageContent /></EnglishAuthoringProvider>;
+}
+
+function WritingWorkPageContent() {
   const router = useRouter();
   const params = useParams<{ id: string }>();
   const workId = decodeURIComponent(params.id);

@@ -80,7 +80,9 @@ const toolbarHtml = renderToStaticMarkup(React.createElement(ReaderToolbar, {
   book: page.book, currentSheet: page.book.sheets[0], currentSheetId: "reader-page-1", menuOpen: false, settingsOpen: true,
   pageNumberBySheetId: {}, displayMode: "full-scroll", fontSize: "standard", fontFamily: "standard", dictionaryMode: "off", rubyMode: "click",
 }));
-for (const label of ["全文スクロール", "PAGEスクロール", "ページめくり", "文字サイズ", "書体", "語注", "ルビ", "読書位置をリセット"]) assert.ok(toolbarHtml.includes(label));
+for (const label of ["全文スクロール", "PAGEスクロール", "ページめくり", "文字サイズ", "書体", "ルビ", "読書位置をリセット"]) assert.ok(toolbarHtml.includes(label));
+
+assert.ok(!toolbarHtml.includes("語注"), "Dictionary menu is hidden by default");
 
 const storage = new Map();
 global.window = { localStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value), removeItem: key => storage.delete(key) } };

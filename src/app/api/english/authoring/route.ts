@@ -20,7 +20,8 @@ async function access(request: Request) {
   // User-editable metadata is a preference only, never a billing entitlement.
   const { entitlements } = await getUserPlanAccess(user.id);
   const allowed = entitlements.canUseEnglishAuthoring;
-  return { allowed, enabled: allowed && user.user_metadata?.[ENGLISH_AUTHORING_PREFERENCE] === true };
+  const optedIn = user.user_metadata?.[ENGLISH_AUTHORING_PREFERENCE] === true;
+  return { allowed, enabled: allowed && optedIn, optedIn };
 }
 
 export async function GET(request: Request) {

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 
+import {useEnglishExtension} from "@/components/parari/english/useEnglishExtension";
 import useParariStaff from "@/components/parari/hooks/useParariStaff";
 import MyAreaHeader from "@/components/parari/navigation/MyAreaHeader";
 import ParariTabs from "@/components/parari/navigation/ParariTabs";
@@ -14,6 +15,7 @@ type OperationsMode = "parari" | "cpp";
 
 export default function OperationsPage() {
   const router = useRouter();
+  const {enabled: englishExtensionEnabled}=useEnglishExtension();
   const {
     isStaff,
     isSuperuser,
@@ -101,12 +103,12 @@ export default function OperationsPage() {
               >
                 パッケージメーカー
               </Link>
-              <Link
+              {englishExtensionEnabled && <Link
                 href="/my/operations/dictionary"
                 className="rounded-full border border-neutral-300 bg-white px-4 py-2 text-xs font-bold text-neutral-700 shadow-sm transition hover:bg-neutral-50"
               >
                 英語辞書
-              </Link>
+              </Link>}
               <Link
                 href="/my/operations/gallery"
                 className="rounded-full border border-neutral-300 bg-white px-4 py-2 text-xs font-bold text-neutral-700 shadow-sm transition hover:bg-neutral-50"

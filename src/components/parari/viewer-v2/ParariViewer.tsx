@@ -44,6 +44,7 @@ import {
 import {workPaletteStyle} from "@/lib/parari/ssot-v2/workPalette";
 import { buildViewerDocument, type ReaderBook, type ViewerDocumentInput } from "./buildViewerDocument";
 import { ReaderToolbar } from "./ReaderToolbar";
+import { useEnglishExtension } from "@/components/parari/english/useEnglishExtension";
 import {StepbookPageEnd} from "@/components/parari/stepbook/StepbookControls";
 import {NewsletterReadConfirm,useNewsletterReading} from "@/components/parari/newsletter/NewsletterReadingControls";
 import { WebPageFrame } from "./web/WebPageFrame";
@@ -103,8 +104,10 @@ export function ParariViewer(props: ViewerDocumentInput & { endActions?: React.R
   const [fontSize, setFontSize] = React.useState<ReaderFontSize>("standard");
   const [fontFamily, setFontFamily] =
     React.useState<ReaderFontFamily>("standard");
-  const [dictionaryMode, setDictionaryMode] =
-    React.useState<ReaderDictionaryMode>("off");
+  const { enabled: englishExtensionEnabled } = useEnglishExtension();
+  const [selectedDictionaryMode, setDictionaryMode] = React.useState<ReaderDictionaryMode>("off");
+  const dictionaryMode = englishExtensionEnabled ? selectedDictionaryMode : "off";
+  React.useEffect(() => { if (!englishExtensionEnabled) setDictionaryMode("off"); }, [englishExtensionEnabled]);
   const [rubyMode, setRubyMode] = React.useState<ReaderRubyMode>("click");
   const [menuOpen, setMenuOpen] = React.useState(false);
   const [settingsOpen, setSettingsOpen] = React.useState(false);
@@ -743,6 +746,7 @@ export function ParariViewer(props: ViewerDocumentInput & { endActions?: React.R
           fontSize={fontSize}
           fontFamily={fontFamily}
           dictionaryMode={dictionaryMode}
+          englishExtensionEnabled={englishExtensionEnabled}
           rubyMode={rubyMode}
           onChangeFontSize={setFontSize}
           onChangeFontFamily={setFontFamily}

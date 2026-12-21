@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { FormEvent, useEffect, useMemo, useState } from "react";
+import {useEnglishExtension} from "@/components/parari/english/useEnglishExtension";
 import useParariStaff from "@/components/parari/hooks/useParariStaff";
 import MyAreaHeader from "@/components/parari/navigation/MyAreaHeader";
 import { supabase } from "@/lib/supabaseClient";
@@ -99,6 +100,7 @@ async function authHeaders() {
 
 export default function EnglishDictionaryAdminPage() {
   const { isSuperuser, loading: accessLoading } = useParariStaff();
+  const {enabled: englishExtensionEnabled, loading: englishExtensionLoading}=useEnglishExtension();
   const [query, setQuery] = useState("");
   const [rows, setRows] = useState<DictionaryRow[]>([]);
   const [count, setCount] = useState(0);
@@ -144,9 +146,9 @@ export default function EnglishDictionaryAdminPage() {
   }
 
   useEffect(() => {
-    if (!accessLoading && isSuperuser) void load(1, "");
+    if (!accessLoading && isSuperuser && englishExtensionEnabled) void load(1, "");
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [accessLoading, isSuperuser]);
+  }, [accessLoading, isSuperuser, englishExtensionEnabled]);
 
   function openRow(row: DictionaryRow) {
     setSelected(row);
@@ -270,7 +272,7 @@ export default function EnglishDictionaryAdminPage() {
     void load(1, query);
   }
 
-  if (accessLoading) return <main className="min-h-screen bg-neutral-50" />;
+  if (accessLoading || englishExtensionLoading) return <main className="min-h-screen bg-neutral-50" />;
 
   if (!isSuperuser) {
     return (
@@ -282,6 +284,8 @@ export default function EnglishDictionaryAdminPage() {
       </main>
     );
   }
+
+  if (!englishExtensionEnabled) return <main className="mx-auto max-w-3xl p-8 text-sm"><p>設定で ENGLISH TEACHER を有効にしてください。</p><Link className="underline" href="/my/settings#english-authoring">設定へ</Link></main>;
 
   return (
     <main className="min-h-screen bg-neutral-50">

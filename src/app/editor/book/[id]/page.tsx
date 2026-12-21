@@ -1,5 +1,7 @@
 "use client";
 
+import { EnglishAuthoringProvider } from "@/components/parari/english/EnglishAuthoringProvider";
+
 import { NewsletterAnalytics } from "@/components/parari/newsletter/NewsletterAnalytics";
 import { NewsletterIssueOperations } from "@/components/parari/newsletter/NewsletterIssueOperations";
 import { WorkLimitsNotice, DraftRecovery } from "@/components/parari/WorkLimitsNotice";
@@ -66,6 +68,10 @@ const PAGE_DISPLAY_MODE_KEY = "parari:book-page-display-mode";
 type SaveState = "loading" | "idle" | "saving" | "saved" | "error";
 
 export default function ReferenceBookEditorPage() {
+  return <EnglishAuthoringProvider><ReferenceBookEditorPageContent /></EnglishAuthoringProvider>;
+}
+
+function ReferenceBookEditorPageContent() {
   const calendarLabels = useCalendarPageLabels();
   const calendarExtension = useCalendarPageExtension();
   const newsletterExtension = useNewsletterExtension();

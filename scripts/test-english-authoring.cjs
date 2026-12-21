@@ -26,6 +26,8 @@ let failTable = '';
 let dictionaryReads = 0;
 let saveFails = false;
 let pendingLookup = null;
+let superuserForUi = true;
+let adminDictionaryReads = 0;
 const authListeners = new Set();
 const row = { word: 'acquire', normalized_word: 'acquire', lemma: 'acquire', pos: 'verb', form_type: 'base', sense_id: '1', meaning_ja: '獲得する', eiken_level: '2', eiken_levels: ['2'], entry_kind: 'word', importance: 1, active: true };
 // Fixture grades cover the full palette, lower grades and a registered word without a grade.
@@ -50,12 +52,12 @@ const admin = {
   },
 };
 const client = { auth: {
-  getSession: async () => ({ data: { session: user ? { access_token: 'test-token' } : null }, error: null }),
+  getSession: async () => ({ data: { session: user ? { access_token: 'test-token', user } : null }, error: null }),
   onAuthStateChange(callback) { authListeners.add(callback); return { data: { subscription: { unsubscribe: () => authListeners.delete(callback) } } }; },
   async updateUser({ data }) {
     if (saveFails) return { error: new Error('fixture failure') };
     user.user_metadata = { ...user.user_metadata, ...data };
-    authListeners.forEach(callback => callback('USER_UPDATED'));
+    authListeners.forEach(callback => callback('USER_UPDATED', { access_token: 'test-token', user }));
     return { data: { user }, error: null };
   },
 } };
@@ -67,6 +69,8 @@ Module._load = function(name, ...args) {
   if (name === 'server-only') return {};
   if (name === '@/lib/billing/supabaseAdmin' || name === './supabaseAdmin') return { supabaseAdmin: admin };
   if (name === '@/lib/supabaseClient') return { supabase: client };
+  if (name === '@/components/parari/hooks/useParariStaff') return { __esModule: true, default: () => ({ isSuperuser: superuserForUi, loading: false }) };
+  if (name === '@/components/parari/navigation/MyAreaHeader') return { __esModule: true, default: ({title}) => title };
   return load.call(this, name, ...args);
 };
 for (const extension of ['.ts', '.tsx']) require.extensions[extension] = (mod, filename) => mod._compile(ts.transpileModule(fs.readFileSync(filename, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText, filename);
@@ -76,6 +80,8 @@ const publicRoute = require('../src/app/api/english/dictionary/route.ts');
 const { getEffectivePlan, getPlanEntitlements } = require('../src/lib/billing/plan.ts');
 const request = (method = 'GET', token = 'test-token', words = ['ACQUIRE', 'unknown']) => new Request('https://editor.test/api/english/authoring', { method, headers: token ? { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' } : {}, ...(method === 'POST' ? { body: JSON.stringify({ words, userId: 'work-owner', plan: 'pro' }) } : {}) });
 global.fetch = async (url, options = {}) => {
+  if (url.startsWith('/api/internal/english-dictionary?')) { adminDictionaryReads++; return Response.json({rows:[],count:0,page:1}); }
+  if (url === '/api/internal/admin-status') return Response.json({ok:superuserForUi}, {status:superuserForUi?200:403});
   assert.ok(['/api/english/authoring', '/api/english/dictionary'].includes(url));
   if (options.method === 'POST' && pendingLookup) await pendingLookup;
   const req = new Request(`https://editor.test${url}`, options);
@@ -167,7 +173,7 @@ async function edit() {
   for (const plan of ['free', 'plus', 'organizer', 'host', 'pro']) {
     billing = { plan, billing_status: 'active' };
     user.user_metadata = {};
-    assert.deepEqual(await (await route.GET(request())).json(), { allowed: plan !== 'free', enabled: false });
+    assert.deepEqual(await (await route.GET(request())).json(), { allowed: plan !== 'free', enabled: false, optedIn: false });
     assert.equal((await route.POST(request('POST'))).status, 403, 'Opt-in required even for paid plans');
     user.user_metadata = { english_authoring_enabled: true, plan: 'pro', is_monitor: true };
     assert.equal((await route.POST(request('POST'))).status, plan === 'free' ? 403 : 200);
@@ -200,8 +206,15 @@ async function edit() {
 
   billing = { plan: 'free', billing_status: 'active' };
   await mount(React.createElement(Settings));
-  assert.equal(button('英語教材支援を有効にする').disabled, true);
+  assert.equal(button('ENGLISH TEACHER').disabled, false, 'Reader opt-in is independent of plan');
+  assert.equal(button('ENGLISH TEACHER').getAttribute('aria-checked'), 'true', 'Legacy opt-in is retained');
   assert.ok(document.querySelector('a[href="/billing"]'));
+  await click('ENGLISH TEACHER');
+  assert.equal(button('ENGLISH TEACHER').getAttribute('aria-checked'), 'false');
+  assert.doesNotMatch(document.body.textContent, /英語辞書|ETTEXT/);
+  await click('ENGLISH TEACHER');
+  assert.equal(button('ENGLISH TEACHER').getAttribute('aria-checked'), 'true');
+  assert.equal((await route.POST(request('POST'))).status, 403, 'The extension preference never grants paid authoring');
   await mount(panel()); await edit();
   await clickEditorWord('Acquire');
   assert.equal(document.querySelector('[aria-label="辞書の確認結果"]'), null);
@@ -213,15 +226,15 @@ async function edit() {
   assert.equal(document.querySelector('button[aria-label="英語教材支援"]'), null, 'Opt-in is still required');
   assert.doesNotMatch(document.body.textContent, /英語教材支援|読む支援/);
   await mount(React.createElement(Settings));
-  assert.equal(button('英語教材支援を有効にする').getAttribute('aria-checked'), 'false');
+  assert.equal(button('ENGLISH TEACHER').getAttribute('aria-checked'), 'false');
   saveFails = true;
-  await click('英語教材支援を有効にする');
+  await click('ENGLISH TEACHER');
   assert.match(document.body.textContent, /設定を保存できませんでした/);
   assert.equal(user.user_metadata.english_authoring_enabled, undefined);
   saveFails = false;
-  await click('英語教材支援を有効にする');
+  await click('ENGLISH TEACHER');
   assert.equal(user.user_metadata.display_name, 'Keep me');
-  assert.equal(button('英語教材支援を有効にする').getAttribute('aria-checked'), 'true');
+  assert.equal(button('ENGLISH TEACHER').getAttribute('aria-checked'), 'true');
 
   const paletteText = 'Apex Advanced Acquire Ready Simple Easy Basic Unrated unknown.';
   const palette = [
@@ -365,11 +378,34 @@ async function edit() {
   assert.match(document.body.textContent, /色分けは「完了」後の本文で確認できます/);
   assert.doesNotMatch(document.body.textContent, /選択語を辞書で確認/);
   await mount(React.createElement(Settings));
-  await click('英語教材支援を有効にする');
+  await click('ENGLISH TEACHER');
   assert.equal(user.user_metadata.english_authoring_enabled, false);
   await mount(panel()); await edit();
   assert.doesNotMatch(document.body.textContent, /英語教材支援/);
   assert.equal(attrs, savedAttrs);
+  // The dedicated internal tools also require opt-in, without weakening staff checks.
+  const DictionaryAdmin = require('../src/app/my/operations/dictionary/page.tsx').default;
+  const TtsTool = require('../src/app/tools/english-tts/page.tsx').default;
+  await mount(React.createElement(DictionaryAdmin));
+  assert.equal(adminDictionaryReads, 0, 'OFF must not load the dictionary administration data');
+  assert.equal(document.querySelector('input'), null);
+  assert.ok(document.querySelector('a[href="/my/settings#english-authoring"]'));
+  await mount(React.createElement(TtsTool));
+  assert.equal(document.querySelector('textarea'), null);
+  user.user_metadata.english_authoring_enabled = true;
+  await mount(React.createElement(DictionaryAdmin));
+  assert.equal(adminDictionaryReads, 1);
+  assert.ok(document.querySelector('input'));
+  await mount(React.createElement(TtsTool));
+  assert.ok(document.querySelector('textarea'));
+  superuserForUi = false;
+  await mount(React.createElement(DictionaryAdmin));
+  assert.equal(document.querySelector('input'), null, 'Opt-in cannot grant staff privileges');
+  assert.equal(adminDictionaryReads, 1);
+  await mount(React.createElement(TtsTool));
+  assert.equal(document.querySelector('textarea'), null, 'Opt-in cannot grant internal TTS privileges');
+  superuserForUi = true;
+  user.user_metadata.english_authoring_enabled = false;
   // Same marks in the reader; not-yet-queried and failed requests must remain unmarked.
   let releaseReader;
   pendingLookup = new Promise(resolve => { releaseReader = resolve; });

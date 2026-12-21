@@ -15,7 +15,6 @@ import MyAreaHeader from "@/components/parari/navigation/MyAreaHeader";
 import { WORKSPACE_PALETTE } from "@/components/parari/navigation/workspacePalette";
 import StudioCreateEntry from "@/components/parari/navigation/StudioCreateEntry";
 import {LectureExtensionOption} from "@/components/parari/settings/LectureExtensionOption";
-import EnglishAuthoringSettings from "@/components/parari/settings/EnglishAuthoringSettings";
 import StartDestinationPanel from "@/components/parari/settings/StartDestinationPanel";
 import StudioPausePanel from "@/components/parari/settings/StudioPausePanel";
 
@@ -196,7 +195,6 @@ export default function SettingsHomePage() {
             {!loading && studioEnabled ? (
               <>
                 <StartDestinationPanel />
-                <EnglishAuthoringSettings />
                 <StudioPausePanel />
               </>
             ) : !loading ? (
