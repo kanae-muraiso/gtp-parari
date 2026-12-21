@@ -1,5 +1,7 @@
 // 2026-10-07 20:15 JST
 // PART: Compatibility, shared rendering and reading-progress regression checks
+// React DOM interaction tests need the development build of React, including in Vercel CI.
+process.env.NODE_ENV = "development";
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
