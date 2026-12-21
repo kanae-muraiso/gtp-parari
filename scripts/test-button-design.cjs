@@ -119,6 +119,59 @@ assert.equal(normalizeButtonLinkDraft("wrong","phone"),null);
 assert.equal(normalizeButtonLinkDraft("","url"),"");
 assert.equal(Object.keys(buttonLinkCopy).length,10);
 for(const [locale,copy] of Object.entries(buttonLinkCopy))assert.equal(copy.length,22,locale);
+// STEP 3: omitted icons preserve prior SSOT and rendering; only allowlisted glyphs survive.
+const {BUTTON_ICONS,normalizeButtonIcon}=require("../src/components/parari/panels/button/buttonIcon.ts");
+const {buttonIconCopy}=require("../src/components/parari/panels/button/buttonIconCopy.ts");
+assert.equal(BUTTON_ICONS.length,14);
+assert.equal(new Set(BUTTON_ICONS).size,14);
+assert.equal(Object.keys(buttonIconCopy).length,10);
+assert.deepEqual(Object.keys(buttonIconCopy).sort(),Object.keys(buttonDesignCopy).sort());
+for(const [locale,copy] of Object.entries(buttonIconCopy)){
+ assert.equal(copy[5].length,14,locale);
+ assert.ok(copy.flat().every(Boolean),locale);
+}
+for(const icon of BUTTON_ICONS){
+ for(const position of [undefined,"right"]){
+  const iconRaw=serializeButtonPanel({...parse(targetRaw),icon,iconPosition:position});
+  const parsed=parse(iconRaw);
+  assert.equal(parsed.icon,icon);assert.equal(parsed.iconPosition,position);
+  assert.equal(serializeButtonPanel(parsed),iconRaw);
+  assert.equal(parsed.target,"same");assert.deepEqual(parsed.design,design);
+  assert.equal(parsed.url,parse(targetRaw).url);assert.equal(parsed.label,parse(targetRaw).label);
+  const iconMarkup=renderToStaticMarkup(React.createElement(ButtonPanelRenderer,{data:parsed,block:getBlock(iconRaw)}));
+  const iconDoc=new JSDOM(iconMarkup).window.document;
+  const anchor=iconDoc.querySelector("a"), glyph=anchor.querySelector("svg");
+  assert.equal(anchor.textContent,"Go");assert.equal(anchor.target,"_self");
+  assert.equal(glyph.getAttribute("data-button-icon"),icon);
+  assert.equal(glyph.getAttribute("stroke"),"currentColor");
+  assert.equal(glyph.getAttribute("aria-hidden"),"true");assert.equal(glyph.getAttribute("focusable"),"false");
+  assert.equal(glyph.getAttribute("width"),"1em");assert.equal(glyph.getAttribute("height"),"1em");
+  assert.equal(glyph.parentElement[position==="right"?"lastElementChild":"firstElementChild"],glyph);
+  assert.ok(glyph.querySelector("path").getAttribute("d"));
+ }
+}
+assert.equal(normalizeButtonIcon("<svg onload=evil>"),undefined);
+assert.equal(serializeButtonPanel({...parse(targetRaw),icon:"evil",iconPosition:"right"}),targetRaw);
+assert.equal(serializeButtonPanel(parse(targetRaw.replace(":center",":bicon-evil:biconpos-right:center"))),targetRaw);
+assert.equal(serializeButtonPanel(parse(targetRaw.replace(":center",":biconpos-right:center"))),targetRaw);
+assert.equal(parse(targetRaw.replace(":center",":bicon-download:biconpos-evil:center")).iconPosition,undefined);
+assert.equal(new JSDOM(old).window.document.querySelector("svg"),null);
+const iconRaw=serializeButtonPanel({...parse(targetRaw),icon:"download",iconPosition:"right"});
+assert.match(iconRaw,/:btarget-same:bicon-download:biconpos-right:center/);
+const iconSource="[PAGE] Link\n\n"+iconRaw;
+for(const input of [iconSource,"[BOOK]\ntitle: Book\ncover: false\ntitlePage: false\ntoc: false\n\n"+iconSource]){
+ const reader=compileReaderView(input,"icon-test");
+ const blocks=Object.values(reader.blocksBySheetId).find(items=>items.some(b=>b.kind==="button"));
+ assert.ok(blocks);
+ const button=blocks.find(b=>b.kind==="button");
+ assert.equal(button.icon,"download");assert.equal(button.iconPosition,"right");
+ assert.deepEqual(button.design,design);assert.equal(button.target,"same");
+ const html=renderToStaticMarkup(React.createElement(SafeReaderBody,{blocks}));
+ const anchor=new JSDOM(html).window.document.querySelector('a[href="https://example.com/go"]');
+ const glyph=anchor.querySelector('svg[data-button-icon="download"]');
+ assert.ok(glyph);assert.equal(glyph.parentElement.lastElementChild,glyph);
+ assert.equal(anchor.textContent,"Go");assert.equal(anchor.target,"_self");
+}
 const uid="00000000-0000-4000-8000-000000000001";
 const owned={id:"00000000-0000-4000-8000-000000000011",owner:uid,title:"Owned PAGE",content:"[PAGE] Example",visibility:"public",is_deleted:false,expires_at:null};
 const ownedBook={...owned,id:"00000000-0000-4000-8000-000000000012",title:"Owned BOOK",content:"[BOOK] Example",visibility:"unlisted"};
@@ -215,9 +268,24 @@ async function main(){
  await change("開き方","new");
  assert.equal(parse(saved).target,undefined);
  await click("デザイン ▾");
+ await change("アイコン","download");
+ assert.equal(parse(saved).icon,"download");
+ assert.equal(parse(saved).iconPosition,undefined);
+ const iconInput=document.querySelector('input[aria-label="ボタン文字"]');
+ assert.equal(iconInput.parentElement.firstElementChild.getAttribute("data-button-icon"),"download");
+ await change("アイコン位置","right");
+ assert.equal(iconInput.parentElement.lastElementChild.getAttribute("data-button-icon"),"download");
+ assert.equal(parse(saved).iconPosition,"right");
+ assert.deepEqual(parse(saved).design,design);
  await click("青");
  assert.deepEqual(parse(saved).design,{shape:"square",height:"large",textSize:"small"});
+ assert.equal(parse(saved).icon,"download");
  await click("追加設定を初期化");assert.equal(parse(saved).design,undefined);
+ assert.equal(parse(saved).iconPosition,"right");
+ await change("アイコン","");
+ assert.equal(parse(saved).icon,undefined);assert.equal(parse(saved).iconPosition,undefined);
+ assert.equal(iconInput.parentElement.querySelector("svg"),null);
+ assert.equal(parse(saved).url,"/p/"+ownedBook.id);
  assert.equal(parse(saved).align,"center");assert.equal(parse(saved).width,"50");
  await React.act(async()=>view.unmount());
  for(const [locale,copy] of Object.entries(buttonDesignCopy)){
@@ -226,6 +294,11 @@ async function main(){
   await React.act(async()=>r.render(React.createElement(Harness)));
   await click(copy.design+" ▾");
   for(const label of [copy.background,copy.foreground,copy.border])assert.ok([...document.querySelectorAll("select")].some(s=>s.getAttribute("aria-label")===label));
+  const icons=buttonIconCopy[locale];
+  const iconSelect=[...document.querySelectorAll("select")].find(s=>s.closest("label")?.querySelector("span")?.textContent===icons[0]);
+  assert.ok(iconSelect,locale);
+  assert.equal(iconSelect.options.length,15);
+  assert.deepEqual([...iconSelect.options].map(o=>o.textContent),[icons[1],...icons[5]]);
   await click(copy.link+" ▾");
   const links=buttonLinkCopy[locale];
   assert.ok([...document.querySelectorAll("select")].some(s=>s.closest("label")?.querySelector("span")?.textContent===links[4]));
@@ -251,6 +324,8 @@ async function main(){
  }
  await click("デザイン ▾");
  await change("形状","rounded");await change("背景色","light-green");
+ await change("アイコン","book");await change("アイコン位置","right");
+ assert.equal(parse(saved).icon,"book");assert.equal(parse(saved).iconPosition,"right");
  assert.equal(parse(saved).design.shape,"rounded");
  assert.equal(parse(saved).design.background,"light-green");
  assert.match(saved,/pstyle.width=75/);
@@ -265,6 +340,6 @@ async function main(){
  const noSession=await loadButtonWorkChoices(mockPicker([],null),"",0);
  assert.equal(noSession.status,"login");
 
- console.log("BUTTON design: old SSOT, validated new choices, common panel styles, PAGE/BOOK reader projection, actual controls, URL preservation, reset, link targets, typed validation, lazy owner-scoped works and ten locales passed.");
+ console.log("BUTTON design: old SSOT, validated new choices, common panel styles, PAGE/BOOK reader projection, actual controls, URL preservation, reset, link targets, typed validation, lazy owner-scoped works, 14 icons, left/right placement, existing settings preservation and ten locales passed.");
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});

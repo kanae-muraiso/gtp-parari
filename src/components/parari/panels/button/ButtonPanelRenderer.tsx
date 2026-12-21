@@ -5,6 +5,8 @@ import type { PanelRendererProps } from "../panelDefinitionTypes";
 import {normalizeButtonWidth,type ButtonPanelData,type ButtonAlign} from "./parseButtonPanel";
 import {buttonDesignClasses,buttonDesignStyle} from "./buttonDesign";
 import {safeButtonUrl} from "./buttonLink";
+import {normalizeButtonIcon} from "./buttonIcon";
+import {ButtonIcon} from "./ButtonIcon";
 
 export const BUTTON_VARIANT_CLASSES: Record<string, string> = {
   primary: "bg-blue-600 parari-tone-bg-blue-600 text-white hover:bg-blue-700 parari-tone-hover-bg-blue-700",
@@ -42,6 +44,7 @@ export function ButtonPanelRenderer({
     BUTTON_VARIANT_CLASSES[variant] ?? BUTTON_VARIANT_CLASSES.dark;
 
   const widthClass=buttonWidthClass(data.width);
+  const icon=normalizeButtonIcon(data.icon);
   const body = (
     <span
       className={[
@@ -49,10 +52,11 @@ export function ButtonPanelRenderer({
         "font-bold shadow-sm transition",
         buttonDesignClasses(data.design),
         buttonClass,
+        ...(icon?["gap-2"]:[]),
       ].join(" ")}
       style={buttonDesignStyle(data.design)}
     >
-      {label || url}
+      {icon?<>{data.iconPosition!=="right"&&<ButtonIcon name={icon}/>}<span className="min-w-0 break-words [overflow-wrap:anywhere]">{label||url}</span>{data.iconPosition==="right"&&<ButtonIcon name={icon}/>}</>:label||url}
     </span>
   );
 

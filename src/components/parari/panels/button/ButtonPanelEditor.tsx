@@ -9,6 +9,9 @@ import { usePreferredUiLocale } from "@/components/parari/settings/PreferredUiLo
 import { BUTTON_COLORS, BUTTON_COLOR_HEX, BUTTON_SHAPES, BUTTON_SIZES, buttonDesignClasses, buttonDesignStyle, normalizeButtonDesign, type ButtonColor, type ButtonDesign, type ButtonShape, type ButtonSize } from "./buttonDesign";
 import { buttonColorLabel, buttonDesignCopy } from "./buttonDesignCopy";
 import { ButtonLinkControls } from "./ButtonLinkControls";
+import { BUTTON_ICONS,normalizeButtonIcon } from "./buttonIcon";
+import { ButtonIcon } from "./ButtonIcon";
+import { buttonIconCopy } from "./buttonIconCopy";
 
 const VARIANTS = ["", "dark", "primary", "green", "red", "amber", "outline", "light"] as const;
 const ALIGNS = ["left", "center", "right"] as const;
@@ -17,6 +20,7 @@ const SELECT_CLASS = "min-w-0 w-full rounded-md border border-neutral-200 bg-whi
 export function ButtonPanelEditor({ data, onChangeRaw }: PanelEditorProps<ButtonPanelData>) {
   const {locale} = usePreferredUiLocale("ja");
   const copy = buttonDesignCopy[locale];
+  const iconCopy = buttonIconCopy[locale];
   const id = useId();
   const [menu, setMenu] = useState<"design"|"link"|null>(null);
   const [draftData, setDraftData] = useState<ButtonPanelData>({...data, align:data.align??"left"});
@@ -31,6 +35,7 @@ export function ButtonPanelEditor({ data, onChangeRaw }: PanelEditorProps<Button
     commit(next);
   };
   const design = draftData.design;
+  const icon = normalizeButtonIcon(draftData.icon);
   const changeDesign = (partial: Partial<ButtonDesign>) => update({design:normalizeButtonDesign({...design,...partial})});
   const variantLabels = [copy.standard,buttonColorLabel(copy,"black"),buttonColorLabel(copy,"blue"),buttonColorLabel(copy,"green"),buttonColorLabel(copy,"red"),buttonColorLabel(copy,"yellow"),copy.outline,copy.light];
   const buttonClass = BUTTON_VARIANT_CLASSES[(draftData.variant||"dark").toLowerCase()]??BUTTON_VARIANT_CLASSES.dark;
@@ -52,7 +57,8 @@ export function ButtonPanelEditor({ data, onChangeRaw }: PanelEditorProps<Button
   }
   return <div>
     <div className={"flex "+alignClass}>
-      <div className={["inline-flex max-w-full min-w-0 items-center justify-center shadow-sm font-bold",buttonWidthClass(draftData.width),buttonDesignClasses(design),buttonClass].join(" ")} style={buttonDesignStyle(design)}>
+      <div className={["inline-flex max-w-full min-w-0 items-center justify-center shadow-sm font-bold",buttonWidthClass(draftData.width),buttonDesignClasses(design),buttonClass,...(icon?["gap-2"]:[])].join(" ")} style={buttonDesignStyle(design)}>
+        {icon&&draftData.iconPosition!=="right"&&<ButtonIcon name={icon}/>}
         <input
           aria-label={copy.label}
           value={draftData.label}
@@ -62,6 +68,7 @@ export function ButtonPanelEditor({ data, onChangeRaw }: PanelEditorProps<Button
           className="min-w-0 w-full border-0 bg-transparent p-0 text-center text-inherit outline-none placeholder:opacity-60"
           placeholder={copy.label}
         />
+        {icon&&draftData.iconPosition==="right"&&<ButtonIcon name={icon}/>}
       </div>
     </div>
     <div className="mt-2 flex flex-wrap items-center gap-1.5" onKeyDown={e=>{if(e.key==="Escape"&&menu){e.stopPropagation();setMenu(null);}}}>
@@ -87,6 +94,16 @@ export function ButtonPanelEditor({ data, onChangeRaw }: PanelEditorProps<Button
           {colorControl("background",copy.background)}
           {colorControl("foreground",copy.foreground)}
           {colorControl("borderColor",copy.border)}
+        </div>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          <label className="min-w-0 text-xs text-neutral-600"><span className="mb-1 block">{iconCopy[0]}</span><div className="flex items-center gap-1">
+            {icon&&<span className="flex h-5 w-5 shrink-0 items-center justify-center text-neutral-700"><ButtonIcon name={icon}/></span>}
+            <select className={SELECT_CLASS} value={icon??""} onChange={e=>{const next=normalizeButtonIcon(e.target.value);update({icon:next,...(!next?{iconPosition:undefined}:{})});}}>
+              <option value="">{iconCopy[1]}</option>
+              {BUTTON_ICONS.map((name,i)=><option key={name} value={name}>{iconCopy[5][i]}</option>)}
+            </select>
+          </div></label>
+          {icon&&<label className="min-w-0 text-xs text-neutral-600"><span className="mb-1 block">{iconCopy[2]}</span><select className={SELECT_CLASS} value={draftData.iconPosition??"left"} onChange={e=>update({iconPosition:e.target.value==="right"?"right":undefined})}><option value="left">{iconCopy[3]}</option><option value="right">{iconCopy[4]}</option></select></label>}
         </div>
         {design&&<button type="button" className="text-xs text-neutral-600 underline" onClick={()=>update({design:undefined})}>{copy.reset}</button>}
       </>}
