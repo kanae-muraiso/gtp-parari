@@ -27,7 +27,10 @@ const security=load("src/components/parari/panels/markdown/markdownSecurity.ts",
  "@/lib/parari/security/safeParariUrl":urls
 });
 const table=load("src/components/parari/panels/table/tableSsot.ts");
-const list=load("src/components/parari/panels/list/serializeListPanel.ts");
+const listMarker=load("src/components/parari/panels/list/listMarker.ts");
+const listHierarchy=load("src/components/parari/panels/list/listHierarchy.ts");
+const listDesign=load("src/components/parari/panels/list/listDesign.ts");
+const list=load("src/components/parari/panels/list/serializeListPanel.ts",{"./listMarker":listMarker,"./listHierarchy":listHierarchy,"./listDesign":listDesign});
 const convert=load("src/components/parari/panels/markdown/convertMarkdownToParari.ts",{
  "@/components/parari/panels/table/tableSsot":table,
  "@/components/parari/panels/list/serializeListPanel":list,

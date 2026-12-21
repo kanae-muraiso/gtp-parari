@@ -13,7 +13,10 @@ import {
 } from "@/lib/parari/parseSsotBlocks";
 import RichTextRenderer from "@/components/parari/richText/RichTextRenderer";
 import { projectLegacyUiBlock, type LegacyUiDisplayBlock } from "@/lib/parari/reader/legacyUiDisplay";
-import type { RichDocument } from "@/lib/parari/richText/types";
+import type { RichDocument, RichTextTheme } from "@/lib/parari/richText/types";
+import { buildListTree, type ListTreeNode } from "@/components/parari/panels/list/listHierarchy";
+import { listFontSize, listSpacingClass, normalizeListDesign, type ListDesign } from "@/components/parari/panels/list/listDesign";
+import type { ListMarker } from "@/components/parari/panels/list/listMarker";
 
 type SsotBlockRendererProps = {
   text: string;
@@ -142,6 +145,34 @@ function PlainBlock({
   );
 }
 
+const sizedListTheme: RichTextTheme = {
+  paragraphClassName: "leading-[1.9] text-neutral-900 whitespace-pre-wrap",
+  chapterClassName: "pt-3 text-[1.455em] leading-[1.45] font-semibold text-neutral-900",
+  subheadingClassName: "pt-3 text-[1.15em] leading-[1.55] font-semibold text-neutral-900",
+};
+
+function NestedRichList({ nodes, marker, depth = 0, design }: {
+  nodes: ListTreeNode<RichDocument>[]; marker?: ListMarker; depth?: number; design?: ListDesign;
+}) {
+  const Tag = marker === "number" ? "ol" : "ul";
+  const theme = design?.textSize ? sizedListTheme : undefined;
+  const spacing = listSpacingClass(design?.spacing);
+  const nestedGap = depth > 0 && design?.spacing ? (design.spacing === "compact" ? "mt-0.5" : "mt-4") : "";
+  return <Tag role={marker === "number" ? undefined : "list"}
+    style={depth === 0 && design?.textSize ? {fontSize: listFontSize(design.textSize, 16.5)} : undefined}
+    className={[spacing, marker === "number" ? "list-decimal pl-6" : "list-none", depth > 0 && marker !== "number" ? "pl-5" : "", nestedGap].filter(Boolean).join(" ")}>
+    {nodes.map((node, i) => <li key={i} className={marker === "number" ? "pl-1" : undefined}>
+      {marker === "number" || marker === "none"
+        ? <RichTextRenderer document={node.text} theme={theme}/>
+        : <div className="flex items-start gap-2">
+          <span aria-hidden="true" className={"mt-[0.55em] shrink-0 " + (theme ? "text-[0.75em]" : "text-xs")}>{marker === "check" ? "✓" : "•"}</span>
+          <div className="min-w-0 flex-1"><RichTextRenderer document={node.text} theme={theme}/></div>
+        </div>}
+      {node.children.length > 0 && <NestedRichList nodes={node.children} marker={marker} depth={depth + 1} design={design}/>}
+    </li>)}
+  </Tag>;
+}
+
 function RichCard({
   title,
   hasBody,
@@ -149,23 +180,37 @@ function RichCard({
   items,
   variant,
   role,
+  marker,
+  levels,
+  design: rawDesign,
 }: Extract<LegacyUiDisplayBlock, {kind:"card"}>) {
   void variant;
+  const design = role === "list" ? normalizeListDesign(rawDesign) : undefined;
 
   return (
     <div>
       {title ? (
-        <div className="mb-2 text-base font-semibold text-neutral-900">
+        <div className="mb-2 text-base font-semibold text-neutral-900" style={design?.titleSize ? {fontSize: listFontSize(design.titleSize, 16)} : undefined}>
           {title}
         </div>
       ) : null}
 
       {hasBody ? (
-        role === "list" ? (
+        role === "list" ? (levels?.some(Boolean) || design?.spacing || design?.textSize) ? (
+          <NestedRichList nodes={buildListTree(items,levels)} marker={marker} design={design}/>
+        ) : marker === "number" ? (
+          <ol className="list-decimal space-y-2 pl-6">
+            {items.map((item,index) => <li key={`list-item-${index}`} className="pl-1"><RichTextRenderer document={item} /></li>)}
+          </ol>
+        ) : marker === "none" ? (
+          <ul role="list" className="list-none space-y-2">
+            {items.map((item,index) => <li key={`list-item-${index}`}><RichTextRenderer document={item} /></li>)}
+          </ul>
+        ) : (
           <ul className="space-y-2">
             {items.map((item, index) => (
               <li key={`list-item-${index}`} className="flex items-start gap-2">
-                <span className="mt-[0.55em] shrink-0 text-xs">•</span>
+                <span className="mt-[0.55em] shrink-0 text-xs">{marker === "check" ? "✓" : "•"}</span>
                 <div className="min-w-0 flex-1">
                   <RichTextRenderer document={item} />
                 </div>

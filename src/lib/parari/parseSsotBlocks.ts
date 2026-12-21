@@ -3,6 +3,9 @@
 // SSOT記法パーサー v0.1
 // [ACCORDION] [NOTICE] [LIST] [PROFILE] [BUTTON] [LINKS] [MENU] を意味ブロックに分解する
 
+import { readListDesign, type ListDesign } from "@/components/parari/panels/list/listDesign";
+import { readListMarker, type ListMarker } from "@/components/parari/panels/list/listMarker";
+
 export type SsotVariant =
   | "primary"
   | "secondary"
@@ -31,6 +34,8 @@ export type SsotAccordionBlock = {
 export type SsotCardBlock = {
   kind: "card";
   role: SsotCardRole;
+  marker?: ListMarker;
+  design?: ListDesign;
   title: string;
   body: string;
   variant: SsotVariant;
@@ -82,6 +87,8 @@ type OpenBlock =
   | {
       type: "card";
       role: SsotCardRole;
+      marker?: ListMarker;
+      design?: ListDesign;
       title: string;
       bodyLines: string[];
       pendingBlankLines: number;
@@ -278,6 +285,8 @@ export function parseSsotBlocks(input: string): SsotBlock[] {
       blocks.push({
         kind: "card",
         role: openBlock.role,
+        ...(openBlock.marker ? { marker: openBlock.marker } : {}),
+        ...(openBlock.design ? { design: openBlock.design } : {}),
         title: openBlock.title.trim(),
         body: openBlock.bodyLines.join("\n").trim(),
         variant: openBlock.variant,
@@ -304,7 +313,7 @@ export function parseSsotBlocks(input: string): SsotBlock[] {
     openBlock = null;
   }
 
-  function startTag(tag: KnownTag, variantRaw: string | undefined, rest: string) {
+  function startTag(tag: KnownTag, variantRaw: string | undefined, rest: string, attrs?: string) {
     if (openBlock) {
       flushOpenBlock();
     } else {
@@ -332,6 +341,7 @@ export function parseSsotBlocks(input: string): SsotBlock[] {
       openBlock = {
         type: "card",
         role: cardRole,
+        ...(cardRole === "list" ? { marker: readListMarker(attrs), design: readListDesign(attrs) } : {}),
         title: rest,
         bodyLines: [],
         pendingBlankLines: 0,
@@ -390,7 +400,7 @@ export function parseSsotBlocks(input: string): SsotBlock[] {
       const variantRaw = tagMatch[2];
       const rest = tagMatch[4] ?? "";
 
-      startTag(tag, variantRaw, rest);
+      startTag(tag, variantRaw, rest, tagMatch[3]);
       continue;
     }
 
