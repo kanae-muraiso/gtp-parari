@@ -4,7 +4,7 @@
 import { COVER_KEYS } from "@/components/parari/panels/cover/coverSsot";
 import type { CompiledReaderView, SafeReaderBlock } from "../reader/compileReaderView";
 import type { RichDocument } from "../richText/types";
-import { isTextDivider, parseUnderline, encodeUnderline, parseSizedText, encodeSizedText, readTextAlignment } from "../richText/textDecorations";
+import { isTextDivider, parseUnderline, encodeUnderline, parseStyledText, encodeStyledText, readTextAlignment } from "../richText/textDecorations";
 import { readerInlinePattern, looksLikeReaderInlineUrl } from "../richText/readerInlineGrammar";
 import { isRichTextColorName } from "../richText/textColors";
 import { isCompletePageEdition, type PageTextField, type PageTranslationManifest } from "./pageContentLocale";
@@ -85,8 +85,8 @@ function traversePageFields(reader: CompiledReaderView, replacements?: Readonly<
         const run=parseUnderline(m[10]);
         output+=run ? encodeUnderline({...run,text:add(key+".underline",run.text)}) : m[0];
       } else if (m[11]!==undefined) {
-        const run=parseSizedText(m[11]);
-        output+=run ? encodeSizedText({...run,text:add(key+".size",run.text)}) : m[0];
+        const run=parseStyledText(m[11]);
+        output+=run ? encodeStyledText({...run,text:add(key+(run.background? ".highlight":".size"),run.text)}) : m[0];
       } else {
         output+="*"+add(key+".italic",m[9])+"*";
       }

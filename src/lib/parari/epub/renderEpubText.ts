@@ -2,7 +2,7 @@
 // 2026-10-30 JST
 // PART: Read saved inline notation into safe, semantic EPUB XHTML.
 // Notes are local to each content document. No SSOT is modified.
-import { isTextDivider, parseUnderline, UNDERLINE_TOKEN_SOURCE, SIZE_TOKEN_SOURCE, parseSizedText, readTextAlignment } from "@/lib/parari/richText/textDecorations";
+import { isTextDivider, parseUnderline, UNDERLINE_TOKEN_SOURCE, STYLED_TEXT_TOKEN_SOURCE, parseStyledText, readTextAlignment, TEXT_HIGHLIGHT_HEX } from "@/lib/parari/richText/textDecorations";
 import { isRichTextColorName, RICH_TEXT_COLOR_HEX } from "@/lib/parari/richText/textColors";
 
 export type EpubTextContext = { notes: string[]; warnings: string[] };
@@ -28,7 +28,7 @@ export function renderEpubInlines(text: string, context: EpubTextContext, depth 
   if (depth > 12) return escape(text);
   // Current editor notation plus legacy link/color notation; malformed tokens remain text.
   const legacyPattern = /\[\[([^\]]+)\]\]\(([^)]+)\)|\[\[([^\]]+)\]\]\{([^}]+)\}|\[\[([^\]|｜]+)[|｜]([^\]]+)\]\]|⟦lk:([^|⟧]+)\|([^⟧]+)⟧|\[([^\]]+)\]\(([^)]+)\)|!!([^!]+)!!|！！([^！]+)！！|\*\*\*([^*]+)\*\*\*|\*\*([^*]+)\*\*|\*([^*]+)\*/g;
-  const pattern = new RegExp(legacyPattern.source+"|("+UNDERLINE_TOKEN_SOURCE+")|("+SIZE_TOKEN_SOURCE+")", "g");
+  const pattern = new RegExp(legacyPattern.source+"|("+UNDERLINE_TOKEN_SOURCE+")|("+STYLED_TEXT_TOKEN_SOURCE+")", "g");
   const inline = (value: string) => renderEpubInlines(value, context, depth + 1);
   const link = (label: string, value: string) => {
     const url = safeEpubLink(value);
@@ -71,13 +71,13 @@ export function renderEpubInlines(text: string, context: EpubTextContext, depth 
         output += `<u>${body}</u>`;
       } else output += escape(match[16]);
     } else if (match[17] !== undefined) {
-      const run = parseSizedText(match[17]);
+      const run = parseStyledText(match[17]);
       if (run) {
         let body = escape(run.text);
         if (run.italic) body = `<em>${body}</em>`;
         if (run.bold) body = `<strong>${body}</strong>`;
         if (run.underline) body = `<u>${body}</u>`;
-        output += `<span style="font-size:${run.size}%;${run.size >= 150 ? "line-height:1.35;" : ""}${run.color ? "color:"+RICH_TEXT_COLOR_HEX[run.color]+";" : ""}">${body}</span>`;
+        output += `<span style="${run.size !== 100 ? "font-size:"+run.size+"%;" : ""}${run.background ? "background-color:"+TEXT_HIGHLIGHT_HEX[run.background]+";" : ""}${run.size >= 150 ? "line-height:1.35;" : ""}${run.color ? "color:"+RICH_TEXT_COLOR_HEX[run.color]+";" : ""}">${body}</span>`;
       } else output += escape(match[17]);
     } else output += `<em>${inline(match[15])}</em>`;
     offset = match.index! + match[0].length;

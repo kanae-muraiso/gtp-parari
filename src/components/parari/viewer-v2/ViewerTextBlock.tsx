@@ -4,7 +4,7 @@
 "use client";
 
 import React from "react";
-import { isTextDivider, TEXT_DIVIDER_CLASS, parseUnderline, type UnderlineRun, type SizedTextRun, parseSizedText, readTextAlignment } from "@/lib/parari/richText/textDecorations";
+import { isTextDivider, TEXT_DIVIDER_CLASS, parseUnderline, type UnderlineRun, type StyledTextRun, parseStyledText, readTextAlignment, TEXT_HIGHLIGHT_HEX } from "@/lib/parari/richText/textDecorations";
 import { readerInlinePattern, looksLikeReaderInlineUrl } from "@/lib/parari/richText/readerInlineGrammar";
 import { dictionaryStatus, DICTIONARY_MARK_CLASSES } from "@/lib/parari/english/dictionary";
 import { createPortal } from "react-dom";
@@ -35,7 +35,7 @@ type InlineToken =
   | { kind: "bold"; text: string }
   | { kind: "italic"; text: string }
   | ({ kind: "underline" } & UnderlineRun)
-  | ({ kind: "size" } & SizedTextRun)
+  | ({ kind: "size" } & StyledTextRun)
   | {
       kind: "color";
       text: string;
@@ -419,10 +419,23 @@ function renderInlineContent(
 
     if (token.kind === "size") {
       let content: React.ReactNode = token.text;
+      // A highlight must not disable reader dictionary links. The run body is
+      // literal text, so recognize words only (never reparse inline markup).
+      if (token.background && dictionaryMode !== "off") {
+        const parts: React.ReactNode[] = [];
+        let offset = 0;
+        for (const match of token.text.matchAll(READER_WORD_PATTERN)) {
+          parts.push(token.text.slice(offset, match.index));
+          parts.push(renderWordToken(match[0], dictionaryMode, noteState, dictionaryLookup, `${noteKey}-highlight-${match.index}`));
+          offset = match.index! + match[0].length;
+        }
+        parts.push(token.text.slice(offset));
+        content = parts;
+      }
       if (token.italic) content = <em>{content}</em>;
       if (token.bold) content = <strong>{content}</strong>;
       if (token.underline) content = <u className="underline underline-offset-4">{content}</u>;
-      return <span key={`size-${noteKey}`} style={{fontSize: `${token.size}%`, lineHeight: token.size >= 150 ? 1.35 : undefined, color: token.color ? RICH_TEXT_COLOR_HEX[token.color] : undefined}}>{content}</span>;
+      return <span key={`size-${noteKey}`} style={{fontSize: token.size !== 100 ? `${token.size}%` : undefined, backgroundColor: token.background ? TEXT_HIGHLIGHT_HEX[token.background] : undefined, lineHeight: token.size >= 150 ? 1.35 : undefined, color: token.color ? RICH_TEXT_COLOR_HEX[token.color] : undefined}}>{content}</span>;
     }
     if (token.kind === "underline") {
       let content: React.ReactNode = token.text;
@@ -552,7 +565,7 @@ function tokenizeInlineContent(source: string): InlineToken[] {
       const run = parseUnderline(match[10]);
       tokens.push(run ? { kind: "underline", ...run } : {kind: "text", text: match[0]});
     } else if (match[11] !== undefined) {
-      const run = parseSizedText(match[11]);
+      const run = parseStyledText(match[11]);
       tokens.push(run ? { kind: "size", ...run } : { kind: "text", text: match[0] });
     } else {
       tokens.push({ kind: "word", text: match[0] });

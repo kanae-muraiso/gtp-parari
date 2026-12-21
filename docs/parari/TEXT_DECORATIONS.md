@@ -12,3 +12,9 @@
 - A ▾: 80%, 100% (inherited/default), 120%, 150%, 200%. Applies to selected text or subsequent typing; 100% removes only the size override. For example `⟦s:150+bold+italic+underline+red|text⟧`. Only the four non-default size values and known modifiers are recognized. Delimiter escaping matches underline. Sizes are relative to the enclosing text/heading, not fixed pixels.
 - ≡ ▾: left (default), center, right. Applies to the current/selected paragraphs, including their soft lines. Center/right are recorded with a leading `⟦a:center⟧` or `⟦a:right⟧`; headings retain their `## ` or `### ` prefix. Left removes the override. TOC uses plain heading labels.
 - New layout syntax never changes panel boundaries or database schema. Oversized decorated paragraphs are kept intact in the physical-page fallback. Link labels retain the existing plain-label serialization behavior.
+
+## Inline background highlight
+
+- Highlight control (yellow-backed A ▾) is beside the existing foreground color picker. Seven pale colors (yellow/pink/orange/green/blue/purple/gray) and clear. Applies to selected characters or subsequent typing, independently of the panel background. Clear removes only the highlight. New labels follow the ten UI locales.
+- `⟦bg:yellow|text⟧` and `⟦bg:blue+s:150+bold+italic+underline+red|text⟧` store the author's highlight and optional existing styles in the same TEXT SSOT. Fixed named palette only; escape backslash and closing delimiter exactly as size/underline. Without a highlight, existing notation remains byte-compatible. The 100% size resets size only. No new DB fields.
+- Public/legacy reader, editor, EPUB/HTML email, TOC and PAGE translation share the token grammar, and physical-page fallback keeps highlight runs intact. Existing link labels keep their previous plain-label serialization. Optional dictionary study backgrounds may take precedence visually, without changing author SSOT.

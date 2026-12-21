@@ -2,7 +2,7 @@
 // 2026-04-15 JST
 
 import type React from "react";
-import type { SizedTextRun, TextAlignment } from "./textDecorations";
+import type { StyledTextRun, TextAlignment } from "./textDecorations";
 import type { RichTextColorName } from "./textColors";
 
 /**
@@ -52,7 +52,7 @@ export type RichInline =
   | RichTextInline
   | RichBoldInline
   | RichColorInline
-  | (Omit<SizedTextRun, "text"> & {type: "size"; text: React.ReactNode})
+  | (Omit<StyledTextRun, "text"> & {type: "size"; text: React.ReactNode})
   | { type: "italic"; text: React.ReactNode; bold?: boolean }
   | { type: "underline"; text: React.ReactNode; bold?: boolean; italic?: boolean; color?: RichTextColorName };
 

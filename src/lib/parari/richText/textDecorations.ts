@@ -47,6 +47,46 @@ export function parseSizedText(token: string): SizedTextRun | null {
     underline: flags.includes("underline"), color: flags.find(isRichTextColorName),
   };
 }
+// Author-selected inline highlights. A fixed palette is shared by the editor,
+// reader and exports; no arbitrary CSS is accepted from SSOT.
+export const TEXT_HIGHLIGHT_NAMES = ["yellow", "pink", "orange", "green", "blue", "purple", "gray"] as const;
+export type TextHighlightName = typeof TEXT_HIGHLIGHT_NAMES[number];
+export const TEXT_HIGHLIGHT_HEX: Record<TextHighlightName, string> = {
+  yellow: "#fff1a0", pink: "#fbd9df", orange: "#fce0c2", green: "#d5f0d5",
+  blue: "#d1e9fb", purple: "#e8ddf8", gray: "#e5e7eb",
+};
+export function isTextHighlightName(value: string): value is TextHighlightName {
+  return (TEXT_HIGHLIGHT_NAMES as readonly string[]).includes(value);
+}
+export type StyledTextRun = Omit<SizedTextRun, "size"> & { size: TextSizePercent; background?: TextHighlightName };
+const highlightSource = String.raw`⟦bg:(?:${TEXT_HIGHLIGHT_NAMES.join("|")})(?:\+s:(?:80|120|150|200))?(?:\+(?:underline|${modifiers}))*\|(?:\\[\\⟧]|[^\\⟧\r\n])+⟧`;
+const highlightPattern = new RegExp(`^${highlightSource}$`);
+// Keep the previous size notation and capture-group indices intact.
+export const STYLED_TEXT_TOKEN_SOURCE = `(?:${SIZE_TOKEN_SOURCE}|${highlightSource})`;
+export function encodeStyledText(run: StyledTextRun): string {
+  if (!run.background) {
+    if (run.size === 100) throw new Error("A styled run needs a size or background");
+    return encodeSizedText({...run, size: run.size});
+  }
+  const flags = [run.size !== 100 && `s:${run.size}`, run.bold && "bold", run.italic && "italic", run.underline && "underline", run.color].filter(Boolean);
+  return `⟦bg:${run.background}${flags.map(flag => "+" + flag).join("")}|${run.text.replace(/[\\⟧]/g, char => "\\" + char)}⟧`;
+}
+export function parseStyledText(token: string): StyledTextRun | null {
+  const sized = parseSizedText(token);
+  if (sized) return sized;
+  if (!highlightPattern.test(token)) return null;
+  const separator = token.indexOf("|");
+  const [background, ...flags] = token.slice(4, separator).split("+");
+  if (!isTextHighlightName(background)) return null;
+  const size = flags.find(flag => flag.startsWith("s:"));
+  return {
+    text: token.slice(separator + 1, -1).replace(/\\([\\⟧])/g, "$1"),
+    background, size: size ? Number(size.slice(2)) as TextSizePercent : 100,
+    bold: flags.includes("bold"), italic: flags.includes("italic"), underline: flags.includes("underline"),
+    color: flags.find(isRichTextColorName),
+  };
+}
+
 export type TextAlignment = "left" | "center" | "right";
 export function readTextAlignment(value: string): { text: string; alignment?: TextAlignment; prefix: string } {
   const match = value.match(/^⟦a:(center|right)⟧/);
