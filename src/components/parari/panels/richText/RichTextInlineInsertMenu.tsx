@@ -21,6 +21,8 @@ import { usePreferredUiLocale } from "@/components/parari/settings/PreferredUiLo
 import { textHighlightCopy } from "@/lib/parari/i18n/textHighlightCopy";
 
 export type RichTextInlineMenuAction =
+  | { kind: "undo" | "redo"; label: string; title: string; disabled: boolean }
+  | { kind: "clearFormat"; label: string; title: string }
   | { kind: "highlight"; background: TextHighlightName | null; label: string; title?: string }
   | { kind: "size"; size: TextSizePercent; label: string; title?: string }
   | { kind: "alignment"; alignment: TextAlignment; label: string; title?: string }
@@ -32,7 +34,7 @@ export type RichTextInlineMenuAction =
     }
   | {
       kind: "format";
-      format: "bold" | "italic" | "underline" | "red";
+      format: "bold" | "italic" | "underline" | "strikethrough" | "red";
       label: string;
       title?: string;
     }
@@ -517,16 +519,21 @@ function ToolbarButton({
     action.kind === "link" ||
     action.kind === "panel";
 
+  const disabled = (action.kind === "undo" || action.kind === "redo") && action.disabled;
+  const editingAction = action.kind === "undo" || action.kind === "redo" || action.kind === "clearFormat" || (action.kind === "format" && action.format === "strikethrough");
   return (
     <button
       type="button"
       title={action.title}
+      disabled={disabled}
+      aria-label={editingAction ? action.title : undefined}
+      onClick={event => { if (editingAction && event.detail === 0 && !disabled) onSelect(action); }}
       onMouseDown={(event) => {
         event.preventDefault();
-        onSelect(action);
+        if (!disabled) onSelect(action);
       }}
       className={[
-        "rounded-full border px-2 py-1 text-[10px] font-semibold shadow-sm transition",
+        "rounded-full border px-2 py-1 text-[10px] font-semibold shadow-sm transition disabled:opacity-35 disabled:cursor-default",
         active
           ? "border-neutral-400 bg-neutral-800 text-white"
           : emphasized
@@ -534,7 +541,7 @@ function ToolbarButton({
             : "border-neutral-200 bg-white text-neutral-600 hover:bg-neutral-100 hover:text-neutral-800",
       ].join(" ")}
     >
-      {action.kind === "format" && action.format === "italic" ? <em>{action.label}</em> : action.kind === "format" && action.format === "underline" ? <u>{action.label}</u> : action.label}
+      {action.kind === "format" && action.format === "italic" ? <em>{action.label}</em> : action.kind === "format" && action.format === "underline" ? <u>{action.label}</u> : action.kind === "format" && action.format === "strikethrough" ? <s>{action.label}</s> : action.label}
     </button>
   );
 }

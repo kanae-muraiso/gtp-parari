@@ -86,7 +86,7 @@ function traversePageFields(reader: CompiledReaderView, replacements?: Readonly<
         output+=run ? encodeUnderline({...run,text:add(key+".underline",run.text)}) : m[0];
       } else if (m[11]!==undefined) {
         const run=parseStyledText(m[11]);
-        output+=run ? encodeStyledText({...run,text:add(key+(run.background? ".highlight":".size"),run.text)}) : m[0];
+        output+=run ? encodeStyledText({...run,text:add(key+(run.background ? ".highlight" : run.size === 100 && run.strike ? ".strike" : ".size"),run.text)}) : m[0];
       } else {
         output+="*"+add(key+".italic",m[9])+"*";
       }

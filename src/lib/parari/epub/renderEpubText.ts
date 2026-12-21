@@ -77,6 +77,7 @@ export function renderEpubInlines(text: string, context: EpubTextContext, depth 
         if (run.italic) body = `<em>${body}</em>`;
         if (run.bold) body = `<strong>${body}</strong>`;
         if (run.underline) body = `<u>${body}</u>`;
+        if (run.strike) body = `<s>${body}</s>`;
         output += `<span style="${run.size !== 100 ? "font-size:"+run.size+"%;" : ""}${run.background ? "background-color:"+TEXT_HIGHLIGHT_HEX[run.background]+";" : ""}${run.size >= 150 ? "line-height:1.35;" : ""}${run.color ? "color:"+RICH_TEXT_COLOR_HEX[run.color]+";" : ""}">${body}</span>`;
       } else output += escape(match[17]);
     } else output += `<em>${inline(match[15])}</em>`;

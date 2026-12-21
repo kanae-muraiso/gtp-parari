@@ -142,6 +142,64 @@ const renderDoc=html=>new JSDOM(html).window.document;
   assert.equal(saved,'先頭⟦bg:pink|追加⟧と末尾');
   const hm=collectPageTranslationFields(compileReaderView('[PAGE]\ntitle: Test\n\n[T]\n'+highlighted,'highlight-fixture'));
   assert.ok(hm.fields.some(f=>f.text==='こんにちは'&&f.id.endsWith('.highlight')));assert.equal(hm.deferred.length,0);assert.ok(!JSON.stringify(hm.fields).includes('⟦'));
+  const {textEditingCopy}=require('../src/lib/parari/i18n/textEditingCopy.ts');
+  const button=title=>[...document.querySelectorAll('button')].find(b=>b.title===title);
+  // First edit, exact partial formatting, undo/redo button availability and toggle.
+  editor=await mount('前半と後半');
+  assert.equal(button('元に戻す').disabled,true);
+  assert.equal(button('やり直す').disabled,true);
+  await select(editor,'前半と後半',2,3);await press('取り消し線');
+  assert.equal(saved,'前半⟦st|と⟧後半');
+  assert.equal(button('元に戻す').disabled,false);
+  await press('元に戻す');assert.equal(saved,'前半と後半');
+  assert.equal(button('やり直す').disabled,false);
+  await press('やり直す');assert.equal(saved,'前半⟦st|と⟧後半');
+  await select(editor,'と',0,1);await press('取り消し線');assert.equal(saved,'前半と後半');
+  await press('元に戻す');assert.equal(saved,'前半⟦st|と⟧後半');
+  await select(editor,'と',0,1);await press('太字');
+  assert.equal(saved,'前半⟦st+bold|と⟧後半');
+  assert.equal(button('やり直す').disabled,true);
+  // Combined styling, save/reopen, and partial clear without losing any text.
+  const striking=highlighted.replace('+underline+red|','+underline+strike+red|').replace('s:120|見出し','s:120+strike|見出し');
+  editor=await mount(highlighted);
+  await select(editor,'こんにちは',0,5);await press('取り消し線');
+  await select(editor,'見出し',0,3);await press('取り消し線');
+  assert.equal(saved,striking);
+  editor=await mount(striking);
+  editor.getEditorState().read(()=>{const n=$getRoot().getAllTextNodes()[0];assert.ok(n.hasFormat('strikethrough')&&n.hasFormat('underline')&&n.hasFormat('italic')&&n.hasFormat('bold'));});
+  for(const html of [renderToStaticMarkup(React.createElement(ViewerTextBlock,{text:striking})),renderToStaticMarkup(React.createElement(RichTextRenderer,{document:parseRichText(striking)})),renderEpubText(striking,{notes:[],warnings:[]})]){
+    const d=renderDoc(html);assert.equal(d.querySelector('p s u').textContent,'こんにちは');assert.equal(d.querySelector('h1 s,h2 s').textContent,'見出し');assert.ok(!d.body.textContent.includes('⟦'));
+    assert.equal(d.querySelector('p span').style.backgroundColor,'rgb(255, 241, 160)');
+  }
+  assert.deepEqual(extractTextBlockHeadings(striking),[{level:2,title:'見出し'}]);
+  await select(editor,'こんにちは',1,4);await press('書式をクリア');
+  const partial='⟦a:center⟧⟦bg:yellow+s:150+bold+italic+underline+strike+red|こ⟧んにち⟦bg:yellow+s:150+bold+italic+underline+strike+red|は⟧世界'+striking.slice(striking.indexOf('\n\n'));
+  assert.equal(saved,partial);
+  await press('元に戻す');assert.equal(saved,striking);
+  await press('やり直す');assert.equal(saved,partial);
+  await select(editor,'見出し',0,3);await press('書式をクリア');
+  assert.ok(saved.includes('## ⟦a:right⟧見出し'));
+  // Multi-paragraph selection spanning links and notes preserves structure.
+  editor=await mount('**始まり** [[参照]](https://example.com) [[注釈]]{説明}\n\n⟦a:right⟧⟦st+italic|終わり⟧');
+  await React.act(async()=>editor.update(()=>{const nodes=$getRoot().getAllTextNodes();nodes[0].select(0,0);const last=nodes.at(-1);$getSelection().focus.set(last.getKey(),last.getTextContentSize(),"text");},{discrete:true}));await settle();
+  await press('書式をクリア');assert.equal(saved,'始まり [[参照]](https://example.com) [[注釈]]{説明}\n\n⟦a:right⟧終わり');
+  // Collapsed clear only changes the next typed text.
+  editor=await mount('⟦st+bold|前後⟧');
+  await select(editor,'前後',1,1);await press('書式をクリア');
+  await React.act(async()=>editor.update(()=>$getSelection().insertText('中'),{discrete:true}));await settle();
+  assert.equal(saved,'⟦st+bold|前⟧中⟦st+bold|後⟧');
+  const escapedStrike=encodeStyledText({size:100,strike:true,bold:true,text:'日本語⟧\\🏝️'});
+  assert.equal(parseStyledText(escapedStrike).text,'日本語⟧\\🏝️');
+  assert.equal(parseStyledText('⟦st+unknown|no⟧'),null);
+  assert.equal(parseStyledText('~~literal~~'),null);
+  const strikeManifest=collectPageTranslationFields(compileReaderView('[PAGE]\ntitle: Test\n\n[T]\n⟦st|対象⟧','strike-fixture'));
+  assert.ok(strikeManifest.fields.some(f=>f.text==='対象'&&f.id.endsWith('.strike')));
+  for(const [locale,copy] of Object.entries(textEditingCopy)){
+    window.history.replaceState({},'', '?lang='+locale);
+    editor=await mount('Locale');
+    for(const title of Object.values(copy))assert.ok(button(title),locale+': '+title);
+  }
+  window.history.replaceState({},'', '?lang=ja');
   const {textHighlightCopy}=require('../src/lib/parari/i18n/textHighlightCopy.ts');
   for(const [locale,copy] of Object.entries(textHighlightCopy)){
     window.history.replaceState({},'', '?lang='+locale);
@@ -155,5 +213,5 @@ const renderDoc=html=>new JSDOM(html).window.document;
   assert.ok(parseBlocks(ssot).some(b=>b.kind==='text'&&b.raw.includes(TEXT_DIVIDER)));
   const manifest=collectPageTranslationFields(compileReaderView(ssot,'fixture'));
   assert.ok(manifest.fields.some(f=>f.text==='こんにちは'));assert.ok(manifest.fields.some(f=>f.text==='太斜体'));assert.equal(manifest.deferred.length,0);assert.ok(!JSON.stringify(manifest.fields).includes('⟦'));
-  await React.act(async()=>root.unmount());dom.window.close();console.log('PASS: real WYSIWYG formatting, highlight palette/apply/clear/typing/reopen, divider, SSOT, viewer, EPUB, translation');
+  await React.act(async()=>root.unmount());dom.window.close();console.log('PASS: real WYSIWYG strikethrough, undo/redo, clear formatting, highlight palette/apply/clear/typing/reopen, divider, SSOT, viewer, EPUB, translation');
 })().catch(async err=>{console.error(err);if(root)await React.act(async()=>root.unmount());dom.window.close();process.exitCode=1;});
