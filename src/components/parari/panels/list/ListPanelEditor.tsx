@@ -8,6 +8,8 @@ import { serializeListPanel } from "./serializeListPanel";
 import { listMarkerText, normalizeListMarker } from "./listMarker";
 import { listMarkerCopy } from "./listMarkerCopy";
 import { listEditingCopy } from "./listEditingCopy";
+import { listDesignCopy } from "./listDesignCopy";
+import { LIST_SIZES, LIST_SPACINGS, listFontSize, listSpacingClass, normalizeListDesign, type ListDesign, type ListSize, type ListSpacing } from "./listDesign";
 import {
   normalizeListLevels, optionalListLevels, listSiblingNumbers, subtreeEnd,
   siblingIndex, moveListSubtree, indentListSubtree, deleteListRow,
@@ -15,17 +17,8 @@ import {
 } from "./listHierarchy";
 import { usePreferredUiLocale } from "@/components/parari/settings/PreferredUiLocale";
 
-const LIST_VARIANTS = [
-  { value: "", label: "標準" },
-  { value: "light", label: "light" },
-  { value: "warning", label: "warning" },
-  { value: "info", label: "info" },
-  { value: "success", label: "success" },
-  { value: "danger", label: "danger" },
-  { value: "primary", label: "primary" },
-  { value: "secondary", label: "secondary" },
-  { value: "dark", label: "dark" },
-];
+const LIST_VARIANTS = ["", "light", "warning", "info", "success", "danger", "primary", "secondary", "dark"] as const;
+const SELECT_CLASS = "min-w-0 w-full rounded-md border border-neutral-200 bg-white px-2 py-1.5 text-xs text-neutral-800";
 
 type DraftRow = ListRow & { id: number };
 type Draft = Omit<ListPanelData, "items" | "levels"> & { rows: DraftRow[] };
@@ -40,6 +33,7 @@ export function ListPanelEditor({ data, onChangeRaw }: PanelEditorProps<ListPane
   const { locale } = usePreferredUiLocale("ja");
   const copy = listMarkerCopy[locale];
   const edit = listEditingCopy[locale];
+  const designCopy = listDesignCopy[locale];
   const nextId = useRef(0);
   const makeDraft = ({ items, levels, ...settings }: ListPanelData): Draft => {
     const normalized = normalizeListLevels(levels, items.length);
@@ -116,6 +110,19 @@ export function ListPanelEditor({ data, onChangeRaw }: PanelEditorProps<ListPane
   const clearDrag = () => { dragId.current = null; setDropTarget(null); };
   const numbers = listSiblingNumbers(draftData.rows);
   const classes = listDirectEditClasses(draftData.variant);
+  const design = draftData.design;
+  const changeDesign = (partial: Partial<ListDesign>) =>
+    updateAndCommitData({ design: normalizeListDesign({ ...draftRef.current.design, ...partial }) });
+  const itemFontSize = listFontSize(design?.textSize, 14);
+  const sizeControl = (field: "textSize" | "titleSize", label: string) => (
+    <label className="min-w-0">
+      <span className="mb-1 block">{label}</span>
+      <select aria-label={label} className={SELECT_CLASS} value={design?.[field] ?? "100"}
+        onChange={event => changeDesign({ [field]: event.target.value === "100" ? undefined : event.target.value as ListSize })}>
+        {LIST_SIZES.map(size => <option key={size} value={size}>{size}%</option>)}
+      </select>
+    </label>
+  );
 
   return (
     <div className={["shadow-sm", classes.bg].join(" ")}>
@@ -124,10 +131,11 @@ export function ListPanelEditor({ data, onChangeRaw }: PanelEditorProps<ListPane
         onChange={event => apply({ ...draftRef.current, title: event.target.value }, false)}
         onBlur={() => apply(draftRef.current)}
         className={["mb-2 w-full border-0 bg-transparent p-0 text-base font-semibold outline-none placeholder:opacity-50", classes.text].join(" ")}
+        style={design?.titleSize ? { fontSize: listFontSize(design.titleSize, 16) } : undefined}
         placeholder={edit.title}
       />
 
-      <div className="space-y-1">
+      <div data-list-editor-items className={listSpacingClass(design?.spacing, true)}>
         {draftData.rows.map((row, index) => (
           <div key={row.id} data-list-row data-list-level={row.level}
             style={{ marginInlineStart: row.level * 18 }}
@@ -159,7 +167,7 @@ export function ListPanelEditor({ data, onChangeRaw }: PanelEditorProps<ListPane
               event.dataTransfer.setData("text/plain", "parari-list-item");
             }} onDragEnd={clearDrag} aria-label={edit.drag} title={edit.drag}
               className="mt-2 cursor-grab select-none text-xs text-neutral-400 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">⠿</span>
-            {draftData.marker !== "none" && <span data-list-editor-marker className={["mt-2.5 shrink-0 text-sm tabular-nums", classes.text].join(" ")} aria-hidden="true">{listMarkerText(draftData.marker, numbers[index] - 1)}</span>}
+            {draftData.marker !== "none" && <span data-list-editor-marker className={["mt-2.5 shrink-0 text-sm tabular-nums", classes.text].join(" ")} style={itemFontSize ? {fontSize: itemFontSize} : undefined} aria-hidden="true">{listMarkerText(draftData.marker, numbers[index] - 1)}</span>}
             <div className="min-w-0 flex-1" onKeyDownCapture={event => {
               if (event.key !== "Tab" || event.altKey || event.ctrlKey || event.metaKey || event.nativeEvent.isComposing ||
                 !(event.target instanceof Element) || !event.target.closest('[contenteditable="true"]')) return;
@@ -171,7 +179,7 @@ export function ListPanelEditor({ data, onChangeRaw }: PanelEditorProps<ListPane
               <RichTextField value={row.text} onChange={value => updateItem(row.id, value)}
                 onEnter={() => addItem(row.id)} autoFocus={focusId === row.id}
                 placeholder={edit.item + " " + (index + 1)} minHeightClassName="min-h-[32px]"
-                borderless inlineOnly />
+                borderless inlineOnly contentFontSize={itemFontSize} />
             </div>
             <div className="mt-1 flex flex-wrap justify-end sm:opacity-0 transition sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
               <button type="button" aria-label={edit.outdent} title={edit.outdent} onClick={() => changeIndent(row.id, -1)} disabled={indentListSubtree(draftData.rows, index, -1) === draftData.rows} className="px-1 text-xs text-neutral-400 disabled:opacity-20">⇤</button>
@@ -203,29 +211,38 @@ export function ListPanelEditor({ data, onChangeRaw }: PanelEditorProps<ListPane
 
       <details className="mt-3 text-xs text-neutral-500">
         <summary className="cursor-pointer select-none font-bold">{copy[0]}</summary>
-        <label className="mt-2 flex items-center gap-2">
-          <span>{copy[1]}</span>
-          <select aria-label={copy[1]} value={draftData.marker ?? ""} onChange={event => updateAndCommitData({ marker: normalizeListMarker(event.target.value) })} className="min-w-0 rounded-lg border border-neutral-200 bg-white px-2 py-1 text-xs outline-none">
-            <option value="">{copy[2]}</option>
-            <option value="number">{copy[3]}</option>
-            <option value="check">{copy[4]}</option>
-            <option value="none">{copy[5]}</option>
-          </select>
-        </label>
-        <div className="mt-2 flex items-center gap-2">
-          <span>{copy[6]}</span>
-          <select
-            aria-label={copy[6]}
-            value={draftData.variant ?? ""}
-            onChange={(event) =>
-              updateAndCommitData({ variant: event.target.value })
-            }
-            className="rounded-lg border border-neutral-200 bg-white px-2 py-1 text-xs outline-none"
-          >
-            {LIST_VARIANTS.map((variant) => (
-              <option key={variant.value} value={variant.value}>{variant.value ? variant.label : copy[7]}</option>
-            ))}
-          </select>
+        <div className="mt-2 grid grid-cols-2 gap-2 rounded-md border border-neutral-200 bg-white p-2 sm:grid-cols-3">
+          <label className="min-w-0">
+            <span className="mb-1 block">{copy[1]}</span>
+            <select aria-label={copy[1]} className={SELECT_CLASS} value={draftData.marker ?? ""}
+              onChange={event => updateAndCommitData({ marker: normalizeListMarker(event.target.value) })}>
+              <option value="">{copy[2]}</option>
+              <option value="number">{copy[3]}</option>
+              <option value="check">{copy[4]}</option>
+              <option value="none">{copy[5]}</option>
+            </select>
+          </label>
+          <label className="min-w-0">
+            <span className="mb-1 block">{designCopy.spacing}</span>
+            <select aria-label={designCopy.spacing} className={SELECT_CLASS} value={design?.spacing ?? "standard"}
+              onChange={event => changeDesign({ spacing: event.target.value === "standard" ? undefined : event.target.value as ListSpacing })}>
+              {LIST_SPACINGS.map((spacing, i) => <option key={spacing} value={spacing}>{designCopy.spacings[i]}</option>)}
+            </select>
+          </label>
+          {sizeControl("textSize", designCopy.textSize)}
+          {sizeControl("titleSize", designCopy.titleSize)}
+          <label className="min-w-0">
+            <span className="mb-1 block">{copy[6]}</span>
+            <div className="flex items-center gap-1">
+              <span aria-hidden="true" className={"h-5 w-5 shrink-0 rounded border border-neutral-300 " + classes.bg}/>
+              <select aria-label={copy[6]} className={SELECT_CLASS} value={draftData.variant ?? ""}
+                onChange={event => updateAndCommitData({ variant: event.target.value })}>
+                {LIST_VARIANTS.map((variant,i) => <option key={variant} value={variant}>{designCopy.colors[i]}</option>)}
+              </select>
+            </div>
+          </label>
+          {design && <button type="button" className="col-span-2 text-left text-xs text-neutral-600 underline sm:col-span-3"
+            onClick={() => updateAndCommitData({ design: undefined })}>{designCopy.reset}</button>}
         </div>
       </details>
     </div>

@@ -36,3 +36,20 @@ Departure
 - Bulk input appends one plain-text line per root item, skipping blank lines and familiar bullet prefixes; manually authored numbers remain. To avoid accidentally interpreting structural panel tags, bulk input rejects them. Limit: 500 lines / 50,000 characters per operation. Drag has buttons as a fallback.
 - PAGE/BOOK reader and EPUB3 use nested semantic lists; all four marker styles from STEP 1 remain available. HTML email continues its previous simplified behavior; direct Kindle-device appearance has not been verified.
 - The same regression suite now checks hierarchy round trips, numbering, actual editor keyboard/focus/drag and bulk controls, translations, composer style retention, and EPUB XHTML hierarchy.
+
+## STEP 3 — compact design settings
+
+Only nonstandard selections add optional header attributes; the existing LIST structure, marker, variant, levels, rich text and common panel style remain unchanged.
+
+```
+[LIST:primary listmarker=number listgap=wide listtext=120 listtitle=150] Travel
+[ITEM]
+Preparation
+[ITEM level=1]
+Passport
+```
+
+- Item spacing: omit for the existing standard; `listgap=compact` or `listgap=wide` adjusts sibling and nested-list spacing. Item text and title size are independent; `listtext=80|120|150` and `listtitle=80|120|150` scale the respective existing base sizes. The standard 100% is omitted; invalid or duplicate values fall back to the existing defaults. Inline rich-text sizes remain relative to the selected item size.
+- The existing Design menu now groups format, spacing, item size, title size and the existing background variant selector in a responsive grid. Localized preset names, a color swatch and a reset for spacing/size are provided in all ten UI locales. Reset restores only the new settings, keeping color, marker, hierarchy and content. Existing color-variant rendering and the independent common panel background settings are unchanged.
+- The WYSIWYG editor updates immediately; the public PAGE/BOOK projection returns only the validated display values. EPUB exports relative font sizes and semantic nested lists with explicit optional spacing CSS. Legacy color variants are not newly exported as book backgrounds. Default LIST HTML appearance remains unchanged; Kindle-device behavior is not claimed.
+- The regression suite covers all four markers, nested and flat display, invalid/duplicate/default options, localized controls, immediate editor changes, reset/reopen, composer common styles, reader projections and generated EPUB XHTML/CSS. No DB changes, migration, access changes or new persistence source.

@@ -130,6 +130,7 @@ type RichTextFieldProps = {
   writingRunway?: boolean;
   borderless?: boolean;
   inlineOnly?: boolean;
+  contentFontSize?: string;
   onEnter?: () => void;
   onBackspaceAtStart?: (currentText:string) => boolean;
   joinCaretOffset?: number;
@@ -175,6 +176,7 @@ export function RichTextField({
   writingRunway = false,
   borderless = false,
   inlineOnly = false,
+  contentFontSize,
   onEnter,
   onBackspaceAtStart,
   joinCaretOffset,
@@ -326,11 +328,11 @@ export function RichTextField({
             contentEditable={
                 <ContentEditable
                   className={`${minHeightClassName} w-full cursor-text ${quiet ? "px-0 py-0 text-[17px] leading-8 text-inherit [&_h2]:text-inherit [&_h3]:text-inherit" : "px-3 py-2 text-sm leading-7 text-neutral-900"} outline-none`}
-                  style={writingRunway&&richTextActive?{paddingBottom:"calc(4 * var(--parari-line-height, 2) * 1em)"}:undefined}
+                  style={contentFontSize || (writingRunway && richTextActive) ? {fontSize: contentFontSize, ...(writingRunway && richTextActive ? {paddingBottom:"calc(4 * var(--parari-line-height, 2) * 1em)"} : {})} : undefined}
                   spellCheck={false}
                   aria-placeholder={placeholder}
                   placeholder={
-                    <div className={`pointer-events-none absolute ${quiet ? "left-0 top-0 text-[17px]" : "left-3 top-2 text-sm"} text-neutral-400`}>
+                    <div className={`pointer-events-none absolute ${quiet ? "left-0 top-0 text-[17px]" : "left-3 top-2 text-sm"} text-neutral-400`} style={contentFontSize ? {fontSize: contentFontSize} : undefined}>
                       {placeholder}
                     </div>
                   }

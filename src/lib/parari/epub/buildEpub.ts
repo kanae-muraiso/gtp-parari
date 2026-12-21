@@ -5,6 +5,7 @@
 // Viewerの物理ページネーションは使用しない。
 
 import JSZip from "jszip";
+import { listEpubGapClass, listFontSize, normalizeListDesign } from "@/components/parari/panels/list/listDesign";
 import { buildListTree, type ListTreeNode } from "@/components/parari/panels/list/listHierarchy";
 import { columnPercentages } from "@/components/parari/panels/table/tableLayout";
 import { tableCellEpubCss } from "@/components/parari/panels/table/tableCellStyles";
@@ -487,7 +488,10 @@ function renderContentBlock(
   if (block.type === "list") {
     const tag = block.marker === "number" ? "ol" : "ul";
     const noDefaultMarker = block.marker === "check" || block.marker === "none";
-    const attrs = noDefaultMarker ? ' style="list-style-type:none;padding-left:0"' : "";
+    const design = normalizeListDesign(block.design);
+    const gapClass = listEpubGapClass(design?.spacing);
+    const titleSize = listFontSize(design?.titleSize, 1.17, "em");
+    const textSize = listFontSize(design?.textSize, 1, "em");
     const renderList = (nodes: ListTreeNode<string>[], depth = 0): string => {
       const items = nodes.map(node => {
         const html = renderEpubText(node.text, context);
@@ -497,10 +501,12 @@ function renderContentBlock(
           : html;
         return `<li>${content}${node.children.length ? renderList(node.children,depth+1) : ""}</li>`;
       }).join("");
-      const nestedAttrs = noDefaultMarker && depth>0 ? ' style="list-style-type:none;padding-left:1.5em"' : attrs;
-      return `<${tag}${nestedAttrs}>${items}</${tag}>`;
+      const css = [noDefaultMarker ? "list-style-type:none;padding-left:" + (depth > 0 ? "1.5em" : "0") : "",
+        depth === 0 && textSize ? "font-size:" + textSize : ""].filter(Boolean).join(";");
+      const attrs = (gapClass ? ` class="${gapClass}"` : "") + (css ? ` style="${css}"` : "");
+      return `<${tag}${attrs}>${items}</${tag}>`;
     };
-    return `<section>${block.title ? `<h3>${escapeXml(block.title)}</h3>` : ""}${renderList(buildListTree(block.items,block.levels))}</section>`;
+    return `<section>${block.title ? `<h3${titleSize ? ` style="font-size:${titleSize}"` : ""}>${escapeXml(block.title)}</h3>` : ""}${renderList(buildListTree(block.items,block.levels))}</section>`;
   }
   if (block.type === "link") return `<p><a href="${escapeXml(block.url)}">${escapeXml(block.label)}</a></p>`;
 
@@ -582,6 +588,20 @@ h3 {
 p {
   margin: 0 0 1em;
 }
+
+/* Optional LIST item spacing; default lists retain the existing CSS. */
+.parari-list-gap-compact > li > p,
+.parari-list-gap-wide > li > p {
+  margin: 0;
+}
+.parari-list-gap-compact > li { margin-bottom: 0.25em; }
+.parari-list-gap-wide > li { margin-bottom: 1.6em; }
+.parari-list-gap-compact > li > ol,
+.parari-list-gap-compact > li > ul { margin-top: 0.25em; margin-bottom: 0; }
+.parari-list-gap-wide > li > ol,
+.parari-list-gap-wide > li > ul { margin-top: 1.6em; margin-bottom: 0; }
+.parari-list-gap-compact > li:last-child,
+.parari-list-gap-wide > li:last-child { margin-bottom: 0; }
 
 /*
  * CHAPTERは本文見出しではなく、独立した章扉として表示する。

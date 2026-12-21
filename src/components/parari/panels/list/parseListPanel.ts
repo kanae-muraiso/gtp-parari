@@ -7,11 +7,13 @@
 // - [ITEM] / {ITEM} は項目区切りとして読む
 // - [ITEM] / {ITEM} 自体はitemsには混ぜない
 
+import { readListDesign, type ListDesign } from "./listDesign";
 import { readListMarker, type ListMarker } from "./listMarker";
 import { readListItemHeader, optionalListLevels, type ListLevel } from "./listHierarchy";
 
 export type ListPanelData = {
   marker?: ListMarker;
+  design?: ListDesign;
   levels?: ListLevel[];
   variant: string;
   title: string;
@@ -31,6 +33,7 @@ export function parseListPanel(raw: string): ListPanelData {
 
   const variant = headerMatch?.[1]?.trim() ?? "";
   const marker = readListMarker(headerMatch?.[2]);
+  const design = readListDesign(headerMatch?.[2]);
   const title = headerMatch?.[3]?.trim() ?? "";
 
   const { items, levels } = parseListItems(bodyLines);
@@ -38,6 +41,7 @@ export function parseListPanel(raw: string): ListPanelData {
   return {
     variant,
     ...(marker ? { marker } : {}),
+    ...(design ? { design } : {}),
     ...(levels ? { levels } : {}),
     title,
     items,

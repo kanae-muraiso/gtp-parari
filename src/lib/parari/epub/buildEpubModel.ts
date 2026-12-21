@@ -19,6 +19,7 @@ import { parseImagePanel } from "@/components/parari/panels/image/parseImagePane
 import { parseTablePanel, type TablePanelData } from "@/components/parari/panels/table/tableSsot";
 import { convertEpubPanel } from "./convertEpubPanel";
 import type { ListLevel } from "@/components/parari/panels/list/listHierarchy";
+import type { ListDesign } from "@/components/parari/panels/list/listDesign";
 import type { ListMarker } from "@/components/parari/panels/list/listMarker";
 import type { EpubPanelIssue } from "@/lib/parari/authoring/panelSets";
 import { parseBlocks } from "@/lib/parari/ssot-v2/parseBlocks";
@@ -34,7 +35,7 @@ export type EpubImageBlock = {
   caption?: string;
 };
 
-export type EpubContentBlock = EpubTextBlock | EpubImageBlock | { type: "aside"; title: string; text: string } | { type: "list"; title: string; items: string[]; marker?: ListMarker; levels?: ListLevel[] } | { type: "link"; label: string; url: string } | ({ type: "table" } & TablePanelData);
+export type EpubContentBlock = EpubTextBlock | EpubImageBlock | { type: "aside"; title: string; text: string } | { type: "list"; title: string; items: string[]; marker?: ListMarker; levels?: ListLevel[]; design?: ListDesign } | { type: "link"; label: string; url: string } | ({ type: "table" } & TablePanelData);
 
 export type EpubContentItem = {
   id: string;
