@@ -5,7 +5,7 @@
 import { isTextDivider, parseUnderline, UNDERLINE_TOKEN_SOURCE, STYLED_TEXT_TOKEN_SOURCE, parseStyledText, readTextAlignment, TEXT_HIGHLIGHT_HEX } from "@/lib/parari/richText/textDecorations";
 import { isRichTextColorName, RICH_TEXT_COLOR_HEX } from "@/lib/parari/richText/textColors";
 
-export type EpubTextContext = { notes: string[]; warnings: string[] };
+export type EpubTextContext = { notes: string[]; warnings: string[]; noteIdPrefix?: string };
 
 function escape(value: string): string {
   return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
@@ -46,7 +46,8 @@ export function renderEpubInlines(text: string, context: EpubTextContext, depth 
     if (match[1] !== undefined) output += link(match[1], match[2]);
     else if (match[3] !== undefined) {
       const number = context.notes.push(match[4]);
-      output += `${escape(match[3])}<a id="note-ref-${number}" href="#note-${number}" epub:type="noteref" role="doc-noteref" class="noteref" aria-label="注${number}">${number}</a>`;
+      const prefix = escape(context.noteIdPrefix ?? "");
+      output += `${escape(match[3])}<a id="${prefix}note-ref-${number}" href="#${prefix}note-${number}" epub:type="noteref" role="doc-noteref" class="noteref" aria-label="注${number}">${number}</a>`;
     } else if (match[5] !== undefined) {
       if (looksLikeUrl(match[5])) output += link(match[6], match[5]);
       else if (looksLikeUrl(match[6])) output += link(match[5], match[6]);
@@ -122,7 +123,8 @@ export function renderEpubFootnotes(context: EpubTextContext): string {
   if (!context.notes.length) return "";
   return `<section class="footnotes" aria-label="注釈">${context.notes.map((note, index) => {
     const number = index + 1;
+    const prefix = escape(context.noteIdPrefix ?? "");
     // Note bodies are plain text, as stored by the current note editor.
-    return `<aside id="note-${number}" epub:type="footnote" role="doc-footnote"><p>${number}. ${escape(note).replace(/\r\n?|\n/g, "<br/>")} <a href="#note-ref-${number}" aria-label="本文の注${number}へ戻る">↩</a></p></aside>`;
+    return `<aside id="${prefix}note-${number}" epub:type="footnote" role="doc-footnote"><p>${number}. ${escape(note).replace(/\r\n?|\n/g, "<br/>")} <a href="#${prefix}note-ref-${number}" aria-label="本文の注${number}へ戻る">↩</a></p></aside>`;
   }).join("\n")}</section>`;
 }
