@@ -244,6 +244,7 @@ export default function LoginPage() {
                 siteKey={TURNSTILE_SITE_KEY}
                 onToken={setCaptchaToken}
                 resetNonce={captchaResetNonce}
+                disabled={isSending}
               />}
 
               <button
