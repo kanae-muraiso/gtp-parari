@@ -10,6 +10,7 @@
 
 import React from "react";
 import Link from "next/link";
+import {reelEnabled} from "@/lib/parari/reels/sourcePolicy";
 import {isVideoPage,isLocalToolPage,hasLocalVideoMixer,videoPageTool} from "@/lib/parari/video/videoPage";
 import VideoStorageStatus from "@/components/parari/panels/videoMixer/VideoStorageStatus";
 import {readVideoDraft} from "@/lib/parari/video-mixer/offline";
@@ -1852,6 +1853,9 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
                           {!localMixer&&<button type="button" className={detailItem} onClick={() => void onCopyPublicUrl(work.id)}>
                             {copiedWorkId === work.id ? msg("works.urlCopied") : msg("works.copyURL")}
                           </button>}
+                          {reelEnabled()&&!videoOnly&&kind!=="Web"&&!localMixer&&!videoWork&&!contributionBook&&!exchangeDiary&&!personalDiary&&work.visibility==="public"&&!registeredSaleIds?.has(work.id) ? (
+                            <Link href={`/my/reel-create?workId=${encodeURIComponent(work.id)}&lang=${encodeURIComponent(locale)}`} className={detailItem} prefetch={false}>{msg("reel.open")}</Link>
+                          ) : null}
                           {!videoOnly&&showCollaborationButton&&!localMixer ? (
                             <button
                               type="button"
