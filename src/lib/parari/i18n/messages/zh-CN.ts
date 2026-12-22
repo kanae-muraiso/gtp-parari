@@ -755,5 +755,16 @@ export default {
   "photoDiary.createPage": "创建 PAGE",
   "photoDiary.uploaded": "已上传",
   "photoDiary.saveFailed": "保存失败，可在此页面重试。",
-  "photoDiary.preflightFailed": "请检查登录状态和作品创建上限。"
+  "photoDiary.preflightFailed": "请检查登录状态和作品创建上限。",
+  "photoDiary.destination": "保存位置",
+  "photoDiary.newWork": "创建新旅行记",
+  "photoDiary.appendHint": "将照片添加到非公开旅行记，不改变原有文字和照片顺序。",
+  "photoDiary.loadingDraft": "正在加载旅行记…",
+  "photoDiary.draftUnavailable": "无法追加到此旅行记，请选择其他保存位置。",
+  "photoDiary.pageDestination": "追加到 PAGE",
+  "photoDiary.newPage": "添加新 PAGE",
+  "photoDiary.appendPhotos": "追加照片",
+  "photoDiary.appendComplete": "已保存到旅行记",
+  "photoDiary.duplicatesSkipped": "已跳过重复照片",
+  "photoDiary.openWork": "打开作品"
 } as const;

@@ -755,5 +755,16 @@ export default {
   "photoDiary.createPage": "Crea PAGE",
   "photoDiary.uploaded": "Caricate",
   "photoDiary.saveFailed": "Salvataggio non riuscito. Riprova qui.",
-  "photoDiary.preflightFailed": "Controlla l’accesso e i limiti di creazione."
+  "photoDiary.preflightFailed": "Controlla l’accesso e i limiti di creazione.",
+  "photoDiary.destination": "Salva in",
+  "photoDiary.newWork": "Crea un nuovo diario",
+  "photoDiary.appendHint": "Aggiungi foto a un diario privato senza modificare il testo né l’ordine delle foto esistenti.",
+  "photoDiary.loadingDraft": "Caricamento diario…",
+  "photoDiary.draftUnavailable": "Questo diario non può essere aggiornato. Scegli un’altra destinazione.",
+  "photoDiary.pageDestination": "PAGE di destinazione",
+  "photoDiary.newPage": "Aggiungi una nuova PAGE",
+  "photoDiary.appendPhotos": "Aggiungi foto",
+  "photoDiary.appendComplete": "Salvato nel diario",
+  "photoDiary.duplicatesSkipped": "Foto già aggiunte ignorate",
+  "photoDiary.openWork": "Apri opera"
 } as const;

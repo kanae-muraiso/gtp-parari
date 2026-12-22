@@ -755,5 +755,16 @@ export default {
   "photoDiary.createPage": "PAGE erstellen",
   "photoDiary.uploaded": "Hochgeladen",
   "photoDiary.saveFailed": "Speichern fehlgeschlagen. Versuche es auf dieser Seite erneut.",
-  "photoDiary.preflightFailed": "Prüfe die Anmeldung und die Limits für Werke."
+  "photoDiary.preflightFailed": "Prüfe die Anmeldung und die Limits für Werke.",
+  "photoDiary.destination": "Speichern in",
+  "photoDiary.newWork": "Neues Reisetagebuch erstellen",
+  "photoDiary.appendHint": "Fotos zu einem privaten Tagebuch hinzufügen, ohne vorhandene Texte oder die Fotoreihenfolge zu ändern.",
+  "photoDiary.loadingDraft": "Tagebuch wird geladen…",
+  "photoDiary.draftUnavailable": "Dieses Tagebuch kann nicht aktualisiert werden. Wähle ein anderes Ziel.",
+  "photoDiary.pageDestination": "Fotos hinzufügen zu",
+  "photoDiary.newPage": "Neue PAGE hinzufügen",
+  "photoDiary.appendPhotos": "Fotos hinzufügen",
+  "photoDiary.appendComplete": "Im Tagebuch gespeichert",
+  "photoDiary.duplicatesSkipped": "Bereits vorhandene Fotos übersprungen",
+  "photoDiary.openWork": "Werk öffnen"
 } as const;

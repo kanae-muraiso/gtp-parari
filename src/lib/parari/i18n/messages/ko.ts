@@ -755,5 +755,16 @@ export default {
   "photoDiary.createPage": "PAGE 만들기",
   "photoDiary.uploaded": "업로드 완료",
   "photoDiary.saveFailed": "저장하지 못했습니다. 이 화면에서 다시 시도하세요.",
-  "photoDiary.preflightFailed": "로그인 및 작품 생성 한도를 확인하세요."
+  "photoDiary.preflightFailed": "로그인 및 작품 생성 한도를 확인하세요.",
+  "photoDiary.destination": "저장 위치",
+  "photoDiary.newWork": "새 여행기 만들기",
+  "photoDiary.appendHint": "기존 글과 사진 순서를 변경하지 않고 비공개 여행기에 사진을 추가합니다.",
+  "photoDiary.loadingDraft": "여행기 불러오는 중…",
+  "photoDiary.draftUnavailable": "이 여행기에 추가할 수 없습니다. 다른 저장 위치를 선택하세요.",
+  "photoDiary.pageDestination": "추가할 PAGE",
+  "photoDiary.newPage": "새 PAGE 추가",
+  "photoDiary.appendPhotos": "사진 추가",
+  "photoDiary.appendComplete": "여행기에 저장했습니다",
+  "photoDiary.duplicatesSkipped": "이미 등록된 사진 건너뜀",
+  "photoDiary.openWork": "작품 열기"
 } as const;

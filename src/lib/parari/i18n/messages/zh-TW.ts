@@ -755,5 +755,16 @@ export default {
   "photoDiary.createPage": "建立 PAGE",
   "photoDiary.uploaded": "已上傳",
   "photoDiary.saveFailed": "儲存失敗，可在此頁面重試。",
-  "photoDiary.preflightFailed": "請確認登入狀態和作品建立上限。"
+  "photoDiary.preflightFailed": "請確認登入狀態和作品建立上限。",
+  "photoDiary.destination": "儲存位置",
+  "photoDiary.newWork": "建立新旅行記",
+  "photoDiary.appendHint": "將照片加入非公開旅行記，不改變原有文字與照片順序。",
+  "photoDiary.loadingDraft": "正在載入旅行記…",
+  "photoDiary.draftUnavailable": "無法追加到此旅行記，請選擇其他儲存位置。",
+  "photoDiary.pageDestination": "追加到 PAGE",
+  "photoDiary.newPage": "加入新 PAGE",
+  "photoDiary.appendPhotos": "追加照片",
+  "photoDiary.appendComplete": "已儲存至旅行記",
+  "photoDiary.duplicatesSkipped": "已略過重複照片",
+  "photoDiary.openWork": "開啟作品"
 } as const;

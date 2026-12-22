@@ -755,5 +755,16 @@ export default {
   "photoDiary.createPage": "PAGEを作成",
   "photoDiary.uploaded": "アップロード済み",
   "photoDiary.saveFailed": "保存に失敗しました。この画面で再試行できます。",
-  "photoDiary.preflightFailed": "ログイン状態・作品の作成上限をご確認ください。"
+  "photoDiary.preflightFailed": "ログイン状態・作品の作成上限をご確認ください。",
+  "photoDiary.destination": "保存先",
+  "photoDiary.newWork": "新しい旅行記を作成",
+  "photoDiary.appendHint": "非公開の旅行記に写真を追加します。既存の文章や写真の順番は変えません。",
+  "photoDiary.loadingDraft": "旅行記を読み込み中…",
+  "photoDiary.draftUnavailable": "この旅行記は追記できません。別の保存先を選んでください。",
+  "photoDiary.pageDestination": "追加するPAGE",
+  "photoDiary.newPage": "新しいPAGEを追加",
+  "photoDiary.appendPhotos": "写真を追記する",
+  "photoDiary.appendComplete": "旅行記に保存しました",
+  "photoDiary.duplicatesSkipped": "登録済み写真をスキップ",
+  "photoDiary.openWork": "作品を開く"
 } as const;

@@ -755,5 +755,16 @@ export default {
   "photoDiary.createPage": "Create PAGE",
   "photoDiary.uploaded": "Uploaded",
   "photoDiary.saveFailed": "Saving failed. Retry on this screen.",
-  "photoDiary.preflightFailed": "Check your sign-in and work creation limits."
+  "photoDiary.preflightFailed": "Check your sign-in and work creation limits.",
+  "photoDiary.destination": "Save to",
+  "photoDiary.newWork": "Create a new diary",
+  "photoDiary.appendHint": "Add photos to a private diary without changing its existing text or photo order.",
+  "photoDiary.loadingDraft": "Loading diary…",
+  "photoDiary.draftUnavailable": "This diary cannot be updated. Choose another destination.",
+  "photoDiary.pageDestination": "PAGE to add to",
+  "photoDiary.newPage": "Add a new PAGE",
+  "photoDiary.appendPhotos": "Append photos",
+  "photoDiary.appendComplete": "Saved to the diary",
+  "photoDiary.duplicatesSkipped": "Already-added photos skipped",
+  "photoDiary.openWork": "Open work"
 } as const;
