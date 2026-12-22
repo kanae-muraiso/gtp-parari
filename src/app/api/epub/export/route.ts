@@ -20,6 +20,7 @@ import {
 } from "@/lib/billing/plan";
 import { supabaseAdmin } from "@/lib/billing/supabaseAdmin";
 import { getUserBillingByUserId } from "@/lib/billing/supabaseBilling";
+import { signPhotoDiaryEpub } from "@/lib/parari/photoDiary/server";
 import { buildEpubModel } from "@/lib/parari/epub/buildEpubModel";
 import { buildEpub } from "@/lib/parari/epub/buildEpub";
 import { EpubSourceError, loadEpubSource } from "@/lib/parari/epub/loadEpubSource";
@@ -217,6 +218,7 @@ export async function POST(request: NextRequest) {
 
     const resolvedSsot = await loadEpubSource(ssot, work.owner);
     const model = buildEpubModel(resolvedSsot);
+    await signPhotoDiaryEpub(model, work.owner);
     const blocked = model.issues?.filter(issue => issue.blocking) ?? [];
     if (blocked.length) {
       return NextResponse.json({ ok: false, code: "EPUB_UNSUPPORTED_PANELS", issues: blocked, message: "EPUB出力前に次の箇所を確認してください。\n" + blocked.map(issue => `${issue.location}（${issue.tag}）：${issue.message}`).join("\n") }, { status: 422 });

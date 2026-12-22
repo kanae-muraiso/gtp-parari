@@ -320,6 +320,11 @@ export default function EditorNewPage() {
             </p>
           </div>
 
+          {!videoOnly&&process.env.NEXT_PUBLIC_PARARI_PHOTO_DIARY_ENABLED==="1"&&<div className="mb-4 rounded-2xl border border-blue-200 bg-blue-50/50 p-4">
+            <div className="font-bold text-neutral-900">{msg("photoDiary.title")}</div>
+            <p className="mt-1 text-sm text-neutral-600">{msg("photoDiary.description")}</p>
+            <a href="/my/photo-diary" className="mt-3 inline-flex rounded-full border border-blue-300 bg-white px-4 py-2 text-sm font-semibold text-blue-900 hover:bg-blue-100">{msg("photoDiary.select")}</a>
+          </div>}
           {!videoOnly&&<div className="mb-4 rounded-2xl border border-emerald-200 bg-emerald-50/40 p-4">
             <div className="font-bold text-neutral-900">{msg("create.pdfTitle")}</div>
             <p className="mt-1 text-sm leading-6 text-neutral-600">

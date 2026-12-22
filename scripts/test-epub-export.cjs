@@ -22,6 +22,9 @@ function loader(mocks) {
     mod.paths = Module._nodeModulePaths(path.dirname(filename));
     const original = mod.require.bind(mod);
     mod.require = name => {
+      // The real server-only boundary is enforced by Next.js. This isolated Node
+      // loader executes server routes directly without the Next.js bundler.
+      if (name === "server-only") return {};
       if (name in mocks) return mocks[name];
       if (name.startsWith("@/") || name.startsWith(".")) {
         const base = name.startsWith("@/") ? path.join(root, "src", name.slice(2)) : path.resolve(path.dirname(filename), name);
@@ -121,6 +124,26 @@ async function readEpub(response) {
 }
 
 async function main() {
+  // Exercise the real private-image projection; signing only same-owner assets
+  // must not mutate saved SSOT or grant access to a foreign object.
+  const owner = "11111111-1111-4111-8111-111111111111";
+  const other = "22222222-2222-4222-8222-222222222222";
+  const image = "33333333-3333-4333-8333-333333333333";
+  const ownRef = `/api/photo-diary/assets/${owner}/${image}.jpg`;
+  const foreignRef = `/api/photo-diary/assets/${other}/${image}.jpg`;
+  const signedUrls = [];
+  const sign = loader({ "@/lib/billing/supabaseAdmin": { supabaseAdmin: { storage: { from(bucket) {
+    assert.equal(bucket, "parari-photo-diary");
+    return { async createSignedUrl(object, seconds) {
+      signedUrls.push({ object, seconds });
+      return { data: { signedUrl: "https://example.test/signed-photo.jpg" }, error: null };
+    } };
+  } } } } })("src/lib/parari/photoDiary/server.ts").signPhotoDiaryEpub;
+  const model = { coverImageUrl: ownRef, items: [{ blocks: [{ type: "image", url: ownRef }, { type: "image", url: foreignRef }, { type: "image", url: coverUrl }] }] };
+  await sign(model, owner);
+  assert.deepEqual(signedUrls, [{ object: `${owner}/${image}.jpg`, seconds: 600 }]);
+  assert.equal(model.coverImageUrl, "https://example.test/signed-photo.jpg");
+  assert.deepEqual(model.items[0].blocks.map(b => b.url), ["https://example.test/signed-photo.jpg", "", coverUrl]);
   const unsupported = setup({ source: "[BOOK]\ntitle: export\n\n[PAGE] 問題のPAGE\n[T]\n本文\n[FORM] フォーム" });
   const blocked = await unsupported.export();
   assert.equal(blocked.status, 422);
