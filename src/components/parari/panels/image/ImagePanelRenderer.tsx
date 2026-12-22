@@ -1,6 +1,8 @@
 // src/components/parari/panels/image/ImagePanelRenderer.tsx
 // PART: Image panel renderer for viewer-v2
 
+import PrivatePhotoImage from "@/components/parari/photoDiary/PrivatePhotoImage";
+import { parsePhotoAssetRef } from "@/lib/parari/photoDiary/assets";
 import type { PanelRendererProps } from "../panelDefinitionTypes";
 import type { ImagePanelData } from "./parseImagePanel";
 
@@ -69,7 +71,7 @@ export function ImagePanelRenderer({
   const linkUrl = sanitizeLinkUrl(data.linkUrl);
   const figureClassName = imageWidthClass(data.imageWidth);
 
-  const imageElement = (
+  const imageElement = parsePhotoAssetRef(src) ? <PrivatePhotoImage src={src} alt={caption || "画像"}/> : (
     // eslint-disable-next-line @next/next/no-img-element
     <img
       src={src}

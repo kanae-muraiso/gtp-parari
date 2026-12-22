@@ -17,6 +17,7 @@ import { supabaseAdmin } from "@/lib/billing/supabaseAdmin";
 import { protectedSaleWorkIds } from "@/lib/parari/sales/server";
 import { hasEmbeddedBookPages, isReferenceBookSsot, parseBookPageRefs, resolveBookPageRefs } from "@/lib/parari/book/pageRefs";
 import { parseBlocks } from "../ssot-v2/parseBlocks";
+import { signPhotoDiaryReader } from "@/lib/parari/photoDiary/server";
 import { compileReaderView, type CompiledReaderView } from "./compileReaderView";
 import { isContributionBook } from "@/lib/parari/book/contributions";
 import { loadContributionSnapshot } from "@/lib/parari/book/contributionsServer";
@@ -46,7 +47,7 @@ function ensurePageSsot(content: string, title: string): string {
   return ["[PAGE]", "title: " + (title.replace(/\r?\n/g, " ").trim() || "無題のPAGE"), "", normalized].join("\n");
 }
 
-export async function compileAuthorizedWork(
+async function compileAuthorizedWorkInternal(
   work: SourceWork,
   userId: string | null,
   options: ReaderOptions = {},
@@ -201,3 +202,10 @@ export async function compileAuthorizedWork(
   return { reader, missingPageIds, error: false, hasRestrictedPanels };
 }
 
+
+// Only the already-authorized, audience-filtered rendering projection is signed.
+export async function compileAuthorizedWork(work:SourceWork,userId:string|null,options:ReaderOptions={}):Promise<AuthorizedReaderResult>{
+  const result=await compileAuthorizedWorkInternal(work,userId,options);
+  if(result.reader)await signPhotoDiaryReader(result.reader,work.owner);
+  return result;
+}

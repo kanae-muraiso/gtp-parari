@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getEffectivePlan, getPlanEntitlements } from "@/lib/billing/plan";
 import { getUserBillingByUserId } from "@/lib/billing/supabaseBilling";
 import { supabaseAdmin } from "@/lib/billing/supabaseAdmin";
+import { signPhotoDiaryEpub } from "@/lib/parari/photoDiary/server";
 import { buildEpubModel } from "@/lib/parari/epub/buildEpubModel";
 import { EpubSourceError, loadEpubSource } from "@/lib/parari/epub/loadEpubSource";
 
@@ -42,6 +43,7 @@ export async function POST(request: NextRequest) {
 
     const content = await loadEpubSource(work.content, user.id);
     const model = buildEpubModel(content);
+    await signPhotoDiaryEpub(model, user.id);
     const blocked = model.issues?.filter(issue => issue.blocking) ?? [];
     if (blocked.length) return reply({
       message: "PDF出力できないパネルがあります。出版用パネルセットで確認してください。",
