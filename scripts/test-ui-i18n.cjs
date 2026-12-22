@@ -25,6 +25,34 @@ try{
  const list=fs.readFileSync("src/components/parari/works/MyWorksList.tsx","utf8");assert.match(list,/msg\("works.localDescription"\)/);assert.match(list,/isLocalToolPage\(w.content\)/);
  const toolbar=fs.readFileSync("src/components/parari/viewer-v2/ReaderToolbar.tsx","utf8");assert.match(toolbar,/reader\.pageTurn/);assert.match(toolbar,/PublicLocaleSelect locale=\{locale\} inPlace/);assert.match(toolbar,/onChangeDisplayMode\("page-turn"\)/);
  const shelf=fs.readFileSync("src/app/my/bookshelf/Bookshelf.tsx","utf8");assert.match(shelf,/t\("shelf\.reading"\)/);assert.match(shelf,/value="to_read"/);assert.match(shelf,/user_shelf_items/);
+ // HOME and bookshelf inherit the single locale selector in their shared header.
+ const home=fs.readFileSync("src/app/mypage/page.tsx","utf8");
+ const workspace=fs.readFileSync("src/components/parari/navigation/WorkspaceLinks.tsx","utf8");
+ const header=fs.readFileSync("src/components/parari/navigation/MyAreaHeader.tsx","utf8");
+ for(const page of [home,shelf]){assert.match(page,/<MyAreaHeader/);assert.doesNotMatch(page,/<PublicLocaleSelect/);}
+ assert.match(header,/<WorkspaceLinks/);assert.equal((workspace.match(/<PublicLocaleSelect/g)||[]).length,1);
+ // Run the actual STUDIO tabs component, mocking only hook values and the common tab renderer.
+ const React=require("react"),{renderToStaticMarkup}=require("react-dom/server");
+ const tabsSource=fs.readFileSync("src/components/parari/navigation/ManagementTabs.tsx","utf8");
+ let videoPref={loading:false,enabled:false},lecturePref={loading:false,enabled:false};
+ const mocks={
+  "@/components/parari/hooks/useParariExperience":{__esModule:true,default:()=>({studioEnabled:true})},
+  "@/components/parari/settings/PreferredUiLocale":{usePreferredUiLocale:()=>({t:key=>translate("ja",key)})},
+  "@/components/parari/settings/LectureExtensionOption":{useVideoMixerExtension:()=>videoPref,useLectureExtension:()=>lecturePref},
+  "@/components/parari/navigation/ParariTabs":{__esModule:true,default:({items})=>React.createElement("nav",null,items.map(item=>React.createElement("a",{key:item.key,href:item.href},item.label)))}
+ };
+ const tabsModule={exports:{}};
+ new Function("require","module","exports",ts.transpileModule(tabsSource,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText)(name=>Object.hasOwn(mocks,name)?mocks[name]:require(name),tabsModule,tabsModule.exports);
+ const renderTabs=(active="works")=>renderToStaticMarkup(React.createElement(tabsModule.exports.default,{active}));
+ const hasLocal=html=>html.includes('href="/my/video-mixer"');
+ assert.equal(hasLocal(renderTabs()),false);
+ assert.match(renderTabs(),/href="\/my\/studio"/);
+ videoPref={loading:true,enabled:true};lecturePref={loading:true,enabled:true};assert.equal(hasLocal(renderTabs()),false);
+ videoPref={loading:false,enabled:true};lecturePref={loading:false,enabled:false};assert.equal(hasLocal(renderTabs()),true);
+ videoPref={loading:false,enabled:false};lecturePref={loading:false,enabled:true};assert.equal(hasLocal(renderTabs()),true);
+ lecturePref={loading:false,enabled:false};assert.equal(hasLocal(renderTabs()),false);
+ assert.equal(hasLocal(renderTabs("video")),true);
+ console.log("PASS: one language selector on HOME/bookshelf; LOCAL tab only with opt-in or explicit LOCAL access");
  const panels=require("../src/lib/parari/i18n/panelLabels.ts");assert.equal(panels.translatePanelLabel("ko","文章"),"글");assert.equal(panels.translatePanelLabel("es","VIDEO MIXER"),"VIDEO MIXER");assert.equal(panels.translatePanelLabel("en","constructor"),"constructor");
  const editor=fs.readFileSync("src/app/writing/[id]/page.tsx","utf8");assert.match(editor,/legacyRecovery&&!fromVideo&&!focusActive/);const reader=fs.readFileSync("src/components/parari/PublicViewerShell.tsx","utf8");assert.match(reader,/href=\{editHref\}>\{t\("works\.edit"\)\}/);assert.doesNotMatch(reader,/>\s*(Writing|Editing)\s*</);assert.equal(translate("ja","works.edit"),"編集");assert.match(editor,/flushSave/);
  const surface=fs.readFileSync("src/components/parari/writing/WritingSsotSurface.tsx","utf8");assert.match(surface,/parseBlocks\(value\)/);assert.match(surface,/onChange\(before \+ body \+ boundary \+ after\.replace/);

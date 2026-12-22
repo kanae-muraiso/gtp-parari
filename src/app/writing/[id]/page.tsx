@@ -871,11 +871,12 @@ function parsePageMeta(content: string) {
   }
 
   const pageMeta = pageIndex >= 0 ? lines.slice(pageIndex + 1, metaEnd).join("\n") : "";
+  // Metadata values are single-line here: empty values must not consume the next key.
   const title =
-    pageMeta.match(/^title:\s*(.*)$/im)?.[1]?.trim() ||
+    pageMeta.match(/^title:[ \t]*([^\r\n]*)$/im)?.[1]?.trim() ||
     pageHeader;
   const mainImageUrl =
-    pageMeta.match(/^mainImage:\s*(.*)$/im)?.[1]?.trim() ?? "";
+    pageMeta.match(/^mainImage:[ \t]*([^\r\n]*)$/im)?.[1]?.trim() ?? "";
 
   return {
     title,

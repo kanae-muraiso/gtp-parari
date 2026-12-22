@@ -3,7 +3,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
-import PublicLocaleSelect from "@/components/parari/settings/PublicLocaleSelect";
 import { supabase } from "@/lib/supabaseClient";
 import MyAreaHeader from "@/components/parari/navigation/MyAreaHeader";
 import LibraryV2Menu from "@/components/parari/navigation/LibraryV2Menu";
@@ -418,7 +417,6 @@ export default function LibraryV2Page() {
       <MyAreaHeader title={t("library.shelf")} area="library"
         navigation={<LibraryV2Menu active="shelf" />} />
       <div className="mt-6">
-        <div className="mb-3 flex justify-end"><PublicLocaleSelect locale={locale} inPlace/></div>
         <BookshelfAnnouncements />
         <div className="flex flex-wrap gap-2" role="tablist" aria-label={t("shelf.display")}>
           {visibleTabs.map(item=><button type="button" role="tab" aria-selected={tab===item.id} key={item.id} onClick={()=>setTab(item.id)}
