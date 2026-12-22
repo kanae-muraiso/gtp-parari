@@ -11,7 +11,8 @@ global.requestAnimationFrame=window.requestAnimationFrame.bind(window);global.ca
 global.ResizeObserver=class{observe(){}disconnect(){}};window.ResizeObserver=global.ResizeObserver;window.scrollTo=()=>{};
 const rect=()=>({x:0,y:0,left:0,top:0,right:400,bottom:40,width:400,height:40});Range.prototype.getBoundingClientRect=rect;Range.prototype.getClientRects=()=>[rect()];HTMLElement.prototype.getBoundingClientRect=rect;
 global.CSS={highlights:new Map(),escape:v=>v};window.Highlight=class{};
-const user={id:"test",user_metadata:{parari_extension_newsletter:true}},client={auth:{getSession:async()=>({data:{session:{user,access_token:"test"}},error:null}),getUser:async()=>({data:{user}}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})},from(){const q={select:()=>q,eq:()=>q,maybeSingle:async()=>({data:null,error:null})};return q;}};
+const metadataChanges=[];
+const user={id:"test",user_metadata:{parari_extension_newsletter:true}},client={auth:{getSession:async()=>({data:{session:{user,access_token:"test"}},error:null}),getUser:async()=>({data:{user}}),updateUser:async({data})=>{metadataChanges.push(data);Object.assign(user.user_metadata,data);return {data:{user},error:null}},onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})},from(){const q={select:()=>q,eq:()=>q,maybeSingle:async()=>({data:null,error:null})};return q;}};
 const resolve=Module._resolveFilename;Module._resolveFilename=function(name,...args){return resolve.call(this,name.startsWith("@/")?path.join(root,"src",name.slice(2)):name,...args)};
 const load=Module._load;Module._load=function(name,...args){if(name==="@/lib/supabaseClient")return{supabase:client};if(name==="server-only")return {};return load.call(this,name,...args)};
 for(const ext of [".ts",".tsx"])require.extensions[ext]=(m,f)=>m._compile(ts.transpileModule(fs.readFileSync(f,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText,f);
@@ -30,6 +31,41 @@ async function click(e){assert.ok(e,"missing button");await act(async()=>{e.disp
 function button(text,scope=document){return [...scope.querySelectorAll("button")].find(x=>x.textContent.trim()===text)}
 (async()=>{
  let reactRoot=createRoot(document.querySelector("#root"));
+ // Actual settings controls: all unset values are OFF. Opt-in changes only
+ // the selected key, and a saved opt-in from an existing user is preserved.
+ const {LectureExtensionOption}=req("./src/components/parari/settings/LectureExtensionOption.tsx");
+ await act(async()=>{reactRoot.render(React.createElement(LectureExtensionOption));await wait(100)});
+ assert.equal(document.querySelectorAll('#extensions fieldset').length,5);
+ const checks=[...document.querySelectorAll('#extensions input[type="checkbox"]')];
+ assert.equal(checks.length,10);
+ assert.deepEqual(checks.filter(el=>el.checked).map(el=>el.parentElement.textContent.trim()),["NEWSLETTER"]);
+ const gameCheck=checks.find(el=>el.parentElement.textContent.trim()==="GAME PANEL");
+ await click(gameCheck);
+ assert.equal(gameCheck.checked,true);
+ assert.equal(checks.filter(el=>el.checked).length,2);
+ await click(gameCheck);
+ assert.equal(gameCheck.checked,false);
+ assert.deepEqual(metadataChanges,[{parari_extension_game:true},{parari_extension_game:false}]);
+ assert.equal(user.user_metadata.parari_extension_newsletter,true);
+ await act(async()=>reactRoot.unmount());
+ // Existing NEWSLETTER preset remains selectable/editable when disabled;
+ // an ordinary PAGE may not newly select it until enabled.
+ const {PanelSetControls}=req("./src/components/parari/editor-v2/PanelSetControls.tsx");
+ const sample="[PAGE] Test\n\n[T]\nBody";
+ reactRoot=createRoot(document.querySelector("#root"));
+ const panelSet=(value)=>React.createElement(PanelSetControls,{value,source:sample,onChange:()=>{throw Error("Unexpected manuscript write")}});
+ user.user_metadata.parari_extension_newsletter=false;
+ await act(async()=>{reactRoot.render(panelSet("standard"));await wait(100)});
+ const newsletterOption=()=>document.querySelector('option[value="newsletter"]');
+ assert.equal(newsletterOption(),null);
+ await act(async()=>reactRoot.render(panelSet("newsletter")));
+ assert.ok(newsletterOption());assert.equal(document.querySelector("select").value,"newsletter");
+ await act(async()=>reactRoot.render(panelSet("standard")));
+ user.user_metadata.parari_extension_newsletter=true;
+ await act(async()=>{window.dispatchEvent(new Event("parari-extensions-changed"));await wait(100)});
+ assert.ok(newsletterOption());
+ await act(async()=>reactRoot.unmount());
+ reactRoot=createRoot(document.querySelector("#root"));
  await act(async()=>{reactRoot.render(React.createElement(Page));await wait(100)});
  await click([...document.querySelectorAll("[data-focus-insert-boundary] button")].at(-1));
  const menu=document.querySelector("#quiet-insert-menu-active");
@@ -44,7 +80,28 @@ function button(text,scope=document){return [...scope.querySelectorAll("button")
  await act(async()=>{window.dispatchEvent(new Event("focus"));await wait(100);});
  assert.equal(button("ETTEXT",document.querySelector("#quiet-insert-menu-active")),undefined,"Opt-out removes specialist panel");
  assert.equal(persisted,beforeEnglish,"Opt-in never rewrites the manuscript");
- await click(button("SUBSCRIBE",document.querySelector("#quiet-insert-menu-active")));
+ const palette=()=>document.querySelector("#quiet-insert-menu-active");
+ const refresh=async()=>act(async()=>{window.dispatchEvent(new Event("parari-extensions-changed"));await wait(100)});
+ process.env.NEXT_PUBLIC_PARARI_GAME_PREVIEW="1";
+ for(const [key,label] of [["game","GAME"],["fortune","FORTUNE"],["lecture","LECTURE"]]){
+   if(key==="lecture")await click([...palette().querySelectorAll("button")].find(b=>b.textContent.trim().startsWith("メディア")));
+   assert.equal(button(label,palette()),undefined,label+" hidden when OFF");
+   user.user_metadata["parari_extension_"+key]=true;await refresh();
+   assert.ok(button(label,palette()),label+" shown when ON");
+   user.user_metadata["parari_extension_"+key]=false;await refresh();
+   assert.equal(button(label,palette()),undefined,label+" hidden again");
+ }
+ await click([...palette().querySelectorAll("button")].find(b=>b.textContent.trim().startsWith("パネル")));
+ delete process.env.NEXT_PUBLIC_PARARI_GAME_PREVIEW;
+ user.user_metadata.parari_extension_newsletter=false;await refresh();
+ assert.equal(button("ARTICLE",palette()),undefined);assert.equal(button("SUBSCRIBE",palette()),undefined);
+ user.user_metadata.parari_extension_stepbook=true;await refresh();
+ assert.ok(button("SUBSCRIBE",palette()));assert.equal(button("ARTICLE",palette()),undefined);
+ user.user_metadata.parari_extension_stepbook=false;
+ user.user_metadata.parari_extension_newsletter=true;await refresh();
+ assert.ok(button("ARTICLE",palette()));assert.ok(button("SUBSCRIBE",palette()));
+ assert.equal(persisted,beforeEnglish,"Changing extension visibility preserves SSOT");
+ await click(button("SUBSCRIBE",palette()));
  await act(async()=>await wait(200));
  assert.match(persisted,/\[SUBSCRIBE\]/);
  assert.match(persisted,/\[\/SUBSCRIBE\]/);

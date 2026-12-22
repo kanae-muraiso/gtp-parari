@@ -1,7 +1,7 @@
 # GAME PANEL foundation (2026-12-12)
 
 Development branch: game-panel-foundation; based on main. No existing file edits in phase 0.
-Status: GAME registered in SSOT parser, panel registry, editor and compiled reader on this branch. Author insertion defaults off; set NEXT_PUBLIC_PARARI_GAME_PREVIEW=1 only in isolated development/preview to try it. Production and fixed preview unchanged.
+Current author insertion: GAME is available only with the account GAME PANEL extension enabled. The former preview environment override is retired. Existing reader GAME panels remain independent of the author preference.
 
 ## Architecture
 - GameConfig holds author-owned settings only. Reader play state is local to each mounted panel, never written to work SSOT or database.

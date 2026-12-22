@@ -9,7 +9,8 @@ const settings=fs.readFileSync("src/components/parari/settings/LectureExtensionO
 const {extensionSetup,isExtensionId,extensionStartHref,extensionUpgradeHref,extensionCreationHref,extensionCheckoutReturn}=require("../src/lib/parari/extensions/setup.ts");
 assert.equal(extensionSetup.collaboration.key,"parari_extension_collaboration");assert.match(settings,/useCollaborationExtension/);
 const header=fs.readFileSync("src/components/parari/navigation/WorkspaceLinks.tsx","utf8");
-assert.match(header,/href=\{localizedHref\("\/extension",locale\)\}/);
+assert.match(header,/href="\/my\/settings#extensions"/);
+assert.doesNotMatch(header,/href=\{localizedHref\("\/extension",locale\)\}/);
 const settingsPage=fs.readFileSync("src/app/my/settings/page.tsx","utf8");
 assert.equal((settingsPage.match(/<LectureExtensionOption\s*\/>/g)||[]).length,1);
 assert.ok(settingsPage.indexOf("<LectureExtensionOption />")<settingsPage.indexOf("<SettingsGroup\n            title="),"Extension settings near the top level");
