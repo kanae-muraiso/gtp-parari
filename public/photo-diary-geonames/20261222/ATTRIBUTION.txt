@@ -1,0 +1,6 @@
+Nearby city lookup data: GeoNames (https://www.geonames.org/).
+Licensed under Creative Commons Attribution 4.0 International (https://creativecommons.org/licenses/by/4.0/).
+Source: https://download.geonames.org/export/dump/cities5000.zip
+and https://download.geonames.org/export/dump/admin1CodesASCII.txt; retrieved 2026-12-22.
+PARARI adapted the source by selecting city coordinates/names and administrative labels, rounding city coordinates to four decimal places, deduplicating regions and splitting the data into JSON shards. The adapted data retains the CC BY 4.0 license.
+Data is provided as-is; nearby city suggestions are not verified addresses, boundaries or points of interest.

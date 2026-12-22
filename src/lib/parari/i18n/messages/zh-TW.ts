@@ -766,5 +766,14 @@ export default {
   "photoDiary.appendPhotos": "追加照片",
   "photoDiary.appendComplete": "已儲存至旅行記",
   "photoDiary.duplicatesSkipped": "已略過重複照片",
-  "photoDiary.openWork": "開啟作品"
+  "photoDiary.openWork": "開啟作品",
+  "photoDiary.commonPlace": "共同地點（選填）",
+  "photoDiary.locationLoading": "正在搜尋附近地點…",
+  "photoDiary.locationFind": "依GPS建議地點",
+  "photoDiary.locationHint": "照片GPS僅在裝置上查詢。建議為15公里內的城市或地區，不一定是實際拍攝地點。儲存前可確認與修改。",
+  "photoDiary.locationUse": "在圖片說明和標題中使用建議地點",
+  "photoDiary.locationFailed": "無法取得地點建議。可手動輸入或重試。",
+  "photoDiary.photoPlace": "照片地點（選填）",
+  "photoDiary.locationNotFound": "沒有附近的地點建議（可手動輸入）",
+  "photoDiary.locationReset": "恢復共同地點或建議地點",
 } as const;

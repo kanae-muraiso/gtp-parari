@@ -766,5 +766,14 @@ export default {
   "photoDiary.appendPhotos": "追加照片",
   "photoDiary.appendComplete": "已保存到旅行记",
   "photoDiary.duplicatesSkipped": "已跳过重复照片",
-  "photoDiary.openWork": "打开作品"
+  "photoDiary.openWork": "打开作品",
+  "photoDiary.commonPlace": "共同地点（可选）",
+  "photoDiary.locationLoading": "正在搜索附近地点…",
+  "photoDiary.locationFind": "根据GPS建议地点",
+  "photoDiary.locationHint": "照片GPS仅在设备上查询。建议为15公里内的城市或地区，未必是实际拍摄地点。保存前可确认和修改。",
+  "photoDiary.locationUse": "在图片说明和标题中使用建议地点",
+  "photoDiary.locationFailed": "无法获取地点建议。可手动输入或重试。",
+  "photoDiary.photoPlace": "照片地点（可选）",
+  "photoDiary.locationNotFound": "没有附近的地点建议（可手动输入）",
+  "photoDiary.locationReset": "恢复共同地点或建议地点",
 } as const;

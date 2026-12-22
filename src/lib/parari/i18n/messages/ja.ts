@@ -766,5 +766,14 @@ export default {
   "photoDiary.appendPhotos": "写真を追記する",
   "photoDiary.appendComplete": "旅行記に保存しました",
   "photoDiary.duplicatesSkipped": "登録済み写真をスキップ",
-  "photoDiary.openWork": "作品を開く"
+  "photoDiary.openWork": "作品を開く",
+  "photoDiary.commonPlace": "共通地名（任意）",
+  "photoDiary.locationLoading": "地名候補を検索中…",
+  "photoDiary.locationFind": "GPSから地名候補を入れる",
+  "photoDiary.locationHint": "写真のGPSは端末内のみで検索します。近隣15km以内の市・地域の候補で、実際の撮影地や施設名と異なる場合があります。保存前に確認・修正できます。",
+  "photoDiary.locationUse": "地名候補をキャプション・タイトルに使用",
+  "photoDiary.locationFailed": "地名候補を取得できませんでした。手入力または再試行ができます。",
+  "photoDiary.photoPlace": "写真の地名（任意）",
+  "photoDiary.locationNotFound": "近くの地名候補なし（手入力できます）",
+  "photoDiary.locationReset": "共通地名・候補に戻す",
 } as const;

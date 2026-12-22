@@ -766,5 +766,14 @@ export default {
   "photoDiary.appendPhotos": "Append photos",
   "photoDiary.appendComplete": "Saved to the diary",
   "photoDiary.duplicatesSkipped": "Already-added photos skipped",
-  "photoDiary.openWork": "Open work"
+  "photoDiary.openWork": "Open work",
+  "photoDiary.commonPlace": "Shared place (optional)",
+  "photoDiary.locationLoading": "Finding nearby places…",
+  "photoDiary.locationFind": "Suggest places from GPS",
+  "photoDiary.locationHint": "GPS is searched only on your device. Suggestions are nearby cities or regions within 15 km, not necessarily the actual location or venue. Review and correct before saving.",
+  "photoDiary.locationUse": "Use suggested places in captions and titles",
+  "photoDiary.locationFailed": "Could not find place suggestions. Enter places manually or try again.",
+  "photoDiary.photoPlace": "Photo place (optional)",
+  "photoDiary.locationNotFound": "No nearby place suggestion (enter manually)",
+  "photoDiary.locationReset": "Restore shared or suggested place",
 } as const;

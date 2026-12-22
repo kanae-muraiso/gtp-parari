@@ -1,0 +1,55 @@
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {GEO_DATA_VERSION,makeGeoIndex,nearestGeoCandidate,formatGeoCandidate,effectivePhotoPlace,unifiedPhotoPlace,loadGeoIndex} from "../src/lib/parari/photoDiary/geoIndex.ts";
+
+const root=new URL("../public/photo-diary-geonames/"+GEO_DATA_VERSION+"/",import.meta.url);
+const read=name=>JSON.parse(readFileSync(new URL(name,root),"utf8"));
+const manifest=read("index.json");
+const names=Array.from({length:manifest.shardCount},(_,i)=>"cities-"+String(i).padStart(2,"0")+".json");
+const points=names.flatMap(read);
+assert.equal(points.length,manifest.pointCount);
+assert.equal(points.length,70266);
+const index=makeGeoIndex(points,manifest.regions);
+const kyoto=nearestGeoCandidate(index,35.0116,135.7681);
+assert.equal(kyoto?.name,"Kyoto");
+assert.equal(kyoto?.country,"JP");
+const kapolei=nearestGeoCandidate(index,21.3356,-158.0582);
+assert.equal(kapolei?.name,"Kapolei");
+assert.match(formatGeoCandidate(kapolei,"ja"),/アメリカ/);
+assert.equal(nearestGeoCandidate(index,0,0),null);
+assert.equal(nearestGeoCandidate(index,null,null),null);
+assert.equal(nearestGeoCandidate(index,91,0),null);
+assert.equal(nearestGeoCandidate(index,0,Infinity),null);
+const synthetic=makeGeoIndex([[0,179.98,"Dateline",0],[0,0,"Zero",0]], [["US","Test"]]);
+assert.equal(nearestGeoCandidate(synthetic,0,-179.99)?.name,"Dateline");
+assert.equal(nearestGeoCandidate(synthetic,0,0)?.name,"Zero");
+assert.equal(nearestGeoCandidate(synthetic,0,0.2),null);
+assert.throws(()=>makeGeoIndex([[0,0,"Invalid",1]],[["US","Test"]]));
+assert.equal(formatGeoCandidate({name:"Kyoto",region:"Kyoto",country:"JP",distanceKm:1},"en"),"Kyoto, Japan");
+assert.equal(effectivePhotoPlace(undefined,"","Kyoto",false),"");
+assert.equal(effectivePhotoPlace(undefined,"","Kyoto",true),"Kyoto");
+assert.equal(effectivePhotoPlace(undefined," Hawaii ","Kyoto",true),"Hawaii");
+assert.equal(effectivePhotoPlace("","Hawaii","Kyoto",true),"");
+assert.equal(effectivePhotoPlace("Hotel\nA","Hawaii","Kyoto",true),"Hotel A");
+assert.equal(unifiedPhotoPlace(["Kyoto","Kyoto"]),"Kyoto");
+assert.equal(unifiedPhotoPlace(["Kyoto",""]),"");
+assert.equal(unifiedPhotoPlace(["Kyoto","Kapolei"]),"");
+const originalFetch=globalThis.fetch;
+let called=[];
+try {
+  globalThis.fetch=async()=>{throw Error("network unavailable");};
+  await assert.rejects(loadGeoIndex());
+  globalThis.fetch=async(path,init)=>{
+    called.push(path);
+    assert.equal(init.body,undefined);
+    assert.equal(init.headers,undefined);
+    assert.equal(init.referrerPolicy,"no-referrer");
+    return {ok:true,json:async()=>read(path.split("/").at(-1))};
+  };
+  const first=loadGeoIndex();
+  assert.equal(loadGeoIndex(),first);
+  assert.equal((await first).points.length,points.length);
+  assert.deepEqual(called,["index.json",...names].map(name=>"/photo-diary-geonames/"+GEO_DATA_VERSION+"/"+name));
+  assert.equal(await loadGeoIndex(),await first);
+} finally {globalThis.fetch=originalFetch;}
+console.log("Photo diary GPS location index, privacy, fallback and caption tests passed ("+points.length+" cities).");

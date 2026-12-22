@@ -11,14 +11,17 @@ import { photoDiaryEnabled } from "@/lib/parari/photoDiary/assets";
 import { prepareDiaryJpeg,uploadDiaryPhoto,photoDiaryOwner,checkDiaryLimits,createDiaryWorks,appendDiaryWorks,listDiaryTargets,loadDiaryDestination,existingDiaryAssets,jpegIdentity,appendRequestId,type DiaryTarget,type DiaryDestination,type DiaryPageJob } from "@/lib/parari/photoDiary/client";
 
 import { suggestDiaryPage } from "@/lib/parari/photoDiary/appendPolicy";
+import { effectivePhotoPlace,formatGeoCandidate,loadGeoIndex,nearestGeoCandidate,unifiedPhotoPlace } from "@/lib/parari/photoDiary/geoIndex";
 
-type PickedPhoto={id:string;jpeg:File;preview:string;capturedAt:string|null;hasGps:boolean;fingerprint:string};
-type FrozenJob={owner:string;title:string;groups:{requestId:string;title:string;photos:PickedPhoto[];destinationPageId?:string}[];bookRequestId:string|null;targetId:string|null;includeTime:boolean;place:string;urls:Map<string,string>};
+type PickedPhoto={id:string;jpeg:File;preview:string;capturedAt:string|null;hasGps:boolean;fingerprint:string;latitude:number|null;longitude:number|null;suggestedPlace?:string|null;manualPlace?:string};
+type FrozenPhoto={id:string;jpeg:File;caption:string};
+type FrozenJob={owner:string;title:string;groups:{requestId:string;title:string;photos:FrozenPhoto[];destinationPageId?:string}[];bookRequestId:string|null;targetId:string|null;urls:Map<string,string>};
 
 export default function PhotoDiaryPage(){
   const {t,locale}=usePreferredUiLocale("ja"),router=useRouter();
   const [photos,setPhotos]=useState<PickedPhoto[]>([]),[busy,setBusy]=useState(false),[saving,setSaving]=useState(false);
   const [frozen,setFrozen]=useState(false),[title,setTitle]=useState(""),[place,setPlace]=useState(""),[single,setSingle]=useState(false),[includeTime,setIncludeTime]=useState(false);
+  const [includeSuggestions,setIncludeSuggestions]=useState(false),[locating,setLocating]=useState(false),[locationError,setLocationError]=useState(false);
   const [targets,setTargets]=useState<DiaryTarget[]>([]),[targetsLoading,setTargetsLoading]=useState(true);
   const [targetId,setTargetId]=useState(""),[destination,setDestination]=useState<DiaryDestination|null>(null),[destinationLoading,setDestinationLoading]=useState(false),[destinationError,setDestinationError]=useState(false);
   const [selections,setSelections]=useState<Record<string,string>>({});
@@ -44,7 +47,8 @@ export default function PhotoDiaryPage(){
   const groupPage=(day:string|null)=>selections[day??"undated"]??suggestDiaryPage(day,destination?.pages??[]);
   function openEditor(result:{id:string;kind:"page"|"book"}){router.push(result.kind==="book"?"/editor/book/"+encodeURIComponent(result.id):"/writing/"+encodeURIComponent(result.id));}
   const firstDay=groups.find(g=>g.day)?.day;
-  const fallbackTitle=[t("photoDiary.defaultTitle"),firstDay,place.trim()].filter(Boolean).join(" ");
+  const photoPlace=(p:PickedPhoto)=>effectivePhotoPlace(p.manualPlace,place,p.suggestedPlace,includeSuggestions);
+  const fallbackTitle=[t("photoDiary.defaultTitle"),firstDay,unifiedPhotoPlace(photos.map(photoPlace))].filter(Boolean).join(" ");
   const effectiveTitle=title.trim()||fallbackTitle;
   async function addFiles(files:File[]){
     if(lock.current||frozen)return;
@@ -68,7 +72,7 @@ export default function PhotoDiaryPage(){
           if(next.some(p=>p.id===imageId)){known.add(fingerprint);continue;}
           const preview=URL.createObjectURL(jpeg);
           urls.current.add(preview);known.add(fingerprint);
-          next.push({id:imageId,jpeg,preview,capturedAt:metadata.capturedAt,hasGps:metadata.latitude!==null&&metadata.longitude!==null,fingerprint});
+          next.push({id:imageId,jpeg,preview,capturedAt:metadata.capturedAt,hasGps:metadata.latitude!==null&&metadata.longitude!==null,latitude:metadata.latitude,longitude:metadata.longitude,fingerprint});
           current.current=[...next];setPhotos([...next]);
         }catch{bad++;}
       }
@@ -86,6 +90,28 @@ export default function PhotoDiaryPage(){
     const next=current.current.map(p=>p.id===id?{...p,capturedAt:normalizeLocalCapture(value)}:p);
     current.current=next;setPhotos(next);
   }
+  function changePlace(id:string,value:string|undefined){
+    if(lock.current||frozen)return;
+    const next=current.current.map(p=>p.id===id?{...p,manualPlace:value}:p);
+    current.current=next;setPhotos(next);
+  }
+  async function suggestPlaces(){
+    if(lock.current||frozen||!current.current.some(p=>p.hasGps))return;
+    lock.current=true;setLocating(true);setLocationError(false);
+    try{
+      // One global, public, versioned city snapshot; no photo coordinates
+      // are sent to PARARI or a third party during location lookup.
+      const index=await loadGeoIndex();
+      if(!alive.current)return;
+      const next=current.current.map(p=>{
+        if(!p.hasGps)return p;
+        const found=nearestGeoCandidate(index,p.latitude,p.longitude);
+        return {...p,suggestedPlace:found?formatGeoCandidate(found,locale):null};
+      });
+      current.current=next;setPhotos(next);setIncludeSuggestions(true);
+    }catch{if(alive.current)setLocationError(true);}
+    finally{lock.current=false;if(alive.current)setLocating(false);}
+  }
   async function save(){
     if(lock.current||busy||!photos.length||complete||targetId&&(!destination||destination.target.id!==targetId||destinationLoading||destinationError))return;
     lock.current=true;setSaving(true);setMessage("");
@@ -98,10 +124,13 @@ export default function PhotoDiaryPage(){
         const selectedGroups=await Promise.all(groups.map(async g=>{
           const destinationPageId=dest?.target.kind==="book"?groupPage(g.day):undefined;
           if(destinationPageId&&!dest?.pages.some(page=>page.id===destinationPageId))throw new Error("PAGE changed");
-          return {requestId:targetId?await appendRequestId(targetId,g.day,g.photos.map(p=>p.id)):crypto.randomUUID(),title:isBook?[g.day??t("photoDiary.unknownDate"),place.trim()].filter(Boolean).join(" "):effectiveTitle,photos:g.photos,destinationPageId};
+          // Freeze ONLY the chosen caption and compressed JPEG. Raw GPS,
+          // candidate distance and original metadata are not part of the job.
+          const selected=g.photos.map(p=>({id:p.id,jpeg:p.jpeg,caption:[photoPlace(p),includeTime&&p.capturedAt?p.capturedAt.replace("T"," ").slice(0,16):""].filter(Boolean).join(" · ")}));
+          return {requestId:targetId?await appendRequestId(targetId,g.day,g.photos.map(p=>p.id)):crypto.randomUUID(),title:isBook?[g.day??t("photoDiary.unknownDate"),unifiedPhotoPlace(g.photos.map(photoPlace))].filter(Boolean).join(" "):effectiveTitle,photos:selected,destinationPageId};
         }));
         const known=dest?await existingDiaryAssets(owner,dest.refs,photos.map(p=>p.id)):new Map<string,string>();
-        job.current={owner,title:effectiveTitle,groups:selectedGroups,bookRequestId:!targetId&&isBook?crypto.randomUUID():null,targetId:targetId||null,urls:known,includeTime,place:place.trim()};
+        job.current={owner,title:effectiveTitle,groups:selectedGroups,bookRequestId:!targetId&&isBook?crypto.randomUUID():null,targetId:targetId||null,urls:known};
         setFrozen(true);
       }
       const batch=job.current;
@@ -114,11 +143,7 @@ export default function PhotoDiaryPage(){
           if(!url){url=await uploadDiaryPhoto(batch.owner,photo.id,photo.jpeg);batch.urls.set(photo.id,url);}
           if(!alive.current)return;
           setProcessed(++done);
-          // GPS is an in-memory hint only. The user must explicitly enter a
-          // place label and choose time captions; neither coordinates nor
-          // original EXIF are included in stored SSOT or uploaded images.
-          const caption=[batch.place,batch.includeTime&&photo.capturedAt?photo.capturedAt.replace("T"," ").slice(0,16):""].filter(Boolean).join(" · ");
-          items.push({url,caption});
+          items.push({url,caption:photo.caption});
         }
         pages.push({requestId:group.requestId,title:group.title,photos:items,destinationPageId:group.destinationPageId});
       }
@@ -134,7 +159,8 @@ export default function PhotoDiaryPage(){
       if(alive.current)setMessage(job.current?t("photoDiary.saveFailed"):t("photoDiary.preflightFailed"));
     }finally{lock.current=false;if(alive.current)setSaving(false);}
   }
-  const disabled=busy||saving||frozen;
+  const disabled=busy||saving||frozen||locating;
+  const anyGps=photos.some(p=>p.hasGps),anyLookedUp=photos.some(p=>p.suggestedPlace!==undefined);
   return <main lang={locale} className="min-h-screen bg-neutral-100 px-4 py-6 sm:py-8">
     <div className="mx-auto max-w-3xl">
       <div className="mb-4 flex items-center justify-between gap-3">
@@ -160,12 +186,19 @@ export default function PhotoDiaryPage(){
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               {!targetId&&<label className="text-sm font-semibold text-neutral-700">{t("photoDiary.workTitle")}<input value={title} onChange={e=>setTitle(e.target.value)} placeholder={fallbackTitle} maxLength={200} disabled={disabled} className="mt-1 block w-full rounded-xl border border-neutral-300 px-3 py-2 font-normal"/></label>}
-              <label className="text-sm font-semibold text-neutral-700">{t("photoDiary.place")}<input value={place} onChange={e=>setPlace(e.target.value)} maxLength={80} disabled={disabled} className="mt-1 block w-full rounded-xl border border-neutral-300 px-3 py-2 font-normal"/></label>
+              <label className="text-sm font-semibold text-neutral-700">{t("photoDiary.commonPlace")}<input value={place} onChange={e=>setPlace(e.target.value)} maxLength={80} disabled={disabled} className="mt-1 block w-full rounded-xl border border-neutral-300 px-3 py-2 font-normal"/></label>
             </div>
             <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-neutral-700">
               {!targetId&&<label><input type="checkbox" checked={single} disabled={disabled} onChange={e=>setSingle(e.target.checked)} className="mr-2"/>{t("photoDiary.single")}</label>}
               <label><input type="checkbox" checked={includeTime} disabled={disabled} onChange={e=>setIncludeTime(e.target.checked)} className="mr-2"/>{t("photoDiary.timeCaption")}</label>
             </div>
+            {anyGps&&<div className="space-y-2 rounded-xl border border-neutral-200 p-3">
+              <button type="button" disabled={disabled} onClick={()=>void suggestPlaces()} className="rounded-full border border-blue-300 bg-blue-50 px-4 py-2 text-sm font-semibold text-blue-900 hover:bg-blue-100 disabled:opacity-50">{locating?t("photoDiary.locationLoading"):t("photoDiary.locationFind")}</button>
+              <p className="text-xs leading-5 text-neutral-600">{t("photoDiary.locationHint")} <a href="https://www.geonames.org/" target="_blank" rel="noreferrer" className="underline">GeoNames</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer" className="underline">CC BY 4.0</a></p>
+              {anyLookedUp&&<label className="block text-sm text-neutral-700"><input type="checkbox" checked={includeSuggestions} disabled={disabled} onChange={e=>setIncludeSuggestions(e.target.checked)} className="mr-2"/>{t("photoDiary.locationUse")}</label>}
+              {locationError&&<p role="alert" className="text-sm text-amber-800">{t("photoDiary.locationFailed")}</p>}
+              {locating&&<p role="status" className="text-xs text-neutral-500">{t("photoDiary.locationLoading")}</p>}
+            </div>}
             <div className="space-y-5">
               {groups.map(group=><section key={group.day??"undated"} className="space-y-2">
                 <div className="flex items-center justify-between"><h2 className="font-bold text-neutral-900">{(!targetId&&single)||destination?.target.kind==="page"?t("photoDiary.onePage"):group.day??t("photoDiary.unknownDate")}</h2><span className="text-xs text-neutral-500">{group.photos.length}</span></div>
@@ -180,6 +213,9 @@ export default function PhotoDiaryPage(){
                   <div className="space-y-2 p-2">
                     <label className="block text-xs text-neutral-600">{t("photoDiary.captureTime")}<input aria-label={t("photoDiary.captureTime")} type="datetime-local" value={photo.capturedAt?.slice(0,16)??""} onChange={e=>changeTime(photo.id,e.target.value)} disabled={disabled} className="mt-1 block w-full min-w-0 rounded border border-neutral-300 p-1 text-xs"/></label>
                     <p className="text-xs text-neutral-500">{photo.hasGps?t("photoDiary.gpsFound"):t("photoDiary.noGps")}</p>
+                    <label className="block text-xs text-neutral-600">{t("photoDiary.photoPlace")}<input aria-label={t("photoDiary.photoPlace")} value={photo.manualPlace??(place||(includeSuggestions?photo.suggestedPlace??"":""))} onChange={e=>changePlace(photo.id,e.target.value)} maxLength={120} disabled={disabled} className="mt-1 block w-full min-w-0 rounded border border-neutral-300 p-1 text-xs"/></label>
+                    {photo.suggestedPlace===null&&<p className="text-xs text-neutral-500">{t("photoDiary.locationNotFound")}</p>}
+                    {photo.manualPlace!==undefined&&<button type="button" onClick={()=>changePlace(photo.id,undefined)} disabled={disabled} className="block text-xs text-blue-700 underline disabled:opacity-50">{t("photoDiary.locationReset")}</button>}
                     <button type="button" onClick={()=>remove(photo.id)} disabled={disabled} className="text-xs font-medium text-neutral-600 underline disabled:opacity-50">{t("photoDiary.remove")}</button>
                   </div>
                 </div>)}</div>
@@ -187,7 +223,7 @@ export default function PhotoDiaryPage(){
             </div>
             <p className="rounded-xl bg-neutral-50 p-3 text-xs leading-5 text-neutral-600">{t("photoDiary.privacy")}</p>
             <div className="space-y-2">
-              {complete?<><p role="status" className="rounded-xl bg-blue-50 p-3 text-sm text-blue-900">{t("photoDiary.appendComplete")} · {t("photoDiary.duplicatesSkipped")}: {complete.skipped}</p><button type="button" onClick={()=>openEditor(complete)} className="w-full rounded-full bg-blue-700 px-4 py-3 font-bold text-white">{t("photoDiary.openWork")}</button></>:<button type="button" disabled={saving||busy||!!targetId&&(!destination||destination.target.id!==targetId||destinationLoading||destinationError)} onClick={()=>void save()} className="w-full rounded-full bg-blue-700 px-4 py-3 font-bold text-white hover:bg-blue-800 disabled:opacity-50">{saving?t("photoDiary.saving"):frozen?t("photoDiary.retry"):targetId?t("photoDiary.appendPhotos"):groups.length>1?t("photoDiary.createBook"):t("photoDiary.createPage")}</button>}
+              {complete?<><p role="status" className="rounded-xl bg-blue-50 p-3 text-sm text-blue-900">{t("photoDiary.appendComplete")} · {t("photoDiary.duplicatesSkipped")}: {complete.skipped}</p><button type="button" onClick={()=>openEditor(complete)} className="w-full rounded-full bg-blue-700 px-4 py-3 font-bold text-white">{t("photoDiary.openWork")}</button></>:<button type="button" disabled={saving||busy||locating||!!targetId&&(!destination||destination.target.id!==targetId||destinationLoading||destinationError)} onClick={()=>void save()} className="w-full rounded-full bg-blue-700 px-4 py-3 font-bold text-white hover:bg-blue-800 disabled:opacity-50">{saving?t("photoDiary.saving"):frozen?t("photoDiary.retry"):targetId?t("photoDiary.appendPhotos"):groups.length>1?t("photoDiary.createBook"):t("photoDiary.createPage")}</button>}
               {frozen&&<p className="text-xs text-neutral-600" aria-live="polite">{t("photoDiary.uploaded")}: {processed}/{photos.length} · PAGE: {created}/{groups.length}</p>}
               {message&&<p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{message}</p>}
             </div>

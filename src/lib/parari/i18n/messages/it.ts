@@ -766,5 +766,14 @@ export default {
   "photoDiary.appendPhotos": "Aggiungi foto",
   "photoDiary.appendComplete": "Salvato nel diario",
   "photoDiary.duplicatesSkipped": "Foto già aggiunte ignorate",
-  "photoDiary.openWork": "Apri opera"
+  "photoDiary.openWork": "Apri opera",
+  "photoDiary.commonPlace": "Luogo comune (facoltativo)",
+  "photoDiary.locationLoading": "Ricerca dei luoghi vicini…",
+  "photoDiary.locationFind": "Suggerisci luoghi dal GPS",
+  "photoDiary.locationHint": "Il GPS viene elaborato solo sul dispositivo. I suggerimenti sono città o regioni entro 15 km, non necessariamente il luogo esatto. Controlla e correggi prima di salvare.",
+  "photoDiary.locationUse": "Usa i luoghi suggeriti nelle didascalie e nei titoli",
+  "photoDiary.locationFailed": "Suggerimenti non disponibili. Inserisci il luogo o riprova.",
+  "photoDiary.photoPlace": "Luogo della foto (facoltativo)",
+  "photoDiary.locationNotFound": "Nessun luogo vicino (inserimento manuale)",
+  "photoDiary.locationReset": "Ripristina il luogo comune o suggerito",
 } as const;

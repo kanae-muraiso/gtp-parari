@@ -766,5 +766,14 @@ export default {
   "photoDiary.appendPhotos": "사진 추가",
   "photoDiary.appendComplete": "여행기에 저장했습니다",
   "photoDiary.duplicatesSkipped": "이미 등록된 사진 건너뜀",
-  "photoDiary.openWork": "작품 열기"
+  "photoDiary.openWork": "작품 열기",
+  "photoDiary.commonPlace": "공통 지명 (선택 사항)",
+  "photoDiary.locationLoading": "주변 지명 검색 중…",
+  "photoDiary.locationFind": "GPS로 지명 추천",
+  "photoDiary.locationHint": "사진의 GPS는 기기에서만 검색합니다. 15km 이내의 도시 또는 지역을 추천하며 실제 촬영 장소와 다를 수 있습니다. 저장 전에 확인하고 수정하세요.",
+  "photoDiary.locationUse": "추천 지명을 캡션과 제목에 사용",
+  "photoDiary.locationFailed": "지명 추천을 가져오지 못했습니다. 직접 입력하거나 다시 시도하세요.",
+  "photoDiary.photoPlace": "사진 지명 (선택 사항)",
+  "photoDiary.locationNotFound": "주변 지명 추천 없음 (직접 입력 가능)",
+  "photoDiary.locationReset": "공통 지명 또는 추천 지명으로 복원",
 } as const;
