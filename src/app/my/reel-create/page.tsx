@@ -100,7 +100,7 @@ function ReelContent(){
       <header className="space-y-2"><h1 className="text-2xl font-bold text-neutral-950">{t("reel.open")}</h1>{source&&<p className="break-words text-lg font-semibold text-neutral-800">{source.title}</p>}<p className="text-sm leading-6 text-neutral-600">{t(postingEnabled?"reelPost.intro":"reel.localOnly")}</p></header>
       {loading&&<p role="status" className="rounded-xl bg-white p-4 text-sm">{t("reel.loading")}</p>}
       {error&&<div role="alert" className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900"><p>{t(error)}</p>{!exporting&&["reel.unavailable","reel.photoFailed","reel.login","reel.notPublic"].includes(error)&&<button className="mt-2 font-semibold underline" onClick={()=>setRetry(n=>n+1)}>{t("reel.reload")}</button>}</div>}
-      {source&&!loading&&<InstagramConnection key={workId} workId={workId} callback={params.get("instagram")} disabled={exporting||publishing} onStatus={setConnection} postingEnabled={postingEnabled}/>}
+      {source&&!loading&&<InstagramConnection key={"connection:"+workId} workId={workId} callback={params.get("instagram")} disabled={exporting||publishing} onStatus={setConnection} postingEnabled={postingEnabled}/>}
       {source&&!loading&&<div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
         <section className="space-y-3 rounded-2xl bg-white p-4 shadow-sm">
           <h2 className="font-bold text-neutral-900">{t("reel.selectPhotos")}</h2>
@@ -148,7 +148,7 @@ function ReelContent(){
           {preview&&<div className="space-y-2"><h3 className="font-semibold text-neutral-900">{t("reel.preview")}</h3><video aria-label={t("reel.preview")} className="mx-auto aspect-[9/16] max-h-[65vh] w-full rounded-xl bg-black object-contain" controls playsInline preload="metadata" src={preview}/><a className="block rounded-full border border-blue-700 px-4 py-3 text-center text-sm font-bold text-blue-800 hover:bg-blue-50" href={preview} download="PARARI-reel.mp4">{t("reel.download")}</a></div>}
         </section>
       </div>}
-      {source&&!loading&&<InstagramPublish key={workId} workId={workId} file={file} duration={duration} connection={connection} onEnabled={setPostingEnabled} onLock={setPublishing}/>}
+      {source&&!loading&&<InstagramPublish key={"publish:"+workId} workId={workId} file={file} duration={duration} connection={connection} onEnabled={setPostingEnabled} onLock={setPublishing}/>}
     </div>
   </main>;
 }
