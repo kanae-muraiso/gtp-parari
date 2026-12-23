@@ -23,5 +23,5 @@ const short=Buffer.from(mp4);short.writeUInt32BE(1000,short.indexOf('mvhd')+20);
 // Source-level guard checks. The route's external calls are behind persisted
 // CAS; ambiguous provider outcomes must never call media_publish twice.
 const route=await readFile(new URL('../src/app/api/instagram/reel-jobs/route.ts',import.meta.url),'utf8');
-assert.match(route,/VERCEL_ENV==="preview"/);assert.match(route,/PARARI_INSTAGRAM_PUBLISH_ENABLED==="1"/);assert.match(route,/transition\(row,"publishing"\)/);assert.match(route,/if\(row.status==="publishing"\)/);assert.match(route,/return terminal\(claim,"uncertain","publishUnknown"\)/);assert.equal((route.match(/await publishInstagramReel\(/g)||[]).length,1);
+assert.match(route,/PARARI_INSTAGRAM_PUBLISH_ENABLED==="1"\?connectionConfig\(\):null/);assert.match(route,/PARARI_INSTAGRAM_PUBLISH_ENABLED==="1"/);assert.match(route,/transition\(row,"publishing"\)/);assert.match(route,/if\(row.status==="publishing"\)/);assert.match(route,/return terminal\(claim,"uncertain","publishUnknown"\)/);assert.equal((route.match(/await publishInstagramReel\(/g)||[]).length,1);
 console.log('Instagram Reel job policy tests passed');

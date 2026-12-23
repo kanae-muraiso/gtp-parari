@@ -1,4 +1,4 @@
-// Preview only: owner-confirmed generated Reel → private temporary MP4 → Meta.
+// Opt-in deployment only: owner-confirmed generated Reel → private temporary MP4 → Meta.
 // Never changes PAGE/BOOK SSOT. All credentials and read URLs stay server side.
 import {NextRequest,NextResponse} from "next/server";
 import {createHash,randomUUID} from "node:crypto";
@@ -17,7 +17,7 @@ const headers={"Cache-Control":"private, no-store","Referrer-Policy":"no-referre
 const json=(body:object,status=200)=>NextResponse.json(body,{status,headers});
 const err=(status:number,code:string)=>json({ok:false,code},status);
 const success=(job:ReelJob|null,extra:object={})=>json({ok:true,job:job?projectReelJob(job):null,...extra});
-const setting=()=>process.env.VERCEL_ENV==="preview"&&process.env.PARARI_INSTAGRAM_PUBLISH_ENABLED==="1"?connectionConfig():null;
+const setting=()=>process.env.PARARI_INSTAGRAM_PUBLISH_ENABLED==="1"?connectionConfig():null;
 type Setting=NonNullable<ReturnType<typeof setting>>;
 async function owner(req:NextRequest){const token=req.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];if(!token)return null;const {data,error}=await supabaseAdmin.auth.getUser(token);return error?null:data.user?.id??null;}
 class JobError extends Error{constructor(readonly code:string){super(code);}}

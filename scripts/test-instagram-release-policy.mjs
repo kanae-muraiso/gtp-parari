@@ -1,0 +1,27 @@
+// Synthetic environment matrix: no credentials or provider calls.
+import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
+import {stripTypeScriptTypes} from "node:module";
+const code=(await readFile(new URL("../src/lib/parari/instagram/releasePolicy.ts",import.meta.url),"utf8")).replace('import "server-only";','');
+const {instagramDataOrigin:data,instagramProviderOrigin:provider}=await import("data:text/javascript;base64,"+Buffer.from(stripTypeScriptTypes(code,{mode:"strip"})).toString("base64"));
+const prod="https://parari.app",preview="https://preview.example.test",devDb="https://nthvimbghnxiqrilwgkp.supabase.co",prodDb="https://gqlwepkldjxqvlfxsoel.supabase.co",path="/api/instagram/oauth/callback";
+const enabled={NEXT_PUBLIC_PARARI_REELS_ENABLED:"1",PARARI_INSTAGRAM_PRODUCTION_ENABLED:"1",PARARI_INSTAGRAM_PRODUCTION_DATA_ENABLED:"1"};
+const pre={...enabled,VERCEL_ENV:"preview",NEXT_PUBLIC_SUPABASE_URL:devDb,PARARI_INSTAGRAM_REDIRECT_URI:preview+path};
+const live={...enabled,VERCEL_ENV:"production",NEXT_PUBLIC_SUPABASE_URL:prodDb,PARARI_INSTAGRAM_REDIRECT_URI:prod+path};
+assert.equal(provider({}),null);assert.equal(data({}),null);
+assert.equal(provider(pre),preview);assert.equal(data(pre),preview);
+assert.equal(provider({...pre,VERCEL_ENV:"development"}),null);
+assert.equal(provider({...pre,NEXT_PUBLIC_SUPABASE_URL:prodDb}),null);
+assert.equal(provider({...pre,PARARI_INSTAGRAM_REDIRECT_URI:prod+path}),null);
+assert.equal(provider({...pre,PARARI_INSTAGRAM_REDIRECT_URI:preview+path+"?bad=1"}),null);
+assert.equal(provider({...pre,PARARI_INSTAGRAM_REDIRECT_URI:preview+":444"+path}),null);
+assert.equal(provider({...live,PARARI_INSTAGRAM_PRODUCTION_ENABLED:undefined}),null);
+assert.equal(provider({...live,PARARI_INSTAGRAM_PRODUCTION_DATA_ENABLED:"0"}),null);
+assert.equal(provider({...live,NEXT_PUBLIC_SUPABASE_URL:devDb}),null);
+assert.equal(provider({...live,PARARI_INSTAGRAM_REDIRECT_URI:preview+path}),null);
+assert.equal(provider(live),prod);assert.equal(data(live),prod);
+const paused={...live,NEXT_PUBLIC_PARARI_REELS_ENABLED:"0",PARARI_INSTAGRAM_PRODUCTION_ENABLED:"0",PARARI_INSTAGRAM_REDIRECT_URI:undefined};
+assert.equal(provider(paused),null);assert.equal(data(paused),prod);
+assert.equal(data({...paused,NEXT_PUBLIC_SUPABASE_URL:devDb}),null);
+assert.equal(data({...paused,PARARI_INSTAGRAM_PRODUCTION_DATA_ENABLED:"0"}),null);
+console.log("PASS: exact production host / database, preview separation, explicit opt-in, deletion survives the provider/UI pause.");

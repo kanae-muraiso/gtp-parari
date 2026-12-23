@@ -5,9 +5,10 @@ function load(file,mocks={}){
  new Function("require","module","exports",code)(name=>Object.hasOwn(mocks,name)?mocks[name]:require(name),module,module.exports);return module.exports;
 }
 const api=load("src/lib/parari/instagram/api.ts",{"server-only":{}});
-const policy=load("src/lib/parari/instagram/connectionPolicy.ts",{"server-only":{},"./api":api});
+const release=load("src/lib/parari/instagram/releasePolicy.ts",{"server-only":{}});
+const policy=load("src/lib/parari/instagram/connectionPolicy.ts",{"server-only":{},"./api":api,"./releasePolicy":release});
 const owner="11111111-1111-4111-8111-111111111111",work="22222222-2222-4222-8222-222222222222",key=Buffer.alloc(32,7).toString("base64url"),origin="https://preview.example.test";
-Object.assign(process.env,{NEXT_PUBLIC_PARARI_REELS_ENABLED:"1",PARARI_INSTAGRAM_CONNECT_ENABLED:"1",PARARI_INSTAGRAM_APP_ID:"123456789",PARARI_INSTAGRAM_CONFIG_ID:"5555",PARARI_INSTAGRAM_APP_SECRET:"synthetic",PARARI_INSTAGRAM_API_VERSION:"v25.0",PARARI_INSTAGRAM_REDIRECT_URI:origin+"/api/instagram/oauth/callback",NEXT_PUBLIC_SUPABASE_URL:"https://example.supabase.co",PARARI_INSTAGRAM_TOKEN_ENCRYPTION_KEY:key});
+Object.assign(process.env,{VERCEL_ENV:"preview",NEXT_PUBLIC_PARARI_REELS_ENABLED:"1",PARARI_INSTAGRAM_CONNECT_ENABLED:"1",PARARI_INSTAGRAM_APP_ID:"123456789",PARARI_INSTAGRAM_CONFIG_ID:"5555",PARARI_INSTAGRAM_APP_SECRET:"synthetic",PARARI_INSTAGRAM_API_VERSION:"v25.0",PARARI_INSTAGRAM_REDIRECT_URI:origin+"/api/instagram/oauth/callback",NEXT_PUBLIC_SUPABASE_URL:"https://nthvimbghnxiqrilwgkp.supabase.co",PARARI_INSTAGRAM_TOKEN_ENCRYPTION_KEY:key});
 let deleting=false,row=null,started=0,claimCount=0,exchanges=0,confirmed=0,disconnected=0,workAllowed=true;
 const store={
  getConnection:async id=>{assert.equal(id,owner);return row;},purgeExpiredPending:async()=>{},
@@ -49,5 +50,16 @@ function req({method="GET",url=origin+"/api/instagram/connection",token="test",b
  assert.equal((await conn.POST(req({method:"POST",body:{action:"start",workId:work,locale:"ja"}}))).status,409);
  deleting=false;
  assert.equal((await conn.POST(req({method:"POST",body:{action:"disconnect"},cookie}))).status,200);assert.equal(disconnected,1);assert.equal(row,null);
+ // Simulate a future production deployment. No real provider calls.
+ const prod="https://parari.app",prodReq={url:prod+"/api/instagram/connection",originHeader:prod};
+ Object.assign(process.env,{VERCEL_ENV:"production",NEXT_PUBLIC_SUPABASE_URL:"https://gqlwepkldjxqvlfxsoel.supabase.co",PARARI_INSTAGRAM_REDIRECT_URI:prod+"/api/instagram/oauth/callback",PARARI_INSTAGRAM_PRODUCTION_DATA_ENABLED:"1",PARARI_INSTAGRAM_PRODUCTION_ENABLED:"0"});
+ assert.equal((await (await conn.GET(req(prodReq))).json()).status.configured,false);
+ assert.equal((await conn.POST(req({...prodReq,method:"POST",body:{action:"start",workId:work,locale:"ja"}}))).status,503);
+ process.env.PARARI_INSTAGRAM_PRODUCTION_ENABLED="1";deleting=true;
+ assert.equal((await (await conn.GET(req(prodReq))).json()).status.deletionPending,true);
+ assert.equal((await conn.POST(req({...prodReq,method:"POST",body:{action:"start",workId:work,locale:"ja"}}))).status,409);
+ deleting=false;
+ assert.equal((await (await conn.GET(req(prodReq))).json()).status.configured,true);
+ assert.equal(started,1);assert.equal(exchanges,1);
  console.log("PASS: Instagram auth routes: owner auth, same-origin, work ownership, secure nonce cookie, one-time callback, staged confirmation, safe status, disconnect.");
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -2,6 +2,8 @@
 // PARARI プライバシーポリシー簡易ひな形
 // 公開前に [ ] 内の情報を実際の内容へ書き換えてください。
 
+import {instagramDataOrigin} from "@/lib/parari/instagram/releasePolicy";
+
 const LAST_UPDATED = "2026年12月14日";
 
 function Section({
@@ -76,10 +78,10 @@ export default async function PrivacyPage({searchParams}:{searchParams:Promise<{
             <p>{t("本サービスでは、認証・データ保存、決済、ホスティング等のために、Supabase、Stripe、Vercelその他の外部サービスを利用することがあります。これらの事業者に必要な範囲で情報が送信・保存される場合があります。","The service may use Supabase, Stripe, Vercel and other providers for authentication, data storage, payments and hosting. Information may be transmitted to and stored by these providers as necessary.")}</p>
           </Section>
 
-          {process.env.VERCEL_ENV==="preview"&&process.env.NEXT_PUBLIC_PARARI_REELS_ENABLED==="1"&&<Section title={t("Instagram連携（検証環境・公開前の案）","Instagram integration (preview, pre-release draft)")}>
+          {instagramDataOrigin()&&<Section title={process.env.VERCEL_ENV==="preview"?t("Instagram連携（検証環境・公開前の案）","Instagram integration (preview, pre-release draft)"):t("Instagram連携","Instagram integration")}>
             <p>{t("Instagram連携を選択した場合、Metaが許可したプロアカウントのID、ユーザー名、許可範囲、認証情報、有効期限、関連する接続状態を取得し、投稿先の確認、利用者が明示的に指示したリール投稿、投稿結果の表示と安全管理のために利用します。認証トークンはサーバー側で暗号化して保存し、ブラウザには返しません。","If you choose Instagram integration, PARARI obtains the authorized professional account ID, username, permission scopes, authorization credentials, expiry and connection state from Meta to confirm the destination, perform user-requested Reel publishing, display results and securely maintain the connection. Access tokens are encrypted at rest on the server and not returned to the browser.")}</p>
             <p>{t("投稿を確定した場合に限り、写真から生成した動画、確認済みのキャプション及び投稿に必要な情報をMetaへ送信します。作品の原本や写真の元のEXIF・GPSを転送する仕組みではありません。動画は非公開専用領域に一時保存し、期限付きURLで提供し、投稿完了・失敗・期限切れ等の後に削除を行います。Supabase（認証・データ保存）とVercel（ホスティング・サーバー処理）を利用します。Metaから得た連携情報を広告や販売、無関係な分析には使用しません。","Only after you confirm publication, PARARI sends the generated video, approved caption and necessary publishing information to Meta. It does not transfer the original work or original photo EXIF/GPS metadata. Generated video is temporarily stored privately, delivered via a time-limited URL and removed after completion, failure or expiry. Supabase provides authentication and storage; Vercel provides hosting and server processing. Meta integration data is not used for advertising, resale or unrelated analytics.")}</p>
-            <p>{t("期限切れの認証情報は定期的に消去します。投稿履歴（投稿先、状態、キャプション、投稿ID・リンク等）は結果確認のため保存し、連携データの削除手続で消去できます。PARARIの接続解除はMeta側の許可を取り消す操作とは異なります。削除要求の受付時に連携情報・投稿履歴を消去し、一時動画について期限付きURL失効後まで再確認します。法令上の保存例外・バックアップの扱いは本番公開前に確定します。","Expired authorization credentials are periodically removed. Publishing records (destination, status, captions, post IDs and links) are retained to check results and can be erased through the integration data deletion procedure. Disconnecting in PARARI is distinct from revoking Meta authorization. On acceptance of a deletion request, connection and posting records are removed, and temporary media is rechecked after signed URLs expire. Legal retention exceptions and backup handling will be finalized before release.")}</p>
+            <p>{t("期限切れの認証情報は定期的に消去します。投稿履歴（投稿先、状態、キャプション、投稿ID・リンク等）は結果確認のため保存し、連携データの削除手続で消去できます。PARARIの接続解除はMeta側の許可を取り消す操作とは異なります。削除要求の受付時に連携情報・投稿履歴を消去し、一時動画について期限付きURL失効後まで再確認します。この削除手続は稼働中の連携データを対象とし、バックアップにある複製を直ちに削除するものではありません。","Expired authorization credentials are periodically removed. Publishing records (destination, status, captions, post IDs and links) are retained to check results and can be erased through the integration data deletion procedure. Disconnecting in PARARI is distinct from revoking Meta authorization. On acceptance of a deletion request, connection and posting records are removed, and temporary media is rechecked after signed URLs expire. This procedure applies to active integration records; it does not immediately delete copies in backups.")}</p>
             <p><a className="underline font-semibold" href={"/privacy/instagram-data-deletion?lang="+(ja?"ja":"en")}>{t("Instagram連携データの削除手順","Instagram data deletion instructions")}</a></p>
           </Section>}
           <Section title={t("アクセス解析","Analytics")}>

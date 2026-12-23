@@ -25,7 +25,7 @@ export async function GET(request:NextRequest){
     const id=await owner(request);if(!id)return reply(401,"login");
     const setting=connectionConfig();
     if(!setting||request.nextUrl.origin!==setting.origin)return ok({status:statusProjection(null,null,false)});
-    if(process.env.VERCEL_ENV==="preview"&&await instagramDeletionPending(id))return ok({status:{...statusProjection(null,null),deletionPending:true}});
+    if(await instagramDeletionPending(id))return ok({status:{...statusProjection(null,null),deletionPending:true}});
     const row=await getConnection(id);
     // Expired staged tokens are never confirmable; clear them on the next use.
     // Use a compare-and-set, not an unconditional deletion of newer state.
@@ -40,7 +40,7 @@ export async function POST(request:NextRequest){
     const setting=connectionConfig();
     if(!setting)return reply(503,"unconfigured");
     if(request.nextUrl.origin!==setting.origin||request.headers.get("origin")!==setting.origin)return reply(403,"origin");
-    if(process.env.VERCEL_ENV==="preview"&&await instagramDeletionPending(id))return reply(409,"deletionPending");
+    if(await instagramDeletionPending(id))return reply(409,"deletionPending");
     const input=await request.json().catch(()=>null) as {action?:unknown;workId?:unknown;locale?:unknown}|null;
     const browserHash=browserDigest(request.cookies.get(IG_COOKIE)?.value);
     if(input?.action==="start"){

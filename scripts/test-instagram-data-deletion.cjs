@@ -5,13 +5,14 @@ function load(file,mocks={}){
  new Function("require","module","exports",code)(name=>Object.hasOwn(mocks,name)?mocks[name]:require(name),module,module.exports);return module.exports;
 }
 const origin="https://preview.example.test",owner="11111111-1111-4111-8111-111111111111",other="22222222-2222-4222-8222-222222222222",job="33333333-3333-4333-8333-333333333333";
-Object.assign(process.env,{VERCEL_ENV:"preview",NEXT_PUBLIC_PARARI_REELS_ENABLED:"1",PARARI_INSTAGRAM_REDIRECT_URI:origin+"/api/instagram/oauth/callback"});
+Object.assign(process.env,{VERCEL_ENV:"preview",NEXT_PUBLIC_SUPABASE_URL:"https://nthvimbghnxiqrilwgkp.supabase.co",NEXT_PUBLIC_PARARI_REELS_ENABLED:"1",PARARI_INSTAGRAM_REDIRECT_URI:origin+"/api/instagram/oauth/callback"});
 let begins=0,current="available",outcome="queued",reject=false;
 const next={json:(data,init)=>{const r=Response.json(data,init);r.cookies={set:(name,value,options)=>{r.cookie={name,value,options};}};return r;}};
 const route=load("src/app/api/instagram/data-deletion/route.ts",{
  "next/server":{NextResponse:next},"@/lib/billing/supabaseAdmin":{supabaseAdmin:{auth:{getUser:async token=>({data:{user:token==="synthetic"?{id:owner}:null},error:null})}}},
  "@/lib/parari/instagram/deletionStore":{instagramDeletionStatus:async id=>{assert.equal(id,owner);if(reject)throw Error("db");return current;},beginInstagramDeletion:async id=>{assert.equal(id,owner);begins++;return outcome;}},
- "@/lib/parari/instagram/connectionPolicy":{IG_COOKIE:"__Host-parari-ig-oauth"}
+ "@/lib/parari/instagram/connectionPolicy":{IG_COOKIE:"__Host-parari-ig-oauth"},
+ "@/lib/parari/instagram/releasePolicy":load("src/lib/parari/instagram/releasePolicy.ts",{"server-only":{}})
 });
 function req({method="GET",url=origin,token="synthetic",originHeader=origin,body}={}){
  const r=new Request(url+"/api/instagram/data-deletion",{method,headers:{Authorization:"Bearer "+token,Origin:originHeader,"Content-Type":"application/json"},...(body?{body:JSON.stringify(body)}:{})});r.nextUrl=new URL(r.url);return r;
@@ -34,7 +35,15 @@ async function routeTests(){
  current="empty";assert.deepEqual(await (await route.GET(req())).json(),{ok:true,status:"empty"});
  process.env.VERCEL_ENV="production";assert.equal((await route.POST(req({method:"POST",body:valid}))).status,404);
  assert.equal(begins,3);
- console.log("PASS: deletion API exact preview, origin, bearer, confirmation, owner isolation, busy/retry, no-secret status, production denied.");
+ const prod="https://parari.app";
+ Object.assign(process.env,{NEXT_PUBLIC_SUPABASE_URL:"https://gqlwepkldjxqvlfxsoel.supabase.co",PARARI_INSTAGRAM_PRODUCTION_DATA_ENABLED:"1",PARARI_INSTAGRAM_PRODUCTION_ENABLED:"0",PARARI_INSTAGRAM_CONNECT_ENABLED:"0",NEXT_PUBLIC_PARARI_REELS_ENABLED:"0"});
+ assert.equal((await route.GET(req({url:prod}))).status,200);
+ assert.equal((await route.POST(req({method:"POST",url:prod,originHeader:prod,body:valid}))).status,202);
+ assert.equal((await route.POST(req({method:"POST",url:prod,originHeader:origin,body:valid}))).status,403);
+ process.env.NEXT_PUBLIC_SUPABASE_URL="https://nthvimbghnxiqrilwgkp.supabase.co";
+ assert.equal((await route.GET(req({url:prod}))).status,404);
+ assert.equal(begins,4);
+ console.log("PASS: deletion API exact preview, origin, bearer, confirmation, owner isolation, busy/retry, no-secret status, production gated, deletion available during a post pause.");
 }
 const {sweepInstagramDeletions}=load("supabase/functions/parari-reel-cleanup/deletionSweep.ts");
 function fakeDb({finishAfter,files=[],badRemove=false,held=false}){

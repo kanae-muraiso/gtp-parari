@@ -2,6 +2,7 @@
 // 2026-12-23 JST — PART: owner-bound OAuth state and safe response projection.
 import "server-only";
 import {randomUUID} from "node:crypto";
+import {instagramProviderOrigin} from "./releasePolicy";
 import {encryptInstagramToken,instagramStateDigest,newInstagramState,readInstagramConfig,type InstagramToken} from "./api";
 export const IG_CONNECTION_TABLE="parari_instagram_connections";
 export const IG_COOKIE="__Host-parari-ig-oauth";
@@ -26,11 +27,11 @@ export type ConnectionStatus={
   configured:boolean;deletionPending?:boolean;connected:{username:string;accountType:string;expiresAt:string;expired:boolean;canRefresh:boolean}|null;pending:{username:string;accountType:string}|null;
 };
 export function connectionConfig(env:NodeJS.ProcessEnv=process.env){
-  // Preview rollout is opt-in at both levels; no default-on production behavior.
-  if(env.NEXT_PUBLIC_PARARI_REELS_ENABLED!=="1")return null;
+  const origin=instagramProviderOrigin(env);
+  if(!origin)return null;
   const config=readInstagramConfig(env),key=env.PARARI_INSTAGRAM_TOKEN_ENCRYPTION_KEY??"";
   if(!config||!/^[A-Za-z0-9_-]{43}$/.test(key)||Buffer.from(key,"base64url").length!==32||Buffer.from(key,"base64url").toString("base64url")!==key)return null;
-  return {config,key,origin:new URL(config.redirectUri).origin};
+  return {config,key,origin};
 }
 export function stateForWork(workId:string,locale:string,now=Date.now()){
   if(!uuid.test(workId)||!(IG_LOCALES as readonly string[]).includes(locale))throw Error("invalid");
