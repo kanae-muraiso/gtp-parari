@@ -7,7 +7,7 @@ import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLoca
 import type {ConnectionStatus} from "@/lib/parari/instagram/connectionPolicy";
 import type {MessageKey} from "@/lib/parari/i18n/messages";
 const button="rounded-full border border-neutral-300 bg-white px-4 py-2 text-sm font-semibold text-neutral-800 hover:bg-neutral-50 disabled:opacity-40";
-export default function InstagramConnection({workId,callback,disabled}:{workId:string;callback:string|null;disabled:boolean}){
+export default function InstagramConnection({workId,callback,disabled,onStatus,postingEnabled=false}:{workId:string;callback:string|null;disabled:boolean;onStatus?:(status:ConnectionStatus|null)=>void;postingEnabled?:boolean}){
   const {locale,t}=usePreferredUiLocale("ja");
   const [status,setStatus]=useState<ConnectionStatus|null>(null),[busy,setBusy]=useState(true),[error,setError]=useState<MessageKey|null>(null),[confirmDisconnect,setConfirmDisconnect]=useState(false);
   const running=useRef(false),mounted=useRef(true);
@@ -55,6 +55,7 @@ export default function InstagramConnection({workId,callback,disabled}:{workId:s
     }catch{if(mounted.current)setError("instagram.failed");}
     finally{running.current=false;if(mounted.current)setBusy(false);}
   }
+  useEffect(()=>{onStatus?.(status);},[status,onStatus]);
   const canAct=!disabled&&!busy;
   const connected=status?.connected,pending=status?.pending;
   const callbackNotice=callback==="cancelled"?"instagram.cancelled":callback==="failed"||callback==="invalid"?"instagram.failed":null;
@@ -73,7 +74,7 @@ export default function InstagramConnection({workId,callback,disabled}:{workId:s
         {(connected||pending)&&!confirmDisconnect&&<button type="button" className={button} disabled={!canAct} onClick={()=>setConfirmDisconnect(true)}>{t("instagram.disconnect")}</button>}
       </div>
       {confirmDisconnect&&<div className="rounded-xl border border-neutral-200 p-3 space-y-2"><p className="text-sm text-neutral-700">{t("instagram.disconnectHint")}</p><div className="flex gap-2"><button type="button" className={button} disabled={!canAct} onClick={()=>void action("disconnect")}>{t("instagram.disconnect")}</button><button type="button" className={button} disabled={!canAct} onClick={()=>setConfirmDisconnect(false)}>{t("reel.cancel")}</button></div></div>}
-      <p className="text-xs text-neutral-500">{t("instagram.noPostYet")}</p>
+      {!postingEnabled&&<p className="text-xs text-neutral-500">{t("instagram.noPostYet")}</p>}
     </>}
     {(error||status&&!status.configured)&&<button type="button" className={button} disabled={!canAct} onClick={()=>void action("reload")}>{t("reel.reload")}</button>}
   </section>;
