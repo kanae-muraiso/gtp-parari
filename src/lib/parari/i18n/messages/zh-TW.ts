@@ -826,6 +826,8 @@ export default {
   "instagram.connect": "連接 Instagram",
   "instagram.reconnect": "重新連接其他帳戶",
   "instagram.refresh": "更新授權",
+  "instagram.dataDeletion": "刪除 Instagram 連結資料",
+  "instagram.deletionPending": "正在確認資料刪除。完成後可以重新連結。",
   "instagram.disconnect": "解除連接",
   "instagram.disconnectHint": "刪除 PARARI 儲存的授權資訊。可在 Instagram 設定撤銷應用程式權限。",
   "instagram.expired": "授權已過期，請重新連接。",

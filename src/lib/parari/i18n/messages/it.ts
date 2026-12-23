@@ -826,6 +826,8 @@ export default {
   "instagram.connect": "Collega Instagram",
   "instagram.reconnect": "Ricollega un altro account",
   "instagram.refresh": "Rinnova autorizzazione",
+  "instagram.dataDeletion": "Elimina i dati di collegamento Instagram",
+  "instagram.deletionPending": "La cancellazione è in fase di verifica. Ricollega l'account al termine.",
   "instagram.disconnect": "Scollega",
   "instagram.disconnectHint": "Rimuove l’autorizzazione salvata in PARARI. Puoi revocare il permesso nelle impostazioni Instagram.",
   "instagram.expired": "L’autorizzazione è scaduta. Ricollega l’account.",

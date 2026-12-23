@@ -1,6 +1,7 @@
 // Only deployed to the approved dev Supabase project. No Instagram calls,
 // no external publication, no bucket other than the temporary Reel bucket.
 import {createClient} from "npm:@supabase/supabase-js@2.89.0";
+import {sweepInstagramDeletions} from "./deletionSweep.ts";
 const bucket="parari-reel-temporary",table="parari_instagram_reel_jobs";
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const terminals=["published","failed","cancelled","expired","uncertain"];
@@ -16,6 +17,18 @@ Deno.serve(async(req:Request)=>{
   let mismatch=0;for(let i=0;i<hash.length;i++)mismatch|=hash.charCodeAt(i)^auth.secret_sha256.charCodeAt(i);if(mismatch!==0)return new Response(null,{status:401});
   const now=new Date(),iso=now.toISOString();let removed=0,failed=0;
   try{
+    // Finish explicit deletion requests before the ordinary job sweeps. Lease
+    // protects a newly reconnected user from an older overlapping invocation.
+    const deletion=await sweepInstagramDeletions(db,now);
+    removed+=deletion.removed;failed+=deletion.failed;
+    const {error:pendingError}=await db.from("parari_instagram_connections").update({
+      oauth_state_hash:null,oauth_browser_hash:null,oauth_expires_at:null,oauth_claimed_at:null,oauth_work_id:null,oauth_locale:null,
+      pending_client_business_id:null,pending_config_id:null,pending_ig_user_id:null,pending_username:null,pending_account_type:null,pending_granted_scopes:null,pending_token_ciphertext:null,pending_issued_at:null,pending_expires_at:null,updated_at:iso
+    }).lte("oauth_expires_at",iso);
+    const {error:expiredError}=await db.from("parari_instagram_connections").update({
+      generation:null,client_business_id:null,config_id:null,ig_user_id:null,username:null,account_type:null,granted_scopes:null,token_ciphertext:null,issued_at:null,expires_at:null,updated_at:iso
+    }).lte("expires_at",iso);
+    if(pendingError||expiredError)failed++;
     // A stopped browser must not leave a job active indefinitely. Never retry
     // a publication whose result may have been lost.
     const {error:e1}=await db.from(table).update({status:"uncertain",error_code:"publishUnknown",updated_at:iso}).eq("status","publishing").lt("expires_at",iso);
@@ -47,6 +60,6 @@ Deno.serve(async(req:Request)=>{
       }
       if((owners??[]).length<100)break;
     }
-    return Response.json({ok:failed===0,removed,failed},{status:failed?503:200});
+    return Response.json({ok:failed===0,removed,failed,deletionsCompleted:deletion.completed},{status:failed?503:200});
   }catch{return Response.json({ok:false},{status:503});}
 });

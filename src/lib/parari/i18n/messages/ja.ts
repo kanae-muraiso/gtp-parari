@@ -826,6 +826,8 @@ export default {
   "instagram.connect": "Instagramに接続",
   "instagram.reconnect": "別のアカウントで再接続",
   "instagram.refresh": "認証を更新",
+  "instagram.dataDeletion": "Instagram連携データの削除",
+  "instagram.deletionPending": "データ削除の最終確認中です。完了後に再接続できます。",
   "instagram.disconnect": "接続を解除",
   "instagram.disconnectHint": "PARARIに保存した認証情報を削除します。Instagram側の許可はInstagramの設定から解除できます。",
   "instagram.expired": "認証の有効期限が切れています。再接続してください。",

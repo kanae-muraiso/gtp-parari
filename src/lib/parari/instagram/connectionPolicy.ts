@@ -23,7 +23,7 @@ type Pending={
 };
 export type ConnectionRow=Active&Pending&{owner_user_id:string;oauth_state_hash:string|null;oauth_browser_hash:string|null;oauth_expires_at:string|null;oauth_claimed_at:string|null;oauth_work_id:string|null;oauth_locale:string|null;updated_at:string};
 export type ConnectionStatus={
-  configured:boolean;connected:{username:string;accountType:string;expiresAt:string;expired:boolean;canRefresh:boolean}|null;pending:{username:string;accountType:string}|null;
+  configured:boolean;deletionPending?:boolean;connected:{username:string;accountType:string;expiresAt:string;expired:boolean;canRefresh:boolean}|null;pending:{username:string;accountType:string}|null;
 };
 export function connectionConfig(env:NodeJS.ProcessEnv=process.env){
   // Preview rollout is opt-in at both levels; no default-on production behavior.

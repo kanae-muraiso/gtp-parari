@@ -12,7 +12,7 @@ export default function InstagramConnection({workId,callback,disabled,onStatus,p
   const [status,setStatus]=useState<ConnectionStatus|null>(null),[busy,setBusy]=useState(true),[error,setError]=useState<MessageKey|null>(null),[confirmDisconnect,setConfirmDisconnect]=useState(false);
   const running=useRef(false),mounted=useRef(true);
   function resultError(code?:string):MessageKey{
-    return code==="login"?"reel.login":code==="unconfigured"?"instagram.unconfigured":code==="tokenExpired"?"instagram.expired":code==="permission"?"instagram.permission":"instagram.failed";
+    return code==="deletionPending"?"instagram.deletionPending":code==="login"?"reel.login":code==="unconfigured"?"instagram.unconfigured":code==="tokenExpired"?"instagram.expired":code==="permission"?"instagram.permission":"instagram.failed";
   }
   async function request(action?:string,signal?:AbortSignal){
     if(!supabase)throw Error("unavailable");
@@ -56,7 +56,7 @@ export default function InstagramConnection({workId,callback,disabled,onStatus,p
     finally{running.current=false;if(mounted.current)setBusy(false);}
   }
   useEffect(()=>{onStatus?.(status);},[status,onStatus]);
-  const canAct=!disabled&&!busy;
+  const canAct=!disabled&&!busy&&!status?.deletionPending;
   const connected=status?.connected,pending=status?.pending;
   const callbackNotice=callback==="cancelled"?"instagram.cancelled":callback==="failed"||callback==="invalid"?"instagram.failed":null;
   return <section className="rounded-2xl bg-white p-4 shadow-sm space-y-3" aria-label={t("instagram.title")}>
@@ -66,7 +66,8 @@ export default function InstagramConnection({workId,callback,disabled,onStatus,p
     {callbackNotice&&<p role="status" className="text-sm text-amber-800">{t(callbackNotice)}</p>}
     {error&&<p role="alert" className="text-sm text-amber-800">{t(error)}</p>}
     {status&&!status.configured&&<p className="rounded-lg bg-neutral-50 p-3 text-sm text-neutral-600">{t("instagram.unconfigured")}</p>}
-    {status?.configured&&<>
+    {status?.deletionPending&&<p role="status" className="text-sm text-amber-800">{t("instagram.deletionPending")}</p>}
+    {status?.configured&&!status.deletionPending&&<>
       {pending&&<div className="rounded-xl border border-blue-300 bg-blue-50 p-3 space-y-2"><p className="text-sm font-semibold text-neutral-900">{t("instagram.confirmHint")}</p><p className="break-all text-lg font-bold">@{pending.username}</p><button type="button" disabled={!canAct} className="rounded-full bg-blue-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-40" onClick={()=>void action("confirm")}>{t("instagram.confirm")}</button></div>}
       {connected&&<div className="space-y-2"><p className="break-all text-lg font-bold text-neutral-900">@{connected.username}</p><p className="text-sm text-neutral-600">{connected.expired?t("instagram.expired"):t("instagram.validUntil")+" "+new Date(connected.expiresAt).toLocaleDateString(locale)}</p></div>}
       <div className="flex flex-wrap gap-2">
@@ -76,6 +77,7 @@ export default function InstagramConnection({workId,callback,disabled,onStatus,p
       {confirmDisconnect&&<div className="rounded-xl border border-neutral-200 p-3 space-y-2"><p className="text-sm text-neutral-700">{t("instagram.disconnectHint")}</p><div className="flex gap-2"><button type="button" className={button} disabled={!canAct} onClick={()=>void action("disconnect")}>{t("instagram.disconnect")}</button><button type="button" className={button} disabled={!canAct} onClick={()=>setConfirmDisconnect(false)}>{t("reel.cancel")}</button></div></div>}
       {!postingEnabled&&<p className="text-xs text-neutral-500">{t("instagram.noPostYet")}</p>}
     </>}
-    {(error||status&&!status.configured)&&<button type="button" className={button} disabled={!canAct} onClick={()=>void action("reload")}>{t("reel.reload")}</button>}
+    <a className="inline-block text-sm underline text-neutral-700" href={"/privacy/instagram-data-deletion?lang="+(locale==="ja"?"ja":"en")}>{t("instagram.dataDeletion")}</a>
+    {(error||status&&!status.configured||status?.deletionPending)&&<button type="button" className={button} disabled={disabled||busy} onClick={()=>void action("reload")}>{t("reel.reload")}</button>}
   </section>;
 }

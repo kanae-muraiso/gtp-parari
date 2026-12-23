@@ -826,6 +826,8 @@ export default {
   "instagram.connect": "Instagram verbinden",
   "instagram.reconnect": "Anderes Konto verbinden",
   "instagram.refresh": "Autorisierung erneuern",
+  "instagram.dataDeletion": "Instagram-Verknüpfungsdaten löschen",
+  "instagram.deletionPending": "Die Löschung wird überprüft. Danach ist eine neue Verbindung möglich.",
   "instagram.disconnect": "Verbindung trennen",
   "instagram.disconnectHint": "Die in PARARI gespeicherte Autorisierung wird gelöscht. App-Berechtigungen können in Instagram widerrufen werden.",
   "instagram.expired": "Die Autorisierung ist abgelaufen. Erneut verbinden.",

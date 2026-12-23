@@ -826,6 +826,8 @@ export default {
   "instagram.connect": "Connecter Instagram",
   "instagram.reconnect": "Reconnecter un autre compte",
   "instagram.refresh": "Renouveler l’autorisation",
+  "instagram.dataDeletion": "Supprimer les données de connexion Instagram",
+  "instagram.deletionPending": "La suppression est en cours de vérification. Reconnectez-vous une fois terminée.",
   "instagram.disconnect": "Déconnecter",
   "instagram.disconnectHint": "Supprime l’autorisation stockée dans PARARI. Révoquez l’autorisation dans les paramètres Instagram.",
   "instagram.expired": "L’autorisation a expiré. Reconnectez-vous.",

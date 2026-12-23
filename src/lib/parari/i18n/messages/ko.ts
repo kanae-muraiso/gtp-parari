@@ -826,6 +826,8 @@ export default {
   "instagram.connect": "Instagram 연결",
   "instagram.reconnect": "다른 계정 다시 연결",
   "instagram.refresh": "인증 갱신",
+  "instagram.dataDeletion": "Instagram 연동 데이터 삭제",
+  "instagram.deletionPending": "데이터 삭제 확인 중입니다. 완료 후 다시 연결할 수 있습니다.",
   "instagram.disconnect": "연결 해제",
   "instagram.disconnectHint": "PARARI에 저장된 인증 정보가 삭제됩니다. Instagram 설정에서 앱 권한을 해제할 수 있습니다.",
   "instagram.expired": "인증이 만료되었습니다. 다시 연결하세요.",
