@@ -12,6 +12,7 @@ import {planPhotoReel,REEL_MAX_PHOTOS} from "@/lib/parari/reels/photoReelPlan";
 import {loadReelPhoto} from "@/lib/parari/reels/loadPhoto";
 import type {PhotoReelAsset} from "@/lib/parari/reels/exportPhotoReel";
 import type {MessageKey} from "@/lib/parari/i18n/messages";
+import InstagramConnection from "@/components/parari/reels/InstagramConnection";
 
 const sourceErrors:Record<string,MessageKey>={login:"reel.login",disabled:"reel.disabled",notPublic:"reel.notPublic",paid:"reel.paid",unsupported:"reel.unsupported",invalid:"reel.unavailable"};
 function ReelContent(){
@@ -96,6 +97,7 @@ function ReelContent(){
       <header className="space-y-2"><h1 className="text-2xl font-bold text-neutral-950">{t("reel.open")}</h1>{source&&<p className="break-words text-lg font-semibold text-neutral-800">{source.title}</p>}<p className="text-sm leading-6 text-neutral-600">{t("reel.localOnly")}</p></header>
       {loading&&<p role="status" className="rounded-xl bg-white p-4 text-sm">{t("reel.loading")}</p>}
       {error&&<div role="alert" className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900"><p>{t(error)}</p>{!exporting&&["reel.unavailable","reel.photoFailed","reel.login","reel.notPublic"].includes(error)&&<button className="mt-2 font-semibold underline" onClick={()=>setRetry(n=>n+1)}>{t("reel.reload")}</button>}</div>}
+      {source&&!loading&&<InstagramConnection key={workId} workId={workId} callback={params.get("instagram")} disabled={exporting}/>}
       {source&&!loading&&<div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
         <section className="space-y-3 rounded-2xl bg-white p-4 shadow-sm">
           <h2 className="font-bold text-neutral-900">{t("reel.selectPhotos")}</h2>
