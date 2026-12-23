@@ -813,7 +813,7 @@ export default {
   "reel.photoFailed": "사진을 가져오지 못했습니다. 다시 불러와 시도하세요.",
   "reel.exportFailed": "영상 생성에 실패했습니다. 사진 수를 줄이거나 다른 브라우저를 사용하세요.",
   "instagram.title": "Instagram 연결",
-  "instagram.connectHint": "릴스를 만들기 전에 프로페셔널 계정을 연결하세요.",
+  "instagram.connectHint": "Instagram 프로페셔널 계정 하나를 연결하세요. 프로필 접근과 게시만 허용하세요.",
   "instagram.connected": "연결됨",
   "instagram.loading": "연결 상태 확인 중…",
   "instagram.unconfigured": "Instagram 연결 설정을 준비 중입니다. MP4 생성과 저장은 가능합니다.",

@@ -813,7 +813,7 @@ export default {
   "reel.photoFailed": "No se pudieron obtener fotos. Recarga e inténtalo de nuevo.",
   "reel.exportFailed": "No se pudo generar el vídeo. Prueba con menos fotos u otro navegador.",
   "instagram.title": "Conexión con Instagram",
-  "instagram.connectHint": "Conecta una cuenta profesional antes de crear un Reel.",
+  "instagram.connectHint": "Conecta una cuenta profesional de Instagram. Permite solo el acceso al perfil y la publicación.",
   "instagram.connected": "Conectado",
   "instagram.loading": "Comprobando conexión…",
   "instagram.unconfigured": "La conexión con Instagram se está configurando. Puedes crear y descargar MP4.",

@@ -5,7 +5,7 @@ import {supabaseAdmin} from "@/lib/billing/supabaseAdmin";
 import {isPublicReelWork,reelEnabled} from "@/lib/parari/reels/sourcePolicy";
 import {InstagramApiError,instagramAuthorizeUrl} from "@/lib/parari/instagram/api";
 import {browserDigest,connectionConfig,IG_COOKIE,IG_STATE_SECONDS,stateForWork,statusProjection,uuid,IG_LOCALES} from "@/lib/parari/instagram/connectionPolicy";
-import {getConnection,startConnection,confirmConnection,purgeExpiredPending,disconnectConnection,refreshConnection} from "@/lib/parari/instagram/connectionStore";
+import {getConnection,startConnection,confirmConnection,purgeExpiredPending,disconnectConnection} from "@/lib/parari/instagram/connectionStore";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
 const headers={"Cache-Control":"private, no-store","Referrer-Policy":"no-referrer"};
@@ -53,18 +53,13 @@ export async function POST(request:NextRequest){
     }
     if(input?.action==="confirm"){
       if(!browserHash)return reply(409,"invalid");
-      const row=await confirmConnection(id,browserHash);
+      const row=await confirmConnection(id,browserHash,setting.config.configId);
       if(!row)return reply(409,"invalid");
       return clearCookie(ok({status:statusProjection(row,null)}));
     }
     if(input?.action==="disconnect"){
       await disconnectConnection(id);
       return clearCookie(ok({status:statusProjection(null,null)}));
-    }
-    if(input?.action==="refresh"){
-      const row=await refreshConnection(id,setting.config,setting.key);
-      if(!row)return reply(409,"invalid");
-      return ok({status:statusProjection(row,browserHash)});
     }
     return reply(400,"invalid");
   }catch(error){return reply(503,error instanceof InstagramApiError?error.kind:"unavailable");}

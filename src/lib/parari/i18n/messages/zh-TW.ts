@@ -813,7 +813,7 @@ export default {
   "reel.photoFailed": "無法取得照片。請重新載入後再試。",
   "reel.exportFailed": "影片產生失敗。請減少照片數量或嘗試其他瀏覽器。",
   "instagram.title": "Instagram 連接",
-  "instagram.connectHint": "建立 Reels 前連接專業帳戶。",
+  "instagram.connectHint": "連接一個 Instagram 專業帳號。僅允許存取個人檔案和發佈內容。",
   "instagram.connected": "已連接",
   "instagram.loading": "正在檢查連接…",
   "instagram.unconfigured": "Instagram 連接正在設定中，仍可生成及下載 MP4。",

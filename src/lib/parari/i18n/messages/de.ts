@@ -813,7 +813,7 @@ export default {
   "reel.photoFailed": "Fotos konnten nicht geladen werden. Laden Sie neu und versuchen Sie es erneut.",
   "reel.exportFailed": "Videoerstellung fehlgeschlagen. Verwenden Sie weniger Fotos oder einen anderen Browser.",
   "instagram.title": "Instagram-Verbindung",
-  "instagram.connectHint": "Verbinde vor der Reel-Erstellung ein professionelles Konto.",
+  "instagram.connectHint": "Verbinde genau ein professionelles Instagram-Konto. Erlaube nur Profilzugriff und Veröffentlichungen.",
   "instagram.connected": "Verbunden",
   "instagram.loading": "Verbindung wird geprüft…",
   "instagram.unconfigured": "Instagram wird eingerichtet. MP4-Dateien können weiterhin erstellt und gespeichert werden.",

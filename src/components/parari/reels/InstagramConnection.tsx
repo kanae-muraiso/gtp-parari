@@ -35,7 +35,7 @@ export default function InstagramConnection({workId,callback,disabled}:{workId:s
   // Re-load only when opening a different work. Status contains no auth tokens.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[workId]);
-  async function action(name:"start"|"confirm"|"disconnect"|"refresh"|"reload"){
+  async function action(name:"start"|"confirm"|"disconnect"|"reload"){
     if(running.current||disabled)return;
     running.current=true;setBusy(true);setError(null);
     try{
@@ -44,7 +44,7 @@ export default function InstagramConnection({workId,callback,disabled}:{workId:s
       if(name==="start"&&result.url){
         // Never follow arbitrary URLs even if the server response is corrupted.
         const url=new URL(result.url);
-        if(url.origin!=="https://www.instagram.com"||url.pathname!=="/oauth/authorize"||url.username||url.password)throw Error("invalid");
+        if(url.origin!=="https://www.facebook.com"||url.pathname!=="/dialog/oauth"||url.username||url.password)throw Error("invalid");
         window.location.assign(url.href);return;
       }
       if(result.status)setStatus(result.status);
@@ -70,7 +70,6 @@ export default function InstagramConnection({workId,callback,disabled}:{workId:s
       {connected&&<div className="space-y-2"><p className="break-all text-lg font-bold text-neutral-900">@{connected.username}</p><p className="text-sm text-neutral-600">{connected.expired?t("instagram.expired"):t("instagram.validUntil")+" "+new Date(connected.expiresAt).toLocaleDateString(locale)}</p></div>}
       <div className="flex flex-wrap gap-2">
         <button type="button" className={button} disabled={!canAct} onClick={()=>void action("start")}>{t(connected||pending?"instagram.reconnect":"instagram.connect")}</button>
-        {connected?.canRefresh&&<button type="button" className={button} disabled={!canAct} onClick={()=>void action("refresh")}>{t("instagram.refresh")}</button>}
         {(connected||pending)&&!confirmDisconnect&&<button type="button" className={button} disabled={!canAct} onClick={()=>setConfirmDisconnect(true)}>{t("instagram.disconnect")}</button>}
       </div>
       {confirmDisconnect&&<div className="rounded-xl border border-neutral-200 p-3 space-y-2"><p className="text-sm text-neutral-700">{t("instagram.disconnectHint")}</p><div className="flex gap-2"><button type="button" className={button} disabled={!canAct} onClick={()=>void action("disconnect")}>{t("instagram.disconnect")}</button><button type="button" className={button} disabled={!canAct} onClick={()=>setConfirmDisconnect(false)}>{t("reel.cancel")}</button></div></div>}

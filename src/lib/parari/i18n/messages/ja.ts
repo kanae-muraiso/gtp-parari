@@ -813,7 +813,7 @@ export default {
   "reel.photoFailed": "写真を取得できませんでした。再読み込みして再試行してください。",
   "reel.exportFailed": "動画の生成に失敗しました。写真の枚数を減らすか、別のブラウザでお試しください。",
   "instagram.title": "Instagramとの連携",
-  "instagram.connectHint": "リール投稿用のプロアカウントを動画作成前に接続します。",
+  "instagram.connectHint": "Instagramのプロアカウントを1つ選択して接続します。プロフィール参照と投稿のみ許可してください。",
   "instagram.connected": "接続済み",
   "instagram.loading": "接続状態を確認中…",
   "instagram.unconfigured": "Instagram連携の設定準備中です。MP4の作成・保存は引き続き利用できます。",

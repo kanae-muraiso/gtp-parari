@@ -11,14 +11,14 @@ export const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}
 export const iso=(now=Date.now())=>new Date(now).toISOString();
 export const clearPending={
   oauth_state_hash:null,oauth_browser_hash:null,oauth_expires_at:null,oauth_claimed_at:null,oauth_work_id:null,oauth_locale:null,
-  pending_ig_user_id:null,pending_username:null,pending_account_type:null,pending_granted_scopes:null,pending_token_ciphertext:null,pending_issued_at:null,pending_expires_at:null,
+  pending_client_business_id:null,pending_config_id:null,pending_ig_user_id:null,pending_username:null,pending_account_type:null,pending_granted_scopes:null,pending_token_ciphertext:null,pending_issued_at:null,pending_expires_at:null,
 };
 type Active={
-  generation:string|null;ig_user_id:string|null;username:string|null;account_type:string|null;granted_scopes:string[]|null;
+  generation:string|null;client_business_id:string|null;config_id:string|null;ig_user_id:string|null;username:string|null;account_type:string|null;granted_scopes:string[]|null;
   token_ciphertext:string|null;issued_at:string|null;expires_at:string|null;
 };
 type Pending={
-  pending_ig_user_id:string|null;pending_username:string|null;pending_account_type:string|null;pending_granted_scopes:string[]|null;
+  pending_client_business_id:string|null;pending_config_id:string|null;pending_ig_user_id:string|null;pending_username:string|null;pending_account_type:string|null;pending_granted_scopes:string[]|null;
   pending_token_ciphertext:string|null;pending_issued_at:string|null;pending_expires_at:string|null;
 };
 export type ConnectionRow=Active&Pending&{owner_user_id:string;oauth_state_hash:string|null;oauth_browser_hash:string|null;oauth_expires_at:string|null;oauth_claimed_at:string|null;oauth_work_id:string|null;oauth_locale:string|null;updated_at:string};
@@ -39,23 +39,23 @@ export function stateForWork(workId:string,locale:string,now=Date.now()){
 }
 export function browserDigest(value:string|undefined):string|null{try{return value?instagramStateDigest(value):null;}catch{return null;}}
 export function hasPending(row:ConnectionRow|null,browserHash:string|null,now=Date.now()):row is ConnectionRow{
-  return !!(row&&browserHash&&row.oauth_browser_hash===browserHash&&row.oauth_state_hash&&row.oauth_claimed_at&&row.oauth_expires_at&&Date.parse(row.oauth_expires_at)>now&&row.pending_ig_user_id&&row.pending_username&&row.pending_account_type&&row.pending_token_ciphertext&&row.pending_issued_at&&row.pending_expires_at&&Date.parse(row.pending_expires_at)>now&&row.pending_granted_scopes);
+  return !!(row&&browserHash&&row.oauth_browser_hash===browserHash&&row.oauth_state_hash&&row.oauth_claimed_at&&row.oauth_expires_at&&Date.parse(row.oauth_expires_at)>now&&row.pending_client_business_id&&row.pending_config_id&&row.pending_ig_user_id&&row.pending_username&&row.pending_account_type&&row.pending_token_ciphertext&&row.pending_issued_at&&row.pending_expires_at&&Date.parse(row.pending_expires_at)>now&&row.pending_granted_scopes);
 }
 export function statusProjection(row:ConnectionRow|null,browserHash:string|null,configured=true,now=Date.now()):ConnectionStatus{
   let connected:ConnectionStatus["connected"]=null,pending:ConnectionStatus["pending"]=null;
-  if(row?.generation&&row.ig_user_id&&row.username&&row.account_type&&row.issued_at&&row.expires_at){
+  if(row?.generation&&row.client_business_id&&row.config_id&&row.ig_user_id&&row.username&&row.account_type&&row.issued_at&&row.expires_at){
     const expired=Date.parse(row.expires_at)<=now;
-    connected={username:row.username,accountType:row.account_type,expiresAt:row.expires_at,expired,canRefresh:!expired&&now-Date.parse(row.issued_at)>=86400000};
+    connected={username:row.username,accountType:row.account_type,expiresAt:row.expires_at,expired,canRefresh:false};
   }
   if(hasPending(row,browserHash,now))pending={username:row.pending_username!,accountType:row.pending_account_type!};
   return {configured,connected,pending};
 }
 export function stageToken(token:InstagramToken,owner:string,key:string,now=Date.now()){
-  return {pending_ig_user_id:token.account.userId,pending_username:token.account.username,pending_account_type:token.account.accountType,pending_granted_scopes:token.grantedScopes,
+  return {pending_client_business_id:token.clientBusinessId,pending_config_id:token.configId,pending_ig_user_id:token.account.userId,pending_username:token.account.username,pending_account_type:token.account.accountType,pending_granted_scopes:token.grantedScopes,
     pending_token_ciphertext:encryptInstagramToken(token.accessToken,owner,token.account.userId,key),pending_issued_at:token.issuedAt,pending_expires_at:token.expiresAt,updated_at:iso(now)};
 }
 export function confirmedFields(row:ConnectionRow,now=Date.now()){
-  return {...clearPending,generation:randomUUID(),ig_user_id:row.pending_ig_user_id,username:row.pending_username,account_type:row.pending_account_type,granted_scopes:row.pending_granted_scopes,
+  return {...clearPending,generation:randomUUID(),client_business_id:row.pending_client_business_id,config_id:row.pending_config_id,ig_user_id:row.pending_ig_user_id,username:row.pending_username,account_type:row.pending_account_type,granted_scopes:row.pending_granted_scopes,
     token_ciphertext:row.pending_token_ciphertext,issued_at:row.pending_issued_at,expires_at:row.pending_expires_at,updated_at:iso(now)};
 }
 export function callbackDestination(origin:string,row:{oauth_work_id:string|null;oauth_locale:string|null}|null,result:"pending"|"cancelled"|"failed"|"invalid"){

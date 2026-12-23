@@ -1,13 +1,13 @@
 // src/lib/parari/instagram/api.ts
-// 2026-12-23 JST — PART: Instagram Login server-side API contract.
+// 2026-12-23 JST — PART: Instagram Unified Login server-side API contract.
 // No DB, SSOT, client-held tokens, routes, or actual publication side effects on import.
 import "server-only";
 import {createHash,randomBytes,createCipheriv,createDecipheriv} from "node:crypto";
 
-export const INSTAGRAM_SCOPES=["instagram_business_basic","instagram_business_content_publish"] as const;
-export type InstagramConfig={appId:string;appSecret:string;apiVersion:string;redirectUri:string;storageOrigin:string};
+export const INSTAGRAM_SCOPES=["instagram_basic","instagram_content_publish"] as const;
+export type InstagramConfig={appId:string;configId:string;appSecret:string;apiVersion:string;redirectUri:string;storageOrigin:string};
 export type InstagramAccount={userId:string;username:string;accountType:string};
-export type InstagramToken={accessToken:string;issuedAt:string;expiresAt:string;grantedScopes:string[];account:InstagramAccount};
+export type InstagramToken={accessToken:string;issuedAt:string;expiresAt:string;grantedScopes:string[];clientBusinessId:string;configId:string;account:InstagramAccount};
 type Json=Record<string,unknown>;
 export type InstagramFailure="configuration"|"invalidInput"|"permission"|"tokenExpired"|"rateLimit"|"providerRejected"|"providerUnavailable"|"invalidResponse";
 export class InstagramApiError extends Error{
@@ -33,13 +33,13 @@ function tokenValue(value:unknown):string{
 }
 export function readInstagramConfig(env:NodeJS.ProcessEnv=process.env):InstagramConfig|null{
   if(env.PARARI_INSTAGRAM_CONNECT_ENABLED!=="1")return null;
-  const appId=env.PARARI_INSTAGRAM_APP_ID??"",appSecret=env.PARARI_INSTAGRAM_APP_SECRET??"",apiVersion=env.PARARI_INSTAGRAM_API_VERSION??"";
-  if(!idRE.test(appId)||!appSecret||appSecret.length>512||!version.test(apiVersion))return null;
+  const appId=env.PARARI_INSTAGRAM_APP_ID??"",configId=env.PARARI_INSTAGRAM_CONFIG_ID??"",appSecret=env.PARARI_INSTAGRAM_APP_SECRET??"",apiVersion=env.PARARI_INSTAGRAM_API_VERSION??"";
+  if(!idRE.test(appId)||!idRE.test(configId)||!appSecret||appSecret.length>512||!version.test(apiVersion))return null;
   try{
     const redirect=new URL(env.PARARI_INSTAGRAM_REDIRECT_URI??""),storage=new URL(env.NEXT_PUBLIC_SUPABASE_URL??"");
     if(redirect.protocol!=="https:"||redirect.username||redirect.password||redirect.port||redirect.search||redirect.hash||redirect.pathname!=="/api/instagram/oauth/callback")return null;
     if(storage.protocol!=="https:"||storage.username||storage.password||storage.pathname!=="/"||storage.search||storage.hash)return null;
-    return {appId,appSecret,apiVersion,redirectUri:redirect.href,storageOrigin:storage.origin};
+    return {appId,configId,appSecret,apiVersion,redirectUri:redirect.href,storageOrigin:storage.origin};
   }catch{return null;}
 }
 // Random OAuth state, stored as a digest by the future single-use state table.
@@ -50,8 +50,8 @@ export function instagramStateDigest(state:string):string{
 }
 export function instagramAuthorizeUrl(config:InstagramConfig,state:string):string{
   instagramStateDigest(state);
-  const url=new URL("https://www.instagram.com/oauth/authorize");
-  url.search=new URLSearchParams({client_id:config.appId,redirect_uri:config.redirectUri,response_type:"code",scope:INSTAGRAM_SCOPES.join(","),state,enable_fb_login:"false",force_reauth:"true"}).toString();
+  const url=new URL("https://www.facebook.com/dialog/oauth");
+  url.search=new URLSearchParams({client_id:config.appId,config_id:config.configId,display:"popup",override_default_response_type:"true",redirect_uri:config.redirectUri,response_type:"code",state,prompt:"login"}).toString();
   return url.href;
 }
 // Use a dedicated 32-byte key. Bind the ciphertext to the exact PARARI owner and
@@ -96,46 +96,47 @@ async function requestJson(fetcher:typeof fetch,url:URL,init:RequestInit={}):Pro
 }
 const form=(data:Record<string,string>)=>({method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams(data)});
 function graph(config:InstagramConfig,path:string):URL{
-  if(!version.test(config.apiVersion)||!/^\/(?:me|[0-9]{1,32})(?:\/(?:media|media_publish))?$/.test(path))return fail("invalidInput");
-  return new URL("https://graph.instagram.com/"+config.apiVersion+path);
+  if(!version.test(config.apiVersion)||!/^\/(?:me(?:\/assigned_instagram_accounts)?|debug_token|oauth\/access_token|[0-9]{1,32}(?:\/(?:media|media_publish))?)$/.test(path))return fail("invalidInput");
+  return new URL("https://graph.facebook.com/"+config.apiVersion+path);
 }
 const bearer=(accessToken:string)=>({Authorization:"Bearer "+tokenValue(accessToken)});
-function expiration(value:unknown,now:number):string{
-  if(typeof value!=="number"||!Number.isFinite(value)||value<60||value>65*86400)return fail("invalidResponse");
-  return new Date(now+Math.floor(value)*1000).toISOString();
+function expiration(value:unknown,dataAccess:unknown,now:number):string{
+  if(typeof value!=="number"||!Number.isSafeInteger(value)||value*1000<=now||value*1000>now+65*86400000)return fail("invalidResponse");
+  if(dataAccess!==undefined&&dataAccess!==0&&(typeof dataAccess!=="number"||!Number.isSafeInteger(dataAccess)||dataAccess*1000<=now))return fail("invalidResponse");
+  const expiry=typeof dataAccess==="number"&&dataAccess>0?Math.min(value,dataAccess):value;
+  return new Date(expiry*1000).toISOString();
 }
 export async function getInstagramAccount(config:InstagramConfig,accessToken:string,fetcher:typeof fetch=fetch):Promise<InstagramAccount>{
-  const url=graph(config,"/me");url.searchParams.set("fields","user_id,username,account_type");
+  const url=graph(config,"/me/assigned_instagram_accounts");url.searchParams.set("fields","id,username");
   const result=await requestJson(fetcher,url,{headers:bearer(accessToken)});
-  const userId=exactId(result.user_id);
-  if(typeof result.username!=="string"||!/^[A-Za-z0-9_.]{1,30}$/.test(result.username))return fail("invalidResponse");
-  const type=typeof result.account_type==="string"?result.account_type.toUpperCase():"";
-  if(!["BUSINESS","CREATOR","MEDIA_CREATOR"].includes(type))return fail("permission");
-  return {userId,username:result.username,accountType:type};
+  // Never pick a destination silently from multiple authorized accounts.
+  if(!Array.isArray(result.data))return fail("invalidResponse");
+  if(result.data.length!==1||((result.paging as Json|undefined)?.next))return fail("permission");
+  const entry=asObject(result.data[0]),userId=exactId(entry.id);
+  if(typeof entry.username!=="string"||!/^[A-Za-z0-9_.]{1,30}$/.test(entry.username))return fail("invalidResponse");
+  // Unified Login only supplies professional accounts; the endpoint does not
+  // distinguish Business vs Creator. Do not invent an account subtype.
+  return {userId,username:entry.username,accountType:"PROFESSIONAL"};
 }
 export async function exchangeInstagramCode(config:InstagramConfig,code:string,fetcher:typeof fetch=fetch,now=Date.now()):Promise<InstagramToken>{
   if(!code||code.length>4096||/[^\x21-\x7e]/.test(code))return fail("invalidInput");
-  const short=await requestJson(fetcher,new URL("https://api.instagram.com/oauth/access_token"),form({client_id:config.appId,client_secret:config.appSecret,grant_type:"authorization_code",redirect_uri:config.redirectUri,code}));
-  const entry=Array.isArray(short.data)?asObject(short.data[0]):short;
-  const grantedScopes=scopeSet(entry.permissions??entry.scope??short.permissions??short.scope);
-  if(!hasPublishingScopes(grantedScopes))return fail("permission");
-  const url=new URL("https://graph.instagram.com/access_token");
-  url.search=new URLSearchParams({grant_type:"ig_exchange_token",client_secret:config.appSecret,access_token:tokenValue(entry.access_token)}).toString();
-  const long=await requestJson(fetcher,url);
-  const accessToken=tokenValue(long.access_token),expiresAt=expiration(long.expires_in,now);
+  const url=graph(config,"/oauth/access_token");
+  url.search=new URLSearchParams({client_id:config.appId,client_secret:config.appSecret,code,redirect_uri:config.redirectUri}).toString();
+  const result=await requestJson(fetcher,url);
+  const accessToken=tokenValue(result.access_token);
+  const debug=graph(config,"/debug_token");debug.searchParams.set("input_token",accessToken);
+  const info=asObject((await requestJson(fetcher,debug,{headers:bearer(config.appId+"|"+config.appSecret)})).data);
+  if(info.is_valid!==true||exactId(info.app_id)!==config.appId)return fail("permission");
+  const grantedScopes=scopeSet(info.scopes);
+  if(!hasPublishingScopes(grantedScopes)||grantedScopes.some(s=>!([...INSTAGRAM_SCOPES,"public_profile"] as readonly string[]).includes(s)))return fail("permission");
+  const expiresAt=expiration(info.expires_at,info.data_access_expires_at,now);
+  const me=graph(config,"/me");me.searchParams.set("fields","client_business_id");
+  const clientBusinessId=exactId((await requestJson(fetcher,me,{headers:bearer(accessToken)})).client_business_id);
   const account=await getInstagramAccount(config,accessToken,fetcher);
-  return {accessToken,issuedAt:new Date(now).toISOString(),expiresAt,grantedScopes:[...INSTAGRAM_SCOPES],account};
+  return {accessToken,issuedAt:new Date(now).toISOString(),expiresAt,grantedScopes:[...INSTAGRAM_SCOPES],clientBusinessId,configId:config.configId,account};
 }
-export async function refreshInstagramToken(config:InstagramConfig,token:InstagramToken,fetcher:typeof fetch=fetch,now=Date.now()):Promise<InstagramToken>{
-  if(!hasPublishingScopes(token.grantedScopes)||!Number.isFinite(Date.parse(token.expiresAt))||Date.parse(token.expiresAt)<=now)return fail("tokenExpired");
-  if(!Number.isFinite(Date.parse(token.issuedAt))||now-Date.parse(token.issuedAt)<86400000)return fail("invalidInput");
-  const url=new URL("https://graph.instagram.com/refresh_access_token");
-  url.search=new URLSearchParams({grant_type:"ig_refresh_token",access_token:tokenValue(token.accessToken)}).toString();
-  const long=await requestJson(fetcher,url),accessToken=tokenValue(long.access_token);
-  const account=await getInstagramAccount(config,accessToken,fetcher);
-  if(account.userId!==token.account.userId)return fail("permission");
-  return {...token,accessToken,issuedAt:new Date(now).toISOString(),expiresAt:expiration(long.expires_in,now),account};
-}
+// Unified Login SUAT refresh needs wider business_management permissions.
+// Instead users explicitly reconnect before expiry; do not request those rights.
 // Only a signed, temporary MP4 belonging to the authorized job can be sent
 // to Meta. The bucket is not created by this change. No user-specified URLs.
 export const REEL_TEMP_BUCKET="parari-reel-temporary";
