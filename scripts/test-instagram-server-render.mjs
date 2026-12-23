@@ -1,0 +1,12 @@
+import assert from "node:assert/strict";
+import {parseServerReelRequest} from "../src/lib/parari/reels/serverReelPolicy.ts";
+import fs from "node:fs";
+const workId="d311e381-46af-4a0e-9736-336c43c8fc33", good={workId,photoIds:["page-0-photo-0"],seconds:4,includeCaptions:false};
+assert.deepEqual(parseServerReelRequest(good),{workId,photoIds:good.photoIds,seconds:4});
+for(const invalid of [{...good,photoIds:["https://other.example/image.jpg"]},{...good,photoIds:["page-0-photo-0","page-0-photo-0"]},{...good,seconds:100},{...good,includeCaptions:true},{...good,photoIds:[]},{...good,workId:"not-id"}])assert.equal(parseServerReelRequest(invalid),null);
+const read=path=>fs.readFileSync(new URL("../"+path,import.meta.url),"utf8");
+const route=read("src/app/api/works/reel-render/route.ts");
+for(const check of ["VERCEL_ENV","PARARI_INSTAGRAM_SERVER_RENDER_ENABLED","req.nextUrl.origin","auth.getUser","isPublicReelWork","commerce_products","compileAuthorizedWork(work,null)","selectPublicReelSources","parari_claim_reel_render","hasPublishingScopes"])assert.ok(route.includes(check),check);
+const page=read("src/app/my/reel-create/page.tsx");
+assert.ok(page.includes('key={"connection:"+workId}'));assert.ok(page.includes('key={"publish:"+workId}'));
+console.log("PASS: bounded server render schema, authorization gates and unique connection/publish component keys.");

@@ -23,7 +23,7 @@ function ReelContent(){
   const [source,setSource]=useState<ReelSource|null>(null),[selected,setSelected]=useState<string[]>([]),[captions,setCaptions]=useState<Record<string,string>>({});
   const [pageFilter,setPageFilter]=useState("all"),[seconds,setSeconds]=useState(3),[showCaptions,setShowCaptions]=useState(false);
   const [loading,setLoading]=useState(true),[error,setError]=useState<MessageKey|null>(null),[retry,setRetry]=useState(0);
-  const [exporting,setExporting]=useState(false),[phase,setPhase]=useState<"photos"|"encode">("photos"),[progress,setProgress]=useState(0);
+  const [exporting,setExporting]=useState(false),[phase,setPhase]=useState<"photos"|"encode"|"server">("photos"),[progress,setProgress]=useState(0);
   const [preview,setPreview]=useState<string|null>(null),[file,setFile]=useState<File|null>(null);
   const [connection,setConnection]=useState<ConnectionStatus|null>(null),[postingEnabled,setPostingEnabled]=useState(false),[publishing,setPublishing]=useState(false);
   const run=useRef<AbortController|null>(null),resultUrl=useRef<string|null>(null);
@@ -87,10 +87,23 @@ function ReelContent(){
       if(controller.signal.aborted)return;
       encodingStarted=true;setPhase("encode");setProgress(0);
       const {exportPhotoReel}=await import("@/lib/parari/reels/exportPhotoReel");
-      const file=await exportPhotoReel({photos:inputs,secondsPerPhoto:seconds,includeCaptions:showCaptions,signal:controller.signal,progress:n=>{if(!controller.signal.aborted)setProgress(Math.round(n*100));}});
+      let file:File;
+      try{file=await exportPhotoReel({photos:inputs,secondsPerPhoto:seconds,includeCaptions:showCaptions,signal:controller.signal,progress:n=>{if(!controller.signal.aborted)setProgress(Math.round(n*100));}});}
+      catch(e){
+        if(!(e instanceof Error&&e.message.includes("H.264/AAC"))||!postingEnabled||!connection?.connected||connection.connected.expired||connection.pending||controller.signal.aborted)throw e;
+        if(showCaptions)throw Error("SERVER_CAPTIONS");
+        if(!supabase)throw e;
+        const {data:{session}}=await supabase.auth.getSession();if(!session?.access_token)throw e;
+        setPhase("server");setProgress(0);
+        const response=await fetch("/api/works/reel-render",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token},body:JSON.stringify({workId,photoIds:frozen.map(p=>p.id),seconds,includeCaptions:false}),signal:controller.signal,cache:"no-store"});
+        if(response.status===404)throw e;if(response.status===429)throw Error("SERVER_RATE");
+        if(!response.ok||response.headers.get("content-type")!=="video/mp4")throw Error("SERVER_FAILED");
+        const blob=await response.blob();if(!blob.size||blob.size>25*1024*1024)throw Error("SERVER_FAILED");
+        file=new File([blob],"PARARI-reel.mp4",{type:"video/mp4"});
+      }
       if(controller.signal.aborted||run.current!==controller)return;
       const url=URL.createObjectURL(file);resultUrl.current=url;setPreview(url);setFile(file);
-    }catch(err){if(!controller.signal.aborted&&run.current===controller)setError(err instanceof Error&&err.message.includes("H.264/AAC")?"reel.codec":!encodingStarted?"reel.photoFailed":"reel.exportFailed");}
+    }catch(err){if(!controller.signal.aborted&&run.current===controller)setError(err instanceof Error&&err.message==="SERVER_CAPTIONS"?"reel.serverCaptions":err instanceof Error&&err.message==="SERVER_RATE"?"reel.serverRate":err instanceof Error&&err.message==="SERVER_FAILED"?"reel.serverFailed":err instanceof Error&&err.message.includes("H.264/AAC")?"reel.codec":!encodingStarted?"reel.photoFailed":"reel.exportFailed");}
     finally{if(run.current===controller){run.current=null;setExporting(false);}}
   }
   const btn="rounded-full border border-neutral-300 bg-white px-4 py-2 text-sm font-semibold text-neutral-800 hover:bg-neutral-50 disabled:opacity-40";
@@ -144,7 +157,7 @@ function ReelContent(){
           <label className="flex items-start gap-2 text-sm text-neutral-700"><input className="mt-1" type="checkbox" checked={showCaptions} disabled={exporting||publishing} onChange={e=>{clearPreview();setShowCaptions(e.target.checked);}}/>{t("reel.includeCaptions")}</label>
           <div className="rounded-xl bg-neutral-50 p-3 text-sm"><p className="font-semibold text-neutral-800">{t("reel.duration")} {Math.round(duration*10)/10} {t("reel.secondUnit")}</p><p className="mt-1 text-xs text-neutral-600">9:16 · 720 × 1280 · MP4 · 30 fps</p></div>
           <button type="button" disabled={exporting||publishing||!activePhotos.length} className="w-full rounded-full bg-blue-700 px-4 py-3 text-sm font-bold text-white hover:bg-blue-800 disabled:opacity-40" onClick={()=>void generate()}>{t("reel.generate")}</button>
-          {exporting&&<div role="status" aria-live="polite" className="space-y-2 rounded-xl border border-neutral-200 p-3 text-sm"><p>{t(phase==="photos"?"reel.loadingPhotos":"reel.encoding")} {progress}%</p><progress max={100} value={progress} className="w-full"/><button type="button" className={btn} onClick={()=>run.current?.abort()}>{t("reel.cancel")}</button></div>}
+          {exporting&&<div role="status" aria-live="polite" className="space-y-2 rounded-xl border border-neutral-200 p-3 text-sm"><p>{t(phase==="photos"?"reel.loadingPhotos":phase==="server"?"reel.serverEncoding":"reel.encoding")} {phase!=="server"?progress+"%":""}</p><progress max={100} value={phase==="server"?undefined:progress} className="w-full"/><button type="button" className={btn} onClick={()=>run.current?.abort()}>{t("reel.cancel")}</button></div>}
           {preview&&<div className="space-y-2"><h3 className="font-semibold text-neutral-900">{t("reel.preview")}</h3><video aria-label={t("reel.preview")} className="mx-auto aspect-[9/16] max-h-[65vh] w-full rounded-xl bg-black object-contain" controls playsInline preload="metadata" src={preview}/><a className="block rounded-full border border-blue-700 px-4 py-3 text-center text-sm font-bold text-blue-800 hover:bg-blue-50" href={preview} download="PARARI-reel.mp4">{t("reel.download")}</a></div>}
         </section>
       </div>}
