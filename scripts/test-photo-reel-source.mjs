@@ -1,0 +1,34 @@
+import assert from "node:assert/strict";
+import {ownedReelImage,isPublicReelWork,selectPublicReelSources} from "../src/lib/parari/reels/sourcePolicy.ts";
+import {loadReelPhoto} from "../src/lib/parari/reels/loadPhoto.ts";
+const owner="11111111-1111-4111-8111-111111111111",other="22222222-2222-4222-8222-222222222222",base="https://example.supabase.co";
+const own=base+"/storage/v1/object/public/parari-images/"+owner+"/test.jpg";
+const signed=base+"/storage/v1/object/sign/parari-photo-diary/"+owner+"/33333333-3333-4333-8333-333333333333.jpg?token=test";
+assert.equal(ownedReelImage(own,owner,base),own);
+assert.equal(ownedReelImage(signed,owner,base),signed);
+for(const url of [own.replace(owner,other),signed.replace(owner,other),own+"?token=x",signed+"&extra=x",signed+"&token=y",own+"#x",own.replace(base,"https://untrusted.test"),own.replace("parari-images","parari-gallery"),own.replace("test.jpg","../"+other+"/test.jpg"),own.replace("https:","http:"),"/image.jpg","data:image/jpeg,abc"])assert.equal(ownedReelImage(url,owner,base),null,url);
+const work={owner,visibility:"public",is_deleted:false,expires_at:null};
+assert.equal(isPublicReelWork(work,owner),true);
+for(const override of [{owner:other},{visibility:"private"},{visibility:"unlisted"},{visibility:null},{is_deleted:true},{expires_at:"2020-01-01"},{expires_at:"invalid"}])assert.equal(isPublicReelWork({...work,...override},owner),false);
+const image=(src,caption="")=>({kind:"image",src,caption});
+const reader={document:{format:"book",book:{pageSheets:[{id:"first",title:"First"},{id:"second",title:"Second"}]}},blocksBySheetId:{second:[image(signed,"second")],first:[image(own,"first"),{kind:"article",blocks:[image(own,"nested")]},{kind:"carousel",cards:[{blocks:[image(own,"slide")]}]},image("https://external.test"),{kind:"text",content:"private raw text"}]}};
+const projected=selectPublicReelSources(reader,"Trip",owner,base);
+assert.deepEqual(projected.photos.map(p=>p.caption),["first","nested","slide","second"]);
+assert.equal(projected.omittedCount,1);assert.equal(projected.eligibleCount,4);
+assert.ok(!JSON.stringify(projected).includes("private raw text"));
+assert.equal(selectPublicReelSources({...reader,document:{...reader.document,format:"web"}},"Trip",owner,base),null);
+const limited=selectPublicReelSources({...reader,blocksBySheetId:{first:Array.from({length:121},()=>image(own))}},"Trip",owner,base);
+assert.equal(limited.eligibleCount,121);assert.equal(limited.photos.length,120);
+const originalFetch=globalThis.fetch;
+try{
+ const signal=new AbortController().signal;
+ globalThis.fetch=async (url,opts)=>{assert.equal(url,own);assert.equal(opts.credentials,"omit");assert.equal(opts.redirect,"error");assert.equal(opts.referrerPolicy,"no-referrer");return new Response(new Uint8Array([1,2,3]),{headers:{"Content-Type":"image/jpeg"}});};
+ assert.equal((await loadReelPhoto(own,signal)).size,3);
+ globalThis.fetch=async()=>new Response("invalid",{headers:{"Content-Type":"text/html"}});
+ await assert.rejects(loadReelPhoto(own,signal));
+ globalThis.fetch=async()=>new Response(new Uint8Array(5*1024*1024+1),{headers:{"Content-Type":"image/png"}});
+ await assert.rejects(loadReelPhoto(own,signal));
+ globalThis.fetch=async()=>new Response(null,{status:404});
+ await assert.rejects(loadReelPhoto(own,signal));
+}finally{globalThis.fetch=originalFetch;}
+console.log("Reel public source policy, order, limits and photo loading passed");

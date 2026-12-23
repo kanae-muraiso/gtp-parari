@@ -1,8 +1,9 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
-  serverExternalPackages: ['@electric-sql/pglite'],
+  serverExternalPackages: ['@electric-sql/pglite', 'ffmpeg-static'],
   outputFileTracingIncludes: {
+    '/api/works/reel-render': ['./node_modules/ffmpeg-static/ffmpeg'],
     '/api/dev/class-b-lab': ['./docs/class-b-*.sql', './supabase/migrations/20261116150000_class_business_events.sql', './node_modules/@electric-sql/pglite/dist/**/*'],
   },
 
@@ -21,3 +22,4 @@ const nextConfig = {
 };
 
 module.exports = nextConfig;
+
