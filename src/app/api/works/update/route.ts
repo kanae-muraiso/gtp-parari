@@ -1,5 +1,5 @@
 import { isNewsletterBook, isNewsletterDraft, publishedNewsletterBook } from "@/lib/parari/newsletter/issues";
-import { parseBookPageRefs } from "@/lib/parari/book/pageRefs";
+import { parseBookPageRefs, readBookWorkTitle } from "@/lib/parari/book/pageRefs";
 import { protectedSaleWorkIds } from "@/lib/parari/sales/server";
 import { characterGrowthIssue, workKind, workUsage, pageCount as countPagePanels } from "@/lib/parari/limits/workLimits";
 import {exceedsGameQuota,mayAffectGameQuota,GAME_LIMIT_MESSAGE} from "@/lib/parari/limits/gameQuota";
@@ -199,8 +199,8 @@ export async function POST(request: NextRequest) {
       | null;
 
       const workId = normalizeWorkId(body?.workId);
-      const title = normalizeTitle(body?.title);
       const content = normalizeContent(body?.content);
+      const title = normalizeTitle(readBookWorkTitle(content) || body?.title);
 
       const expectedRevision =
         normalizeExpectedRevision(body?.expectedRevision);

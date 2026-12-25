@@ -6,7 +6,7 @@ import { PageOpeningLanguageContext } from "@/components/parari/panels/pageinfo/
 import type {PageOpeningLanguage} from "@/lib/parari/i18n/pageViewerLanguage";
 import { pageTranslationSourceOnly,readPageTranslationFooter } from "@/lib/parari/i18n/pageTranslationSsot";
 import { WorkLimitsNotice, DraftRecovery } from "@/components/parari/WorkLimitsNotice";
-import { isLegacyBookSsot, isReferenceBookSsot } from "@/lib/parari/book/pageRefs";
+import { isLegacyBookSsot, isReferenceBookSsot, readBookWorkTitle } from "@/lib/parari/book/pageRefs";
 import {isWebLikeSsot} from "@/components/parari/viewer-v2/web/webSsot";
 import { isContributionBook } from "@/lib/parari/book/contributions";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -256,7 +256,10 @@ function WritingWorkPageContent() {
   function scheduleSave(nextSsot: string) {
     ssotRef.current = nextSsot;
     setSsot(nextSsot);
-    const panelTitle = parsePageMeta(nextSsot).title;
+    const bookTitle = readBookWorkTitle(nextSsot);
+    const panelTitle = bookTitle === undefined
+      ? parsePageMeta(nextSsot).title
+      : bookTitle || titleRef.current;
     if (panelTitle !== titleRef.current) {
       titleRef.current = panelTitle;
       setTitle(panelTitle);

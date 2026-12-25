@@ -1,3 +1,4 @@
+import { readBookWorkTitle } from "@/lib/parari/book/pageRefs";
 import { workKind, workUsage, contentIssues } from "@/lib/parari/limits/workLimits";
 import {exceedsGameQuota,mayAffectGameQuota,GAME_LIMIT_MESSAGE} from "@/lib/parari/limits/gameQuota";
 import { loadOwnedWorks } from "@/lib/parari/limits/loadOwnedWorks";
@@ -246,8 +247,8 @@ export async function POST(request: NextRequest) {
 
     const kind = normalizeKind(body?.template?.kind);
     const stableSlug = normalizeStableSlug(body?.stableSlug);
-    const initialTitle = normalizeTitle(body?.template?.initialTitle);
     const ssot = normalizeSsot(body?.template?.ssot);
+    const initialTitle = normalizeTitle(readBookWorkTitle(ssot) || body?.template?.initialTitle);
 
       const createRequestIdRaw = body?.createRequestId;
       const createRequestId =
