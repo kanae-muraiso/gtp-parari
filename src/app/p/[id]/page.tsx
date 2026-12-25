@@ -47,13 +47,14 @@ function PublicPageReader({id}:{id:string}) {
   const [book, setBook] = React.useState<BookRow | null>(null);
   const [compiledReader, setCompiledReader] = React.useState<CompiledReaderView | null>(null);
   const [notFound, setNotFound] = React.useState(false);
+  const [subscriptionRequired,setSubscriptionRequired]=React.useState(false);
   const [hasPurchasedAccess, setHasPurchasedAccess] =
     React.useState(false);
 
   React.useEffect(() => {
     let active=true;
     const controller=new AbortController();
-    setLoading(true);setNotFound(false);setLocalization(null);
+    setLoading(true);setNotFound(false);setSubscriptionRequired(false);setLocalization(null);
     const requested=contentLang??explicitContentLanguage(window.location.search);
     const requestedSuffix=requested?"&contentLang="+encodeURIComponent(requested):"";
     const audienceSuffix=audience==="owner"?"":"&audiencePreview="+audience;
@@ -90,6 +91,9 @@ function PublicPageReader({id}:{id:string}) {
       ).catch(() => null);
       const result = await response?.json().catch(() => null);
       if(!active)return;
+      if(response?.status===403&&result?.subscriptionRequired===true){
+        setBook(null);setCompiledReader(null);setSubscriptionRequired(true);setLoading(false);return;
+      }
       if (!response?.ok || !result?.ok || !result.book) {
         await showSaleOrNotFound();
         return;
@@ -117,6 +121,10 @@ function PublicPageReader({id}:{id:string}) {
   if (loading) {
     return <main className="min-h-screen bg-white" />;
   }
+
+  if(subscriptionRequired) return <main className="mx-auto max-w-[720px] px-5 py-12 text-sm text-neutral-600">
+    {uiLocale==="ja"?"この作品を読むには購読登録が必要です。":"A subscription is required to read this work."}
+  </main>;
 
   if (notFound || !book) {
     return (

@@ -7,6 +7,7 @@ import {
   canAccessApplicationDelivery,
   getApplicationDeliveryFromSnapshot,
 } from "@/features/application/server/delivery";
+import { protectedSubscriptionWorkIds } from "@/lib/parari/workSubscriptions/policyStore";
 import { supabaseAdmin } from "@/lib/billing/supabaseAdmin";
 
 export const runtime = "nodejs";
@@ -280,6 +281,12 @@ export async function GET(
     );
   }
 
+  // Application delivery is a separate entitlement, never a free-work
+  // subscription bypass; do not return protected SSOT even to an applicant.
+  try {
+    if((await protectedSubscriptionWorkIds([work.id])).has(work.id))return NextResponse.json(
+      {ok:false,message:"この作品は通常作品の購読限定です。"}, {status:404,headers:{"Cache-Control":"private, no-store"}});
+  }catch{return NextResponse.json({ok:false},{status:503,headers:{"Cache-Control":"private, no-store"}});}
   return NextResponse.json(
     {
       ok: true,

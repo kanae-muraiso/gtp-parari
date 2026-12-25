@@ -20,6 +20,8 @@ import {
   buildPublicWorkMetadata,
 } from "@/lib/parari/metadata/publicWorkMetadata";
 
+export const dynamic = "force-dynamic";
+
 type LayoutProps = {
   children: React.ReactNode;
   params: Promise<{ id: string }>;

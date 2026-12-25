@@ -5,6 +5,7 @@ import { hasPanelAudience } from "@/lib/parari/ssot-v2/panelAudience";
 
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { protectedSubscriptionWorkIds } from "@/lib/parari/workSubscriptions/policyStore";
 import { protectedSaleWorkIds } from "@/lib/parari/sales/server";
 import { isExpired } from "../../../lib/parariExpiry";
 import {
@@ -282,6 +283,7 @@ export async function GET(request: Request) {
     const privateWorks = (booksRaw ?? []).filter((book:ParariBookRow)=>
       book.owner !== userId && !book.is_public && book.visibility === "private");
     const protectedIds = await protectedSaleWorkIds(privateWorks.map((book:ParariBookRow)=>book.id));
+    const subscriptionProtectedIds=await protectedSubscriptionWorkIds(uniqueBookIds);
     const entitledIds = new Set<string>();
     if (protectedIds.size) {
       const now = new Date().toISOString();
@@ -313,7 +315,7 @@ export async function GET(request: Request) {
       const item: ShelfBook = {
         id: book.id,
         title: book.title ?? "",
-        content: (hasPanelAudience(book.content??"") && book.owner!==userId) || (protectedIds.has(book.id) && !entitledIds.has(book.id)) ? "" : book.content ?? "",
+        content: (subscriptionProtectedIds.has(book.id) && book.owner!==userId) || (hasPanelAudience(book.content??"") && book.owner!==userId) || (protectedIds.has(book.id) && !entitledIds.has(book.id)) ? "" : book.content ?? "",
         is_public: Boolean(book.is_public),
         updated_at: book.updated_at ?? null,
         expires_at: book.expires_at ?? null,
@@ -330,7 +332,7 @@ export async function GET(request: Request) {
       response[shelfRow.type].push(item);
     }
 
-    return NextResponse.json(response);
+    return NextResponse.json(response,{headers:{"Cache-Control":"private, no-store"}});
   } catch (error) {
     console.error("GET /api/my-shelf failed:", error);
 

@@ -9,7 +9,7 @@ const bookId="11111111-1111-4111-8111-111111111111";
 const firstId="22222222-2222-4222-8222-222222222222";
 const paidPageId="33333333-3333-4333-8333-333333333333";
 const owner="author";
-let rows,activeIds,tokenUser,grant,brokenSale,contributionSnapshot,contributionActors;
+let rows,activeIds,tokenUser,grant,brokenSale,contributionSnapshot,contributionActors,subscriptionPolicies,subscriptionGrants;
 const bookSource="[BOOK]\ntitle: Example\n[PAGE_REF id="+firstId+"]\n[PAGE_REF id="+paidPageId+"]";
 function reset(){
  rows=[
@@ -17,16 +17,18 @@ function reset(){
   {id:firstId,owner,title:"Public page",content:"[PAGE pstyle.width=75]\ntitle: Public\n\n[T]\nPUBLIC TEXT",visibility:"private",is_public:false,is_deleted:false},
   {id:paidPageId,owner,title:"Sold page",content:"[PAGE]\ntitle: Paid\n\nPAID SECRET",visibility:"private",is_public:false,is_deleted:false}
  ];
- activeIds=new Set([paidPageId]);tokenUser=null;grant=false;brokenSale=false;contributionSnapshot=null;contributionActors=new Set();
+ activeIds=new Set([paidPageId]);tokenUser=null;grant=false;brokenSale=false;contributionSnapshot=null;contributionActors=new Set();subscriptionPolicies=[];subscriptionGrants=new Set();
 }
 const admin={
- rpc:async(name,{p_book,p_actor})=>{
+ rpc:async(name,args)=>{
+  if(name==="parari_work_subscription_reader_grant")return {data:subscriptionGrants.has(args.p_work_id+":"+args.p_reader_id),error:null};
+  const {p_book,p_actor}=args;
   assert.equal(name,"parari_contribution_snapshot");
   return contributionSnapshot&&p_book===bookId&&contributionActors.has(p_actor)?{data:contributionSnapshot,error:null}:{data:null,error:{message:"denied"}};
  },
  auth:{getUser:async t=>({data:{user:t?{id:tokenUser}:null}})},
  from(table){
-  let data=table==="parari_books"?rows:
+  let data=table==="parari_work_subscription_policies"?subscriptionPolicies:table==="parari_books"?rows:
     table==="commerce_products"?[...activeIds].map(id=>({id:"sale-"+id,work_id:id,product_type:"work",active:true,listing_visibility:"unlisted"})):
     table==="commerce_entitlements"?(grant?[{id:"entitlement",user_id:tokenUser,work_id:bookId,status:"active",remaining_uses:null,starts_at:"2020-01-01"}]:[]):
     table==="parari_work_collaborators"?(contributionActors.has(tokenUser)?[{work_id:bookId,user_id:tokenUser,role:"editor"}]:[]):
@@ -136,6 +138,23 @@ const req=(token=null)=>route.GET({nextUrl:new URL("https://test.invalid/api/wor
   assert.doesNotMatch(JSON.stringify(j.reader),/SUBSCRIBER_MARKER|PAID_MARKER|SECRET_CHILD/);
   assert.equal(j.book.content,null);
  }
+ // Defense in depth: a protected PAGE cannot travel through a reference
+ // BOOK, and the canonical share endpoint only releases the compiled view.
+ reset();
+ subscriptionPolicies=[{work_id:firstId,author_id:owner,mode:"subscriber_only",enabled:true}];
+ tokenUser="reader";
+ r=await req("reader");j=await r.json();assert.equal(r.status,200);
+ assert.doesNotMatch(JSON.stringify(j),/PUBLIC TEXT|PAID SECRET/);
+ r=await read(firstId,true);j=await r.json();assert.equal(r.status,403);assert.equal(j.subscriptionRequired,true);
+ assert.doesNotMatch(JSON.stringify(j),/PUBLIC TEXT/);
+ subscriptionGrants.add(firstId+":reader");
+ r=await read(firstId,true);j=await r.json();assert.equal(r.status,200);
+ assert.match(JSON.stringify(j.reader),/PUBLIC TEXT/);assert.equal(j.book.content,null);
+ r=await req("reader");j=await r.json();assert.equal(r.status,200);
+ assert.doesNotMatch(JSON.stringify(j),/PUBLIC TEXT/,"protected PAGE remains excluded from parent BOOK");
+ subscriptionGrants.clear();
+ r=await read(firstId,true);assert.equal(r.status,403);
+ console.log("PASS: subscription-protected PAGE, direct reader grant and reference defense require actual authorization.");
  console.log("PASS: real share-read route: owner-only audience preview, direct PAGE and BOOK reference, reader query tampering denied.");
  console.log("PASS: authorized private contribution reader, verified author label, no unregistered PAGEs, revocation and source isolation.");
  console.log("PASS: BOOK/PAGE permissions, stale visibility, expiry, independent PAGE sale");

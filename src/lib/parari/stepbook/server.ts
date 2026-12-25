@@ -19,10 +19,12 @@ export async function courseWork(id:string):Promise<CourseWork|null>{
  if(error)throw error;return data as CourseWork|null;
 }
 export async function loadCourse(book:CourseWork){
+ const {protectedSubscriptionWorkIds}=await import("@/lib/parari/workSubscriptions/policyStore");
  if(!active(book)||!validStepbookBook(book.content??""))return null;
  const policy=readStepPolicy(book.content??"");if(!policy)return null;
  const refs=parseBookPageRefs(book.content??"");
  const ids=refs.map(ref=>ref.id),allIds=[book.id,...ids];
+ if((await protectedSubscriptionWorkIds(allIds)).size)return null;
  // Never implicitly grant access to separately sold works.
  const {data:sales,error:saleError}=await db.from("commerce_products").select("work_id").in("work_id",allIds).eq("active",true);
  if(saleError)throw saleError;if(sales?.length)return null;

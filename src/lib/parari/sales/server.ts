@@ -1,4 +1,5 @@
 import "server-only";
+import {protectedSubscriptionWorkIds} from "@/lib/parari/workSubscriptions/policyStore";
 import {isStepbookBook,isStepbookPage} from "@/lib/parari/stepbook/policy";
 import { filterPanelAudience } from "../reader/filterPanelAudience";
 import { pageTranslationSourceOnly } from "../i18n/pageTranslationSsot";
@@ -14,7 +15,8 @@ export function saleWorkIsAvailable(work: {is_deleted:boolean|null;expires_at:st
   return !work.is_deleted && (!work.expires_at || Date.parse(work.expires_at) > Date.now());
 }
 
-export async function previewForWork(work: {owner:string;content:string|null}, count: number) {
+export async function previewForWork(work: {id:string;owner:string;content:string|null}, count: number) {
+  if((await protectedSubscriptionWorkIds([work.id])).has(work.id))return null;
   const source = filterPanelAudience(pageTranslationSourceOnly(work.content ?? ""));
   if (isWebLikeSsot(source)||isStepbookBook(source)||isStepbookPage(source)) return null;
   const ids = [...new Set(parseBookPageRefs(source).slice(0,count).map(ref=>ref.id))];
@@ -24,7 +26,7 @@ export async function previewForWork(work: {owner:string;content:string|null}, c
   const [{data,error},protectedIds] = await Promise.all([
     supabaseAdmin.from("parari_books").select("id,title,content,is_deleted")
       .eq("owner",work.owner).in("id",ids),
-    protectedSaleWorkIds(ids),
+    Promise.all([protectedSaleWorkIds(ids),protectedSubscriptionWorkIds(ids)]).then(sets=>new Set(sets.flatMap(set=>[...set]))),
   ]);
   if (error) throw error;
   const pages = new Map(ids.map(id=>{
