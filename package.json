@@ -50,7 +50,7 @@
     "test:text-paste-wiring": "node scripts/test-text-paste-wiring.cjs",
     "test:share-access": "node scripts/test-work-share-access.cjs",
     "test:work-subscriptions-step3-db": "node scripts/test-work-subscriptions-step3-db.cjs",
-    "test:work-subscriptions-step3": "node scripts/test-work-subscriptions-step3.cjs && node scripts/test-auth-return-to.cjs",
+    "test:work-subscriptions-step3": "node scripts/test-work-subscriptions-step3.cjs && node scripts/test-work-subscriptions-step3-ui.cjs && node scripts/test-auth-return-to.cjs",
     "test:work-subscriptions-step2": "node scripts/test-work-subscriptions-step2.cjs && node scripts/test-work-subscriptions-step2-reader.cjs",
     "test:unlisted-rls": "node scripts/test-unlisted-rls-cutover.cjs",
     "test:book-resolve-security": "node scripts/test-book-resolve-security.cjs",

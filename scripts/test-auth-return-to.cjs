@@ -1,4 +1,5 @@
 // 2026-12-26 JST / PART: Auth continuation regression (real route components, simulated Auth).
+process.env.NODE_ENV = "development";
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -12,7 +13,7 @@ global.location = dom.window.location;
 global.IS_REACT_ACT_ENVIRONMENT = true;
 const React = require("react");
 const {createRoot} = require("react-dom/client");
-const {act} = React;
+const act = React.act ?? require("react-dom/test-utils").act;
 const originalFetch = global.fetch;
 const originalEnv = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
 delete process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;

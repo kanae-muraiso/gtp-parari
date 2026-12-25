@@ -33,7 +33,7 @@ BEGIN
     RAISE EXCEPTION 'reference preflight unexpectedly accepted';
   EXCEPTION WHEN check_violation THEN ASSERT SQLERRM='SUBSCRIPTION_REFERENCE_NOT_SUPPORTED'; END;
   UPDATE public.parari_books SET content=src WHERE id=u;
-  delivery:=jsonb_build_object('fields','[]'::jsonb,'blocks',jsonb_build_array(jsonb_build_object('type','delivery','targetType','work','workId',w)));
+  delivery:=jsonb_build_object('fields','[]'::jsonb,'blocks',jsonb_build_array(jsonb_build_object('type','delivery','targetType','work','workId',' '||w::text||chr(9))));
   INSERT INTO public.applications(id,owner_user_id,title,definition) VALUES(app,a,'STEP3 synthetic application',delivery);
   SET LOCAL ROLE service_role;
   ASSERT NOT public.parari_set_work_subscription_policy(w,a,dg,'subscriber_only',true,null,false), 'current delivery';

@@ -49,13 +49,14 @@ const sha=x=>createHash("sha256").update(x).digest("hex"),fp=sha("synthetic emai
  await exec(read("database-migrations/supabase/migrations/20261225214935_parari_work_subscription_policies_author_index.sql"));
  await exec(read("database-migrations/supabase/migrations/20261225222940_parari_work_subscriptions_step2_reader_protection.sql"));
  await exec(read("database-migrations/supabase/migrations/20261225225511_parari_work_subscriptions_step3_author_policy.sql"));
+ await exec(read("database-migrations/supabase/migrations/20261225230122_parari_work_subscriptions_step3_delivery_normalization.sql"));
  for(const [id,visibility] of [[W,"private"],[P,"public"],[B,"public"]])await query("INSERT INTO public.parari_books(id,owner,content,visibility,is_public) VALUES($1,$2,$3,$4,$4='public')",[id,A,raw,visibility]);
  await assert.rejects(query("INSERT INTO public.parari_work_subscription_policies(work_id,author_id,mode,enabled) VALUES($1,$2,'subscriber_only',true)",[P,A]),/SUBSCRIPTION_WORK_MUST_BE_PRIVATE/);
  await query("UPDATE public.parari_books SET content=$2 WHERE id=$1",[B,"[BOOK]\n[PAGE_REF id="+W+"]"]);
  await assert.rejects(query("INSERT INTO public.parari_work_subscription_policies(work_id,author_id,mode,enabled) VALUES($1,$2,'subscriber_only',true)",[W,A]),/SUBSCRIPTION_REFERENCE_NOT_SUPPORTED/);
  await query("UPDATE public.parari_books SET content=$2 WHERE id=$1",[B,raw]);
  const setting=(work,author,digest,mode,enabled,prior=null,priorEnabled=false)=>one("select public.parari_set_work_subscription_policy($1,$2,$3,$4,$5,$6,$7)",[work,author,digest,mode,enabled,prior,priorEnabled]);
- const delivery={blocks:[{type:"delivery",targetType:"work",workId:W,workTitle:"synthetic"}]};
+ const delivery={blocks:[{type:"delivery",targetType:"work",workId:" "+W+"\t",workTitle:"synthetic"}]};
  const app="00000000-0000-4000-8000-000000000031";
  await query("INSERT INTO public.applications VALUES($1,$2)",[app,delivery]);
  await role("service_role");
