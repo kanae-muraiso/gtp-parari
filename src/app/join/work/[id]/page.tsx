@@ -70,6 +70,7 @@ function WorkJoin({id}:{id:string}){
     </>}
    </>}
    {error&&<p role="alert" className="text-sm text-rose-700">{error}</p>}
+   <a href={"/my/work-subscriptions?lang="+locale} className="block text-center text-sm text-neutral-500 underline">{copy.settings}</a>
    <a href={back} className="block text-center text-sm text-neutral-500 underline">{copy.back}</a>
   </section>
  </main>;

@@ -3,6 +3,7 @@ import {useEffect,useState} from "react";
 import {useParams} from "next/navigation";
 import {supabase} from "@/lib/supabaseClient";
 import {usePreferredUiLocale,getPreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
+import {workSubscriberCopy} from "@/lib/parari/workSubscriptions/managementCopy";
 import {workSubscriptionCopy} from "@/lib/parari/workSubscriptions/copy";
 import {registrationHref,registrationLoginHref,WORK_ID} from "@/lib/parari/workSubscriptions/links";
 type Mode="public_opt_in"|"subscriber_only";
@@ -56,6 +57,7 @@ function SettingsForm({id}:{id:string}){
   <h1 className="text-xl font-semibold">{copy.settings}</h1>
   {loading?<p role="status">{copy.loading}</p>:!settings?<p role="alert">{copy.unavailable}</p>:<>
    <h2 className="font-semibold break-words">{settings.title||copy.work}</h2>
+   {settings.mode&&<a href={"/my/works/"+id+"/subscription/subscribers?lang="+locale} className="block rounded-xl border px-4 py-3 text-sm font-semibold underline">{workSubscriberCopy(locale).subscribers}</a>}
    <fieldset className="space-y-3 rounded-xl border p-4">
     {(["off","public_opt_in","subscriber_only"] as const).map(mode=><label key={mode} className="flex gap-2 text-sm"><input type="radio" name="subscription-mode" checked={selected===mode} disabled={mode==="public_opt_in"&&settings.mode==="subscriber_only"} onChange={()=>{setSelected(mode);setConfirmed(false);}}/><span>{mode==="off"?copy.off:mode==="public_opt_in"?copy.publicMode:copy.privateMode}</span></label>)}
     {selected==="subscriber_only"&&settings.visibility!=="private"&&<p className="text-sm text-amber-800">{copy.privateFirst}</p>}
