@@ -232,6 +232,30 @@ export function isWritingPageWithBookInfo(ssot: string): boolean {
   );
 }
 
+/**
+ * Canonical work title for a BOOK, scoped to its opening metadata only.
+ * undefined means this is not a BOOK (including PAGE with BOOKINFO).
+ * An empty string means a legacy BOOK has no explicit title.
+ */
+export function readBookWorkTitle(ssot: string | null | undefined): string | undefined {
+  const source = String(ssot ?? "").trimStart();
+  if (!isBookSsot(source) || isWritingPageWithBookInfo(source)) {
+    return undefined;
+  }
+
+  const [header, ...lines] = source.split(/\r?\n/);
+  const headerTitle = header.match(/^\[(?:BOOK|BOOKINFO)(?:[^\]]*)\][ \t]*(.*)$/i)?.[1]?.trim() ?? "";
+
+  for (const line of lines) {
+    // Stop at the next panel, including styled PAGEs and reference entries.
+    if (/^\s*\[[A-Za-z][A-Za-z0-9_]*\b[^\]]*\]/.test(line)) break;
+    const title = line.match(/^[ \t]*title[ \t]*:[ \t]*(.*)$/i)?.[1]?.trim();
+    if (title) return title;
+  }
+
+  return headerTitle;
+}
+
 export function isReferenceBookSsot(
   ssot: string,
 ): boolean {

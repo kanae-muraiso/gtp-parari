@@ -35,6 +35,7 @@ import {
   isLegacyBookSsot,
   isReferenceBookSsot,
   isWritingPageWithBookInfo,
+  readBookWorkTitle,
   parseBookOutline,
 } from "@/lib/parari/book/pageRefs";
 import {
@@ -2443,6 +2444,8 @@ function resolveVisibilityLabel(visibility: string | null): string {
 
 function resolveWorkTitle(work: WorkRow): string {
   const content = String(work.content ?? "");
+  const bookTitle = readBookWorkTitle(content);
+  if (bookTitle) return bookTitle;
   if (isWritingPageWithBookInfo(content)) {
     const lines = content.replace(/\r\n/g, "\n").split("\n");
     const pageIndex = lines.findIndex((line) => /^\s*\[(PAGE|PAGEINFO)\b/i.test(line));
@@ -2467,6 +2470,9 @@ function resolveWorkTitle(work: WorkRow): string {
   if (title && title.toLowerCase() !== "untitled") {
     return title;
   }
+
+  // A BOOK without a title must not inherit one from an embedded PAGE.
+  if (bookTitle !== undefined) return "無題の作品";
 
   const contentTitle = String(work.content ?? "").match(/^title:\s*(.+)$/im);
   const ssotTitle = contentTitle?.[1]?.trim();
