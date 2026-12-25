@@ -10,51 +10,51 @@ import {usePreferredUiLocale,setPreferredUiLocale} from "@/components/parari/set
 import {normalizeUiLocale} from "@/lib/parari/i18n/locale";
 import {translate,type MessageKey} from "@/lib/parari/i18n/messages";
 import {rememberVideoHome} from "@/lib/parari/workspace/videoHome";
+import {authCallbackError,authReturnTo,authRetryHref} from "@/lib/parari/auth/returnTo";
+
+// 2026-12-26 JST / PART: One recoverable callback for all registration paths.
+type AuthOutcome = { returnTo: string; lang: ReturnType<typeof usePreferredUiLocale>["locale"]; error: "auth.failed" | "auth.noSession" | null };
 
 export default function AuthCallbackPage() {
   const router = useRouter();
   const {t,locale}=usePreferredUiLocale("ja");
   const [status, setStatus] = React.useState("");
+  const [retryHref, setRetryHref] = React.useState<string | null>(null);
+  // React Strict Mode can repeat the effect. Exchange a one-use code and claim
+  // existing APPLICATION records only once for this mounted callback.
+  const pending = React.useRef<Promise<AuthOutcome> | null>(null);
 
   React.useEffect(() => {
-    const run = async () => {
+    let active = true;
+    const run = async (): Promise<AuthOutcome> => {
+      const url = new URL(window.location.href);
+      const returnTo = authReturnTo(url.searchParams);
+      const lang = normalizeUiLocale(url.searchParams.get("lang")) ?? locale;
+      const fail = (error: "auth.failed" | "auth.noSession"): AuthOutcome => ({returnTo,lang,error});
+      // An expired or rejected link must never continue with a previous session.
+      const linkError = authCallbackError(url);
+      if (linkError) return fail(linkError);
+      if (!supabase) return fail("auth.failed");
       try {
-        const url = new URL(window.location.href);
         const code = url.searchParams.get("code");
-        const lang=normalizeUiLocale(url.searchParams.get("lang"))??locale;
         if(normalizeUiLocale(url.searchParams.get("lang")))setPreferredUiLocale(lang);
         const msg=(key:MessageKey)=>translate(lang,key);
         setStatus(msg("auth.signing"));
 
-        // returnTo / next が明示されている場合は、その導線を優先する。
-        // 通常ログインは / に戻し、起動画面設定をそこで解決する。
-        const rawReturnTo =
-          url.searchParams.get("returnTo") ||
-          url.searchParams.get("next") ||
-          "/";
-
-        const returnTo =
-          rawReturnTo.startsWith("/") && !rawReturnTo.startsWith("//") && !rawReturnTo.includes("\\")
-            ? rawReturnTo
-            : "/";
-
         if (code) {
           const { error } = await supabase.auth.exchangeCodeForSession(code);
           if (error) {
-            setStatus(msg("auth.failed")+": " + error.message);
-            return;
+            return fail(error.code === "otp_expired" ? "auth.noSession" : "auth.failed");
           }
         }
 
         const { data, error } = await supabase.auth.getSession();
         if (error) {
-          setStatus(msg("auth.failed")+": " + error.message);
-          return;
+          return fail("auth.failed");
         }
 
         if (!data.session) {
-          setStatus(msg("auth.noSession"));
-          return;
+          return fail("auth.noSession");
         }
 
         // Magic Linkでメール所有が確認された後にだけ、
@@ -62,6 +62,8 @@ export default function AuthCallbackPage() {
         // claimに失敗してもログイン自体は成功させる。
         setStatus(msg("auth.checking"));
 
+        const claimAbort = new AbortController();
+        const claimTimeout = window.setTimeout(() => claimAbort.abort(), 10000);
         try {
           const claimResponse = await fetch(
             "/api/application/claim-guest",
@@ -70,42 +72,47 @@ export default function AuthCallbackPage() {
               headers: {
                 Authorization: `Bearer ${data.session.access_token}`,
               },
+              signal: claimAbort.signal,
             },
           );
 
           if (!claimResponse.ok) {
-            const claimResult = await claimResponse
-              .json()
-              .catch(() => null);
-
-            console.warn(
-              "guest application claim did not complete",
-              claimResult,
-            );
+            console.warn("guest application claim did not complete", claimResponse.status);
           }
-        } catch (claimError) {
-          console.warn(
-            "guest application claim failed",
-            claimError,
-          );
+        } catch {
+          console.warn("guest application claim failed");
+        } finally {
+          window.clearTimeout(claimTimeout);
         }
 
         const targetPath=new URL(returnTo,window.location.origin);
         if(targetPath.origin===window.location.origin&&(targetPath.pathname==="/video-mixer"||targetPath.pathname==="/my/video-mixer"||targetPath.pathname.startsWith("/my/video-mixer/"))){
           try{await rememberVideoHome();}catch(error){console.warn("VIDEO startup preference will be retried on entry",error);}
         }
-        router.replace(returnTo);
-      } catch (e) {
-        setStatus(t("auth.failed"));
+        return {returnTo,lang,error:null};
+      } catch {
+        return fail("auth.failed");
       }
     };
 
-    void run();
+    if (!pending.current) pending.current = run();
+    void pending.current.then(result => {
+      if (!active) return;
+      if (result.error) {
+        setPreferredUiLocale(result.lang);
+        setStatus(translate(result.lang,result.error));
+        setRetryHref(authRetryHref(result.returnTo,result.lang));
+      } else {
+        router.replace(result.returnTo);
+      }
+    });
+    return () => { active = false; };
   }, [router]);
 
   return (
     <main lang={locale} className="min-h-screen p-6">
-      <div className="text-sm opacity-70">{status||t("auth.signing")}</div>
+      <div role={retryHref ? "alert" : "status"} className="text-sm opacity-70">{status||t("auth.signing")}</div>
+      {retryHref && <a href={retryHref} className="mt-4 inline-block rounded-xl bg-black px-4 py-3 text-sm text-white">{t("login.resend")}</a>}
     </main>
   );
 }
