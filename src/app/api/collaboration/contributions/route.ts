@@ -16,6 +16,8 @@ async function actor(request:NextRequest){
  return error?null:data.user?.id??null;
 }
 async function loadBook(id:string,userId:string){
+ const {protectedSubscriptionWorkIds}=await import("@/lib/parari/workSubscriptions/policyStore");
+ if((await protectedSubscriptionWorkIds([id])).has(id))return null;
  const {data,error}=await supabaseAdmin.from("parari_books").select("id,owner,title,content,visibility,is_public,is_deleted,expires_at").eq("id",id).maybeSingle();
  if(error||!data||data.is_deleted===true||data.visibility!=="private"||data.is_public!==false||(data.expires_at&&!(Date.parse(data.expires_at)>Date.now())))return null;
  if(data.owner!==userId){

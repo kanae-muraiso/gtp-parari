@@ -85,17 +85,19 @@ export async function registerWorkSubscription(token:string,input:RegisterInput)
   const fingerprint=verifiedEmailFingerprint(user);
   if (!fingerprint) return "unverified_email";
   const {data:work,error}=await supabaseAdmin.from("parari_books")
-    .select("id,owner,content,visibility,is_deleted,expires_at,application_enabled")
+    .select("id,owner,content,visibility,is_public,is_deleted,expires_at,application_enabled")
     .eq("id",input.workId).maybeSingle();
   if (error) throw error;
   if (!work || work.owner!==input.expectedAuthorId || work.owner===user.id
     || work.is_deleted || work.application_enabled || (work.expires_at && Date.parse(work.expires_at)<=Date.now())
-    || !["public","unlisted"].includes(work.visibility??"")
+    || !["public","unlisted","private"].includes(work.visibility??"")
     || !isOrdinarySubscriptionSource(work.content??"")) return "unavailable";
   const {data:policy,error:policyError}=await supabaseAdmin.from("parari_work_subscription_policies")
     .select("author_id,mode,enabled").eq("work_id",work.id).maybeSingle();
   if (policyError) throw policyError;
-  if (!policy?.enabled || policy.author_id!==work.owner || policy.mode!=="public_opt_in") return "unavailable";
+  if (!policy?.enabled || policy.author_id!==work.owner) return "unavailable";
+  if (policy.mode==="public_opt_in" ? !["public","unlisted"].includes(work.visibility??"")
+    : policy.mode==="subscriber_only" ? work.visibility!=="private" || work.is_public!==false : true) return "unavailable";
   if ((await protectedSaleWorkIds([work.id])).has(work.id)) return "unavailable";
   const {data,error:registerError}=await supabaseAdmin.rpc("parari_register_work_subscription",{
     p_work_id:work.id,p_reader_id:user.id,p_expected_author_id:work.owner,

@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
+import { subscriptionReaderDecision } from "@/lib/parari/workSubscriptions/accessServer";
 import { compileAuthorizedWork } from "@/lib/parari/reader/compileAuthorizedWork";
 import { supabaseAdmin } from "@/lib/billing/supabaseAdmin";
 
 export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 
 type BookRow = {
   id: string;
@@ -12,6 +14,7 @@ type BookRow = {
   visibility: string | null;
   is_deleted: boolean | null;
   expires_at: string | null;
+  application_enabled: boolean | null;
 };
 
 function getBearerToken(request: NextRequest): string | null {
@@ -35,7 +38,7 @@ export async function GET(request: NextRequest) {
 
     const { data, error } = await supabaseAdmin
       .from("parari_books")
-      .select("id,owner,content,is_public,visibility,is_deleted,expires_at")
+      .select("id,owner,content,is_public,visibility,is_deleted,expires_at,application_enabled")
       .eq("id", workId)
       .maybeSingle<BookRow>();
 
@@ -63,7 +66,11 @@ export async function GET(request: NextRequest) {
       userId = user?.id ?? null;
     }
 
-    const canReadPrivateBook = userId === data.owner;
+    const subscriptionDecision=await subscriptionReaderDecision(data,userId);
+    if(subscriptionDecision==="denied"||subscriptionDecision==="locked")return NextResponse.json(
+      {ok:false,...(subscriptionDecision==="locked"?{subscriptionRequired:true}:{})},
+      {status:403,headers:{"Cache-Control":"private, no-store"}});
+    const canReadPrivateBook = userId === data.owner || subscriptionDecision==="subscriber";
     // An active sale disables unauthenticated reading, even if the source
     // BOOK still has public/unlisted visibility.
     const { data: activeSale, error: saleError } = await supabaseAdmin

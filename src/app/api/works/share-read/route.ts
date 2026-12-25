@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/billing/supabaseAdmin";
+import { subscriptionReaderDecision } from "@/lib/parari/workSubscriptions/accessServer";
 import { compileAuthorizedWork } from "@/lib/parari/reader/compileAuthorizedWork";
 import { buildSavedPageTranslationManifest } from "@/lib/parari/i18n/buildSavedPageTranslationManifest";
 import { resolvePageTranslationSource } from "@/lib/parari/i18n/pageTranslationSource";
@@ -16,6 +17,7 @@ import { parseBlocks } from "@/lib/parari/ssot-v2/parseBlocks";
 import { getMetaValue, parseMetaFields } from "@/components/parari/panels/shared/metaFields";
 
 export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 
 const headers = { "Cache-Control": "private, no-store" };
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -35,7 +37,7 @@ export async function GET(request: NextRequest) {
   // Use the privileged key ONLY inside this server route. Never return hidden
   // rows or entire result sets to a browser.
   let query = supabaseAdmin.from("parari_books")
-    .select("id,title,content,owner,is_public,visibility,slug,stable_slug,custom_slug,render_mode,physical_pagination,entry_mode,updated_at,is_deleted,expires_at,created_at,revision");
+    .select("id,title,content,owner,is_public,visibility,slug,stable_slug,custom_slug,render_mode,physical_pagination,entry_mode,updated_at,is_deleted,expires_at,created_at,revision,application_enabled");
   query = byId
     ? query.eq("id", identifier)
     : query.or(["slug", "stable_slug", "custom_slug"]
@@ -53,6 +55,13 @@ export async function GET(request: NextRequest) {
     : { data: { user: null } };
   const userId = auth.user?.id ?? null;
   const isOwner = Boolean(userId && userId === work.owner);
+  let subscriptionDecision: Awaited<ReturnType<typeof subscriptionReaderDecision>>;
+  try { subscriptionDecision=await subscriptionReaderDecision(work,userId); }
+  catch { return NextResponse.json({ok:false},{status:503,headers}); }
+  if(subscriptionDecision==="denied"||subscriptionDecision==="locked") {
+    return NextResponse.json({ok:false,...(subscriptionDecision==="locked"?{subscriptionRequired:true}:{})},
+      {status:subscriptionDecision==="locked"?403:404,headers});
+  }
 
   const publicWork = work.visibility === "public";
   // Legacy share links may use a short stable_slug or custom_slug. Keep
@@ -73,7 +82,7 @@ export async function GET(request: NextRequest) {
   // Test grants are revision-bound and only unlock the existing private PAGE reader.
   const newsletterTest = Boolean(userId && work.visibility === "private" && !activeSale && /^authoringSet:[ \t]*newsletter[ \t]*$/im.test(work.content??"") && (!isOwner || request.nextUrl.searchParams.get("newsletterTest")==="1") &&
     await (await import("@/lib/parari/newsletter/issueOperationsServer")).hasNewsletterTestGrant(work,userId));
-  let authorized = ((publicWork || unlistedWithBearer) && !activeSale) || isOwner || newsletterTest;
+  let authorized = ((publicWork || unlistedWithBearer) && !activeSale) || isOwner || newsletterTest || subscriptionDecision==="subscriber";
   let hasPurchasedAccess = false;
 
   if (!authorized && userId) {

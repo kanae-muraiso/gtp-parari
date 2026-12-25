@@ -5,6 +5,7 @@
 import type { Metadata } from "next";
 import PublicAnalytics from "@/components/parari/analytics/PublicAnalytics";
 
+import { protectedSubscriptionHrefForAuthor, protectedSubscriptionWorkIds } from "@/lib/parari/workSubscriptions/policyStore";
 import { redirect } from "next/navigation";
 import { workSaleHrefForAuthor } from "@/lib/parari/sales/server";
 import PublicViewerShell from "@/components/parari/PublicViewerShell";
@@ -18,6 +19,8 @@ import {
   buildDefaultPublicMetadata,
   buildPublicWorkMetadata,
 } from "@/lib/parari/metadata/publicWorkMetadata";
+
+export const dynamic = "force-dynamic";
 
 type RenderMode = "scroll" | "cover-scroll" | "page-scroll" | "page";
 
@@ -95,6 +98,9 @@ export default async function PublicWorkPage(props: PublicWorkPageProps) {
   const pageData = await findPublicPageData(username, workSlug);
 
   if (!pageData) {
+    // Authenticated reader uses the canonical direct URL. Metadata remains generic.
+    const subscriptionHref=await protectedSubscriptionHrefForAuthor(username,workSlug).catch(()=>null);
+    if(subscriptionHref)redirect(subscriptionHref);
     const saleHref = await workSaleHrefForAuthor(workSlug,username);
     if (saleHref) redirect(saleHref);
     return (
@@ -209,6 +215,7 @@ async function findPublicPageData(
     return null;
   }
 
+  try { if((await protectedSubscriptionWorkIds([data.id])).has(data.id))return null; }catch{return null;}
   // An active sale must never disclose its source through a public share URL.
   // Keep the search-only HTML and metadata on this route free of paid content.
   const { data: activeSale, error: saleError } = await supabaseAdmin
