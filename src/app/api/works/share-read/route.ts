@@ -59,7 +59,7 @@ export async function GET(request: NextRequest) {
   try { subscriptionDecision=await subscriptionReaderDecision(work,userId); }
   catch { return NextResponse.json({ok:false},{status:503,headers}); }
   if(subscriptionDecision==="denied"||subscriptionDecision==="locked") {
-    return NextResponse.json({ok:false,...(subscriptionDecision==="locked"?{subscriptionRequired:true}:{})},
+    return NextResponse.json({ok:false,...(subscriptionDecision==="locked"?{subscriptionRequired:true,workId:work.id}:{})},
       {status:subscriptionDecision==="locked"?403:404,headers});
   }
 

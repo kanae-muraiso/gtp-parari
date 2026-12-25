@@ -12,6 +12,9 @@ import { isUiLocale, type UiLocale } from "@/lib/parari/i18n/locale";
 import { getPreferredUiLocale,usePreferredUiLocale } from "@/components/parari/settings/PreferredUiLocale";
 import { contentLanguageOptions, explicitContentLanguage } from "@/lib/parari/i18n/pageViewerLanguage";
 import type { PanelAudience } from "@/lib/parari/ssot-v2/panelAudience";
+import {workSubscriptionCopy} from "@/lib/parari/workSubscriptions/copy";
+import {registrationHref} from "@/lib/parari/workSubscriptions/links";
+import {JoinButtonLink} from "@/components/parari/workSubscriptions/JoinButtonLink";
 import type { CompiledReaderView } from "@/lib/parari/reader/compileReaderView";
 
 type RenderMode = "scroll" | "cover-scroll" | "page-scroll" | "page";
@@ -48,6 +51,7 @@ function PublicPageReader({id}:{id:string}) {
   const [compiledReader, setCompiledReader] = React.useState<CompiledReaderView | null>(null);
   const [notFound, setNotFound] = React.useState(false);
   const [subscriptionRequired,setSubscriptionRequired]=React.useState(false);
+  const [lockedWorkId,setLockedWorkId]=React.useState<string|null>(null);
   const [hasPurchasedAccess, setHasPurchasedAccess] =
     React.useState(false);
 
@@ -92,7 +96,7 @@ function PublicPageReader({id}:{id:string}) {
       const result = await response?.json().catch(() => null);
       if(!active)return;
       if(response?.status===403&&result?.subscriptionRequired===true){
-        setBook(null);setCompiledReader(null);setSubscriptionRequired(true);setLoading(false);return;
+        setBook(null);setCompiledReader(null);setLockedWorkId(typeof result.workId==="string"?result.workId:id);setSubscriptionRequired(true);setLoading(false);return;
       }
       if (!response?.ok || !result?.ok || !result.book) {
         await showSaleOrNotFound();
@@ -122,9 +126,14 @@ function PublicPageReader({id}:{id:string}) {
     return <main className="min-h-screen bg-white" />;
   }
 
-  if(subscriptionRequired) return <main className="mx-auto max-w-[720px] px-5 py-12 text-sm text-neutral-600">
-    {uiLocale==="ja"?"この作品を読むには購読登録が必要です。":"A subscription is required to read this work."}
-  </main>;
+  if(subscriptionRequired) {
+    const copy=workSubscriptionCopy(uiLocale),href=registrationHref("continue",lockedWorkId??id);
+    return <main lang={uiLocale} className="mx-auto max-w-md space-y-4 px-5 py-12 text-sm text-neutral-600">
+      <ParariBrandTopBar href="/mypage" />
+      <p>{copy.locked}</p>
+      {href&&<JoinButtonLink href={href} className="block rounded-lg bg-neutral-900 px-4 py-3 text-center font-semibold text-white">{copy.continue}</JoinButtonLink>}
+    </main>;
+  }
 
   if (notFound || !book) {
     return (

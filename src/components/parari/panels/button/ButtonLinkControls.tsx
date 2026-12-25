@@ -5,8 +5,9 @@ import type {UiLocale} from "@/lib/parari/i18n/locale";
 import {buttonLinkCopy} from "./buttonLinkCopy";
 import {buttonLinkInput,buttonLinkMode,normalizeButtonLinkDraft,safeButtonUrl,type ButtonLinkMode,type ButtonTarget} from "./buttonLink";
 import {ButtonWorkPicker} from "./ButtonWorkPicker";
+import {RegistrationLinkControls} from "@/components/parari/workSubscriptions/RegistrationLinkControls";
 
-export function ButtonLinkControls({locale,url,target,onUrl,onTarget}:{locale:UiLocale;url:string;target?:ButtonTarget;onUrl:(url:string)=>void;onTarget:(target?:ButtonTarget)=>void}){
+export function ButtonLinkControls({locale,url,target,onUrl,onTarget,onRegistration}:{locale:UiLocale;url:string;target?:ButtonTarget;onUrl:(url:string)=>void;onTarget:(target?:ButtonTarget)=>void;onRegistration?:(url:string,label:string)=>void}){
  const copy=buttonLinkCopy[locale];
  const [mode,setMode]=useState<ButtonLinkMode>(()=>buttonLinkMode(url));
  const [draft,setDraft]=useState(()=>buttonLinkInput(url,buttonLinkMode(url)));
@@ -33,5 +34,6 @@ export function ButtonLinkControls({locale,url,target,onUrl,onTarget}:{locale:Ui
      {!invalid&&committedHref&&normalized===url&&<a href={committedHref} target="_blank" rel="noopener noreferrer" className="text-xs text-sky-700 underline">{copy[20]}</a>}
    </div>
    {picker&&<ButtonWorkPicker locale={locale} onChoose={href=>{setMode("url");setDraft(href);setDirty(false);onUrl(href);setPicker(false);}}/>}
+   {onRegistration&&<RegistrationLinkControls locale={locale} onChoose={(href,label)=>{setMode("url");setDraft(href);setDirty(false);onRegistration(href,label);}}/>}
  </div>;
 }
