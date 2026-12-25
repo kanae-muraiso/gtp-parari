@@ -68,6 +68,9 @@ mod.require=name=>{
   if(name==="@/lib/parari/ssot-v2/panelAudience")return audienceModule.exports;
   if(name==="next/server") return {NextResponse:{json:(body,{status=200,headers={}}={})=>new Response(JSON.stringify(body),{status,headers})}};
   if(name==="@/lib/billing/supabaseAdmin") return {supabaseAdmin:admin};
+  // This legacy route unit isolates the ordinary-access path. The real new
+  // decision and compiler are exercised by the subscription and BOOK suites.
+  if(name==="@/lib/parari/workSubscriptions/accessServer") return {subscriptionReaderDecision:async()=> "ordinary"};
   if(name==="@/lib/parari/newsletter/issueOperationsServer")return {hasNewsletterTestGrant:async (_work,actor)=>testGrant&&actor==="recipient"};
   if(name==="@/lib/parari/reader/compileAuthorizedWork") return {
     compileAuthorizedWork:async(_work,_actor,options)=>{readerOptions=options;return {reader:compiledReader,missingPageIds:[],error:false}}

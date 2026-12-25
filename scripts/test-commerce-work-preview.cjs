@@ -47,6 +47,7 @@ const admin = {
   from(table) {
     const rows = {
       commerce_products:products,
+      parari_work_subscription_policies:[],
       commerce_entitlements:[{id:"entitlement",user_id:"buyer",work_id:"work",status:"active"}],
       parari_books:[work,{id:"first",title:"第一頁",owner:"author",content:first},{id:"second",title:"第二頁",owner:"author",content:second}],
     };

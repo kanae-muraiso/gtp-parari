@@ -44,7 +44,7 @@ const sha=x=>createHash("sha256").update(x).digest("hex"),fp=sha("synthetic emai
  for(const id of [A,R,X])await query("INSERT INTO auth.users VALUES ($1)",[id]);
  await exec(read("database-migrations/supabase/migrations/20261225214238_parari_work_subscriptions_step1.sql"));
  await exec(read("database-migrations/supabase/migrations/20261225214935_parari_work_subscription_policies_author_index.sql"));
- await exec(read("docs/parari/work-subscriptions-step2.sql"));
+ await exec(read("database-migrations/supabase/migrations/20261225222940_parari_work_subscriptions_step2_reader_protection.sql"));
  for(const [id,visibility] of [[W,"private"],[P,"public"],[B,"public"]])await query("INSERT INTO public.parari_books(id,owner,content,visibility,is_public) VALUES($1,$2,$3,$4,$4='public')",[id,A,raw,visibility]);
  await assert.rejects(query("INSERT INTO public.parari_work_subscription_policies(work_id,author_id,mode,enabled) VALUES($1,$2,'subscriber_only',true)",[P,A]),/SUBSCRIPTION_WORK_MUST_BE_PRIVATE/);
  await query("UPDATE public.parari_books SET content=$2 WHERE id=$1",[B,"[BOOK]\n[PAGE_REF id="+W+"]"]);
