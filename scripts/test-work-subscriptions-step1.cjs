@@ -5,7 +5,8 @@ const {readFileSync}=require("node:fs");
 const {join}=require("node:path");
 const {createHash}=require("node:crypto");
 const {PGlite}=require("@electric-sql/pglite");
-const sql=readFileSync(join(__dirname,"../docs/parari/work-subscriptions-step1.sql"),"utf8");
+const sql=readFileSync(join(__dirname,"../database-migrations/supabase/migrations/20261225214238_parari_work_subscriptions_step1.sql"),"utf8");
+const indexSql=readFileSync(join(__dirname,"../database-migrations/supabase/migrations/20261225214935_parari_work_subscription_policies_author_index.sql"),"utf8");
 const A="00000000-0000-4000-8000-000000000001", B="00000000-0000-4000-8000-000000000002",
  R="00000000-0000-4000-8000-000000000003", W="00000000-0000-4000-8000-000000000004",
  W2="00000000-0000-4000-8000-000000000005", X="00000000-0000-4000-8000-000000000006";
@@ -39,6 +40,8 @@ const fingerprint=sha("synthetic verified email state"), changed=sha("new verifi
   for(const id of [A,B,R,X]) await query("INSERT INTO auth.users VALUES ($1)",[id]);
   for(const id of [W,W2]) await query("INSERT INTO public.parari_books(id,owner,content,visibility) VALUES($1,$2,$3,'public')",[id,A,raw]);
   await exec(sql);
+  await exec(indexSql);
+  assert.equal(await one("SELECT to_regclass('public.parari_work_subscription_policies_author_idx') IS NOT NULL"),true);
   assert.equal(await count(subs),0); assert.equal(await count(policy),0);
   for(const r of ["anon","authenticated"]){
     await role(r);
