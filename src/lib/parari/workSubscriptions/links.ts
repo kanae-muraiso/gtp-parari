@@ -38,5 +38,5 @@ export function registrationResultHref(action:WorkRegistrationAction,workId:stri
  return localizedHref(url.pathname+url.search,locale);
 }
 export function registrationLoginHref(returnTo:string,locale:UiLocale):string {
- return "/login?"+new URLSearchParams({returnTo:safeAuthReturnTo(returnTo),lang:locale}).toString();
+ return "/login?"+new URLSearchParams({returnTo:safeAuthReturnTo(returnTo),lang:locale,reauth:"1"}).toString();
 }

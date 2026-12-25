@@ -21,6 +21,7 @@ for(const {code} of locale.UI_LOCALES){
   assert.equal(u.searchParams.get("lang"),code);
   const login=new URL(links.registrationLoginHref(u.pathname+u.search,code),"https://parari.invalid");
   assert.equal(login.searchParams.get("returnTo"),u.pathname+u.search);
+  assert.equal(login.searchParams.get("reauth"),"1","guest/stale sessions cannot bypass fresh registration login");
  }
  assert.equal(links.registrationResultHref("subscribe",id,origin,code),"/p/other?contentLang=fr&lang="+code+"#chapter-3");
  assert.equal(links.registrationResultHref("continue",id,origin,code),"/p/"+id+"?contentLang=fr&lang="+code);
