@@ -20,6 +20,7 @@ import {rememberVideoHome} from "@/lib/parari/workspace/videoHome";
 import VideoHeader from "@/components/parari/panels/videoMixer/VideoHeader";
 import {useUiLanguage} from "@/components/parari/settings/UiLanguage";
 import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
+import {workSubscriptionCopy} from "@/lib/parari/workSubscriptions/copy";
 import {useCollaborationExtension} from "@/components/parari/settings/LectureExtensionOption";
 import {isContributionBook} from "@/lib/parari/book/contributions";
 import {readDiaryMode} from "@/lib/parari/templates/diaryTemplates";
@@ -1868,6 +1869,11 @@ export default function MyWorksList({videoOnly=false}:{videoOnly?:boolean}={}) {
                               {t("出版する（EPUB3・PDF）","Publish (EPUB3 / PDF)")}
                             </button>
                           ) : null}
+                          {!videoOnly&&kind !== "Web" && !localMixer&&!contributionBook&&!exchangeDiary&&!personalDiary&&!isReferenceBookSsot(work.content??"")&&(
+                            <Link href={`/my/works/${encodeURIComponent(work.id)}/subscription`} className={detailItem} prefetch={false}>
+                              {workSubscriptionCopy(locale).settings}
+                            </Link>
+                          )}
                           {!videoOnly&&kind !== "Web" && !localMixer ? (
                             <Link
                               href={`/my/sales?workId=${encodeURIComponent(work.id)}#work-sale-form`}
