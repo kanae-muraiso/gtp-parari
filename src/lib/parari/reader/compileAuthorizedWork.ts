@@ -14,6 +14,8 @@ import { filterPanelAudience } from "./filterPanelAudience";
 import { hasPanelAudience, type PanelAudience, type ReaderAudience } from "../ssot-v2/panelAudience";
 import { pageTranslationSourceOnly } from "../i18n/pageTranslationSsot";
 import { supabaseAdmin } from "@/lib/billing/supabaseAdmin";
+import { subscriptionReaderDecision } from "@/lib/parari/workSubscriptions/accessServer";
+import { protectedSubscriptionWorkIds } from "@/lib/parari/workSubscriptions/policyStore";
 import { protectedSaleWorkIds } from "@/lib/parari/sales/server";
 import { hasEmbeddedBookPages, isReferenceBookSsot, parseBookPageRefs, resolveBookPageRefs } from "@/lib/parari/book/pageRefs";
 import { parseBlocks } from "../ssot-v2/parseBlocks";
@@ -134,7 +136,8 @@ async function compileAuthorizedWorkInternal(
     // Never accept a foreign PAGE_REF by itself, even for the host.
     const snapshot=await loadContributionSnapshot(work.id,userId);
     if(!snapshot||snapshot.owner!==work.owner)return {reader:null,missingPageIds:[],error:true};
-    const entries=new Map(snapshot.entries.map(e=>[e.id,e]));
+    const protectedEntries=userId===work.owner?new Set<string>():await protectedSubscriptionWorkIds(snapshot.entries.map(e=>e.id));
+    const entries=new Map(snapshot.entries.filter(e=>!protectedEntries.has(e.id)).map(e=>[e.id,e]));
     const refs=parseBookPageRefs(snapshot.source);
     const ordered=refs.flatMap(ref=>{const entry=entries.get(ref.id);return entry?[entry]:[];});
     const contents=new Map(ordered.map(entry=>[entry.id,filterPanelAudience(pageTranslationSourceOnly(entry.content),"public")]));
@@ -163,7 +166,9 @@ async function compileAuthorizedWorkInternal(
   // A paid PAGE remains protected even if its parent BOOK is available.
   let protectedIds: Set<string>;
   try {
-    protectedIds = userId === work.owner ? new Set<string>() : await protectedSaleWorkIds(uniqueIds);
+    protectedIds = userId === work.owner ? new Set<string>() : new Set([
+      ...await protectedSaleWorkIds(uniqueIds), ...await protectedSubscriptionWorkIds(uniqueIds),
+    ]);
   } catch {
     return { reader: null, missingPageIds: [], error: true };
   }
@@ -205,6 +210,12 @@ async function compileAuthorizedWorkInternal(
 
 // Only the already-authorized, audience-filtered rendering projection is signed.
 export async function compileAuthorizedWork(work:SourceWork,userId:string|null,options:ReaderOptions={}):Promise<AuthorizedReaderResult>{
+  // Defense in depth for every caller, including legacy and future reader routes.
+  // The ordinary work authorization stays with the existing caller.
+  try {
+    const decision=await subscriptionReaderDecision(work,userId);
+    if(decision==="locked"||decision==="denied")return {reader:null,missingPageIds:[],error:true};
+  }catch{return {reader:null,missingPageIds:[],error:true};}
   const result=await compileAuthorizedWorkInternal(work,userId,options);
   if(result.reader)await signPhotoDiaryReader(result.reader,work.owner);
   return result;

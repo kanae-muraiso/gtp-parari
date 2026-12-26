@@ -7,6 +7,7 @@
 import Link from "next/link";
 import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
 import PublicLocaleSelect from "@/components/parari/settings/PublicLocaleSelect";
+import {workSubscriberCopy} from "@/lib/parari/workSubscriptions/managementCopy";
 import {settingsText} from "@/lib/parari/i18n/settingsCopy";
 
 import SquareConnectionPanel from "@/components/parari/billing/SquareConnectionPanel";
@@ -122,6 +123,7 @@ export default function SettingsHomePage() {
               description={copy("basicHint")}
               href="/my/profile?returnTo=/my/settings"
             />
+            <SettingsCard title={workSubscriberCopy(locale).preferences} description={workSubscriberCopy(locale).preferencesHint} href={"/my/work-subscriptions?lang="+locale}/>
             {!loading && studioEnabled ? (
               <SettingsCard
                 title={copy("plan")}

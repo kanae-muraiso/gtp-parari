@@ -1,0 +1,1 @@
+CREATE INDEX parari_work_subscription_policies_author_idx ON public.parari_work_subscription_policies(author_id);

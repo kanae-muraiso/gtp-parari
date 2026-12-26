@@ -19,6 +19,7 @@ import {
   isAtOrOverLimit,
 } from "@/lib/billing/plan";
 
+import { protectedSubscriptionWorkIds } from "@/lib/parari/workSubscriptions/policyStore";
 import { supabaseAdmin } from "@/lib/billing/supabaseAdmin";
 import { getUserBillingByUserId } from "@/lib/billing/supabaseBilling";
 
@@ -188,6 +189,9 @@ export async function POST(request: NextRequest) {
         { status: 403 },
       );
     }
+
+    if(visibility!=="private"&&(await protectedSubscriptionWorkIds([workId])).has(workId))
+      return NextResponse.json({ok:false,code:"SUBSCRIPTION_WORK_PROTECTED",message:"購読限定の解除を先に行ってください。"},{status:409});
 
     if(visibility!=="private"&&parseBlocks(currentWork.content??"").some(b=>b.kind==="panel"&&b.tag==="VIDEO_MIXER"))return NextResponse.json({ok:false,message:"VIDEO MIXER作品は現在、非公開でのみ利用できます。MP4を出力して共有してください。"},{status:400});
     const wasPublic = isPublicWork(currentWork);

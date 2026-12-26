@@ -4,6 +4,7 @@ import {
 } from "next/server";
 
 import { supabaseAdmin } from "@/lib/billing/supabaseAdmin";
+import { protectedSubscriptionWorkIds } from "@/lib/parari/workSubscriptions/policyStore";
 
 export const runtime = "nodejs";
 
@@ -93,10 +94,13 @@ export async function GET(
     );
   }
 
+  let protectedIds:Set<string>;
+  try {protectedIds=await protectedSubscriptionWorkIds((data??[]).map(work=>work.id));}
+  catch {return NextResponse.json({ok:false},{status:503});}
   return NextResponse.json({
     ok: true,
     works:
-      (data ?? []).map(
+      (data ?? []).filter(work=>!protectedIds.has(work.id)).map(
         (work) => ({
           id: work.id,
           title:

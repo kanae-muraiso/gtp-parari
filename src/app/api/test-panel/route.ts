@@ -1,5 +1,6 @@
 import {NextRequest,NextResponse} from "next/server";
 import {supabaseAdmin as db} from "@/lib/billing/supabaseAdmin";
+import {subscriptionReaderDecision} from "@/lib/parari/workSubscriptions/accessServer";
 import {compileAuthorizedWork} from "@/lib/parari/reader/compileAuthorizedWork";
 import {testUuid,testBank,type TestData} from "@/lib/parari/test/ssot";
 import {hasStepRule} from "@/lib/parari/stepbook/policy";
@@ -18,8 +19,10 @@ async function authorized(request:NextRequest,workId:unknown,testId:unknown){
  if(!work||work.is_deleted||(work.expires_at&&Date.parse(work.expires_at)<=Date.now()))return {error:404} as const;
  const {data:sale,error:saleError}=await db.from("commerce_products").select("id").eq("work_id",workId).eq("product_type","work").eq("active",true).limit(1).maybeSingle();
  if(saleError)throw saleError;
+ const subscriptionDecision=await subscriptionReaderDecision(work,user);
+ if(subscriptionDecision==="locked"||subscriptionDecision==="denied")return {error:404} as const;
  const owner=work.owner===user;
- let allowed=owner||(!sale&&["public","unlisted"].includes(work.visibility));
+ let allowed=owner||subscriptionDecision==="subscriber"||(!sale&&["public","unlisted"].includes(work.visibility));
  if(!allowed){
   const {data,error}=await db.from("parari_work_collaborators").select("role").eq("work_id",workId).eq("user_id",user).maybeSingle();
   if(error)throw error;allowed=data?.role==="editor";

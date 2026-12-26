@@ -21,6 +21,7 @@ import {usePreferredUiLocale,setPreferredUiLocale} from "@/components/parari/set
 import {normalizeUiLocale,localizedHref} from "@/lib/parari/i18n/locale";
 import PublicLocaleSelect from "@/components/parari/settings/PublicLocaleSelect";
 import LoginTurnstile from "@/components/parari/auth/LoginTurnstile";
+import { authReturnTo } from "@/lib/parari/auth/returnTo";
 
 const RESEND_COOLDOWN_SEC = 60;
 // Set this public site key in Vercel BEFORE enabling CAPTCHA in Supabase Auth.
@@ -39,19 +40,16 @@ export default function LoginPage() {
      * - APPLICATIONパネル側が /login?next=... で送ってきても元ページへ戻れる
      * - 外部URLへ飛ばされないよう、内部パスだけ許可する
      */
-    function getReturnTo() {
+    // 2026-12-26 JST / PART: Shared auth continuation and explicit retry.
+    function getReturnTo(currentLocale = locale) {
       if (typeof window === "undefined") return "/";
 
       const params = new URLSearchParams(window.location.search);
-      const raw = params.get("returnTo") || params.get("next") || "/";
-
-      if (!raw.startsWith("/") || raw.startsWith("//") || raw.includes("\\")) {
-        return "/";
-      }
+      const raw = authReturnTo(params);
+      const locale = normalizeUiLocale(params.get("lang")) ?? currentLocale;
 
       // Preserve the chosen language only on migrated internal destinations.
       const target=new URL(raw,window.location.origin);
-      if(target.origin!==window.location.origin)return "/";
       const path=target.pathname;
       return ["/","/extension","/lecture","/video-mixer","/packages","/my/video-mixer","/my/video-mixer/settings"].includes(path)?localizedHref(raw,locale):raw;
     }
@@ -94,16 +92,26 @@ export default function LoginPage() {
     let mounted = true;
 
     const check = async () => {
-      const { data, error } = await supabase.auth.getSession();
-
-      if (!mounted) return;
-
+      if (!supabase) {
+        if (mounted) { setStatus(t("auth.failed")); setAuthChecked(true); }
+        return;
+      }
+      // A failed magic link must permit retry even if a previous session exists.
+      if (new URLSearchParams(window.location.search).get("reauth") === "1") {
+        if (mounted) setAuthChecked(true);
+        return;
+      }
+      try {
+        const { data, error } = await supabase.auth.getSession();
+        if (!mounted) return;
         if (!error && data.session) {
-            router.replace(getReturnTo());
+          router.replace(getReturnTo());
           return;
         }
-
-      setAuthChecked(true);
+      } catch {
+        if (mounted) setStatus(t("auth.failed"));
+      }
+      if (mounted) setAuthChecked(true);
     };
 
     void check();
@@ -140,6 +148,7 @@ export default function LoginPage() {
     if (!normalizedEmail) return;
     if (isSending) return;
     if (cooldown > 0) return;
+    if (!supabase) return;
     if (TURNSTILE_SITE_KEY && !captchaToken) {
       setStatus(t("login.securityRequired"));
       return;
@@ -148,25 +157,28 @@ export default function LoginPage() {
     setIsSending(true);
     setStatus(t("login.sending"));
 
-    const { error } = await supabase.auth.signInWithOtp({
-      email: normalizedEmail,
-      options: {
-          emailRedirectTo: `${window.location.origin}/auth/callback?returnTo=${encodeURIComponent(getReturnTo())}&lang=${encodeURIComponent(locale)}`,
-          ...(TURNSTILE_SITE_KEY ? { captchaToken: captchaToken! } : {}),
-      },
-    });
-
-    if (error) {
-      setStatus(t("login.sendFailed") + error.message);
-      setIsSending(false);
+    try {
+      const { error } = await supabase.auth.signInWithOtp({
+        email: normalizedEmail,
+        options: {
+            emailRedirectTo: `${window.location.origin}/auth/callback?returnTo=${encodeURIComponent(getReturnTo())}&lang=${encodeURIComponent(locale)}`,
+            ...(TURNSTILE_SITE_KEY ? { captchaToken: captchaToken! } : {}),
+        },
+      });
+      if (error) {
+        setStatus(t("login.sendFailed") + error.message);
+        if (TURNSTILE_SITE_KEY) setCaptchaResetNonce(n => n + 1);
+        return;
+      }
+      setHasSent(true);
+      setCooldown(RESEND_COOLDOWN_SEC);
+      setStatus(t("login.sent"));
+    } catch {
+      setStatus(t("auth.failed"));
       if (TURNSTILE_SITE_KEY) setCaptchaResetNonce(n => n + 1);
-      return;
+    } finally {
+      setIsSending(false);
     }
-
-    setHasSent(true);
-    setCooldown(RESEND_COOLDOWN_SEC);
-    setStatus(t("login.sent"));
-    setIsSending(false);
   };
 
   /**
@@ -192,7 +204,7 @@ export default function LoginPage() {
     setCaptchaResetNonce(n => n + 1);
   };
 
-  const canSubmit = email.trim().length > 0 && !isSending && cooldown === 0 && (!TURNSTILE_SITE_KEY || Boolean(captchaToken));
+  const canSubmit = Boolean(supabase) && email.trim().length > 0 && !isSending && cooldown === 0 && (!TURNSTILE_SITE_KEY || Boolean(captchaToken));
   const maskedEmail = email.trim();
 
   /**

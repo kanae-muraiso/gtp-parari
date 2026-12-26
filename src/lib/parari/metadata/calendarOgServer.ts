@@ -2,6 +2,7 @@ import "server-only";
 import { filterPanelAudience } from "../reader/filterPanelAudience";
 import { supabaseAdmin } from "@/lib/billing/supabaseAdmin";
 import { parseBookPageRefs } from "@/lib/parari/book/pageRefs";
+import { protectedSubscriptionWorkIds } from "@/lib/parari/workSubscriptions/policyStore";
 import { protectedSaleWorkIds } from "@/lib/parari/sales/server";
 import { readCalendarStamp } from "@/lib/parari/page/calendarPage";
 import { calendarOgUrl, deriveCalendarOg, isCalendarBook, isOgUuid, isOgVisible, type CalendarOgData, type OgVisibility } from "./calendarOg";
@@ -14,6 +15,7 @@ export async function fetchOgWorkByIdentifier(identifier:string):Promise<OgWork|
  const {data,error}=await query.limit(2);
  if(error||data?.length!==1||!isOgVisible(data[0])) return null;
  const row=data[0] as OgWork;
+ try { if((await protectedSubscriptionWorkIds([row.id])).has(row.id))return null; } catch {return null;}
  if(!(await isFreeOgWork(row.id))) return null;
  return row;
 }
@@ -32,7 +34,7 @@ export async function getCalendarOgData(work:OgWork):Promise<CalendarOgData|null
  try {
   const [{data,error},protectedIds]=await Promise.all([
    supabaseAdmin.from("parari_books").select("id,owner,content,is_deleted,expires_at").eq("owner",work.owner).in("id",ids),
-   protectedSaleWorkIds(ids),
+   Promise.all([protectedSaleWorkIds(ids),protectedSubscriptionWorkIds(ids)]).then(sets=>new Set(sets.flatMap(set=>[...set]))),
   ]);
   if(error) return null;
   // The public BOOK reader allows its same-owner referenced PAGEs even when a PAGE's

@@ -7,6 +7,8 @@ import {buttonDesignClasses,buttonDesignStyle} from "./buttonDesign";
 import {safeButtonUrl} from "./buttonLink";
 import {normalizeButtonIcon} from "./buttonIcon";
 import {ButtonIcon} from "./ButtonIcon";
+import {registrationLink} from "@/lib/parari/workSubscriptions/links";
+import {JoinButtonLink} from "@/components/parari/workSubscriptions/JoinButtonLink";
 
 export const BUTTON_VARIANT_CLASSES: Record<string, string> = {
   primary: "bg-blue-600 parari-tone-bg-blue-600 text-white hover:bg-blue-700 parari-tone-hover-bg-blue-700",
@@ -62,7 +64,7 @@ export function ButtonPanelRenderer({
 
   return (
     <div className={["my-4 flex w-full", justifyClass].join(" ")}>
-      {url ? (
+      {url&&registrationLink(url)?<JoinButtonLink href={url} className={"block max-w-full "+widthClass}>{body}</JoinButtonLink>:url ? (
         <a href={url} target={data.target==="same"?"_self":"_blank"} rel="noreferrer" className={"block max-w-full "+widthClass}>
           {body}
         </a>
