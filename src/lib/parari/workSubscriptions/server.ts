@@ -15,34 +15,21 @@ import { parseBlocks } from "@/lib/parari/ssot-v2/parseBlocks";
 import { isStepbookBook, isStepbookPage } from "@/lib/parari/stepbook/policy";
 import { readDiaryMode } from "@/lib/parari/templates/diaryTemplates";
 
-export const WORK_SUBSCRIPTION_NOTICE_VERSION = "work-subscription-v1";
+import {
+  WORK_EMAIL_SHARE_NOTICE_VERSION, verifiedEmailFingerprint, relationshipEmailPermissions,
+  type VerifiedReader, type RelationshipShareReceipt, type AuthorMarketingReceipt,
+} from "@/lib/parari/customerContacts/permissions";
+export {verifiedEmailFingerprint};
+export const WORK_SUBSCRIPTION_NOTICE_VERSION = WORK_EMAIL_SHARE_NOTICE_VERSION;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const digest = (value:string) => createHash("sha256").update(value,"utf8").digest("hex");
 
-type ReaderIdentity = {id:string; email?:string; email_confirmed_at?:string; is_anonymous?:boolean};
-// Auth remains the only email source. The reader UUID also binds the digest to
-// this account; the confirmation timestamp binds it to its verified email state.
-// Never send the fingerprint to a browser or treat it as an email directory.
-export function verifiedEmailFingerprint(user:ReaderIdentity):string|null {
-  if (user.is_anonymous || !user.email || !user.email_confirmed_at) return null;
-  return digest(JSON.stringify([user.id,user.email,user.email_confirmed_at]));
-}
-
-// Shared predicate for later server-side author projections. It deliberately
-// returns no email and grants no reading rights. The owner is always resolved
-// from the current work, not from the consent recipient snapshot.
-type ShareReceipt = {author_id:string;reader_id:string;state:string;email_fingerprint:string};
-type MarketingReceipt = ShareReceipt & {channel:string;purpose:string};
+// Keep the established ordinary-work adapter and API; the shared predicate
+// does not alter the subscriber's reading grant or any stored receipt.
 export function workSubscriptionEmailPermissions(
-  currentOwner:string,user:ReaderIdentity,subscription:ShareReceipt|null,marketing:MarketingReceipt|null,
+  currentOwner:string,user:VerifiedReader,subscription:RelationshipShareReceipt|null,marketing:AuthorMarketingReceipt|null,
 ) {
-  const fingerprint=verifiedEmailFingerprint(user);
-  const share=!!fingerprint && subscription?.state==="active" && subscription.author_id===currentOwner
-    && subscription.reader_id===user.id && subscription.email_fingerprint===fingerprint;
-  const promote=share && marketing?.state==="granted" && marketing.author_id===currentOwner
-    && marketing.reader_id===user.id && marketing.channel==="email" && marketing.purpose==="marketing"
-    && marketing.email_fingerprint===fingerprint;
-  return {share:!!share,promote:!!promote};
+  return relationshipEmailPermissions(currentOwner,user,subscription?.state==="active",subscription,WORK_SUBSCRIPTION_NOTICE_VERSION,marketing);
 }
 
 // Do not create an SSOT classifier or storage format. Use the current helpers.

@@ -43,7 +43,8 @@ const admin={from:name=>new Query(name),auth:{getUser:async t=>({data:{user:user
  if(authFailure)return {data:{user:null},error:{status:503,code:"unavailable"}};
  return {data:{user:users.get(reader)??null},error:users.has(reader)?null:{status:404}};
 }}},rpc:async(name,input)=>{rpcCalls.push([name,input]);return {data:true,error:null}}};
-const common={"@/lib/billing/supabaseAdmin":{supabaseAdmin:admin}};
+const contacts=load("src/lib/parari/customerContacts/permissions.ts");
+const common={"@/lib/billing/supabaseAdmin":{supabaseAdmin:admin},"@/lib/parari/customerContacts/permissions":contacts};
 const server=load("src/lib/parari/workSubscriptions/server.ts",common);
 const {verifiedEmailFingerprint:fp}=server;
 const actor=load("src/lib/parari/workSubscriptions/offerServer.ts",{...common,"./server":server,"./policyStore":{},"./links":{WORK_ID:/^[0-9a-f-]{36}$/}});

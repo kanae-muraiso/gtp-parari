@@ -2,6 +2,7 @@
 // No user directory, copied emails, additional consent state or SSOT mutation.
 import "server-only";
 import {supabaseAdmin} from "@/lib/billing/supabaseAdmin";
+import {AUTHOR_EMAIL_MARKETING_NOTICE_VERSION} from "@/lib/parari/customerContacts/permissions";
 import {subscriptionActor} from "./offerServer";
 import {verifiedEmailFingerprint,workSubscriptionEmailPermissions,WORK_SUBSCRIPTION_NOTICE_VERSION} from "./server";
 import {workSubscriptionPolicy} from "./policyStore";
@@ -62,7 +63,7 @@ async function scopedIdentities(ids:string[]){
 // single permission predicate. An outdated receipt must reveal no email.
 export function subscriberProjection(ownerId:string,row:Receipt,user:Identity|undefined,marketing:Marketing|undefined):SubscriberRow{
  const current=!!user&&row.share_notice_version===WORK_SUBSCRIPTION_NOTICE_VERSION;
- const permissions=current?workSubscriptionEmailPermissions(ownerId,user!,row,marketing?.notice_version===WORK_SUBSCRIPTION_NOTICE_VERSION?marketing:null):{share:false,promote:false};
+ const permissions=current?workSubscriptionEmailPermissions(ownerId,user!,row,marketing?.notice_version===AUTHOR_EMAIL_MARKETING_NOTICE_VERSION?marketing:null):{share:false,promote:false};
  return {registeredAt:row.registered_at,email:permissions.share?user!.email??null:null,
   marketing:permissions.share?(permissions.promote?"allowed":"not_allowed"):"recheck",
   marketingConsentedAt:permissions.promote?marketing!.changed_at:null};
@@ -134,6 +135,6 @@ export async function readerPreferences(token:string|null,scope:"works"|"marketi
    .eq("reader_id",actor.id).eq("channel","email").eq("purpose","marketing").eq("state","granted").order("changed_at",{ascending:false}).order("author_id").range(offset,offset+SUBSCRIBER_PAGE_SIZE-1);
  if(error||count===null||count===undefined)throw error??Error("count missing");
  const names=await authorNames((data??[]).map(row=>row.author_id));
- const rows:ReaderMarketingPreference[]=(data??[]).map(row=>({authorId:row.author_id,authorName:names.get(row.author_id)||null,changedAt:row.changed_at,valid:!!fingerprint&&row.email_fingerprint===fingerprint&&row.notice_version===WORK_SUBSCRIPTION_NOTICE_VERSION}));
+ const rows:ReaderMarketingPreference[]=(data??[]).map(row=>({authorId:row.author_id,authorName:names.get(row.author_id)||null,changedAt:row.changed_at,valid:!!fingerprint&&row.email_fingerprint===fingerprint&&row.notice_version===AUTHOR_EMAIL_MARKETING_NOTICE_VERSION}));
  return {scope,rows,total:count,offset};
 }

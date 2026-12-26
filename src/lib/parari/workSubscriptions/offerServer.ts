@@ -43,7 +43,7 @@ export async function subscriptionOffer(id:string,token:string|null){
  let active=false,shared=false;
  if(actor&&!own){
   const {data,error}=await supabaseAdmin.from("parari_work_free_subscriptions")
-   .select("author_id,reader_id,state,email_fingerprint").eq("work_id",id).eq("reader_id",actor.id).maybeSingle();
+   .select("author_id,reader_id,state,email_fingerprint,share_notice_version").eq("work_id",id).eq("reader_id",actor.id).maybeSingle();
   if(error)throw error;
   active=data?.state==="active"&&data.author_id===work.owner;
   shared=workSubscriptionEmailPermissions(work.owner,actor,data,null).share;
