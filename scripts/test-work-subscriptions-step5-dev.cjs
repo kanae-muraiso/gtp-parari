@@ -3,6 +3,9 @@
 const {randomUUID, randomBytes} = require("node:crypto");
 const {spawn} = require("node:child_process");
 const net = require("node:net");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
 const {setTimeout:delay} = require("node:timers/promises");
 
 const BRANCH="feat/work-subscriptions-step5-20261226";
@@ -40,8 +43,9 @@ async function account(role){
 }
 async function api(path,actor,body){
  const response=await fetch(base+path,{method:body===undefined?"GET":"POST",headers:{...(actor?{authorization:"Bearer "+actor.token}:{}),...(body===undefined?{}:{"content-type":"application/json"})},...(body===undefined?{}:{body:JSON.stringify(body)}),signal:AbortSignal.timeout(30000),redirect:"manual"});
- const raw=await response.text();let json=null;try{json=JSON.parse(raw)}catch{}
- return {status:response.status,json,raw};
+ const bytes=Buffer.from(await response.arrayBuffer());
+ const raw=bytes.toString("utf8").replace(/^\uFEFF/,"");let json=null;try{json=JSON.parse(raw)}catch{}
+ return {status:response.status,json,raw,bytes,headers:response.headers};
 }
 function status(response,expected,label){assert(response.status===expected,label+": expected "+expected+", received "+response.status);return response.json}
 const read=(id,actor)=>api("/api/works/share-read?id="+encodeURIComponent(id),actor);
@@ -66,6 +70,34 @@ function checkBook(response,kind,n,label){
  assert(!j.book||j.book.content===null,label+" exposed raw SSOT");
  for(let i=1;i<=n;i++)assert(response.raw.includes(mark(kind,i)),label+" missing page "+i);
  return j;
+}
+// Persist the actual HTTP attachment bytes and independently verify the file.
+// Only synthetic example.com fixture addresses are used; do not publish the file.
+function checkCsvFile(response,expected,label){
+ status(response,200,label);
+ assert(/^text\/csv;\s*charset=utf-8$/i.test(response.headers.get("content-type")||""),label+" content type");
+ const filename="parari-marketing-"+ids.detail+".csv";
+ assert(response.headers.get("content-disposition")==='attachment; filename="'+filename+'"',label+" attachment name");
+ assert(/private/i.test(response.headers.get("cache-control")||"")&&/no-store/i.test(response.headers.get("cache-control")||""),label+" private no-store");
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),"parari-csv-"));
+ try{
+  const file=path.join(dir,filename);
+  fs.writeFileSync(file,response.bytes,{flag:"wx",mode:0o600});
+  const saved=fs.readFileSync(file);
+  assert(saved.equals(response.bytes)&&saved.length===fs.statSync(file).size,label+" saved file bytes");
+  assert(saved.subarray(0,3).equals(Buffer.from([0xef,0xbb,0xbf])),label+" UTF-8 BOM");
+  const csv=new TextDecoder("utf-8",{fatal:true}).decode(saved);
+  const records=csv.split("\r\n");
+  assert(records.pop()===""&&records.length===expected.length+1,label+" CRLF and record count");
+  assert(records[0]==='"email","registered_at","marketing_consented_at"',label+" column header");
+  for(let i=0;i<expected.length;i++){
+   const row=expected[i];
+   const cells=/^"([^"]*)","([^"]*)","([^"]*)"$/.exec(records[i+1]);
+   assert(cells&&cells[1]===row.email&&cells[2]===row.registeredAt&&cells[3]===row.marketingConsentedAt,label+" exact email and consent timestamps");
+   assert(Number.isFinite(Date.parse(cells[2]))&&Number.isFinite(Date.parse(cells[3])),label+" timestamp format");
+  }
+  pass(label+" real CSV attachment saved and reread; "+expected.length+" data records, UTF-8 BOM, headers, exact dates");
+ }finally{fs.rmSync(dir,{recursive:true,force:true});}
 }
 function locked(response,label){
  const j=status(response,403,label);
@@ -136,11 +168,12 @@ async function main(){
   assert(rows.rows.some(r=>r.email===r1.email&&r.marketing==="not_allowed")&&rows.rows.some(r=>r.email===r2.email&&r.marketing==="allowed"),"consent projection");
   assert(!rows.rows.some(r=>"reader_id" in r||"email_fingerprint" in r),"internal metadata leaked");
   status(await list(r1),404,"reader cannot list");status(await list(null),401,"anon cannot list");
-  const csv=await list(author,true);status(csv,200,"marketing CSV");assert(csv.raw.includes(r2.email)&&!csv.raw.includes(r1.email),"CSV consent");
+  status(await list(r1,true),404,"reader cannot export");status(await list(null,true),401,"anon cannot export");
+  const csv=await list(author,true);checkCsvFile(csv,rows.rows.filter(r=>r.marketing==="allowed"),"marketing CSV");assert(csv.raw.includes(r2.email)&&!csv.raw.includes(r1.email),"CSV consent");
   pass("owner-only list, separate marketing permission, opt-in-only CSV");
   stage="withdrawal and cancellation";
   status(await prefs(r2,{action:"revoke_marketing",authorId:author.id,confirmed:true}),200,"withdraw marketing");
-  const csvAfter=await list(author,true);status(csvAfter,200,"CSV after withdrawal");assert(!csvAfter.raw.includes(r2.email),"revoked email exported");
+  const csvAfter=await list(author,true);checkCsvFile(csvAfter,[],"CSV after withdrawal");assert(!csvAfter.raw.includes(r2.email),"revoked email exported");
   checkBook(await read(ids.detail,r2),"detail",12,"withdrawal preserves reading");
   status(await prefs(r1,{action:"cancel_work",workId:ids.detail,confirmed:true}),200,"cancel work");
   locked(await read(ids.detail,r1),"cancelled reader");
