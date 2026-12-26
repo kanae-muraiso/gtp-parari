@@ -20,8 +20,8 @@ export default function AuthCallbackPage() {
   const {t,locale}=usePreferredUiLocale("ja");
   const [status, setStatus] = React.useState("");
   const [retryHref, setRetryHref] = React.useState<string | null>(null);
-  // React Strict Mode can repeat the effect. Exchange a one-use code and claim
-  // existing APPLICATION records only once for this mounted callback.
+  // React Strict Mode can repeat the effect. Exchange a one-use code only once.
+  // Registration/login never changes APPLICATION history or consent.
   const pending = React.useRef<Promise<AuthOutcome> | null>(null);
 
   React.useEffect(() => {
@@ -57,33 +57,8 @@ export default function AuthCallbackPage() {
           return fail("auth.noSession");
         }
 
-        // Magic Linkでメール所有が確認された後にだけ、
-        // 同じメールで申し込まれたゲストAPPLICATIONをこのユーザーへ紐付ける。
-        // claimに失敗してもログイン自体は成功させる。
-        setStatus(msg("auth.checking"));
-
-        const claimAbort = new AbortController();
-        const claimTimeout = window.setTimeout(() => claimAbort.abort(), 10000);
-        try {
-          const claimResponse = await fetch(
-            "/api/application/claim-guest",
-            {
-              method: "POST",
-              headers: {
-                Authorization: `Bearer ${data.session.access_token}`,
-              },
-              signal: claimAbort.signal,
-            },
-          );
-
-          if (!claimResponse.ok) {
-            console.warn("guest application claim did not complete", claimResponse.status);
-          }
-        } catch {
-          console.warn("guest application claim failed");
-        } finally {
-          window.clearTimeout(claimTimeout);
-        }
+        // Past guest bookings may be claimed only by the member's explicit
+        // action in /my/applications, not as a side effect of sign-in.
 
         const targetPath=new URL(returnTo,window.location.origin);
         if(targetPath.origin===window.location.origin&&(targetPath.pathname==="/video-mixer"||targetPath.pathname==="/my/video-mixer"||targetPath.pathname.startsWith("/my/video-mixer/"))){

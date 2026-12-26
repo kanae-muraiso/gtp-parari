@@ -21,6 +21,9 @@ import type { ApplicationPanelData } from "./applicationTypes";
 import ApplicationPassCard from "./ApplicationPassCard";
 import GuestIdentityBlock from "./GuestIdentityBlock";
 import GuestVerificationPending from "./GuestVerificationPending";
+import { NEW_GUEST_APPLICATIONS_ENABLED, APPLICATION_REGISTRATION_REQUIRED } from "@/features/application/domain/registrationPolicy";
+import { registrationLoginHref } from "@/lib/parari/workSubscriptions/links";
+import { getPreferredUiLocale } from "@/components/parari/settings/PreferredUiLocale";
 
 type ApplicationField = {
   id?: string;
@@ -555,6 +558,7 @@ export default function GuestApplicationPanelRenderer({
   }
 
   async function submitGuestApplication() {
+    if (!NEW_GUEST_APPLICATIONS_ENABLED) return;
     if (
       isSubmitting ||
       !application
@@ -851,16 +855,16 @@ export default function GuestApplicationPanelRenderer({
           <p className="mt-2 text-sm leading-7 text-neutral-600">
             メンバー資格を確認するため、PARARIにログインしてお申し込みください。
           </p>
-          <a
+          {!closed && <a
             href={loginHref(applicationId)}
             className="mt-4 block w-full rounded-full bg-neutral-950 px-5 py-3 text-center text-sm font-bold text-white"
           >
-            ログインして申し込む
-          </a>
+            PARARI登録・ログインして申し込む
+          </a>}
         </div>
       ) : (
         <>
-          <GuestIdentityBlock
+          {NEW_GUEST_APPLICATIONS_ENABLED && <GuestIdentityBlock
             name={applicantName}
             email={applicantEmail}
             disabled={isSubmitting}
@@ -872,8 +876,10 @@ export default function GuestApplicationPanelRenderer({
               setApplicantEmail(value);
               setSubmitMessage("");
             }}
-          />
+          />}
 
+          {!NEW_GUEST_APPLICATIONS_ENABLED && !closed && <p className="mt-4 text-sm text-neutral-600">申込内容をご確認ください。入力はPARARI登録・ログイン後に行えます。</p>}
+          <fieldset disabled={!NEW_GUEST_APPLICATIONS_ENABLED}>
           {blocks.length > 0 ? (
             <div className="mt-4 space-y-4">
               {blocks.map((item, index) => {
@@ -1011,6 +1017,8 @@ export default function GuestApplicationPanelRenderer({
             </div>
           ) : null}
 
+          </fieldset>
+
           {definition.agreement ? (
             <div className="mt-4 rounded-2xl border border-neutral-200 bg-neutral-50 p-4">
               <div className="text-sm font-bold text-neutral-950">
@@ -1020,7 +1028,7 @@ export default function GuestApplicationPanelRenderer({
                 {definition.agreement}
               </div>
               <p className="mt-2 text-xs leading-5 text-neutral-500">
-                「{actionLabel}」を押すことで、上記の内容を確認し、同意したものとします。
+                {NEW_GUEST_APPLICATIONS_ENABLED ? `「${actionLabel}」を押すことで、上記の内容を確認し、同意したものとします。` : "ログイン後、申込時に改めて確認・同意してください。"}
               </p>
             </div>
           ) : null}
@@ -1050,7 +1058,7 @@ export default function GuestApplicationPanelRenderer({
             </p>
           ) : null}
 
-          <button
+          {NEW_GUEST_APPLICATIONS_ENABLED ? <button
             type="button"
             disabled={
               closed ||
@@ -1074,14 +1082,23 @@ export default function GuestApplicationPanelRenderer({
               : isSubmitting
                 ? "申し込んでいます..."
                 : actionLabel}
-          </button>
-
-          <GuestApplicationStatusLookup
-            applicationId={applicationId}
-            defaultEmail={applicantEmail}
-          />
+          </button> : closed ? (
+            <p className="mt-4 text-sm text-neutral-500">現在受付できません。</p>
+          ) : (
+            <div className="mt-5 rounded-2xl border border-neutral-200 bg-neutral-50 p-4">
+              <p className="text-sm font-semibold text-neutral-950">{APPLICATION_REGISTRATION_REQUIRED}</p>
+              <p className="mt-2 text-xs leading-6 text-neutral-600">メール認証後にこの申込画面へ戻ります。登録・ログインだけでは申込は完了しません。</p>
+              <a href={loginHref(applicationId)} className="mt-4 block w-full rounded-full bg-neutral-950 px-5 py-3 text-center text-sm font-bold text-white">
+                PARARI登録・ログインして申し込む
+              </a>
+            </div>
+          )}
         </>
       )}
+      <GuestApplicationStatusLookup
+        applicationId={applicationId}
+        defaultEmail={applicantEmail}
+      />
     </section>
   );
 }
@@ -1816,7 +1833,5 @@ function loginHref(
     `${window.location.pathname}${window.location.search}` +
     `#application-${applicationId}-apply`;
 
-  return `/login?returnTo=${encodeURIComponent(
-    returnTo,
-  )}`;
+  return registrationLoginHref(returnTo, getPreferredUiLocale());
 }
