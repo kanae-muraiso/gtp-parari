@@ -37,6 +37,7 @@ const fp="a".repeat(64),fp2="b".repeat(64),raw="newsletter",digest=crypto.create
   await sql("SET ROLE "+role);await assert.rejects(call(),/permission denied/);await assert.rejects(query("SELECT * FROM parari_newsletter_subscriptions"),/permission denied/);await sql("RESET ROLE");
  }
  await sql("SET ROLE service_role");
+ await assert.rejects(query("UPDATE parari_newsletter_subscriptions SET book_id=book_id WHERE book_id=$1",[W]),/permission denied/);
  assert.equal(await call("grant",W,R,B),"unavailable");assert.equal(await call("grant",W,R,A,"wrong"),"unavailable");
  assert.equal(await call("grant",W,R,A,digest,fp,false,"old"),"invalid");
  assert.equal(await call("grant",W,N),"unavailable");

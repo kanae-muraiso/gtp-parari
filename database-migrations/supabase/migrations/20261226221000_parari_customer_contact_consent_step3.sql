@@ -8,6 +8,11 @@ ALTER TABLE public.parari_newsletter_subscriptions
   ADD COLUMN share_email_fingerprint text,
   ADD COLUMN share_consented_at timestamptz,
   ADD COLUMN share_revoked_at timestamptz;
+-- Legacy installations grant SELECT/INSERT/DELETE but not UPDATE. Limit new
+-- write permission to receipt columns; no new membership mutation privilege.
+GRANT UPDATE (share_author_id,share_notice_version,share_email_fingerprint,
+              share_consented_at,share_revoked_at)
+  ON public.parari_newsletter_subscriptions TO service_role;
 -- Recipient is a historical snapshot, not an ownership source. No FK that
 -- would prevent account deletion or silently null only part of the evidence.
 ALTER TABLE public.parari_newsletter_subscriptions
