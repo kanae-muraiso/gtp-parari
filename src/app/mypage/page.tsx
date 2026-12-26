@@ -6,7 +6,6 @@
 
 import Link from "next/link";
 import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
-import PublicLocaleSelect from "@/components/parari/settings/PublicLocaleSelect";
 import {
   useEffect,
   useState,
@@ -151,7 +150,6 @@ export default function MyPage() {
       <div className="mx-auto w-full max-w-[768px] px-4 py-6 sm:px-6 sm:py-8">
         <MyAreaHeader title="HOME" area="library" navigation={<MyPrimaryTabs active="home" embedded />} />
 
-        <div className="mt-3 flex justify-end"><PublicLocaleSelect locale={locale} inPlace/></div>
         {notices.length > 0 ? (
           <div className="mt-5 space-y-2">
             {notices.map((notice) => (

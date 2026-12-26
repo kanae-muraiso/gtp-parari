@@ -8,6 +8,7 @@
 
 import useParariExperience from "@/components/parari/hooks/useParariExperience";
 import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
+import {useLectureExtension,useVideoMixerExtension} from "@/components/parari/settings/LectureExtensionOption";
 
 import ParariTabs from "@/components/parari/navigation/ParariTabs";
 
@@ -57,6 +58,9 @@ const SALES_ITEM: Item = {
 export default function ManagementTabs({ active, embedded = false }: ManagementTabsProps) {
   const { studioEnabled } = useParariExperience();
   const {t}=usePreferredUiLocale("ja");
+  const video=useVideoMixerExtension();
+  const lecture=useLectureExtension();
+  const localEnabled=(!video.loading&&video.enabled)||(!lecture.loading&&lecture.enabled);
   const items: Item[] = [];
 
   if (studioEnabled || active === "home") {
@@ -67,7 +71,8 @@ export default function ManagementTabs({ active, embedded = false }: ManagementT
     items.push({...WORKS_ITEM,label:t("studio.myWorks")});
   }
 
-  if (studioEnabled || active === "video") items.push({key:"video",label:"My LOCAL",href:"/my/video-mixer"});
+  // Keep explicit access to existing LOCAL works; only the general STUDIO entry is opt-in.
+  if ((studioEnabled && localEnabled) || active === "video") items.push({key:"video",label:"My LOCAL",href:"/my/video-mixer"});
 
   if (studioEnabled || active === "manage") {
     items.push({...MANAGE_ITEM,label:t("studio.manage")});

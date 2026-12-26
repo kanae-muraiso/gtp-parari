@@ -130,6 +130,18 @@ assert.equal(replaceFocusPageTitle(titleFixture,"After"),titleFixture.replace("t
 assert.equal(replaceFocusPageTitle("[PAGE] Old\r\nvisibility: private\r\n","New"),"[PAGE] New\r\ntitle: New\r\nvisibility: private\r\n");
 assert.equal(replaceFocusPageTitle("[PAGE]\ntitle: Old\n","New\n[IMAGE]"),"[PAGE]\ntitle: New [IMAGE]\n");
 assert.equal(focusPageTitle("[PAGE]\ntitle:\nsubtitle: Keep"),"");
+// Run the actual Writing metadata projection: an empty key must never consume the following key.
+const writingAst=ts.createSourceFile("writing.tsx",writingPage,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
+const parsePageMetaNode=writingAst.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name?.text==="parsePageMeta");
+assert.ok(parsePageMetaNode);
+const parsePageMeta=new Function(ts.transpileModule(parsePageMetaNode.getText(writingAst),{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText+"\nreturn parsePageMeta;")();
+const blankMeta="[PAGE]\ntitle:\nsubtitle: Keep\nmainImage:\ntitleAlign: left\n\n[T]\nBody";
+assert.deepEqual(parsePageMeta(blankMeta),{title:"",mainImageUrl:""});
+assert.deepEqual(parsePageMeta(blankMeta.replaceAll("\n","\r\n")),{title:"",mainImageUrl:""});
+assert.deepEqual(parsePageMeta(blankMeta.replace("title:\n","title: My title\n").replace("mainImage:\n","mainImage: https://example.com/image.jpg\n")),{title:"My title",mainImageUrl:"https://example.com/image.jpg"});
+assert.deepEqual(parsePageMeta("[PAGE] Legacy title\nsubtitle: Keep\n\n[T]\nBody"),{title:"Legacy title",mainImageUrl:""});
+assert.deepEqual(parsePageMeta("[PAGE]\ntitle: \t\n\n[T]\ntitle: Body text"),{title:"",mainImageUrl:""});
+console.log("PASS: empty Writing metadata stays empty, valid values and legacy header titles preserved");
 assert.doesNotMatch(composer,/data-folded-panel-trigger/);
 assert.doesNotMatch(composer,/\(folded\|\|focusState==="edit"\)/);
 assert.match(composer,/onFocusTitleRawChange=/);
