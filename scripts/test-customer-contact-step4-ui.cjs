@@ -14,7 +14,7 @@ for(const {code} of locale.UI_LOCALES){
  assert.equal(href.searchParams.get("returnTo"),"/p/"+W+"?contentLang=en#p2");assert.equal(href.searchParams.get("lang"),code);
  assert.equal(new URL(newsletterLinks.newsletterContactHref(W,"join","//evil.invalid",code),"https://fixture.invalid").searchParams.get("returnTo"),"/p/"+W);
 }
-let session={access_token:"reader",user:{id:"reader"}},callback=null,posts=[],shared=false,marketingGranted=true,failJoin=false,offers=0;
+let session={access_token:"reader",user:{id:"reader"}},callback=null,posts=[],postPaths=[],shared=false,marketingGranted=true,failJoin=false,ignoreMarketing=false,offers=0;
 const supabase={auth:{getSession:async()=>({data:{session}}),onAuthStateChange:cb=>{callback=cb;return {data:{subscription:{unsubscribe(){if(callback===cb)callback=null;}}}}}}};
 const hook=load("src/components/parari/workSubscriptions/useSubscriptionSession.ts",{"@/lib/supabaseClient":{supabase}});
 const common={"next/navigation":{useParams:()=>({id:W})},"@/components/parari/settings/PreferredUiLocale":{usePreferredUiLocale:()=>({locale:"ja"})},"@/components/parari/workSubscriptions/useSubscriptionSession":hook,"@/lib/parari/workSubscriptions/managementCopy":mgmt,"@/lib/parari/workSubscriptions/copy":copy,"@/lib/parari/newsletter/subscribeCopy":news,"@/lib/parari/customerContacts/newsletterContactCopy":contact,"@/lib/parari/customerContacts/relationshipTypes":types,"@/lib/parari/workSubscriptions/links":links,"@/lib/parari/i18n/locale":locale};
@@ -25,7 +25,12 @@ global.fetch=async(url,opts)=>{
   return {status:200,ok:true,json:async()=>({ok:true,kind:"newsletter",source:{id:W,title:"QA newsletter"},offset:0,pageSize:25,candidateTotal:1,rows:[{kind:"newsletter",readerId:"reader",email:"visible@example.invalid",registeredAt:"2026-12-26",tier:"free",marketing:"not_allowed"}]})};
  }
  if(opts.method==="POST"){
-  const body=JSON.parse(opts.body);posts.push(body);
+  const body=JSON.parse(opts.body);posts.push(body);postPaths.push(url);
+  if(body.action==="revoke_marketing"){
+   assert.equal(url,"/api/works/subscription-preferences");assert.equal(opts.headers.Authorization,"Bearer reader");
+   if(!ignoreMarketing)marketingGranted=false;
+   return {status:200,ok:true,json:async()=>({ok:true})};
+  }
   if(failJoin)return {status:409,ok:false,json:async()=>({ok:false,code:"limit"})};
   if(body.action==="revoke")shared=false;else if(body.action==="grant")shared=true;
   return {status:200,ok:true,json:async()=>({ok:true,result:body.action==="revoke"?"revoked":"saved"})};
@@ -43,16 +48,33 @@ const {SubscribeReaderGate}=load("src/components/parari/panels/subscribe/Subscri
 });
 (async()=>{
  await act(async()=>root.render(React.createElement(Reader)));
- assert.ok(screen().includes("reader@example.invalid"));assert.equal(checks().length,2);assert.ok(checks().every(c=>!c.checked));assert.equal(posts.length,0);assert.ok(button("保存する").disabled);
- await click(checks()[0]);assert.ok(!button("保存する").disabled);assert.ok(!checks()[1].checked);
+ assert.ok(screen().includes("reader@example.invalid"));assert.equal(checks().length,1,"existing consent must not look like an unchecked optional checkbox");assert.ok(checks().every(c=>!c.checked));assert.equal(posts.length,0);assert.ok(button("保存する").disabled);
+ await click(checks()[0]);assert.ok(!button("保存する").disabled);
  await click(button("保存する"));assert.deepEqual(posts[0],{action:"grant",bookId:W,confirmed:true,expectedAuthorId:A,expectedEmail:"reader@example.invalid",shareEmail:true,shareNoticeVersion:"newsletter-email-share-v1",marketingOptIn:false,marketingNoticeVersion:"work-subscription-v1"});
- assert.ok(screen().includes("共有済み"));assert.ok(screen().includes("すでに有効"));
- await click(button("メール共有を取り消す"));assert.deepEqual(posts[1],{action:"revoke",bookId:W,confirmed:true});assert.ok(screen().includes("共有していません"));
+ assert.ok(screen().includes("共有済み"));assert.ok(screen().includes("販促メールの受信に同意しています"));
+ await click(button("販促メールを停止"));assert.equal(posts.length,1);assert.ok(button("保存する").disabled);
+ await click(button("キャンセル"));assert.equal(posts.length,1);assert.ok(marketingGranted);
+ // Even a 200 return is not proof of revocation; require the fresh GET.
+ ignoreMarketing=true;await click(button("販促メールを停止"));await click(button("停止する"));
+ assert.ok(marketingGranted);assert.ok(!screen().includes("販促メールを停止しました"));assert.ok(document.querySelector('[role="alert"]'));
+ ignoreMarketing=false;const priorOffers=offers;await click(button("停止する"));
+ assert.deepEqual(posts.at(-1),{action:"revoke_marketing",authorId:A,confirmed:true});assert.equal(postPaths.at(-1),"/api/works/subscription-preferences");
+ assert.ok(offers>priorOffers);assert.equal(marketingGranted,false);assert.equal(shared,true);
+ assert.ok(screen().includes("販促メールを停止しました"));assert.ok(screen().includes("共有済み"));assert.ok(!button("販促メールを停止"));assert.equal(checks().length,2);assert.ok(!checks()[1].checked);
+ await click(button("メール共有を取り消す"));assert.deepEqual(posts.at(-1),{action:"revoke",bookId:W,confirmed:true});assert.ok(screen().includes("共有していません"));
+ // Same direct withdrawal on the existing-subscriber join-entry screenshot:
+ // it must stay on the consent screen and never call enrollment or sharing.
+ await act(async()=>root.render(null));marketingGranted=true;shared=true;
+ dom.reconfigure({url:"https://preview.parari.app/join/newsletter/"+W+"?mode=join&returnTo="+encodeURIComponent("/p/"+W)});
+ const entry=dom.window.location.href;
+ await act(async()=>root.render(React.createElement(Reader)));assert.ok(button("保存する"));
+ await click(button("販促メールを停止"));await click(button("停止する"));
+ assert.equal(dom.window.location.href,entry);assert.ok(screen().includes("販促メールを停止しました"));assert.equal(shared,true);assert.equal(marketingGranted,false);
  // New join explicitly confirms sharing; optional marketing remains unchecked.
- await act(async()=>root.render(null));failJoin=true;
+ await act(async()=>root.render(null));failJoin=true;shared=false;
  dom.reconfigure({url:"https://preview.parari.app/join/newsletter/"+W+"?mode=join&returnTo="+encodeURIComponent("/p/"+W+"?contentLang=en#chapter")});
  await act(async()=>root.render(React.createElement(Reader)));assert.ok(button("購読登録").disabled);
- await click(checks()[0]);await click(button("購読登録"));assert.equal(posts[2].action,"join");assert.equal(posts[2].marketingOptIn,false);assert.equal(posts[2].expectedEmail,"reader@example.invalid");assert.ok(screen().includes("上限"));
+ await click(checks()[0]);await click(button("購読登録"));assert.equal(posts.at(-1).action,"join");assert.equal(posts.at(-1).marketingOptIn,false);assert.equal(posts.at(-1).expectedEmail,"reader@example.invalid");assert.ok(screen().includes("上限"));
  session={access_token:"other",user:{id:"other"}};await act(async()=>callback("SIGNED_IN",session));assert.ok(!screen().includes("reader@example.invalid"));
  await act(async()=>root.render(null));session={access_token:"author",user:{id:"author"}};
  dom.reconfigure({url:"https://preview.parari.app/my/newsletter-contacts/"+W});
@@ -62,5 +84,5 @@ const {SubscribeReaderGate}=load("src/components/parari/panels/subscribe/Subscri
  await act(async()=>root.render(React.createElement(SubscribeReaderGate,{bookId:W,buttonLabel:"購読する",children:b=>b})));
  await click(button("購読する"));assert.equal(gateCalls.length,1);assert.deepEqual(gateCalls[0],[W,"join","/p/"+W+"?contentLang=en#p2","ja"]);assert.equal(ctaRequests.filter(r=>r[1]==="POST").length,0);
  await act(async()=>root.unmount());
- console.log("PASS: ten locales, safe return links, real newsletter CTA, explicit join/share with unchecked promotion, revoke without unsubscribe, author visibility and account-switch privacy (simulated auth and DOM).");
+ console.log("PASS: ten locales, safe return links, real newsletter CTA, explicit join/share with unchecked promotion, direct author-wide marketing stop from both entry modes, fresh confirmation, separate sharing revoke without unsubscribe, author visibility and account-switch privacy (simulated auth and DOM).");
 })().catch(e=>{console.error(e);process.exitCode=1});
