@@ -4,6 +4,9 @@
 "use client";
 
 import * as React from "react";
+import {isCustomerContext,MESSAGE_UUID,type CustomerContext} from "@/lib/parari/messages/customerTypes";
+import CustomerMessageSettings from "@/components/parari/messages/CustomerMessageSettings";
+import {useSubscriptionSession} from "@/components/parari/workSubscriptions/useSubscriptionSession";
 
 import {
   supabase,
@@ -85,6 +88,10 @@ function formatMessageListDate(
 
 
 export default function MyMessagesPage() {
+  const {token,isCurrent}=useSubscriptionSession();
+  const currentSession=React.useRef(isCurrent);currentSession.current=isCurrent;
+  const [entry,setEntry]=React.useState<{kind:CustomerContext;id:string;readerId:string|null}|null>(null);
+  const [loadedToken,setLoadedToken]=React.useState<string|null>(null);
   const [
     threads,
     setThreads,
@@ -122,6 +129,7 @@ export default function MyMessagesPage() {
 
         try {
           if (!supabase) {
+            if(token)setLoadedToken(token);
             setMessage(
               "ログイン情報を確認できませんでした。",
             );
@@ -136,6 +144,7 @@ export default function MyMessagesPage() {
           if (
             !session?.access_token
           ) {
+            if(token&&currentSession.current(token))setLoadedToken(token);
             setMessage(
               "メッセージを見るにはログインしてください。",
             );
@@ -172,6 +181,8 @@ export default function MyMessagesPage() {
                 }
               | null;
 
+          if(!currentSession.current(session.access_token))return;
+          setLoadedToken(session.access_token);
           if (
             !response.ok ||
             !result?.ok
@@ -194,21 +205,26 @@ export default function MyMessagesPage() {
             error,
           );
 
-          setMessage(
-            "メッセージ一覧を取得できませんでした。",
-          );
+          if(token&&currentSession.current(token)){
+            setLoadedToken(token);
+            setMessage("メッセージ一覧を取得できませんでした。");
+          }
         } finally {
-          setLoading(false);
+          if(token&&currentSession.current(token))setLoading(false);
         }
       },
-      [],
+      [token],
     );
 
 
   React.useEffect(() => {
-    const requested=new URLSearchParams(window.location.search).get("threadId");
+    setThreads([]);setLoadedToken(null);setSelectedThreadId(null);setEntry(null);
+    const params=new URLSearchParams(window.location.search);
+    const requested=params.get("threadId");
+    const k=params.get("contextType"),id=params.get("contextId"),reader=params.get("readerId");
+    if(isCustomerContext(k)&&id&&MESSAGE_UUID.test(id)&&(!reader||MESSAGE_UUID.test(reader)))setEntry({kind:k,id,readerId:reader});
     if(requested&&/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(requested))setSelectedThreadId(requested);
-    void loadThreads();
+    if(token)void loadThreads();
   }, [
     loadThreads,
   ]);
@@ -230,12 +246,12 @@ export default function MyMessagesPage() {
         <MyAreaHeader title="メッセージ" area="library" navigation={<MyPrimaryTabs active="messages" embedded />} />
 
         <div className="mt-6 w-full">
-          {selectedThread ? (
+          {token&&(entry||selectedThreadId) ? (
             <div>
               <button
                 type="button"
                 onClick={() => {
-                  setSelectedThreadId(null);
+                  setSelectedThreadId(null);setEntry(null);
                   window.history.replaceState(null,"","/my/messages");
 
                   void loadThreads();
@@ -245,20 +261,7 @@ export default function MyMessagesPage() {
                 ← メッセージ一覧へ戻る
               </button>
 
-              <MessageThreadPanel
-                threadId={
-                  selectedThread.id
-                }
-                fallbackCounterpartLabel={
-                  selectedThread
-                    .counterpart
-                    .display_name ||
-                  selectedThread
-                    .counterpart
-                    .username ||
-                  "連絡相手"
-                }
-              />
+              <MessageThreadPanel key={token+":"+(entry?.id??selectedThreadId)} threadId={entry?null:selectedThreadId} contextType={entry?.kind} contextId={entry?.id} readerId={entry?.readerId} fallbackCounterpartLabel={selectedThread?.counterpart.display_name||selectedThread?.counterpart.username||"連絡相手"}/>
             </div>
           ) : (
             <>
@@ -272,7 +275,10 @@ export default function MyMessagesPage() {
                 </p>
               </div>
 
-              {loading ? (
+              <CustomerMessageSettings/>
+              {token===null ? (
+                <p className="rounded-3xl border border-neutral-200 p-6 text-sm text-neutral-600">メッセージを見るにはログインしてください。</p>
+              ) : token===undefined||loadedToken!==token||loading ? (
                 <div className="rounded-3xl border border-neutral-200 bg-white p-6">
                   <p className="text-sm text-neutral-500">
                     メッセージを読み込んでいます...
@@ -292,7 +298,7 @@ export default function MyMessagesPage() {
                   </div>
 
                   <p className="mt-2 text-sm leading-7 text-neutral-500">
-                    APPLICATIONなどで関係が成立した相手とのメッセージがここに表示されます。
+                    購読・購入・APPLICATIONなどで関係が成立した相手とのメッセージがここに表示されます。
                   </p>
                 </div>
               ) : (
@@ -318,6 +324,7 @@ export default function MyMessagesPage() {
                           }
                           type="button"
                           onClick={() => {
+                            setEntry(null);
                             setSelectedThreadId(
                               thread.id,
                             );

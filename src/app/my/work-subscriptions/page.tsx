@@ -2,6 +2,8 @@
 // 2026-12-28 JST — PART: one simple list, two independent controls.
 "use client";
 import {useEffect,useState} from "react";
+import {customerMessageHref} from "@/lib/parari/messages/customerTypes";
+import {customerMessageCopy} from "@/lib/parari/messages/customerCopy";
 import {usePreferredUiLocale,getPreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
 import {requestAuthorMarketingStop} from "@/components/parari/workSubscriptions/SubscriptionContactControls";
 import {useSubscriptionSession} from "@/components/parari/workSubscriptions/useSubscriptionSession";
@@ -113,6 +115,7 @@ export default function WorkSubscriptionPreferences(){
       {allowed&&row.authorId?<button type="button" disabled={disabled} className={actionClass} onClick={()=>void change("block",row,row.authorId!)}>{labels.block}</button>:
        row.shareValid&&row.subscribed&&row.authorId&&row.authorName?<button type="button" disabled={disabled} className={actionClass} onClick={()=>void change("allow",row)}>{labels.allow}</button>:
        row.title&&href?<a className={actionClass} href={href}>{labels.confirmDetails}</a>:null}
+      {row.subscribed&&row.authorId&&<a className={actionClass} href={localizedHref(customerMessageHref(row.kind==="work"?"work_subscription":"newsletter_subscription",row.workId),locale)}>{customerMessageCopy(locale).message}</a>}
      </div>
     </li>;
    })}

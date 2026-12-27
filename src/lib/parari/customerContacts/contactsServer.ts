@@ -2,6 +2,8 @@
 // 2026-12-27 JST — PART: read-only owner-scoped CONTACT projection.
 // The existing feature rows, consent receipts and Auth remain authoritative.
 import "server-only";
+import {customerMessage} from "@/lib/parari/messages/customerServer";
+import {customerMessageHref,type CustomerContext} from "@/lib/parari/messages/customerTypes";
 import {createHash} from "node:crypto";
 import {supabaseAdmin as db} from "@/lib/billing/supabaseAdmin";
 import {subscriptionActor} from "@/lib/parari/workSubscriptions/offerServer";
@@ -20,7 +22,7 @@ class ContactRetry extends Error {}
 type WorkReceipt=RelationshipShareReceipt&{work_id:string;registered_at:string};
 type NewsReceipt=NewsletterReceipt&{book_id:string;created_at:string};
 type Marketing=AuthorMarketingReceipt&{changed_at:string};
-type Fact={readerId:string|null;guestId?:string;fact:ContactFact;share?:{email:string;marketingAt:string|null}};
+type Fact={readerId:string|null;guestId?:string;purchaseId?:string;fact:ContactFact;share?:{email:string;marketingAt:string|null}};
 type WorkMeta=NonNullable<Awaited<ReturnType<typeof ownerWork>>>;
 type NewsMeta=NonNullable<Awaited<ReturnType<typeof ownedNewsletter>>>;
 const cut=(v:unknown)=>String(v??"").slice(0,300);
@@ -148,7 +150,7 @@ async function transactionFacts(author:string):Promise<Fact[]>{
     else{fact.entitlementActive=row.entitlementActive;fact.confirmedAt=row.confirmedAt;}
     if(row.readerId===author)continue;
     // Guest entries stay independent, and none of these records grant marketing.
-    facts.push({readerId:row.readerId,guestId:row.readerId?undefined:row.recordId,fact});
+    facts.push({readerId:row.readerId,guestId:row.readerId?undefined:row.recordId,purchaseId:row.kind==="purchase"?row.recordId:undefined,fact});
    }
    if(offset+CONTACT_RELATION_PAGE_SIZE>=total)break;
   }
@@ -201,9 +203,26 @@ export async function authorContacts(token:string|null,options:{format:"list"|"c
   const sources=new Set(currentSources.map(s=>s.kind+":"+s.id));
   const eligible=tx.filter(f=>sources.has(f.fact.kind+":"+f.fact.sourceId));
   if(eligible.length+shared.length>MAX)throw new ContactScanLimit();
-  const rows=groupFacts(actor.id,[...eligible,...shared]);
+  const allFacts=[...eligible,...shared];
+  const rows=groupFacts(actor.id,allFacts);
   const filtered=rows.filter(r=>matches(r,options.filter,options.query));
-  return {status:"ok",list:{summary:summarize(rows),rows:filtered.slice(options.offset,options.offset+PAGE),total:filtered.length,offset:options.offset,pageSize:PAGE}};
+  const visible=filtered.slice(options.offset,options.offset+PAGE);
+  // Only add a derived link for already authorized contacts with a current
+  // relation and explicit MESSAGE acceptance. Never widen the CONTACT/CSV set.
+  const visibleKeys=new Set(visible.map(r=>r.key));
+  const candidates=allFacts.filter(f=>f.readerId&&visibleKeys.has(factKey(actor.id,f))&&["work","newsletter","purchase"].includes(f.fact.kind));
+  // Bound per page: one successful link per contact; a failure hides the link,
+  // never changes the existing contact projection.
+  await batch(visible,async row=>{
+    for(const f of candidates.filter(x=>factKey(actor.id,x)===row.key).slice(0,5)){
+      const kind:CustomerContext=f.fact.kind==="work"?"work_subscription":f.fact.kind==="newsletter"?"newsletter_subscription":"work_purchase";
+      const id=kind==="work_purchase"?f.purchaseId:f.fact.sourceId;if(!id)continue;
+      try{const result=await customerMessage(actor.id,{kind,id,readerId:f.readerId},null);
+       if(result&&"canSend" in result&&result.canSend){f.fact.messageHref=customerMessageHref(kind,id,kind==="work_purchase"?null:f.readerId);break;}
+      }catch{/* MESSAGE availability is independent of CONTACT. */}
+    }
+  });
+  return {status:"ok",list:{summary:summarize(rows),rows:visible,total:filtered.length,offset:options.offset,pageSize:PAGE}};
  }catch(e){if(e instanceof ContactScanLimit)return {status:"too_many"};if(e instanceof ContactRetry)return {status:"retry"};throw e;}
 }
 
