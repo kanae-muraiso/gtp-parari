@@ -56,8 +56,8 @@ require.extensions[".ts"]=(module,filename)=>{
  assert.notEqual(s.verifiedEmailFingerprint(user),s.verifiedEmailFingerprint({...user,email:"new@example.invalid"}));
  assert.notEqual(s.verifiedEmailFingerprint(user),s.verifiedEmailFingerprint({...user,email_confirmed_at:"2026-12-26T00:00:00Z"}));
  const fp=s.verifiedEmailFingerprint(user);
- const receipt={author_id:A,reader_id:R,state:"active",email_fingerprint:fp};
- const permission={...receipt,state:"granted",channel:"email",purpose:"marketing"};
+ const receipt={author_id:A,reader_id:R,state:"active",email_fingerprint:fp,share_notice_version:s.WORK_SUBSCRIPTION_NOTICE_VERSION};
+ const permission={...receipt,state:"granted",channel:"email",purpose:"marketing",notice_version:s.WORK_SUBSCRIPTION_NOTICE_VERSION};
  assert.deepEqual(s.workSubscriptionEmailPermissions(A,user,receipt,null),{share:true,promote:false});
  assert.deepEqual(s.workSubscriptionEmailPermissions(A,user,receipt,permission),{share:true,promote:true});
  assert.deepEqual(s.workSubscriptionEmailPermissions(A,user,receipt,{...permission,state:"revoked"}),{share:true,promote:false});
@@ -68,6 +68,7 @@ require.extensions[".ts"]=(module,filename)=>{
  assert.equal(await register({...confirm,shareEmail:false}),"invalid_confirmation");
  assert.equal(await register({...confirm,marketingOptIn:undefined}),"invalid_confirmation");
  assert.equal(await register({...confirm,noticeVersion:"old"}),"invalid_confirmation");
+ assert.equal(await register({...confirm,expectedEmail:"changed@example.invalid"}),"invalid_confirmation");
  actor={...user,email_confirmed_at:undefined};
  assert.equal(await register(),"unverified_email");
  actor=user;
@@ -80,7 +81,7 @@ require.extensions[".ts"]=(module,filename)=>{
  row={...work,content:"[PAGE]\nauthoringSet: newsletter\n\n[TEXT]\nHi"};assert.equal(await register(),"unavailable");
  row=work;
  assert.equal(calls.length,0);
- assert.equal(await register({...confirm,readerId:A}),"registered"); // forged caller field ignored
+ assert.equal(await register({...confirm,expectedEmail:user.email,readerId:A}),"registered"); // forged caller field ignored
  assert.equal(calls[0].name,"parari_register_work_subscription");
  assert.equal(calls[0].args.p_reader_id,R);
  assert.equal(calls[0].args.p_marketing_opt_in,false);

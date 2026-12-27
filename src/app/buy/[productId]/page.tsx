@@ -15,6 +15,9 @@ import { useParams, useSearchParams } from "next/navigation";
 import WorkSample from "@/components/parari/WorkSample";
 import type { WorkPreview } from "@/lib/parari/sales/workPreview";
 import { supabase } from "@/lib/supabaseClient";
+import { newsletterContactHref } from "@/lib/parari/customerContacts/newsletterContactLinks";
+import { newsletterContactCopy } from "@/lib/parari/customerContacts/newsletterContactCopy";
+import { usePreferredUiLocale } from "@/components/parari/settings/PreferredUiLocale";
 
 type Product = {
   id: string;
@@ -33,9 +36,12 @@ export default function BuyProductPage() {
   const productId =
     params?.productId ?? "";
 
+  const {locale}=usePreferredUiLocale("ja");
+  const contact=newsletterContactCopy(locale);
   const returnedFromPayment = searchParams.get("purchase") === "return";
   const [preview, setPreview] = React.useState<WorkPreview | null>(null);
   const [canRead, setCanRead] = React.useState(false);
+  const [newsletterSubscriber,setNewsletterSubscriber]=React.useState(false);
   const [product, setProduct] =
     React.useState<Product | null>(null);
   const [loading, setLoading] =
@@ -53,6 +59,7 @@ export default function BuyProductPage() {
     setProduct(null);
     setPreview(null);
     setCanRead(false);
+    setNewsletterSubscriber(false);
     setMessage("");
 
     async function load(attempt = 0) {
@@ -69,6 +76,7 @@ export default function BuyProductPage() {
         setProduct(result.product);
         setPreview(result.preview);
         setCanRead(result.canRead);
+        setNewsletterSubscriber(result.newsletterSubscriber===true);
         if (returnedFromPayment && session && result.product.work_id && !result.canRead && attempt < 15) {
           timer = setTimeout(()=>void load(attempt+1),2000);
         }
@@ -143,6 +151,7 @@ export default function BuyProductPage() {
     }
   }
 
+  const newsletterManageHref=newsletterSubscriber&&product?.work_id?newsletterContactHref(product.work_id,"manage","/p/"+product.work_id,locale):null;
   return (
     <main className="min-h-screen bg-neutral-50 px-4 py-10 text-slate-900">
       <div className="mx-auto max-w-xl">
@@ -199,9 +208,10 @@ export default function BuyProductPage() {
               ) : null}
 
               {canRead && product.work_id ? (
-                <Link href={`/p/${product.work_id}`} className="mt-7 inline-block rounded-xl bg-slate-950 px-5 py-3.5 text-sm font-bold text-white">
-                  続きを読む
-                </Link>
+                <div className="mt-7 space-y-3">
+                  {newsletterManageHref&&<><p className="text-sm leading-6 text-slate-600">{contact.purpose}</p><Link href={newsletterManageHref} className="inline-block rounded-xl bg-slate-950 px-5 py-3.5 text-sm font-bold text-white">{contact.settings}</Link></>}
+                  <Link href={`/p/${product.work_id}`} className={newsletterManageHref?"block text-sm underline":"inline-block rounded-xl bg-slate-950 px-5 py-3.5 text-sm font-bold text-white"}>続きを読む</Link>
+                </div>
               ) : <button
                 type="button"
                 disabled={checkingOut}

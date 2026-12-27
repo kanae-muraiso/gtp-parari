@@ -16,12 +16,14 @@ export async function GET(request: NextRequest,{params}: {params:Promise<{produc
 
   let preview = null;
   let canRead = false;
+  let newsletterSubscriber = false;
   if(product.work_id&&product.billing_interval==="monthly"){
     const book=await availableNewsletterBook(product.work_id);
     if(!book)return unavailable();
     const token=request.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
     const user=token?(await supabaseAdmin.auth.getUser(token)).data.user:null;
-    canRead=!!user&&(user.id===book.owner||await newsletterPaidGrant(book,user.id));
+    newsletterSubscriber=!!user&&user.id!==book.owner&&await newsletterPaidGrant(book,user.id);
+    canRead=!!user&&(user.id===book.owner||newsletterSubscriber);
     if(!canRead&&(await newsletterPaidOffer(book))?.id!==product.id)return unavailable();
   }else if (product.work_id) {
     const {data:work} = await supabaseAdmin.from("parari_books").select(saleWorkFields).eq("id",product.work_id).maybeSingle();
@@ -39,5 +41,5 @@ export async function GET(request: NextRequest,{params}: {params:Promise<{produc
   }
   if (!product.active && !canRead) return unavailable();
   const {listing_visibility: _visibility, preview_page_count: _count, ...details} = product;
-  return NextResponse.json({product:details,preview,canRead},{headers});
+  return NextResponse.json({product:details,preview,canRead,newsletterSubscriber},{headers});
 }

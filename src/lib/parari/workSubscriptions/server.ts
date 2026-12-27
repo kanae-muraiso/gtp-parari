@@ -57,6 +57,7 @@ type RegisterInput = {
   workId:string;
   expectedAuthorId:string; // author identified in the reader's displayed confirmation
   noticeVersion:string;
+  expectedEmail?:string; // new clients bind the confirmation to the displayed verified address
   shareEmail:boolean;
   marketingOptIn:boolean;
 };
@@ -71,6 +72,7 @@ export async function registerWorkSubscription(token:string,input:RegisterInput)
   if (!user) return "unauthenticated";
   const fingerprint=verifiedEmailFingerprint(user);
   if (!fingerprint) return "unverified_email";
+  if (input.expectedEmail!==undefined && input.expectedEmail!==user.email) return "invalid_confirmation";
   const {data:work,error}=await supabaseAdmin.from("parari_books")
     .select("id,owner,content,visibility,is_public,is_deleted,expires_at,application_enabled")
     .eq("id",input.workId).maybeSingle();

@@ -27,6 +27,14 @@ const {POST}=load("src/app/api/commerce/checkout/route.ts",{
  "@/lib/square/config":{newsletterSquareCheckoutReady:()=>true},
  "@/lib/parari/customerContacts/permissions":policy
 });
+// Verify the paid-listing handoff is only displayed to a real paid reader.
+const {GET:listing}=load("src/app/api/commerce/listing/[productId]/route.ts",{
+ "next/server":{NextResponse:{json:(body,opts={})=>({body,status:opts.status??200,headers:opts.headers})}},
+ "@/lib/billing/supabaseAdmin":{supabaseAdmin:db},
+ "@/lib/parari/newsletter/subscriptionsServer":{availableNewsletterBook:async()=>({owner:"author",id:"book"}),newsletterPaidOffer:async()=>product,newsletterPaidGrant:async()=>paid},
+ "@/lib/parari/sales/server":{}
+});
+const readListing=(signedIn=true)=>listing({headers:new Headers(signedIn?{Authorization:"Bearer fixture"}:{})},{params:Promise.resolve({productId:product.id})});
 const req=()=>({headers:new Headers({Authorization:"Bearer fixture"}),json:async()=>({productId:product.id})});
 (async()=>{
  assert.equal((await POST(req())).status,403);assert.equal(providerCalls.length,0);assert.equal(writes.filter(x=>x[1]==="insert").length,0);
@@ -34,7 +42,11 @@ const req=()=>({headers:new Headers({Authorization:"Bearer fixture"}),json:async
  product.work_id="book";entitlement={id:"old",status:"active"};assert.equal((await POST(req())).body.alreadyOwned,true);entitlement=null;product.work_id=null;
  product.billing_interval="monthly";product.product_type="recurring";assert.equal((await POST(req())).status,403);
  contract={status:"ACTIVE",canceled_at:null};assert.equal((await POST(req())).body.alreadySubscribed,true);contract=null;
- product.work_id="book";paid=true;assert.equal((await POST(req())).body.alreadyOwned,true);paid=false;
+ product.work_id="book";paid=true;assert.equal((await POST(req())).body.alreadyOwned,true);
+ assert.equal((await readListing()).body.newsletterSubscriber,true);
+ assert.equal((await readListing(false)).body.newsletterSubscriber,false);
+ user.id="author";assert.equal((await readListing()).body.canRead,true);assert.equal((await readListing()).body.newsletterSubscriber,false);user.id="reader";
+ paid=false;assert.equal((await readListing()).body.newsletterSubscriber,false);
  user.email_confirmed_at="2026-12-26T00:00:00Z";
  assert.equal((await POST(req())).status,200);assert.equal(providerCalls.length,1);
  assert.equal(providerCalls[0].buyerEmail,user.email);assert.ok(writes.some(x=>x[0]==="commerce_subscription_checkouts"&&x[1]==="insert"));

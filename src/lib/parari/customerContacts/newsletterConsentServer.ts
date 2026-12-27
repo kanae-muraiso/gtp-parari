@@ -53,7 +53,7 @@ export async function newsletterConsentOffer(token:string|null,bookId:string){
   const [book,receipt]=await Promise.all([currentNewsletter(bookId),ownReceipt(bookId,user.id)]);
   const canRevoke=!!receipt?.share_consented_at&&!receipt.share_revoked_at;
   if(!book||book.owner===user.id){
-    return {status:"ok",offer:{available:false,canRevoke,share:false,marketingGranted:false,canJoin:false,canGrant:false}} as const;
+    return {status:"ok",offer:{available:false,subscribed:false,paid:false,canRevoke,share:false,marketingGranted:false,canJoin:false,canGrant:false}} as const;
   }
   const [authorName,audience,marketing]=await Promise.all([ownerName(book.owner),newsletterReaderAudience(book,user.id),marketingReceipt(book.owner,user.id)]);
   const verified=!!verifiedEmailFingerprint(user);
@@ -63,7 +63,7 @@ export async function newsletterConsentOffer(token:string|null,bookId:string){
     available:!!authorName,bookId:book.id,title:String(book.title??"").slice(0,300),
     authorId:book.owner,authorName,email:verified?user.email??null:null,
     shareNoticeVersion:NEWSLETTER_EMAIL_SHARE_NOTICE_VERSION,marketingNoticeVersion:AUTHOR_EMAIL_MARKETING_NOTICE_VERSION,
-    share:permissions.share,promote:permissions.promote,marketingGranted:validAuthorMarketingGrant(book.owner,user,marketing),
+    subscribed:active,paid:audience==="paid",share:permissions.share,promote:permissions.promote,marketingGranted:validAuthorMarketingGrant(book.owner,user,marketing),
     canJoin:!!authorName&&verified&&newsletterAllowsFreeSubscription(book.content??""),canGrant:!!authorName&&verified&&active,canRevoke,
   }} as const;
 }
