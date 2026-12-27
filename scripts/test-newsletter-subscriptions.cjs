@@ -248,8 +248,9 @@ const read=async(work,user,options)=>JSON.stringify((await compileAuthorizedWork
  assert.ok(targetBlocks.some(b=>b.data.bookId===bookA&&b.data.buttonLabel==="Become a reader"));
  assert.doesNotMatch(JSON.stringify(targetBlocks),/bodySsot|\[SUBSCRIBE\]|\[T\]/);
  assert.doesNotMatch(await read(rows[3],null),/PROMO_A/);
- assert.equal((await route.POST(req(reader,"",{bookId:bookA}))).status,409);
- assert.equal((await consentJoin(bookA)).status,200);
+ // Legacy BOOK must retain its original registration without a sharing receipt.
+ assert.equal((await route.POST(req(reader,"",{bookId:bookA}))).status,200);
+ assert.equal(subscriptions.find(r=>r.book_id===bookA&&r.user_id===reader).share_consented_at,undefined);
  assert.doesNotMatch(await read(rows[0],reader),/PROMO_A|PROMO_TABLE|PROMO_CELL|PAID_A|PAID_B/);
  assert.match(await read(rows[0],reader),/SUB_A/);
  assert.match(await read(rows[1],reader),/PROMO_A/);
