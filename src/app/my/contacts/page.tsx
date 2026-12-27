@@ -1,7 +1,7 @@
 // src/app/my/contacts/page.tsx
 // 2026-12-27 JST — PART: STUDIO read-only CONTACT dashboard.
 "use client";
-import {useEffect,useState} from "react";
+import {useEffect,useRef,useState} from "react";
 import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
 import {useSubscriptionSession} from "@/components/parari/workSubscriptions/useSubscriptionSession";
 import MyAreaHeader from "@/components/parari/navigation/MyAreaHeader";
@@ -22,13 +22,13 @@ export default function ContactsPage(){
  const {locale}=usePreferredUiLocale("ja"),c=contactsCopy(locale),common=workSubscriberCopy(locale),{token,isCurrent}=useSubscriptionSession();
  const [filter,setFilter]=useState<ContactFilter>("all"),[draft,setDraft]=useState(""),[query,setQuery]=useState(""),[offset,setOffset]=useState(0),[refresh,setRefresh]=useState(0);
  const [view,setView]=useState<{token:string;request:string;data:ContactList}|null>(null),[error,setError]=useState<{token:string;request:string;code:string}|null>(null);
- const [saving,setSaving]=useState<string|null>(null),[notice,setNotice]=useState<{token:string;text:string}|null>(null);
+ 
  const request=JSON.stringify([filter,query,offset,refresh]);
  const data=view&&view.token===token&&view.request===request?view.data:null;
  const failure=error&&error.token===token&&error.request===request?error.code:null;
  const login=()=>window.location.assign(registrationLoginHref("/my/contacts",locale));
  useEffect(()=>{
-  setView(null);setError(null);setSaving(null);setNotice(null);
+  setView(null);setError(null);
   if(!token)return;
   const controller=new AbortController();let live=true;
   void (async()=>{
@@ -44,22 +44,6 @@ export default function ContactsPage(){
   })();
   return()=>{live=false;controller.abort();};
  },[token,request]);
- async function exportCsv(){
-  if(!token||!data||saving===token||!window.confirm(common.exportConfirm))return;
-  setSaving(token);setNotice(null);
-  try{
-   const res=await fetch("/api/customer-contacts?format=csv",{headers:{Authorization:"Bearer "+token},cache:"no-store"});
-   if(!isCurrent(token))return;
-   if(res.status===401){login();return;}
-   if(!res.ok){const e=await res.json().catch(()=>null);if(isCurrent(token))setNotice({token,text:e?.code==="too_many"?c.limit:common.unavailable});return;}
-   if(!res.headers.get("content-type")?.startsWith("text/csv"))throw Error();
-   const blob=await res.blob();if(!isCurrent(token))return;
-   const url=URL.createObjectURL(blob),a=document.createElement("a");
-   try{a.href=url;a.download="parari-marketing-contacts.csv";document.body.appendChild(a);a.click();setNotice({token,text:common.exported});}
-   finally{a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
-  }catch{if(isCurrent(token))setNotice({token,text:common.unavailable});}
-  finally{if(isCurrent(token))setSaving(null);}
- }
  const date=(v:string)=>{try{return new Intl.DateTimeFormat(locale,{dateStyle:"medium"}).format(new Date(v));}catch{return v;}};
  const label=(v:ContactFilter)=>v==="marketing"?c.eligible:v==="guest"?c.guests:c[v];
  return <main lang={locale} className="min-h-screen bg-neutral-100"><div className="mx-auto max-w-5xl space-y-5 px-4 py-6 sm:px-6">
@@ -89,12 +73,69 @@ export default function ContactsPage(){
      <nav className="flex items-center justify-between gap-2 text-sm"><button className={button} disabled={!offset} onClick={()=>setOffset(Math.max(0,offset-PAGE))}>{common.previous}</button><span>{data.total?offset+1:0}–{Math.min(offset+PAGE,data.total)} / {data.total}</span><button className={button} disabled={offset+PAGE>=data.total} onClick={()=>setOffset(offset+PAGE)}>{common.next}</button></nav>
      <div className="space-y-2 border-t pt-4">
       <p className="text-sm text-neutral-600">{common.exportHint} {c.exportAll}</p>
-      <button className={button} disabled={!data.summary.marketingCustomers||saving===token} onClick={()=>void exportCsv()}>{saving===token?common.loading:common.download}</button>
+      {token&&<ContactCsvExport key={JSON.stringify([token,request])} token={token} isCurrent={isCurrent} available={data.summary.marketingCustomers>0} login={login} c={c} common={common}/>}
       <p className="text-xs text-neutral-600">{common.unsubscribeLink} <a className="underline" href={localizedHref("/my/work-subscriptions?scope=marketing",locale)}>{common.preferences}</a></p>
-      {notice&&notice.token===token&&<p role="status" className="text-sm">{notice.text}</p>}
      </div>
     </>}
    </>}
   </section>
  </div></main>;
+}
+
+// Keep CSV preparation separate from browser saving. The CSV is a short-lived
+// projection of the server's current consent decision, never a second record.
+const CSV_FILENAME="parari-marketing-contacts.csv";
+const CSV_TTL_MS=60_000;
+function ContactCsvExport({token,isCurrent,available,login,c,common}:{
+ token:string;isCurrent:(token:string)=>boolean;available:boolean;login:()=>void;
+ c:ReturnType<typeof contactsCopy>;common:ReturnType<typeof workSubscriberCopy>;
+}){
+ const [step,setStep]=useState<"idle"|"confirm"|"loading"|"ready">("idle");
+ const [ready,setReady]=useState<{url:string;expiresAt:number}|null>(null),[notice,setNotice]=useState("");
+ const controller=useRef<AbortController|null>(null),objectUrl=useRef<string|null>(null),expiry=useRef<ReturnType<typeof setTimeout>|null>(null);
+ function release(){
+  controller.current?.abort();controller.current=null;
+  if(expiry.current!==null){clearTimeout(expiry.current);expiry.current=null;}
+  if(objectUrl.current){URL.revokeObjectURL(objectUrl.current);objectUrl.current=null;}
+ }
+ useEffect(()=>()=>release(),[]);
+ function reset(message=""){release();setReady(null);setStep("idle");setNotice(message);}
+ async function prepare(){
+  if(step!=="confirm"||!isCurrent(token)||controller.current)return;
+  const pending=new AbortController();controller.current=pending;setStep("loading");setNotice("");
+  const current=()=>controller.current===pending&&!pending.signal.aborted&&isCurrent(token);
+  try{
+   const res=await fetch("/api/customer-contacts?format=csv",{headers:{Authorization:"Bearer "+token},cache:"no-store",signal:pending.signal});
+   if(!current())return;
+   if(res.status===401){reset();login();return;}
+   if(!res.ok){const e=await res.json().catch(()=>null);if(current())reset(e?.code==="too_many"?c.limit:common.unavailable);return;}
+   if(!res.headers.get("content-type")?.startsWith("text/csv"))throw Error();
+   const blob=await res.blob();if(!current())return;
+   if(!blob.size)throw Error();
+   const url=URL.createObjectURL(blob),expiresAt=Date.now()+CSV_TTL_MS;
+   objectUrl.current=url;controller.current=null;
+   setReady({url,expiresAt});setStep("ready");
+   expiry.current=setTimeout(()=>reset(c.csvExpired),CSV_TTL_MS);
+  }catch{if(current())reset(common.unavailable);}
+ }
+ return <div className="space-y-2">
+  {step==="idle"&&<button type="button" className={button} disabled={!available} onClick={()=>{setStep("confirm");setNotice("");}}>{common.download}</button>}
+  {step==="confirm"&&<div className="space-y-3 rounded-lg border border-neutral-300 bg-neutral-50 p-3">
+   <p className="text-sm">{common.exportConfirm}</p>
+   <div className="flex flex-wrap gap-2"><button type="button" className={button} onClick={()=>void prepare()}>{c.csvPrepare}</button><button type="button" className={button} onClick={()=>reset()}>{c.csvClose}</button></div>
+  </div>}
+  {step==="loading"&&<div className="flex flex-wrap items-center gap-2"><p role="status" className="text-sm">{common.loading}</p><button type="button" className={button} onClick={()=>reset()}>{c.csvClose}</button></div>}
+  {step==="ready"&&ready&&<div className="space-y-2 rounded-lg border border-emerald-300 bg-emerald-50 p-3">
+   <p role="status" className="text-sm font-medium">{c.csvReady}</p>
+   <p className="break-all text-xs text-neutral-600">{CSV_FILENAME}</p>
+   <div className="flex flex-wrap gap-2">
+    <a className="inline-flex items-center gap-2 rounded-lg bg-neutral-900 px-4 py-2 text-sm font-semibold text-white" href={ready.url} download={CSV_FILENAME} onClick={e=>{if(!isCurrent(token)||Date.now()>=ready.expiresAt){e.preventDefault();reset(c.csvExpired);}}}>
+     <span aria-hidden="true">↓</span>{c.csvSave}
+    </a>
+    <button type="button" className={button} onClick={()=>reset()}>{c.csvClose}</button>
+   </div>
+   <p className="text-xs text-neutral-600">{c.csvHelp}</p>
+  </div>}
+  {notice&&<p role="status" className="text-sm">{notice}</p>}
+ </div>;
 }
