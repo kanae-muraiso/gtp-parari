@@ -53,7 +53,8 @@ type Product = {
 
 export default function PurchasesPage() {
   const {locale}=usePreferredUiLocale("ja"),messageCopy=customerMessageCopy(locale);
-  const {token,isCurrent}=useSubscriptionSession();const currentSession=React.useRef(isCurrent);currentSession.current=isCurrent;
+  const {token,isCurrent}=useSubscriptionSession(true);const currentSession=React.useRef(isCurrent);currentSession.current=isCurrent;
+  const [registered,setRegistered]=React.useState(false);
   const [purchaseRefs,setPurchaseRefs]=React.useState<Map<string,string>>(new Map());
   const [loadedToken,setLoadedToken]=React.useState<string|null>(null);
   const [works, setWorks] =
@@ -73,7 +74,7 @@ export default function PurchasesPage() {
 
   React.useEffect(() => {
     let cancelled = false;
-    setWorks([]);setSubscriptions([]);setProductsById(new Map());setPurchaseRefs(new Map());setLoadedToken(null);
+    setRegistered(false);setWorks([]);setSubscriptions([]);setProductsById(new Map());setPurchaseRefs(new Map());setLoadedToken(null);
     async function load() {
       setLoading(true);
       setMessage("");
@@ -127,7 +128,7 @@ export default function PurchasesPage() {
       ]);
 
       if (cancelled||!currentSession.current(token)) return;
-      setLoadedToken(token);
+      setLoadedToken(token);setRegistered(!user.is_anonymous);
       const {
         data: entitlements,
         error: entitlementError,
@@ -410,7 +411,7 @@ export default function PurchasesPage() {
                     購入済み
                   </div>
                 </Link>
-                {loadedToken===token&&purchaseRefs.has(work.id)&&<Link className="mt-3 inline-block rounded-lg border px-3 py-1.5 text-xs" href={localizedHref(customerMessageHref("work_purchase",purchaseRefs.get(work.id)!),locale)}>{messageCopy.message}</Link>}
+                {registered&&loadedToken===token&&purchaseRefs.has(work.id)&&<Link className="mt-3 inline-block rounded-lg border px-3 py-1.5 text-xs" href={localizedHref(customerMessageHref("work_purchase",purchaseRefs.get(work.id)!),locale)}>{messageCopy.message}</Link>}
                 </article>
               ))}
             </div>
@@ -480,7 +481,7 @@ export default function PurchasesPage() {
                         </span>
                       </div>
 
-                      {loadedToken===token&&product?.product_type==="recurring"&&product.work_id&&<Link className="mt-3 inline-block rounded-lg border px-3 py-1.5 text-xs" href={localizedHref(customerMessageHref("newsletter_subscription",product.work_id),locale)}>{messageCopy.message}</Link>}
+                      {registered&&loadedToken===token&&product?.product_type==="recurring"&&product.work_id&&<Link className="mt-3 inline-block rounded-lg border px-3 py-1.5 text-xs" href={localizedHref(customerMessageHref("newsletter_subscription",product.work_id),locale)}>{messageCopy.message}</Link>}
                       {cancelScheduled ? (
                         <p className="mt-3 text-xs leading-6 text-neutral-500">
                           現在の請求期間の終了後に自動課金が停止します。

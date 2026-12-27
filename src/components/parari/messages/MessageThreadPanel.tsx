@@ -106,7 +106,7 @@ export default function MessageThreadPanel({
   onClose,
 }: MessageThreadPanelProps) {
   const {locale}=usePreferredUiLocale("ja"),customerCopy=customerMessageCopy(locale);
-  const {token,isCurrent}=useSubscriptionSession();
+  const {token,isCurrent}=useSubscriptionSession(true);
   const currentSession=React.useRef(isCurrent);currentSession.current=isCurrent;
   const requestRef=React.useRef<{text:string;id:string}|null>(null);
   const [displayToken,setDisplayToken]=React.useState<string|null>(null);

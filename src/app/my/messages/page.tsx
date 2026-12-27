@@ -88,7 +88,7 @@ function formatMessageListDate(
 
 
 export default function MyMessagesPage() {
-  const {token,isCurrent}=useSubscriptionSession();
+  const {token,isCurrent}=useSubscriptionSession(true);
   const currentSession=React.useRef(isCurrent);currentSession.current=isCurrent;
   const [entry,setEntry]=React.useState<{kind:CustomerContext;id:string;readerId:string|null}|null>(null);
   const [loadedToken,setLoadedToken]=React.useState<string|null>(null);
