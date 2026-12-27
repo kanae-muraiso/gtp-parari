@@ -2,6 +2,7 @@
 // No user directory, copied emails, additional consent state or SSOT mutation.
 import "server-only";
 import {supabaseAdmin} from "@/lib/billing/supabaseAdmin";
+import {AUTHOR_EMAIL_MARKETING_NOTICE_VERSION} from "@/lib/parari/customerContacts/permissions";
 import {subscriptionActor} from "./offerServer";
 import {verifiedEmailFingerprint,workSubscriptionEmailPermissions,WORK_SUBSCRIPTION_NOTICE_VERSION} from "./server";
 import {workSubscriptionPolicy} from "./policyStore";
@@ -15,7 +16,7 @@ export type SubscriberRow={registeredAt:string;email:string|null;marketing:"allo
 const receiptFields="work_id,reader_id,author_id,state,registered_at,share_notice_version,email_fingerprint";
 const marketingFields="reader_id,author_id,state,channel,purpose,notice_version,email_fingerprint,changed_at";
 const chunked=<T>(items:T[],size:number)=>Array.from({length:Math.ceil(items.length/size)},(_,i)=>items.slice(i*size,(i+1)*size));
-async function ownerWork(id:string,authorId:string){
+export async function ownerWork(id:string,authorId:string){
  if(!WORK_ID.test(id))return null;
  const {data,error}=await supabaseAdmin.from("parari_books").select("id,owner,title,is_deleted").eq("id",id).eq("owner",authorId).maybeSingle();
  if(error)throw error;
@@ -62,7 +63,7 @@ async function scopedIdentities(ids:string[]){
 // single permission predicate. An outdated receipt must reveal no email.
 export function subscriberProjection(ownerId:string,row:Receipt,user:Identity|undefined,marketing:Marketing|undefined):SubscriberRow{
  const current=!!user&&row.share_notice_version===WORK_SUBSCRIPTION_NOTICE_VERSION;
- const permissions=current?workSubscriptionEmailPermissions(ownerId,user!,row,marketing?.notice_version===WORK_SUBSCRIPTION_NOTICE_VERSION?marketing:null):{share:false,promote:false};
+ const permissions=current?workSubscriptionEmailPermissions(ownerId,user!,row,marketing?.notice_version===AUTHOR_EMAIL_MARKETING_NOTICE_VERSION?marketing:null):{share:false,promote:false};
  return {registeredAt:row.registered_at,email:permissions.share?user!.email??null:null,
   marketing:permissions.share?(permissions.promote?"allowed":"not_allowed"):"recheck",
   marketingConsentedAt:permissions.promote?marketing!.changed_at:null};
@@ -124,7 +125,7 @@ export async function readerPreferences(token:string|null,scope:"works"|"marketi
    const work=works?.find(w=>w.id===row.work_id&&w.owner===row.author_id&&!w.is_deleted);
    return {workId:row.work_id,authorId:row.author_id,title:work?String(work.title??"").slice(0,300):null,
     authorName:names.get(row.author_id)||null,registeredAt:row.registered_at,
-    shareValid:!!fingerprint&&row.email_fingerprint===fingerprint&&row.share_notice_version===WORK_SUBSCRIPTION_NOTICE_VERSION};
+    shareValid:!!work&&!!fingerprint&&row.email_fingerprint===fingerprint&&row.share_notice_version===WORK_SUBSCRIPTION_NOTICE_VERSION};
   });
   return {scope,rows,total:count,offset};
  }
@@ -134,6 +135,6 @@ export async function readerPreferences(token:string|null,scope:"works"|"marketi
    .eq("reader_id",actor.id).eq("channel","email").eq("purpose","marketing").eq("state","granted").order("changed_at",{ascending:false}).order("author_id").range(offset,offset+SUBSCRIBER_PAGE_SIZE-1);
  if(error||count===null||count===undefined)throw error??Error("count missing");
  const names=await authorNames((data??[]).map(row=>row.author_id));
- const rows:ReaderMarketingPreference[]=(data??[]).map(row=>({authorId:row.author_id,authorName:names.get(row.author_id)||null,changedAt:row.changed_at,valid:!!fingerprint&&row.email_fingerprint===fingerprint&&row.notice_version===WORK_SUBSCRIPTION_NOTICE_VERSION}));
+ const rows:ReaderMarketingPreference[]=(data??[]).map(row=>({authorId:row.author_id,authorName:names.get(row.author_id)||null,changedAt:row.changed_at,valid:!!fingerprint&&row.email_fingerprint===fingerprint&&row.notice_version===AUTHOR_EMAIL_MARKETING_NOTICE_VERSION}));
  return {scope,rows,total:count,offset};
 }

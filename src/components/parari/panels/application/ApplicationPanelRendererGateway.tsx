@@ -2,13 +2,14 @@
 // 2026-09-15 JST
 //
 // Authenticated visitors keep the existing APPLICATION experience.
-// Unauthenticated visitors use the guest APPLICATION flow.
+// Visitors without a verified PARARI account see the public preview and legacy status lookup.
 
 "use client";
 
 import * as React from "react";
 
 import { supabase } from "@/lib/supabaseClient";
+import { isVerifiedParariMember } from "@/features/application/domain/registrationPolicy";
 import type { PanelRendererProps } from "../panelDefinitionTypes";
 import type { ApplicationPanelData } from "./applicationTypes";
 import ApplicationPanelRenderer from "./ApplicationPanelRenderer";
@@ -35,7 +36,7 @@ export default function ApplicationPanelRendererGateway(
       }
 
       setAuthState(
-        session
+        isVerifiedParariMember(session?.user)
           ? "authenticated"
           : "guest",
       );
@@ -52,7 +53,7 @@ export default function ApplicationPanelRendererGateway(
         }
 
         setAuthState(
-          session
+          isVerifiedParariMember(session?.user)
             ? "authenticated"
             : "guest",
         );

@@ -783,7 +783,7 @@ function SalesManagement() {
             定期契約者
           </h2>
           <p className="mt-2 text-sm leading-7 text-slate-500">
-            月謝・定期サービスの契約者と現在の状態を確認できます。
+            月謝・定期サービスの契約者と現在の状態を確認できます。表示するメールは取引時の記録で、販促メールの許諾とは異なります。
           </p>
 
           {subscriptions.length === 0 ? (

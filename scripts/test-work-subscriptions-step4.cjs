@@ -43,7 +43,8 @@ const admin={from:name=>new Query(name),auth:{getUser:async t=>({data:{user:user
  if(authFailure)return {data:{user:null},error:{status:503,code:"unavailable"}};
  return {data:{user:users.get(reader)??null},error:users.has(reader)?null:{status:404}};
 }}},rpc:async(name,input)=>{rpcCalls.push([name,input]);return {data:true,error:null}}};
-const common={"@/lib/billing/supabaseAdmin":{supabaseAdmin:admin}};
+const contacts=load("src/lib/parari/customerContacts/permissions.ts");
+const common={"@/lib/billing/supabaseAdmin":{supabaseAdmin:admin},"@/lib/parari/customerContacts/permissions":contacts};
 const server=load("src/lib/parari/workSubscriptions/server.ts",common);
 const {verifiedEmailFingerprint:fp}=server;
 const actor=load("src/lib/parari/workSubscriptions/offerServer.ts",{...common,"./server":server,"./policyStore":{},"./links":{WORK_ID:/^[0-9a-f-]{36}$/}});
@@ -62,7 +63,9 @@ tables.parari_work_free_subscriptions.push(receipt(R),receipt(N),receipt(C,A,W,"
 tables.parari_author_contact_permissions.push(marketing(R),marketing(C,A,"granted","old-email"),marketing(D,A,"revoked"),marketing(X),marketing(S,B),marketing(Y,B));
 class Res{constructor(text,init){this.text=text;Object.assign(this,init);}static json(body,init){return {body,...init};}}
 const route=load("src/app/api/works/subscribers/route.ts",{"next/server":{NextResponse:Res},"@/lib/parari/workSubscriptions/managementServer":management,"@/lib/parari/workSubscriptions/subscriberCsv":csv});
-const prefs=load("src/app/api/works/subscription-preferences/route.ts",{"next/server":{NextResponse:Res},"@/lib/parari/workSubscriptions/managementServer":management,"@/lib/parari/workSubscriptions/offerServer":actor,"@/lib/parari/workSubscriptions/server":server,"@/lib/parari/workSubscriptions/links":links});
+const combined=load("src/lib/parari/workSubscriptions/readerCombinedPreferences.ts",{...common,"./offerServer":actor,"./managementServer":management,"./managementConfig":config,"@/lib/parari/customerContacts/readerNewsletterPreferences":{readerNewsletterPreferences:async()=>({scope:"newsletter",rows:[{bookId:V,authorId:A,title:"Newsletter",authorName:"Author",registeredAt:ts0,shareValid:true,paid:false,subscribed:true}],total:1,offset:0})}});
+const grant=load("src/lib/parari/workSubscriptions/readerMarketingGrant.ts",{...common,"./offerServer":{...actor,subscriptionOffer:async()=>({authorId:A,active:true,alreadySubscribed:true,email:users.get(R).email})},"./server":{isOrdinarySubscriptionSource:()=>true},"./links":links,"@/lib/parari/customerContacts/newsletterConsentServer":{newsletterConsentOffer:async()=>({status:"ok",offer:{available:true,authorId:A,subscribed:true,share:true,canGrant:true,email:users.get(R).email}})}});
+const prefs=load("src/app/api/works/subscription-preferences/route.ts",{"@/lib/parari/workSubscriptions/readerCombinedPreferences":combined,"@/lib/parari/workSubscriptions/readerMarketingGrant":grant,"@/lib/parari/customerContacts/readerNewsletterPreferences":{readerNewsletterPreferences:async()=>{throw Error("unknown scope in legacy fixture")}},"next/server":{NextResponse:Res},"@/lib/parari/workSubscriptions/managementServer":management,"@/lib/parari/workSubscriptions/offerServer":actor,"@/lib/parari/workSubscriptions/server":server,"@/lib/parari/workSubscriptions/links":links});
 const request=(token,query="",body=null)=>({headers:new Headers(token?{authorization:"Bearer "+token}:{}),nextUrl:new URL("https://example.invalid/?"+query),json:async()=>body});
 (async()=>{
  let r=await route.GET(request(null,"workId="+W));assert.equal(r.status,401);
@@ -89,6 +92,7 @@ const request=(token,query="",body=null)=>({headers:new Headers(token?{authoriza
  duringAuth=()=>{tables.parari_books[0].owner=B;};
  r=await route.GET(request("author","workId="+W+"&format=csv"));assert.equal(r.status,404,"owner transfer during export");tables.parari_books[0].owner=A;
  const prefsWorks=await prefs.GET(request("reader","scope=works"));assert.equal(prefsWorks.status,200);assert.equal(prefsWorks.body.rows.length,1);assert.equal(prefsWorks.body.rows[0].workId,W);
+ let both=await prefs.GET(request("reader","scope=combined"));assert.equal(both.status,200);assert.equal(both.body.rows.length,2);assert.ok(both.body.rows.every(row=>row.marketingGranted));assert.doesNotMatch(JSON.stringify(both.body),/email_fingerprint/);
  let m=await prefs.GET(request("reader","scope=marketing"));assert.equal(m.body.rows[0].authorId,A);assert.equal(m.body.rows[0].valid,true);assert.ok(!JSON.stringify(m.body).includes("email_fingerprint"));
  const stale=await prefs.GET(request("mismatch","scope=marketing"));assert.equal(stale.body.rows[0].valid,false);
  tables.parari_work_free_subscriptions[0].state="cancelled";m=await prefs.GET(request("reader","scope=marketing"));assert.equal(m.body.rows.length,1,"last cancellation does not prevent withdrawal");
@@ -99,5 +103,11 @@ const request=(token,query="",body=null)=>({headers:new Headers(token?{authoriza
  assert.deepEqual(rpcCalls.at(-1),["parari_revoke_work_marketing",{p_author_id:A,p_reader_id:R}]);
  assert.equal((await prefs.POST(request("reader","",{action:"cancel_work",workId:W,readerId:N,confirmed:true}))).status,200);
  assert.deepEqual(rpcCalls.at(-1),["parari_cancel_work_subscription",{p_work_id:W,p_reader_id:R}]);
+ assert.equal((await prefs.POST(request("reader","",{action:"grant_marketing",kind:"work",workId:W,authorId:B,confirmed:true}))).status,409);
+ assert.equal((await prefs.POST(request("reader","",{action:"grant_marketing",kind:"work",workId:W,authorId:A,confirmed:false}))).status,400);
+ assert.equal((await prefs.POST(request("reader","",{action:"grant_marketing",kind:"work",workId:W,authorId:A,confirmed:true}))).status,200);
+ assert.equal(rpcCalls.at(-1)[0],"parari_grant_subscription_marketing");assert.equal(rpcCalls.at(-1)[1].p_reader_id,R);
+ assert.equal((await prefs.POST(request("reader","",{action:"grant_marketing",kind:"newsletter",workId:W,authorId:A,confirmed:true}))).status,200);
+ assert.equal(rpcCalls.at(-1)[1].p_kind,"newsletter");
  console.log("STEP 4 server passed: current owner, active receipt, verified Auth fingerprint, stale consent/withdrawal/cancellation/transfer, scoped lookups, no-cache, marketing-only CSV, formula escaping, 10 locales, independent reader opt-out.");
 })().catch(e=>{console.error(e);process.exitCode=1;});

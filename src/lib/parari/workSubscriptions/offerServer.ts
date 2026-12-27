@@ -1,5 +1,6 @@
 import "server-only";
 import {createHash} from "node:crypto";
+import {validAuthorMarketingGrant} from "@/lib/parari/customerContacts/permissions";
 import {supabaseAdmin} from "@/lib/billing/supabaseAdmin";
 import {protectedSaleWorkIds} from "@/lib/parari/sales/server";
 import {isOrdinarySubscriptionSource,verifiedEmailFingerprint,workSubscriptionEmailPermissions,WORK_SUBSCRIPTION_NOTICE_VERSION} from "./server";
@@ -40,16 +41,21 @@ export async function subscriptionOffer(id:string,token:string|null){
  const actor=await subscriptionActor(token);
  const own=actor?.id===work.owner;
  const verified=actor?verifiedEmailFingerprint(actor):null;
- let active=false,shared=false;
+ let active=false,shared=false,marketingGranted=false;
  if(actor&&!own){
   const {data,error}=await supabaseAdmin.from("parari_work_free_subscriptions")
-   .select("author_id,reader_id,state,email_fingerprint").eq("work_id",id).eq("reader_id",actor.id).maybeSingle();
+   .select("author_id,reader_id,state,email_fingerprint,share_notice_version").eq("work_id",id).eq("reader_id",actor.id).maybeSingle();
   if(error)throw error;
   active=data?.state==="active"&&data.author_id===work.owner;
   shared=workSubscriptionEmailPermissions(work.owner,actor,data,null).share;
+  const {data:marketing,error:marketingError}=await supabaseAdmin.from("parari_author_contact_permissions")
+   .select("author_id,reader_id,state,channel,purpose,notice_version,email_fingerprint")
+   .eq("author_id",work.owner).eq("reader_id",actor.id).eq("channel","email").eq("purpose","marketing").maybeSingle();
+  if(marketingError)throw marketingError;
+  marketingGranted=validAuthorMarketingGrant(work.owner,actor,marketing);
  }
  return {workId:id,title:String(work.title??"").slice(0,300),authorId:work.owner,authorName,mode:policy.mode,noticeVersion:WORK_SUBSCRIPTION_NOTICE_VERSION,
-  authenticated:!!actor,own,active,alreadySubscribed:active&&shared,email:verified?actor?.email??null:null};
+  authenticated:!!actor,own,active,alreadySubscribed:active&&shared,marketingGranted,email:verified?actor?.email??null:null};
 }
 export async function authorSubscriptionSettings(id:string,token:string|null){
  const actor=await subscriptionActor(token);

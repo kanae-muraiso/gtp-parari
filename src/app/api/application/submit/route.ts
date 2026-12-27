@@ -21,6 +21,7 @@ import {
   createSquareCheckoutForEntry,
 } from "@/features/application/server/squareApplicationPayment";
 import { supabaseAdmin } from "@/lib/billing/supabaseAdmin";
+import { isVerifiedParariMember, APPLICATION_REGISTRATION_REQUIRED } from "@/features/application/domain/registrationPolicy";
 
 function getBearerToken(
   request: NextRequest,
@@ -65,6 +66,10 @@ export async function POST(
         },
         { status: 401 },
       );
+    }
+
+    if (!isVerifiedParariMember(user)) {
+      return NextResponse.json({ ok: false, code: "VERIFIED_EMAIL_REQUIRED", message: APPLICATION_REGISTRATION_REQUIRED }, { status: 403 });
     }
 
     const body =

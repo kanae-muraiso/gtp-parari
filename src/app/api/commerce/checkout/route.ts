@@ -19,6 +19,7 @@ import {
   getUsableSquareConnection,
 } from "@/lib/square/connection";
 
+import {verifiedEmailFingerprint} from "@/lib/parari/customerContacts/permissions";
 import { saleWorkIsAvailable } from "@/lib/parari/sales/server";
 
 import {availableNewsletterBook,newsletterPaidOffer,newsletterPaidGrant} from "@/lib/parari/newsletter/subscriptionsServer";
@@ -301,6 +302,7 @@ export async function POST(request: NextRequest) {
         });
       }
 
+      if (!verifiedEmailFingerprint(user)) return NextResponse.json({ok:false,code:"VERIFIED_EMAIL_REQUIRED",message:"新規のお申し込みには確認済みのメールアドレスが必要です。"},{status:403});
       const idempotencyKey = randomUUID();
       const link =
         await createSquareSubscriptionPaymentLink({
@@ -398,6 +400,7 @@ export async function POST(request: NextRequest) {
       });
     }
 
+    if (!verifiedEmailFingerprint(user)) return NextResponse.json({ok:false,code:"VERIFIED_EMAIL_REQUIRED",message:"新規の購入には確認済みのメールアドレスが必要です。"},{status:403});
     const { entitlements } =
       await getUserPlanAccess(
         product.owner_user_id,

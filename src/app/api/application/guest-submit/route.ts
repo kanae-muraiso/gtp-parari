@@ -28,6 +28,7 @@ import {
   type ApplicationDefinition,
 } from "@/features/application/server/submissionDefinition";
 import { supabaseAdmin } from "@/lib/billing/supabaseAdmin";
+import { NEW_GUEST_APPLICATIONS_ENABLED, APPLICATION_REGISTRATION_REQUIRED } from "@/features/application/domain/registrationPolicy";
 
 const RESEND_COOLDOWN_MS = 60_000;
 
@@ -51,6 +52,11 @@ function optionalUuid(
 export async function POST(
   request: NextRequest,
 ) {
+  // Stop new requests before reading input, allocating anything or sending email.
+  // Legacy verification of previously issued tokens is a separate route.
+  if (!NEW_GUEST_APPLICATIONS_ENABLED) {
+    return NextResponse.json({ ok: false, code: "PARARI_REGISTRATION_REQUIRED", message: APPLICATION_REGISTRATION_REQUIRED }, { status: 401 });
+  }
   try {
     const body =
       (await request

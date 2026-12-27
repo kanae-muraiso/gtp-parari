@@ -66,10 +66,8 @@ function init(url, opts={}) {
     signInWithOtp:async params=>{calls.sent.push(params); if(opts.sendThrows)throw Error("simulated outage");return {error:null};},
   }};
   global.fetch=async (url,options)=>{
-    assert.equal(url,"/api/application/claim-guest"); calls.claim.push(options);
-    assert.ok(options.signal); assert.equal(options.headers.Authorization,"Bearer simulated-token");
-    if(opts.claimFails)throw Error("simulated claim outage");
-    return {ok:true,status:200};
+    calls.claim.push(options);
+    throw Error("Sign-in must not mutate APPLICATION history: " + url);
   };
   const preferred={usePreferredUiLocale:()=>({locale:localeModule.normalizeUiLocale(new URLSearchParams(window.location.search).get("lang"))??"ja",t:key=>key}),setPreferredUiLocale:lang=>calls.preferred.push(lang)};
   return {
@@ -119,7 +117,7 @@ async function sendEmail(){
 
     for(const target of [book,application,newsletter,cls]){
       await mount(callback,init(link(target,"&code=one-use")));
-      assert.deepEqual(calls.exchange,["one-use"]);assert.equal(calls.claim.length,1);assert.deepEqual(calls.replace,[target]);await unmount();
+      assert.deepEqual(calls.exchange,["one-use"]);assert.equal(calls.claim.length,0);assert.deepEqual(calls.replace,[target]);await unmount();
     }
     await mount(callback,init(`/auth/callback?next=${encodeURIComponent(application)}`));assert.deepEqual(calls.replace,[application]);await unmount();
     await mount(callback,init(link(book,"&error_code=otp_expired")));
@@ -128,10 +126,10 @@ async function sendEmail(){
     await mount(callback,init(link(book,"#error=access_denied")));assert.equal(calls.getSession,0);assert.equal(calls.replace.length,0);await unmount();
     await mount(callback,init(link(book,"&code=expired"),{exchangeError:{code:"otp_expired"}}));assert.equal(calls.getSession,0);assert.equal(calls.claim.length,0);assert.ok(document.querySelector("a"));await unmount();
     await mount(callback,init(link(book),{session:false}));assert.equal(calls.claim.length,0);assert.ok(document.querySelector("a"));await unmount();
-    await mount(callback,init(link(application,"&code=one-use"),{claimFails:true}));assert.equal(calls.claim.length,1);assert.deepEqual(calls.replace,[application]);await unmount();
+    await mount(callback,init(link(application,"&code=one-use"),{claimFails:true}));assert.equal(calls.claim.length,0);assert.deepEqual(calls.replace,[application]);await unmount();
     await mount(callback,init(link("/my/video-mixer/settings","&code=one-use")));assert.equal(calls.video,1);assert.deepEqual(calls.replace,["/my/video-mixer/settings"]);await unmount();
     await mount(callback,init(link("/a/..//outside.example")));assert.deepEqual(calls.replace,["/"]);await unmount();
-    console.log("PASS: shared same-origin continuation, legacy next, retry, 4 work/operation routes, Strict Mode exchange, APPLICATION claim and VIDEO preference preservation (simulated Auth, real components).");
+    console.log("PASS: shared same-origin continuation, legacy next, retry, 4 work/operation routes, Strict Mode exchange, no automatic APPLICATION claim and VIDEO preference preservation (simulated Auth, real components).");
   }finally{
     await unmount();global.fetch=originalFetch;
     if(originalEnv===undefined) delete process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;else process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY=originalEnv;

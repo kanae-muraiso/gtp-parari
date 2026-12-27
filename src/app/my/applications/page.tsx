@@ -10,6 +10,7 @@ import { supabase } from "@/lib/supabaseClient";
 import MyAreaHeader from "@/components/parari/navigation/MyAreaHeader";
 import MyPrimaryTabs from "@/components/parari/navigation/MyPrimaryTabs";
 import ApplicationEntryMessagePanel from "@/components/parari/application/ApplicationEntryMessagePanel";
+import GuestApplicationClaim from "@/components/parari/application/GuestApplicationClaim";
 import ApplicationDeliveryAccessPanel from "@/components/parari/panels/application/ApplicationDeliveryAccessPanel";
 import {
   getApplicationDeliveryMetaFromSnapshot,
@@ -1272,6 +1273,7 @@ export default function MyApplicationsPage() {
               </p>
             </div>
 
+            {!loading && !message && <GuestApplicationClaim />}
             {loading ? (
           <div className="rounded-3xl border border-neutral-200 bg-white p-6">
             <p className="text-sm text-neutral-500">

@@ -9,10 +9,16 @@ const rows=[book(bookA,"Newsletter A",[issueA,issueB]),book(bookB,"Newsletter B"
 let subscriptions=[],receipts=[],products=[],entitlements=[],contracts=[],saleIds=new Set(),dbDown=false,paidReaders=new Set();
 Object.assign(process.env,{PARARI_NEWSLETTER_PAID_CHECKOUT_ENABLED:"false",SQUARE_APPLICATION_ID:"fixture",SQUARE_APPLICATION_SECRET:"fixture",SQUARE_TOKEN_ENCRYPTION_KEY:"fixture",SQUARE_WEBHOOK_SIGNATURE_KEY:"fixture",SQUARE_ENVIRONMENT:"sandbox",VERCEL_ENV:"preview"});
 const db={
- auth:{getUser:async token=>({data:{user:[reader,other,owner].includes(token)?{id:token}:null},error:null})},
- rpc:async(name,args)=>{if(name==="parari_newsletter_paid_grant")return {data:paidReaders.has(args.p_book+":"+args.p_user),error:null};assert.equal(name,"parari_join_newsletter");if(!subscriptions.some(r=>r.book_id===args.p_book_id&&r.user_id===args.p_user_id))subscriptions.push({book_id:args.p_book_id,user_id:args.p_user_id,created_at:"2026-12-16"});return{data:true,error:null};},
+ auth:{getUser:async token=>({data:{user:[reader,other,owner].includes(token)?{id:token,email:token+"@example.invalid",email_confirmed_at:"2026-12-16T00:00:00Z"}:null},error:null})},
+ rpc:async(name,args)=>{if(name==="parari_newsletter_paid_grant")return {data:paidReaders.has(args.p_book+":"+args.p_user),error:null};if(name==="parari_newsletter_contact_consent"){
+  assert.equal(args.p_action,"join");assert.equal(args.p_expected_author_id,owner);
+  assert.equal(args.p_share_notice_version,"newsletter-email-share-v1");assert.equal(args.p_marketing_opt_in,false);
+  const row={book_id:args.p_book_id,user_id:args.p_reader_id,created_at:"2026-12-16",share_author_id:owner,share_notice_version:args.p_share_notice_version,share_email_fingerprint:args.p_email_fingerprint,share_consented_at:"2026-12-16",share_revoked_at:null};
+  if(!subscriptions.some(r=>r.book_id===row.book_id&&r.user_id===row.user_id))subscriptions.push(row);
+  return {data:"saved",error:null};
+ }assert.equal(name,"parari_join_newsletter");if(!subscriptions.some(r=>r.book_id===args.p_book_id&&r.user_id===args.p_user_id))subscriptions.push({book_id:args.p_book_id,user_id:args.p_user_id,created_at:"2026-12-16"});return{data:true,error:null};},
  from(table){
-   let data=table==="parari_books"?rows:table==="parari_newsletter_subscriptions"?subscriptions:table==="parari_newsletter_issue_receipts"?receipts:table==="commerce_products"?products:table==="commerce_entitlements"?entitlements:table==="commerce_subscriptions"?contracts:table==="parari_public_work_cards"?rows.filter(r=>r.visibility==="public").map(r=>({id:r.id,owner:r.owner,title:r.title,cover_image:null})):[];
+   let data=table==="parari_books"?rows:table==="parari_newsletter_subscriptions"?subscriptions:table==="parari_newsletter_issue_receipts"?receipts:table==="commerce_products"?products:table==="commerce_entitlements"?entitlements:table==="commerce_subscriptions"?contracts:table==="profiles"?[{user_id:owner,display_name:"Newsletter author"}]:table==="parari_public_work_cards"?rows.filter(r=>r.visibility==="public").map(r=>({id:r.id,owner:r.owner,title:r.title,cover_image:null})):[];
    let remove=false;
    const q={select(){return q},eq(k,v){data=data.filter(r=>r[k]===v);return q},in(k,v){data=data.filter(r=>v.includes(r[k]));return q},not(k,op,v){assert.equal(op,"is");data=data.filter(r=>r[k]!==v);return q},is(k,v){data=data.filter(r=>r[k]===v);return q},lte(k,v){data=data.filter(r=>r[k]<=v);return q},gt(k,v){data=data.filter(r=>r[k]>v);return q},limit(n){data=data.slice(0,n);return q},or(){return q},order(){return q},range(a,b){data=data.slice(a,b+1);return q},delete(){remove=true;return q},maybeSingle:async()=>({data:data[0]??null,error:dbDown&&table==="parari_newsletter_subscriptions"?{message:"fail"}:null}),then(resolve,reject){if(remove)subscriptions=subscriptions.filter(r=>!data.includes(r));return Promise.resolve({data,error:null}).then(resolve,reject);}};return q;
  }
@@ -25,7 +31,9 @@ const {parseBlocks}=require("../src/lib/parari/ssot-v2/parseBlocks.ts"),{seriali
 const {compileAuthorizedWork}=require("../src/lib/parari/reader/compileAuthorizedWork.ts");
 const {filterPanelAudience}=require("../src/lib/parari/reader/filterPanelAudience.ts");
 const route=require("../src/app/api/newsletter/subscriptions/route.ts");
+const contactRoute=require("../src/app/api/newsletter/contact-consent/route.ts");
 const req=(token="",query="",body={})=>({nextUrl:new URL("https://test.invalid/api/newsletter/subscriptions"+query),headers:new Headers(token?{Authorization:"Bearer "+token}:{}),json:async()=>body});
+const consentJoin=(id,token=reader)=>contactRoute.POST(req(token,"",{bookId:id,action:"join",expectedAuthorId:owner,expectedEmail:token+"@example.invalid",confirmed:true,shareEmail:true,shareNoticeVersion:"newsletter-email-share-v1",marketingOptIn:false}));
 const read=async(work,user,options)=>JSON.stringify((await compileAuthorizedWork(work,user,options)).reader);
 (async()=>{
  const source=rows[3].content;
@@ -240,7 +248,9 @@ const read=async(work,user,options)=>JSON.stringify((await compileAuthorizedWork
  assert.ok(targetBlocks.some(b=>b.data.bookId===bookA&&b.data.buttonLabel==="Become a reader"));
  assert.doesNotMatch(JSON.stringify(targetBlocks),/bodySsot|\[SUBSCRIBE\]|\[T\]/);
  assert.doesNotMatch(await read(rows[3],null),/PROMO_A/);
+ // Legacy BOOK must retain its original registration without a sharing receipt.
  assert.equal((await route.POST(req(reader,"",{bookId:bookA}))).status,200);
+ assert.equal(subscriptions.find(r=>r.book_id===bookA&&r.user_id===reader).share_consented_at,undefined);
  assert.doesNotMatch(await read(rows[0],reader),/PROMO_A|PROMO_TABLE|PROMO_CELL|PAID_A|PAID_B/);
  assert.match(await read(rows[0],reader),/SUB_A/);
  assert.match(await read(rows[1],reader),/PROMO_A/);
@@ -261,10 +271,11 @@ const read=async(work,user,options)=>JSON.stringify((await compileAuthorizedWork
  assert.equal((await (await route.GET(req("", "?bookId="+bookA))).json()).available,false); // ordinary BOOK
  rows[0].content=safeBook;
  const invite=await (await route.GET(req("", "?bookId="+bookA))).json();
- assert.deepEqual(invite,{available:true,subscribed:false,free:true,paid:false,paidProduct:null,book:{id:bookA,title:"Newsletter A"}});
+ assert.deepEqual(invite,{available:true,subscribed:false,free:true,paid:false,paidProduct:null,consentRequired:true,book:{id:bookA,title:"Newsletter A"}});
  assert.match(await read(rows[0],null),/PROMO_A/);
  assert.doesNotMatch(await read(rows[0],other),/SUB_A|PAID_A/);
- assert.equal((await route.POST(req(reader,"",{bookId:bookA}))).status,200);
+ assert.equal((await route.POST(req(reader,"",{bookId:bookA}))).status,409);
+ assert.equal((await consentJoin(bookA)).status,200);
  assert.match(await read(rows[0],reader),/SUB_A/);
  assert.doesNotMatch(await read(rows[0],reader),/PROMO_A|PROMO_TABLE|PROMO_CELL|PAID_A/);
  assert.deepEqual((await (await route.GET(req(other))).json()).books,[]);

@@ -7,9 +7,11 @@ import { supabase } from "@/lib/supabaseClient";
 import ClassEventSchedule from "@/components/parari/manage/ClassEventSchedule";
 import ClassHomePageContent from "@/components/parari/classes/ClassHomePageContent";
 import { classEventDate, type ClassEvent } from "@/lib/classEvents";
+import { isVerifiedParariMember, APPLICATION_REGISTRATION_REQUIRED } from "@/features/application/domain/registrationPolicy";
+import { registrationLoginHref } from "@/lib/parari/workSubscriptions/links";
+import { getPreferredUiLocale } from "@/components/parari/settings/PreferredUiLocale";
 
 type View = { event: ClassEvent; schoolName: string; canRegister: boolean; registered: boolean; paymentUrl: string | null; squareEntryId?: string | null; authoredPage?: {id:string;content:string}|null };
-const field = "rounded-lg border border-neutral-300 px-3 py-2";
 const button = "w-fit rounded-lg bg-neutral-900 px-4 py-2 text-sm font-bold text-white disabled:opacity-50";
 
 export default function ClassEventPage() {
@@ -21,10 +23,13 @@ export default function ClassEventPage() {
   const [login, setLogin] = useState(false);
   const [busy, setBusy] = useState(false);
   const [refresh, setRefresh] = useState(0);
-  const [waitingForEmail, setWaitingForEmail] = useState(false);
+  const [verifiedMember, setVerifiedMember] = useState(false);
 
   useEffect(() => {
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => setToken(session?.access_token ?? null));
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+      setToken(session?.access_token ?? null);
+      setVerifiedMember(isVerifiedParariMember(session?.user));
+    });
     return () => data.subscription.unsubscribe();
   }, []);
 
@@ -46,26 +51,20 @@ export default function ClassEventPage() {
 
   async function register(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const form = new FormData(e.currentTarget);
+    if (!token || !verifiedMember) return;
     setBusy(true);
     setError("");
     setMessage("");
     try {
-      const response = await fetch("/api/application/" + (token ? "submit" : "guest-submit"), {
-        method: "POST", headers: { "Content-Type": "application/json", ...(token ? { Authorization: "Bearer " + token } : {}) },
-        body: JSON.stringify({ applicationId: id, applicantName: form.get("name"), applicantEmail: form.get("email") }),
+      const response = await fetch("/api/application/submit", {
+        method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+        body: JSON.stringify({ applicationId: id }),
       });
       const data = await response.json();
       if (!response.ok || !data.ok) throw new Error(data.message || "申し込めませんでした。");
-      if (!token && data.email_delivery === "failed") throw new Error("確認メールを送れませんでした。時間をおいてお試しください。");
-      if (token && typeof data.checkout_url === "string") { window.location.assign(data.checkout_url); return; }
-      if (token) {
-        setMessage("お申し込みを受け付けました。");
-        setRefresh(value => value + 1);
-      } else {
-        setWaitingForEmail(true);
-        setMessage("確認メールを送信しました。メールのリンクを開くと申込が完了します。");
-      }
+      if (typeof data.checkout_url === "string") { window.location.assign(data.checkout_url); return; }
+      setMessage("お申し込みを受け付けました。");
+      setRefresh(value => value + 1);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "申し込めませんでした。");
     } finally { setBusy(false); }
@@ -83,6 +82,7 @@ export default function ClassEventPage() {
     finally { setBusy(false); }
   }
   const event = view?.event;
+  const loginHref = registrationLoginHref(typeof window === "undefined" ? `/class-event/${id}` : window.location.pathname + window.location.search + window.location.hash, getPreferredUiLocale());
   return <main className="min-h-screen bg-neutral-100 px-4 py-8">
     <article className="mx-auto grid max-w-xl gap-4 rounded-2xl border border-neutral-200 bg-white p-6">
       {event && view ? <>
@@ -104,18 +104,17 @@ export default function ClassEventPage() {
           !event.class_event.registration ? <p>申込不要です。</p> :
           view.canRegister ? <>
             <p className="text-sm">申込締切 {classEventDate(event.class_event.deadline)}{event.definition.capacity && ` · 定員 ${event.definition.capacity}人`}</p>
-            {!waitingForEmail && <form className="grid gap-3 border-t pt-4" onSubmit={register}>
-              {!token && <>
-                <label className="grid gap-1 text-sm">氏名<input className={field} name="name" autoComplete="name" maxLength={120} required /></label>
-                <label className="grid gap-1 text-sm">メールアドレス<input className={field} name="email" type="email" autoComplete="email" required /></label>
-              </>}
+            {verifiedMember ? <form className="grid gap-3 border-t pt-4" onSubmit={register}>
               <button className={button} disabled={busy}>{busy ? "受付中…" : "申し込む"}</button>
-            </form>}
+            </form> : <div className="grid gap-2 border-t pt-4">
+              <p className="text-sm">{APPLICATION_REGISTRATION_REQUIRED} 認証後にこの画面へ戻り、改めてお申し込みください。</p>
+              <Link className={button} href={loginHref}>PARARI登録・ログインして申し込む</Link>
+            </div>}
           </> : <p>現在、申込は受け付けていません。</p>}
       </> : !error && <p role="status">イベントを読み込んでいます…</p>}
       {error && <p className="text-sm text-red-700" role="alert">{error}</p>}
       {message && <p className="text-sm text-green-800" role="status">{message}</p>}
-      {login && <Link className={button} href={`/login?returnTo=${encodeURIComponent(`/class-event/${id}`)}`}>ログイン</Link>}
+      {login && <Link className={button} href={loginHref}>PARARI登録・ログイン</Link>}
     </article>
   </main>;
 }

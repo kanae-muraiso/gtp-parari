@@ -13,6 +13,8 @@ import { parseParari } from "@/lib/parariParse";
 import {StepbookShelf} from "@/components/parari/stepbook/StepbookControls";
 import {NewsletterReadingDot} from "@/components/parari/newsletter/NewsletterReadingControls";
 import {newsletterRequest,type NewsletterCard} from "@/lib/parari/newsletter/subscriptionsClient";
+import {newsletterContactHref} from "@/lib/parari/customerContacts/newsletterContactLinks";
+import {newsletterContactCopy} from "@/lib/parari/customerContacts/newsletterContactCopy";
 import {subscribeCopy} from "@/lib/parari/newsletter/subscribeCopy";
 import BookshelfAnnouncements from "@/components/parari/announcements/BookshelfAnnouncements";
 
@@ -144,12 +146,13 @@ const tabs = [{id:"mine",name:"shelf.mine"},{id:"authors",name:"shelf.authors"},
 type Tab = typeof tabs[number]["id"];
 export default function LibraryV2Page() {
   const {t,locale}=usePreferredUiLocale("ja");
-  const newsletter=subscribeCopy(locale);
+  const newsletter=subscribeCopy(locale),contact=newsletterContactCopy(locale);
   const [testIssues,setTestIssues]=useState<{id:string;title:string;issueTitle:string;sentAt:string}[]>([]);
   const [subscriptions,setSubscriptions]=useState<NewsletterCard[]>([]);
   const [subscriptionMessage,setSubscriptionMessage]=useState("");
   const { studioEnabled, loading: experienceLoading } = useParariExperience();
   const [tab,setTab] = useState<Tab>("authors");
+  useEffect(()=>{if(new URLSearchParams(window.location.search).get("tab")==="subscriptions")setTab("subscriptions");},[]);
   const visibleTabs = tabs.filter(item=>item.id!=="mine" || (!experienceLoading && studioEnabled));
   useEffect(()=>{
     if (!experienceLoading && !studioEnabled && tab==="mine") setTab("authors");
@@ -318,6 +321,10 @@ export default function LibraryV2Page() {
     }catch{setSubscriptionMessage(newsletter.failure);}finally{setBusy(false);}
   }
   function subscriptionCancel(id:string){return <button type="button" disabled={busy} className="mt-2 text-xs underline disabled:opacity-50" onClick={()=>void cancelSubscription(id)}>{newsletter.unsubscribe}</button>;}
+  function subscriptionSettings(id:string){
+    const href=newsletterContactHref(id,"manage","/my/bookshelf?tab=subscriptions",locale);
+    return href&&<a href={href} className="mt-2 block text-xs underline">{contact.settings}</a>;
+  }
   function subscriptionActions(id:string){
     const card=subscriptions.find(book=>book.id===id);
     const tier=card?.subscriptionTier,billing=card?.monthlyBilling;
@@ -332,6 +339,7 @@ export default function LibraryV2Page() {
         </span>
         {monthlyPrice&&<span className="text-xs text-neutral-600">{monthlyPrice}</span>}
       </div>}
+      {(tier==="free"||tier==="paid")&&subscriptionSettings(id)}
       {subscriptionCancel(id)}
     </>;
   }
@@ -452,7 +460,7 @@ export default function LibraryV2Page() {
               {testIssues.map(issue=><a key={issue.id} href={`/p/${issue.id}?newsletterTest=1`} className="flex items-center gap-3 border-t border-neutral-100 py-3 text-sm"><span className="font-bold text-amber-800">TEST</span><span>{issue.title}　{issue.issueTitle}</span></a>)}
             </section>}
             <ReadingShelfRow title={newsletter.shelf} items={subscriptions.filter(book=>book.available!==false).map(book=>({work:{id:book.id,owner:book.owner,title:book.title,content:null,cover_image:book.cover_image},date:book.created_at??null,author:""}))} emptyMessage={newsletter.empty} renderActions={work=>subscriptionActions(work.id)} renderBadge={work=><NewsletterReadingDot status={subscriptions.find(book=>book.id===work.id)?.readingStatus}/>}/>
-            {subscriptions.filter(book=>book.available===false).map(book=><div key={book.id} className="rounded-lg border p-3 text-sm text-neutral-600">{newsletter.unavailable} {subscriptionCancel(book.id)}</div>)}
+            {subscriptions.filter(book=>book.available===false).map(book=><div key={book.id} className="rounded-lg border p-3 text-sm text-neutral-600">{newsletter.unavailable} {subscriptionSettings(book.id)} {subscriptionCancel(book.id)}</div>)}
           </div>
           : tab==="stepbook" ? <StepbookShelf/>
           : tab==="history" ? <div className="space-y-4">
