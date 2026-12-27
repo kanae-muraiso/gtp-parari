@@ -17,6 +17,8 @@ const supabase={auth:{getSession:async()=>({data:{session}}),onAuthStateChange:c
 const hook=load("src/components/parari/workSubscriptions/useSubscriptionSession.ts",{"@/lib/supabaseClient":{supabase}});
 const newsletterCopy=load("src/lib/parari/customerContacts/newsletterContactCopy.ts"),newsletterLinks=load("src/lib/parari/customerContacts/newsletterContactLinks.ts",{"@/lib/parari/workSubscriptions/links":links,"@/lib/parari/i18n/locale":locale});
 const common={"@/lib/parari/customerContacts/newsletterContactCopy":newsletterCopy,"@/lib/parari/customerContacts/newsletterContactLinks":newsletterLinks,"next/navigation":{useParams:()=>({id:W})},"@/components/parari/settings/PreferredUiLocale":{usePreferredUiLocale:()=>({locale:"ja"}),getPreferredUiLocale:()=>"ja"},"@/components/parari/workSubscriptions/useSubscriptionSession":hook,"@/lib/parari/workSubscriptions/managementCopy":copy,"@/lib/parari/workSubscriptions/managementConfig":config,"@/lib/parari/workSubscriptions/links":links,"@/lib/parari/i18n/locale":locale};
+common["@/lib/parari/messages/customerTypes"]=load("src/lib/parari/messages/customerTypes.ts");
+common["@/lib/parari/messages/customerCopy"]=load("src/lib/parari/messages/customerCopy.ts");
 common["@/lib/parari/workSubscriptions/readerListCopy"]=load("src/lib/parari/workSubscriptions/readerListCopy.ts");
 common["@/lib/parari/workSubscriptions/copy"]=load("src/lib/parari/workSubscriptions/copy.ts");
 common["@/components/parari/workSubscriptions/SubscriptionContactControls"]=load("src/components/parari/workSubscriptions/SubscriptionContactControls.tsx",common);

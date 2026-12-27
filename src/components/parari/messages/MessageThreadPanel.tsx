@@ -1,6 +1,11 @@
 "use client";
 
 import * as React from "react";
+import {isCustomerContext,type CustomerContext} from "@/lib/parari/messages/customerTypes";
+import {useSubscriptionSession} from "@/components/parari/workSubscriptions/useSubscriptionSession";
+import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
+import {customerMessageCopy} from "@/lib/parari/messages/customerCopy";
+import CustomerMessageSettings from "./CustomerMessageSettings";
 import {NOTIFICATION_CHANGED} from "@/components/parari/notifications/NotificationBell";
 
 import {
@@ -35,6 +40,7 @@ type ConversationInfo = {
 
   relationship_label:
     string;
+  customer?:{tracked:boolean;canSend:boolean;blockedByMe:boolean};
 };
 
 
@@ -45,7 +51,9 @@ type MessageThreadPanelProps = {
     | "application"
     | "calendar"
     | "membership"
-    | "collaboration";
+    | "collaboration"
+    | CustomerContext;
+  readerId?:string|null;
 
   contextId?: string | null;
 
@@ -92,10 +100,17 @@ export default function MessageThreadPanel({
   threadId,
   contextType,
   contextId,
+  readerId,
   fallbackCounterpartLabel =
     "連絡相手",
   onClose,
 }: MessageThreadPanelProps) {
+  const {locale}=usePreferredUiLocale("ja"),customerCopy=customerMessageCopy(locale);
+  const {token,isCurrent}=useSubscriptionSession(true);
+  const currentSession=React.useRef(isCurrent);currentSession.current=isCurrent;
+  const requestRef=React.useRef<{text:string;id:string}|null>(null);
+  const [displayToken,setDisplayToken]=React.useState<string|null>(null);
+
   const [
     conversation,
     setConversation,
@@ -157,7 +172,7 @@ export default function MessageThreadPanel({
             await supabase.auth.getSession();
 
           if (
-            !session?.access_token
+            !session?.access_token||!currentSession.current(session.access_token)
           ) {
             setStatusMessage(
               "ログイン情報を確認できませんでした。",
@@ -186,6 +201,7 @@ export default function MessageThreadPanel({
               "contextId",
               contextId,
             );
+            if(readerId&&isCustomerContext(contextType))params.set("readerId",readerId);
           } else {
             setStatusMessage(
               "メッセージを開けませんでした。",
@@ -229,6 +245,8 @@ export default function MessageThreadPanel({
                 }
               | null;
 
+          if(!currentSession.current(session.access_token))return;
+          setDisplayToken(session.access_token);
           if (
             !response.ok ||
             !result?.ok
@@ -271,9 +289,7 @@ export default function MessageThreadPanel({
             error,
           );
 
-          setStatusMessage(
-            "メッセージを取得できませんでした。",
-          );
+          if(token&&currentSession.current(token)){setDisplayToken(token);setStatusMessage("メッセージを取得できませんでした。");}
         } finally {
           setLoading(false);
         }
@@ -282,12 +298,14 @@ export default function MessageThreadPanel({
         threadId,
         contextType,
         contextId,
+        readerId,token,
       ],
     );
 
 
+  React.useEffect(()=>{setConversation(null);setMessages([]);setDraft("");setDisplayToken(null);requestRef.current=null;},[token,threadId,contextId,readerId]);
   React.useEffect(() => {
-    void loadMessages();
+    if(token)void loadMessages();
   }, [
     loadMessages,
   ]);
@@ -321,7 +339,7 @@ export default function MessageThreadPanel({
         await supabase.auth.getSession();
 
       if (
-        !session?.access_token
+        !session?.access_token||!currentSession.current(session.access_token)
       ) {
         setStatusMessage(
           "ログイン情報を確認できませんでした。",
@@ -337,6 +355,9 @@ export default function MessageThreadPanel({
           message:
             normalizedDraft,
         };
+      if(!requestRef.current||requestRef.current.text!==normalizedDraft)requestRef.current={text:normalizedDraft,id:crypto.randomUUID()};
+      payload.requestId=requestRef.current.id;
+      if(conversation?.counterpart.user_id)payload.expectedCounterpart=conversation.counterpart.user_id;
 
       if (threadId) {
         payload.threadId =
@@ -350,6 +371,7 @@ export default function MessageThreadPanel({
 
         payload.contextId =
           contextId;
+        if(readerId&&isCustomerContext(contextType))payload.readerId=readerId;
       } else {
         setStatusMessage(
           "メッセージを送信できませんでした。",
@@ -400,6 +422,7 @@ export default function MessageThreadPanel({
             }
           | null;
 
+      if(!currentSession.current(session.access_token))return;
       if (
         !response.ok ||
         !result?.ok ||
@@ -436,7 +459,9 @@ export default function MessageThreadPanel({
         });
       }
 
+      requestRef.current=null;
       setDraft("");
+      if(isCustomerContext(contextType)||conversation?.customer)void loadMessages();
     } catch (error) {
       console.error(
         "[MESSAGE panel] send failed:",
@@ -452,6 +477,10 @@ export default function MessageThreadPanel({
   }
 
 
+  if(token===undefined||displayToken!==token&&!!token)return <p role="status" className="mt-4 text-sm text-neutral-500">…</p>;
+  if(!token)return <p className="mt-4 text-sm text-neutral-500">ログインしてください。</p>;
+  const customerTracked=isCustomerContext(contextType)||conversation?.customer?.tracked===true;
+  const customerUnavailable=customerTracked&&conversation?.customer?.canSend!==true;
   const counterpartName =
     conversation
       ?.counterpart
@@ -543,8 +572,11 @@ export default function MessageThreadPanel({
         )}
       </div>
 
+      {customerTracked&&<p className="mt-3 text-xs text-neutral-600">{customerUnavailable?customerCopy.unavailable:customerCopy.help}</p>}
+      {conversation?.thread_id&&conversation?.customer?.tracked&&<CustomerMessageSettings threadId={conversation.thread_id} onChanged={()=>void loadMessages()}/>}
       <div className="mt-4">
         <textarea
+          disabled={customerUnavailable||loading}
           value={draft}
           onChange={(event) => {
             setDraft(
@@ -566,7 +598,7 @@ export default function MessageThreadPanel({
           <button
             type="button"
             disabled={
-              sending ||
+              sending ||loading||customerUnavailable||
               !draft.trim()
             }
             onClick={() => {

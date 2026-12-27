@@ -2,6 +2,7 @@
 // 2026-12-27 JST — PART: STUDIO read-only CONTACT dashboard.
 "use client";
 import {useEffect,useRef,useState} from "react";
+import {customerMessageCopy} from "@/lib/parari/messages/customerCopy";
 import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
 import {useSubscriptionSession} from "@/components/parari/workSubscriptions/useSubscriptionSession";
 import MyAreaHeader from "@/components/parari/navigation/MyAreaHeader";
@@ -68,7 +69,7 @@ export default function ContactsPage(){
        <p className="text-xs text-neutral-600">{c.last}: {date(r.latestAt)}</p>
       </div><span className={"rounded-full px-2 py-1 text-xs "+(r.marketing?"bg-emerald-100 text-emerald-900":"bg-neutral-100 text-neutral-700")}>{common.marketing}: {r.marketing?common.allowed:common.notAllowed}</span></div>
       <div className="mt-2 flex flex-wrap gap-1">{[...new Set(r.relations.map(f=>f.kind))].map(k=><span key={k} className="rounded bg-neutral-100 px-2 py-1 text-xs">{c[k]}</span>)}</div>
-      <details className="mt-3 text-sm"><summary className="cursor-pointer font-medium">{c.history} ({r.relations.length})</summary><ul className="mt-2 space-y-2">{r.relations.map((f,i)=><li key={f.kind+f.sourceId+i} className="rounded-lg border p-3"><p className="break-words font-medium">{c[f.kind]} · {f.title}</p><p className="text-xs text-neutral-600">{date(f.registeredAt)} · {f.kind==="work"?common.active:f.kind==="newsletter"?(f.status==="paid"?c.paid:c.free):f.status}{f.paymentStatus?" · "+f.paymentStatus:""}{f.entitlementActive!==undefined?" · "+(f.entitlementActive?c.active:c.inactive):""}{f.recordRef?" · #"+f.recordRef:""}</p>{f.confirmedAt&&<p className="text-xs text-neutral-500">{date(f.confirmedAt)}</p>}<a className="text-xs underline" href={localizedHref(sourceHref(f),locale)}>{c.source}</a></li>)}</ul></details>
+      <details className="mt-3 text-sm"><summary className="cursor-pointer font-medium">{c.history} ({r.relations.length})</summary><ul className="mt-2 space-y-2">{r.relations.map((f,i)=><li key={f.kind+f.sourceId+i} className="rounded-lg border p-3"><p className="break-words font-medium">{c[f.kind]} · {f.title}</p><p className="text-xs text-neutral-600">{date(f.registeredAt)} · {f.kind==="work"?common.active:f.kind==="newsletter"?(f.status==="paid"?c.paid:c.free):f.status}{f.paymentStatus?" · "+f.paymentStatus:""}{f.entitlementActive!==undefined?" · "+(f.entitlementActive?c.active:c.inactive):""}{f.recordRef?" · #"+f.recordRef:""}</p>{f.confirmedAt&&<p className="text-xs text-neutral-500">{date(f.confirmedAt)}</p>}<a className="text-xs underline" href={localizedHref(sourceHref(f),locale)}>{c.source}</a>{f.messageHref&&<a className="ml-3 rounded-lg border px-2 py-1 text-xs" href={localizedHref(f.messageHref,locale)}>{customerMessageCopy(locale).message}</a>}</li>)}</ul></details>
      </li>)}</ul>}
      <nav className="flex items-center justify-between gap-2 text-sm"><button className={button} disabled={!offset} onClick={()=>setOffset(Math.max(0,offset-PAGE))}>{common.previous}</button><span>{data.total?offset+1:0}–{Math.min(offset+PAGE,data.total)} / {data.total}</span><button className={button} disabled={offset+PAGE>=data.total} onClick={()=>setOffset(offset+PAGE)}>{common.next}</button></nav>
      <div className="space-y-2 border-t pt-4">

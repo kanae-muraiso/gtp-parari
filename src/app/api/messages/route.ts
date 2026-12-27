@@ -24,6 +24,9 @@ import {
 } from "@/lib/billing/supabaseAdmin";
 
 
+import {isCustomerContext,MESSAGE_UUID} from "@/lib/parari/messages/customerTypes";
+import {customerMessage,customerThreadState,customerMessageSettings,parseCustomerSelection} from "@/lib/parari/messages/customerServer";
+
 const UUID_RE =
   /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 
@@ -147,6 +150,8 @@ function getRoleLabel(
     | undefined,
 ) {
   switch (role) {
+    case "customer_author": return "作者";
+    case "customer_reader": return "購読者・購入者";
     case "application_owner":
       return "主催者";
 
@@ -811,7 +816,7 @@ async function hasActiveContext(
       .eq(
         "status",
         "active",
-      );
+      ).in("context_type",["application","calendar","membership","collaboration"]);
 
   if (error) {
     console.error(
@@ -929,7 +934,7 @@ async function insertMessage(
 //   APPLICATION等の入口から会話を開く
 // ============================================================
 
-export async function GET(
+async function getMessages(
   request: NextRequest,
 ) {
   const auth =
@@ -1047,6 +1052,17 @@ export async function GET(
       );
     }
 
+    const legacyCanSend=await hasActiveContext(access.thread.id);
+    let customerState: {tracked:boolean;canSend:boolean;blockedByMe:boolean}|undefined;
+    if(!auth.user.is_anonymous){
+      try{
+        const customer=await customerThreadState(auth.user.id,access.thread);
+        if(customer.tracked){
+          const settings=await customerMessageSettings(auth.user.id,null,access.thread.id);
+          customerState={tracked:true,canSend:legacyCanSend||customer.state?.canSend===true,blockedByMe:settings?.blockedByMe===true};
+        }
+      }catch{/* Message history remains available; server always rechecks actual send. */}
+    }
     const counterpartRole =
       latestContext
         ? (
@@ -1063,6 +1079,7 @@ export async function GET(
       conversation: {
         thread_id:
           access.thread.id,
+        ...(customerState?{customer:customerState}:{}),
 
         counterpart,
 
@@ -1120,6 +1137,16 @@ export async function GET(
       );
     }
 
+    if(isCustomerContext(rawContextType)){
+      if(auth.user.is_anonymous)return customerDenied();
+      const sel=parseCustomerSelection(rawContextType,contextId,request.nextUrl.searchParams.get("readerId"));
+      if(!sel)return customerDenied();
+      const result=await customerMessage(auth.user.id,sel,null);
+      if(!result||!("canSend" in result))return customerDenied();
+      const [counterpart,history]=await Promise.all([loadProfile(result.counterpartId),result.threadId?loadMessages(result.threadId):Promise.resolve({ok:true,messages:[]})]);
+      if(!history.ok)return customerDenied();
+      return NextResponse.json({ok:true,conversation:{thread_id:result.threadId,counterpart,relationship_label:getRoleLabel(result.authorId===result.counterpartId?"customer_author":"customer_reader"),customer:{tracked:true,canSend:result.canSend,blockedByMe:result.blockedByMe}},messages:history.messages.map(m=>({id:m.id,body:m.body,created_at:m.created_at,is_mine:m.sender_user_id===auth.user.id}))});
+    }
     const contextType =
       rawContextType as
         MessageContextType;
@@ -1534,7 +1561,7 @@ export async function GET(
 //   threadがなければこの瞬間にだけ作る
 // ============================================================
 
-export async function POST(
+async function postMessages(
   request: NextRequest,
 ) {
   const auth =
@@ -1565,6 +1592,9 @@ export async function POST(
           contextType?: unknown;
           contextId?: unknown;
           message?: unknown;
+          readerId?:unknown;
+          expectedCounterpart?:unknown;
+          requestId?:unknown;
         }
       | null;
 
@@ -1658,16 +1688,11 @@ export async function POST(
       );
 
     if (!canSend) {
-      return NextResponse.json(
-        {
-          ok: false,
-          message:
-            "この相手への新しいメッセージは現在送信できません。",
-        },
-        {
-          status: 403,
-        },
-      );
+      if(auth.user.is_anonymous||typeof body?.requestId!=="string"||!MESSAGE_UUID.test(body.requestId))return customerDenied();
+      const other=access.thread.user_a_id===auth.user.id?access.thread.user_b_id:access.thread.user_a_id;
+      const result=await customerThreadState(auth.user.id,access.thread,{body:messageBody,requestId:body.requestId,expectedOther:other});
+      if(!result.result)return customerDenied();
+      return NextResponse.json({ok:true,conversation:{thread_id:result.result.threadId},createdMessage:result.result.message});
     }
 
     const inserted =
@@ -1738,6 +1763,14 @@ export async function POST(
     );
   }
 
+  if(isCustomerContext(rawContextType)){
+    if(auth.user.is_anonymous||typeof body?.requestId!=="string"||!MESSAGE_UUID.test(body.requestId)||typeof body.expectedCounterpart!=="string"||!MESSAGE_UUID.test(body.expectedCounterpart))return customerDenied();
+    const sel=parseCustomerSelection(rawContextType,contextId,body.readerId);
+    if(!sel)return customerDenied();
+    const result=await customerMessage(auth.user.id,sel,null,{body:messageBody,requestId:body.requestId,expectedOther:body.expectedCounterpart});
+    if(!result||!("message" in result))return customerDenied();
+    return NextResponse.json({ok:true,conversation:{thread_id:result.threadId},createdMessage:result.message});
+  }
   const contextType =
     rawContextType as
       MessageContextType;
@@ -1825,3 +1858,19 @@ export async function POST(
     },
   });
 }
+
+
+// Preserve existing APPLICATION routes; customer operations are fail-closed.
+function customerDenied(){return NextResponse.json({ok:false,message:"この相手への新しいメッセージは現在送信できません。",code:"unavailable"},{status:403});}
+async function privateResponse(run:()=>Promise<NextResponse>){
+ try{
+  const response=await run();
+  response.headers.set("Cache-Control","private, no-store");
+  response.headers.set("Vary","Authorization");
+  return response;
+ }catch{
+  return NextResponse.json({ok:false,message:"メッセージを確認できませんでした。",code:"unavailable"},{status:503,headers:{"Cache-Control":"private, no-store","Vary":"Authorization"}});
+ }
+}
+export function GET(request:NextRequest){return privateResponse(()=>getMessages(request));}
+export function POST(request:NextRequest){return privateResponse(()=>postMessages(request));}

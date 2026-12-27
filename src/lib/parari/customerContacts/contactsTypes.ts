@@ -8,7 +8,7 @@ export const CONTACT_PAGE_SIZE=25;
 // Operational scan safety only, NOT pricing, enrollment or customer quotas.
 export const CONTACT_SCAN_LIMIT=1000;
 export const CONTACT_SOURCE_LIMIT=250;
-export type ContactFact={kind:ContactKind;sourceId:string;title:string;registeredAt:string;status:string;recordRef?:string;entitlementActive?:boolean;paymentStatus?:string;confirmedAt?:string|null};
+export type ContactFact={kind:ContactKind;sourceId:string;title:string;registeredAt:string;status:string;recordRef?:string;entitlementActive?:boolean;paymentStatus?:string;confirmedAt?:string|null;messageHref?:string};
 export type ContactRow={key:string;guest:boolean;email:string|null;marketing:boolean;firstAt:string;latestAt:string;relations:ContactFact[]};
 export type ContactSummary={registeredCustomers:number;guestRecords:number;marketingCustomers:number;byKind:Record<ContactKind,number>};
 export type ContactList={summary:ContactSummary;rows:ContactRow[];total:number;offset:number;pageSize:number};

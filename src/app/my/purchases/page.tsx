@@ -11,6 +11,11 @@
 
 import React from "react";
 import Link from "next/link";
+import {customerMessageHref} from "@/lib/parari/messages/customerTypes";
+import {customerMessageCopy} from "@/lib/parari/messages/customerCopy";
+import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
+import {localizedHref} from "@/lib/parari/i18n/locale";
+import {useSubscriptionSession} from "@/components/parari/workSubscriptions/useSubscriptionSession";
 
 import MyAreaHeader from "@/components/parari/navigation/MyAreaHeader";
 import MyPrimaryTabs from "@/components/parari/navigation/MyPrimaryTabs";
@@ -18,6 +23,7 @@ import { supabase } from "@/lib/supabaseClient";
 
 type Entitlement = {
   work_id: string | null;
+  source_purchase_id?:string|null;
   created_at: string;
 };
 
@@ -39,11 +45,18 @@ type Subscription = {
 type Product = {
   id: string;
   name: string;
+  work_id?:string|null;
+  product_type?:string;
   amount: number | string;
   currency: string;
 };
 
 export default function PurchasesPage() {
+  const {locale}=usePreferredUiLocale("ja"),messageCopy=customerMessageCopy(locale);
+  const {token,isCurrent}=useSubscriptionSession(true);const currentSession=React.useRef(isCurrent);currentSession.current=isCurrent;
+  const [registered,setRegistered]=React.useState(false);
+  const [purchaseRefs,setPurchaseRefs]=React.useState<Map<string,string>>(new Map());
+  const [loadedToken,setLoadedToken]=React.useState<string|null>(null);
   const [works, setWorks] =
     React.useState<Work[]>([]);
   const [subscriptions, setSubscriptions] =
@@ -61,7 +74,7 @@ export default function PurchasesPage() {
 
   React.useEffect(() => {
     let cancelled = false;
-
+    setRegistered(false);setWorks([]);setSubscriptions([]);setProductsById(new Map());setPurchaseRefs(new Map());setLoadedToken(null);
     async function load() {
       setLoading(true);
       setMessage("");
@@ -70,7 +83,7 @@ export default function PurchasesPage() {
         data: { user },
       } = await supabase.auth.getUser();
 
-      if (!user) {
+      if (!user||!token||!currentSession.current(token)) {
         if (!cancelled) {
           setMessage(
             "購入済み作品を見るにはログインが必要です。",
@@ -90,7 +103,7 @@ export default function PurchasesPage() {
         supabase
           .from("commerce_entitlements")
           .select(
-            "work_id,created_at",
+            "work_id,created_at,source_purchase_id",
           )
           .eq("user_id", user.id)
           .eq("status", "active")
@@ -114,8 +127,8 @@ export default function PurchasesPage() {
           ),
       ]);
 
-      if (cancelled) return;
-
+      if (cancelled||!currentSession.current(token)) return;
+      setLoadedToken(token);setRegistered(!user.is_anonymous);
       const {
         data: entitlements,
         error: entitlementError,
@@ -143,6 +156,9 @@ export default function PurchasesPage() {
         );
       }
 
+      const refs=new Map<string,string>();
+      if(!entitlementError)for(const e of (entitlements??[]) as Entitlement[])if(e.work_id&&e.source_purchase_id&&!refs.has(e.work_id))refs.set(e.work_id,e.source_purchase_id);
+      setPurchaseRefs(refs);
       const nextSubscriptions =
         subscriptionError
           ? []
@@ -166,11 +182,11 @@ export default function PurchasesPage() {
         } = await supabase
           .from("commerce_products")
           .select(
-            "id,name,amount,currency",
+            "id,name,amount,currency,work_id,product_type",
           )
           .in("id", productIds);
 
-        if (!cancelled && !productError) {
+        if (!cancelled && currentSession.current(token) && !productError) {
           setProductsById(
             new Map(
               ((productRows ?? []) as Product[]).map(
@@ -186,6 +202,7 @@ export default function PurchasesPage() {
         setProductsById(new Map());
       }
 
+      if(cancelled||!currentSession.current(token))return;
       const ids =
         entitlementError
           ? []
@@ -225,7 +242,7 @@ export default function PurchasesPage() {
           "is_deleted.is.null,is_deleted.eq.false",
         );
 
-      if (cancelled) return;
+      if (cancelled||!currentSession.current(token)) return;
 
       if (workError) {
         console.error(
@@ -270,7 +287,7 @@ export default function PurchasesPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [token]);
 
   async function cancelSubscription(
     subscriptionId: string,
@@ -371,7 +388,9 @@ export default function PurchasesPage() {
             PARARIで購入した作品は、ここからいつでも開けます。
           </p>
 
-          {loading ? (
+          {token===null ? (
+            <p className="mt-5 text-sm text-neutral-500">ログインが必要です。</p>
+          ) : loading||loadedToken!==token ? (
             <p className="mt-8 text-sm text-neutral-500">
               読み込んでいます…
             </p>
@@ -382,11 +401,8 @@ export default function PurchasesPage() {
           ) : (
             <div className="mt-8 grid grid-cols-2 gap-4 md:grid-cols-3">
               {works.map((work) => (
-                <Link
-                  key={work.id}
-                  href={`/p/${work.id}`}
-                  className="rounded-2xl border border-neutral-200 p-5 transition hover:bg-neutral-50"
-                >
+                <article key={work.id} className="rounded-2xl border border-neutral-200 p-5">
+                <Link href={`/p/${work.id}`} className="block transition hover:underline">
                   <div className="text-base font-bold text-neutral-950">
                     {work.title ||
                       "（無題）"}
@@ -395,6 +411,8 @@ export default function PurchasesPage() {
                     購入済み
                   </div>
                 </Link>
+                {registered&&loadedToken===token&&purchaseRefs.has(work.id)&&<Link className="mt-3 inline-block rounded-lg border px-3 py-1.5 text-xs" href={localizedHref(customerMessageHref("work_purchase",purchaseRefs.get(work.id)!),locale)}>{messageCopy.message}</Link>}
+                </article>
               ))}
             </div>
           )}
@@ -407,7 +425,9 @@ export default function PurchasesPage() {
               定期契約
             </h2>
 
-            {loading ? (
+            {token===null ? (
+            <p className="mt-5 text-sm text-neutral-500">ログインが必要です。</p>
+          ) : loading||loadedToken!==token ? (
               <p className="mt-5 text-sm text-neutral-500">
                 読み込んでいます…
               </p>
@@ -461,6 +481,7 @@ export default function PurchasesPage() {
                         </span>
                       </div>
 
+                      {registered&&loadedToken===token&&product?.product_type==="recurring"&&product.work_id&&<Link className="mt-3 inline-block rounded-lg border px-3 py-1.5 text-xs" href={localizedHref(customerMessageHref("newsletter_subscription",product.work_id),locale)}>{messageCopy.message}</Link>}
                       {cancelScheduled ? (
                         <p className="mt-3 text-xs leading-6 text-neutral-500">
                           現在の請求期間の終了後に自動課金が停止します。
