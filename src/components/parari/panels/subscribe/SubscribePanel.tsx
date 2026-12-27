@@ -7,6 +7,7 @@ import {subscribeCopy} from "@/lib/parari/newsletter/subscribeCopy";
 import {isSupportedSubscribeBody,serializeSubscribePanel,type SubscribePanelData} from "@/lib/parari/newsletter/subscribeSsot";
 import type {PanelEditorProps,PanelRendererProps} from "../panelDefinitionTypes";
 import {stepbookRequest} from "@/lib/parari/stepbook/client";
+import {newsletterContactHref} from "@/lib/parari/customerContacts/newsletterContactLinks";
 import {newsletterRequest,type NewsletterCard} from "@/lib/parari/newsletter/subscriptionsClient";
 
 const btn="rounded-lg bg-neutral-900 px-5 py-2.5 text-sm font-medium text-white disabled:opacity-50";
@@ -49,14 +50,19 @@ export function SubscribePanelEditor({data,block,onChangeRaw,renderNestedPanelEd
 // unavailable, or already subscribed. The authoring preview never performs enrollment.
 export function SubscribeReaderGate({bookId,buttonLabel,children}:{bookId:string;buttonLabel:string;children:(button:ReactNode)=>ReactNode}){
   const {locale}=usePreferredUiLocale("ja"),c=subscribeCopy(locale);
-  const [state,setState]=useState<{bookId:string;available:boolean;subscribed:boolean;loggedIn:boolean;free:boolean;paid:boolean;stepbook?:boolean;paidProduct:{id:string;amount:number|string;currency:string}|null}|null>(null);
+  const [state,setState]=useState<{bookId:string;available:boolean;subscribed:boolean;loggedIn:boolean;free:boolean;paid:boolean;stepbook?:boolean;consentRequired?:boolean;paidProduct:{id:string;amount:number|string;currency:string}|null}|null>(null);
   const [busy,setBusy]=useState(false),[message,setMessage]=useState("");
   useEffect(()=>{let live=true;setState(null);setMessage("");
-    if(bookId)void newsletterRequest("?bookId="+encodeURIComponent(bookId)).then(({response,data:result,session})=>{if(live)setState({bookId,available:response.ok&&result.available===true,subscribed:response.ok&&result.subscribed===true,loggedIn:!!session,free:result.free!==false,paid:result.paid===true,stepbook:result.stepbook===true,paidProduct:result.paidProduct??null});}).catch(()=>{if(live)setState(null);});
+    if(bookId)void newsletterRequest("?bookId="+encodeURIComponent(bookId)).then(({response,data:result,session})=>{if(live)setState({bookId,available:response.ok&&result.available===true,subscribed:response.ok&&result.subscribed===true,loggedIn:!!session,free:result.free!==false,paid:result.paid===true,stepbook:result.stepbook===true,consentRequired:result.consentRequired===true,paidProduct:result.paidProduct??null});}).catch(()=>{if(live)setState(null);});
     return()=>{live=false;};
   },[bookId]);
   async function join(){
     if(!bookId||busy||!state?.available||!state.free||state.subscribed)return;
+    if(state.consentRequired&&!state.stepbook){
+      const href=newsletterContactHref(bookId,"join",window.location.pathname+window.location.search+window.location.hash,locale);
+      if(href)window.location.assign(href);
+      return;
+    }
     if(!state.loggedIn){window.location.href="/login?returnTo="+encodeURIComponent(window.location.pathname+window.location.search);return;}
     setBusy(true);setMessage("");
     try{

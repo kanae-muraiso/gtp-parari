@@ -52,13 +52,13 @@ const server=load("src/lib/parari/customerContacts/newsletterConsentServer.ts",{
 });
 const route=load("src/app/api/newsletter/contact-consent/route.ts",{"next/server":{NextResponse:{json:(body,opts)=>({body,...opts})}},"@/lib/parari/customerContacts/newsletterConsentServer":server});
 const req=(body,token=true)=>({headers:new Headers(token?{authorization:"Bearer test"}:{}),nextUrl:new URL("https://reader.invalid/?bookId="+W),json:async()=>body});
-const input={action:"grant",bookId:W,expectedAuthorId:A,confirmed:true,shareEmail:true,shareNoticeVersion:newsVersion,marketingOptIn:false};
+const input={action:"grant",bookId:W,expectedAuthorId:A,expectedEmail:reader.email,confirmed:true,shareEmail:true,shareNoticeVersion:newsVersion,marketingOptIn:false};
 const rpcCalls=()=>calls.filter(c=>c[0]==="rpc");
 (async()=>{
  assert.equal((await route.GET(req(null,false))).status,401);
  let result=await route.GET(req(null));assert.equal(result.status,200);assert.equal(result.body.offer.share,false);assert.equal(result.body.offer.marketingGranted,true);
  assert.equal(result.headers["Cache-Control"],"private, no-store");assert.ok(!JSON.stringify(result.body).includes(fp));assert.equal(rpcCalls().length,0);
- for(const bad of [{...input,confirmed:false},{...input,shareEmail:false},{...input,shareNoticeVersion:"old"},{...input,marketingOptIn:true},{...input,expectedAuthorId:B}]){
+ for(const bad of [{...input,confirmed:false},{...input,shareEmail:false},{...input,shareNoticeVersion:"old"},{...input,marketingOptIn:true},{...input,expectedAuthorId:B},{...input,expectedEmail:"stale@example.invalid"}]){
   assert.ok((await route.POST(req(bad))).status>=400);assert.equal(rpcCalls().length,0);
  }
  actor={...reader,email_confirmed_at:null};assert.equal((await route.POST(req(input))).status,403);assert.equal(rpcCalls().length,0);actor=reader;

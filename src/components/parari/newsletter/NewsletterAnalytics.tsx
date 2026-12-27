@@ -2,12 +2,16 @@
 "use client";
 import React from "react";
 import {supabase} from "@/lib/supabaseClient";
+import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
+import {workSubscriberCopy} from "@/lib/parari/workSubscriptions/managementCopy";
+import {localizedHref} from "@/lib/parari/i18n/locale";
 import {percent,type NewsletterAnalytics as Analytics} from "@/lib/parari/newsletter/analytics";
 
 const rate=(n:number,total:number)=>{const value=percent(n,total);return value===null?"—":value+"%";};
 const btn="rounded-full border border-neutral-300 bg-white px-3 py-1.5 text-xs font-semibold disabled:opacity-40";
 function date(value:string){return new Intl.DateTimeFormat("ja-JP",{timeZone:"Asia/Tokyo",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false}).format(new Date(value));}
 export function NewsletterAnalytics({bookId,revision}:{bookId:string;revision:number}){
+  const {locale}=usePreferredUiLocale("ja"),contact=workSubscriberCopy(locale);
   const [expanded,setExpanded]=React.useState(false);
   const [page,setPage]=React.useState(0);
   const [refresh,setRefresh]=React.useState(0);
@@ -34,6 +38,7 @@ export function NewsletterAnalytics({bookId,revision}:{bookId:string;revision:nu
   return <section className="mt-1 border-t border-neutral-100 px-1.5 py-1 text-xs text-neutral-700" aria-label="購読状況・読了率">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <button type="button" className="min-h-9 rounded px-1.5 text-xs text-neutral-600 hover:bg-neutral-50 hover:text-neutral-800 focus-visible:outline focus-visible:outline-[#91abc5]" aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}>{expanded?"▾":"▸"} 購読状況・読了率</button>
+      {expanded&&<a className={btn+" inline-block"} href={localizedHref("/my/newsletter-contacts/"+encodeURIComponent(bookId),locale)}>{contact.subscribers}</a>}
       {expanded&&<button type="button" className={btn} disabled={loading} onClick={()=>setRefresh(v=>v+1)}>更新</button>}
     </div>
     {expanded&&<div className="mt-4 space-y-4">

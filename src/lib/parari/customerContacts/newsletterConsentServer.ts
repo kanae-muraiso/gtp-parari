@@ -8,11 +8,11 @@ import {subscriptionActor} from "@/lib/parari/workSubscriptions/offerServer";
 import {AUTHOR_EMAIL_MARKETING_NOTICE_VERSION,NEWSLETTER_EMAIL_SHARE_NOTICE_VERSION,verifiedEmailFingerprint,
   validAuthorMarketingGrant,relationshipEmailPermissions,type VerifiedReader,type AuthorMarketingReceipt} from "./permissions";
 
-type NewsletterReceipt = {
+export type NewsletterReceipt = {
   user_id:string;share_author_id:string|null;share_notice_version:string|null;
   share_email_fingerprint:string|null;share_consented_at:string|null;share_revoked_at:string|null;
 };
-const fields="user_id,share_author_id,share_notice_version,share_email_fingerprint,share_consented_at,share_revoked_at";
+export const newsletterReceiptFields="user_id,share_author_id,share_notice_version,share_email_fingerprint,share_consented_at,share_revoked_at";
 
 // This adapter requires a live newsletter relationship as well as the exact
 // reader-consented recipient. Never infer consent from a paid contract/email.
@@ -24,7 +24,7 @@ export function newsletterContactPermissions(currentOwner:string,user:VerifiedRe
 }
 
 async function ownReceipt(bookId:string,readerId:string):Promise<NewsletterReceipt|null>{
-  const {data,error}=await supabaseAdmin.from(subscriptionTable).select(fields).eq("book_id",bookId).eq("user_id",readerId).maybeSingle();
+  const {data,error}=await supabaseAdmin.from(subscriptionTable).select(newsletterReceiptFields).eq("book_id",bookId).eq("user_id",readerId).maybeSingle();
   if(error)throw error;
   return data;
 }
@@ -46,7 +46,7 @@ async function marketingReceipt(owner:string,reader:string):Promise<AuthorMarket
 }
 
 // Returns only the authenticated reader's own current email and permissions.
-// No author-side subscriber directory is created in STEP 3.
+// Author-side projection is separate and has its own owner scope.
 export async function newsletterConsentOffer(token:string|null,bookId:string){
   if(!newsletterUuid.test(bookId))return {status:"invalid"} as const;
   const user=await subscriptionActor(token);if(!user)return {status:"unauthenticated"} as const;
@@ -69,7 +69,7 @@ export async function newsletterConsentOffer(token:string|null,bookId:string){
 }
 
 type Input={action?:unknown;bookId?:unknown;confirmed?:unknown;expectedAuthorId?:unknown;shareEmail?:unknown;
-  shareNoticeVersion?:unknown;marketingOptIn?:unknown;marketingNoticeVersion?:unknown};
+  shareNoticeVersion?:unknown;marketingOptIn?:unknown;marketingNoticeVersion?:unknown;expectedEmail?:unknown};
 export async function updateNewsletterConsent(token:string|null,input:unknown):Promise<string>{
   const v=input as Input|null;
   if(!v||typeof v.bookId!=="string"||!newsletterUuid.test(v.bookId)||v.confirmed!==true
@@ -83,6 +83,8 @@ export async function updateNewsletterConsent(token:string|null,input:unknown):P
       ||v.shareNoticeVersion!==NEWSLETTER_EMAIL_SHARE_NOTICE_VERSION||typeof v.marketingOptIn!=="boolean"
       ||(v.marketingOptIn&&v.marketingNoticeVersion!==AUTHOR_EMAIL_MARKETING_NOTICE_VERSION))return "invalid";
     const fp=verifiedEmailFingerprint(user);if(!fp)return "unverified";
+    // Consent applies only to the email actually displayed at confirmation.
+    if(typeof v.expectedEmail!=="string"||v.expectedEmail!==user.email)return "unavailable";
     const book=await currentNewsletter(v.bookId);
     if(!book||book.owner!==v.expectedAuthorId||book.owner===user.id||!(await ownerName(book.owner)))return "unavailable";
     if(v.action==="join"&&!newsletterAllowsFreeSubscription(book.content??""))return "unavailable";

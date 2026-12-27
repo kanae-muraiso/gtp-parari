@@ -1,0 +1,66 @@
+// Real reader consent page, author projection and shared SUBSCRIBE CTA in DOM.
+process.env.NODE_ENV="development";
+const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),ts=require("typescript"),React=require("react"),{JSDOM,VirtualConsole}=require("jsdom"),{createRoot}=require("react-dom/client");
+const act=React.act??require("react-dom/test-utils").act,rootDir=path.resolve(__dirname,".."),W="00000000-0000-4000-8000-000000000003",A="00000000-0000-4000-8000-000000000001";
+const virtualConsole=new VirtualConsole(),dom=new JSDOM("<div id='root'></div>",{url:"https://preview.parari.app/join/newsletter/"+W+"?mode=manage&returnTo=%2Fmy%2Fbookshelf%3Ftab%3Dsubscriptions",virtualConsole});
+global.window=dom.window;global.document=dom.window.document;global.location=dom.window.location;global.IS_REACT_ACT_ENVIRONMENT=true;window.confirm=()=>true;
+function load(file,imports={}){const {outputText,diagnostics}=ts.transpileModule(fs.readFileSync(path.join(rootDir,file),"utf8"),{fileName:file,reportDiagnostics:true,compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}});assert.equal(diagnostics.filter(d=>d.category===ts.DiagnosticCategory.Error).length,0,file);const m={exports:{}};new Function("require","module","exports",outputText)(name=>Object.hasOwn(imports,name)?imports[name]:require(name),m,m.exports);return m.exports;}
+const locale=load("src/lib/parari/i18n/locale.ts"),config=load("src/lib/parari/workSubscriptions/managementConfig.ts"),copy=load("src/lib/parari/workSubscriptions/copy.ts"),mgmt=load("src/lib/parari/workSubscriptions/managementCopy.ts",{"./managementConfig":config}),news=load("src/lib/parari/newsletter/subscribeCopy.ts"),contact=load("src/lib/parari/customerContacts/newsletterContactCopy.ts"),types=load("src/lib/parari/customerContacts/relationshipTypes.ts"),authReturn=load("src/lib/parari/auth/returnTo.ts");
+const links=load("src/lib/parari/workSubscriptions/links.ts",{"@/lib/parari/auth/returnTo":authReturn,"@/lib/parari/i18n/locale":locale});
+const newsletterLinks=load("src/lib/parari/customerContacts/newsletterContactLinks.ts",{"@/lib/parari/workSubscriptions/links":links,"@/lib/parari/i18n/locale":locale});
+for(const {code} of locale.UI_LOCALES){
+ assert.ok(Object.values(contact.newsletterContactCopy(code)).every(Boolean));
+ const href=new URL(newsletterLinks.newsletterContactHref(W,"join","/p/"+W+"?contentLang=en#p2",code),"https://fixture.invalid");
+ assert.equal(href.searchParams.get("returnTo"),"/p/"+W+"?contentLang=en#p2");assert.equal(href.searchParams.get("lang"),code);
+ assert.equal(new URL(newsletterLinks.newsletterContactHref(W,"join","//evil.invalid",code),"https://fixture.invalid").searchParams.get("returnTo"),"/p/"+W);
+}
+let session={access_token:"reader",user:{id:"reader"}},callback=null,posts=[],shared=false,marketingGranted=true,failJoin=false,offers=0;
+const supabase={auth:{getSession:async()=>({data:{session}}),onAuthStateChange:cb=>{callback=cb;return {data:{subscription:{unsubscribe(){if(callback===cb)callback=null;}}}}}}};
+const hook=load("src/components/parari/workSubscriptions/useSubscriptionSession.ts",{"@/lib/supabaseClient":{supabase}});
+const common={"next/navigation":{useParams:()=>({id:W})},"@/components/parari/settings/PreferredUiLocale":{usePreferredUiLocale:()=>({locale:"ja"})},"@/components/parari/workSubscriptions/useSubscriptionSession":hook,"@/lib/parari/workSubscriptions/managementCopy":mgmt,"@/lib/parari/workSubscriptions/copy":copy,"@/lib/parari/newsletter/subscribeCopy":news,"@/lib/parari/customerContacts/newsletterContactCopy":contact,"@/lib/parari/customerContacts/relationshipTypes":types,"@/lib/parari/workSubscriptions/links":links,"@/lib/parari/i18n/locale":locale};
+const {default:Reader}=load("src/app/join/newsletter/[id]/page.tsx",common),{default:Author}=load("src/app/my/newsletter-contacts/[id]/page.tsx",common);
+global.fetch=async(url,opts)=>{
+ if(url.includes("relationships")){
+  if(opts.headers.Authorization!=="Bearer author")return {status:404,ok:false,json:async()=>({ok:false})};
+  return {status:200,ok:true,json:async()=>({ok:true,kind:"newsletter",source:{id:W,title:"QA newsletter"},offset:0,pageSize:25,candidateTotal:1,rows:[{kind:"newsletter",readerId:"reader",email:"visible@example.invalid",registeredAt:"2026-12-26",tier:"free",marketing:"not_allowed"}]})};
+ }
+ if(opts.method==="POST"){
+  const body=JSON.parse(opts.body);posts.push(body);
+  if(failJoin)return {status:409,ok:false,json:async()=>({ok:false,code:"limit"})};
+  if(body.action==="revoke")shared=false;else if(body.action==="grant")shared=true;
+  return {status:200,ok:true,json:async()=>({ok:true,result:body.action==="revoke"?"revoked":"saved"})};
+ }
+ offers++;
+ const isReader=opts.headers.Authorization==="Bearer reader";
+ return {status:200,ok:true,json:async()=>({ok:true,offer:isReader?{available:true,title:"QA newsletter",authorName:"QA author",authorId:A,email:"reader@example.invalid",shareNoticeVersion:"newsletter-email-share-v1",marketingNoticeVersion:"work-subscription-v1",share:shared,marketingGranted,canJoin:true,canGrant:!failJoin,canRevoke:shared}:{available:false,canRevoke:false,share:false,canJoin:false,canGrant:false}})};
+};
+const root=createRoot(document.getElementById("root")),button=label=>[...document.querySelectorAll("button")].find(x=>x.textContent===label),screen=()=>document.getElementById("root").textContent,checks=()=>[...document.querySelectorAll("input[type=checkbox]")],click=async el=>{assert.ok(el);await act(async()=>el.click())};
+let ctaRequests=[],gateCalls=[];
+const {SubscribeReaderGate}=load("src/components/parari/panels/subscribe/SubscribePanel.tsx",{
+ ...common,"@/lib/parari/newsletter/subscribeSsot":{},"@/lib/parari/stepbook/client":{stepbookRequest:async()=>({response:{ok:true},data:{}})},
+ "@/lib/parari/newsletter/subscriptionsClient":{newsletterRequest:async(q,m,b)=>{ctaRequests.push([q,m,b]);return {response:{ok:true},data:{available:true,subscribed:false,free:true,consentRequired:true,paidProduct:null},session}}},
+ "@/lib/parari/customerContacts/newsletterContactLinks":{newsletterContactHref:(...args)=>{gateCalls.push(args);return newsletterLinks.newsletterContactHref(...args)}},
+});
+(async()=>{
+ await act(async()=>root.render(React.createElement(Reader)));
+ assert.ok(screen().includes("reader@example.invalid"));assert.equal(checks().length,2);assert.ok(checks().every(c=>!c.checked));assert.equal(posts.length,0);assert.ok(button("保存する").disabled);
+ await click(checks()[0]);assert.ok(!button("保存する").disabled);assert.ok(!checks()[1].checked);
+ await click(button("保存する"));assert.deepEqual(posts[0],{action:"grant",bookId:W,confirmed:true,expectedAuthorId:A,expectedEmail:"reader@example.invalid",shareEmail:true,shareNoticeVersion:"newsletter-email-share-v1",marketingOptIn:false,marketingNoticeVersion:"work-subscription-v1"});
+ assert.ok(screen().includes("共有済み"));assert.ok(screen().includes("すでに有効"));
+ await click(button("メール共有を取り消す"));assert.deepEqual(posts[1],{action:"revoke",bookId:W,confirmed:true});assert.ok(screen().includes("共有していません"));
+ // New join explicitly confirms sharing; optional marketing remains unchecked.
+ await act(async()=>root.render(null));failJoin=true;
+ dom.reconfigure({url:"https://preview.parari.app/join/newsletter/"+W+"?mode=join&returnTo="+encodeURIComponent("/p/"+W+"?contentLang=en#chapter")});
+ await act(async()=>root.render(React.createElement(Reader)));assert.ok(button("購読登録").disabled);
+ await click(checks()[0]);await click(button("購読登録"));assert.equal(posts[2].action,"join");assert.equal(posts[2].marketingOptIn,false);assert.equal(posts[2].expectedEmail,"reader@example.invalid");assert.ok(screen().includes("上限"));
+ session={access_token:"other",user:{id:"other"}};await act(async()=>callback("SIGNED_IN",session));assert.ok(!screen().includes("reader@example.invalid"));
+ await act(async()=>root.render(null));session={access_token:"author",user:{id:"author"}};
+ dom.reconfigure({url:"https://preview.parari.app/my/newsletter-contacts/"+W});
+ await act(async()=>root.render(React.createElement(Author)));assert.ok(screen().includes("visible@example.invalid"));assert.ok(screen().includes("同意なし"));
+ session={access_token:"other",user:{id:"other"}};await act(async()=>callback("SIGNED_IN",session));assert.ok(!screen().includes("visible@example.invalid"));
+ await act(async()=>root.render(null));session={access_token:"reader",user:{id:"reader"}};dom.reconfigure({url:"https://preview.parari.app/p/"+W+"?contentLang=en#p2"});
+ await act(async()=>root.render(React.createElement(SubscribeReaderGate,{bookId:W,buttonLabel:"購読する",children:b=>b})));
+ await click(button("購読する"));assert.equal(gateCalls.length,1);assert.deepEqual(gateCalls[0],[W,"join","/p/"+W+"?contentLang=en#p2","ja"]);assert.equal(ctaRequests.filter(r=>r[1]==="POST").length,0);
+ await act(async()=>root.unmount());
+ console.log("PASS: ten locales, safe return links, real newsletter CTA, explicit join/share with unchecked promotion, revoke without unsubscribe, author visibility and account-switch privacy (simulated auth and DOM).");
+})().catch(e=>{console.error(e);process.exitCode=1});

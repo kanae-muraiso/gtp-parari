@@ -4,7 +4,7 @@ import {isStepbookBook} from "@/lib/parari/stepbook/policy";
 import {courseWork,loadCourse,courseState,publiclyEnrollable} from "@/lib/parari/stepbook/server";
 import {newsletterUuid} from "@/lib/parari/newsletter/subscribeSsot";
 import {availableNewsletterBook,newsletterReaderAudience,newsletterPaidOffer,listAuthorNewsletterBooks,listReaderNewsletterBooks,subscriptionTable} from "@/lib/parari/newsletter/subscriptionsServer";
-import {newsletterAllowsFreeSubscription} from "@/lib/parari/newsletter/issues";
+import {isNewsletterBook,newsletterAllowsFreeSubscription} from "@/lib/parari/newsletter/issues";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
 const headers={"Cache-Control":"private, no-store",Vary:"Authorization"};
@@ -34,7 +34,7 @@ export async function GET(request:NextRequest){
     }
     const audience=book&&user?await newsletterReaderAudience(book,user.id):"public";
     const free=!!book&&newsletterAllowsFreeSubscription(book.content??""),paidProduct=book?await newsletterPaidOffer(book):null;
-    return json({available:!!book&&(free||!!paidProduct),subscribed:audience!=="public",paid:audience==="paid",free,paidProduct,book:book?{id:book.id,title:book.title||"BOOK"}:null});
+    return json({available:!!book&&(free||!!paidProduct),subscribed:audience!=="public",paid:audience==="paid",free,paidProduct,...(book&&isNewsletterBook(book.content??"")?{consentRequired:true}:{}),book:book?{id:book.id,title:book.title||"BOOK"}:null});
   }catch{return json({ok:false},503);}
 }
 export async function POST(request:NextRequest){
@@ -44,7 +44,14 @@ export async function POST(request:NextRequest){
     if(typeof id!=="string"||!newsletterUuid.test(id))return json({ok:false},400);
     const book=await availableNewsletterBook(id);
     if(!book||!newsletterAllowsFreeSubscription(book.content??""))return json({ok:false},404);
-    // The reader is the verified actor, never supplied by the caller.
+    // Genuine NEWSLETTER enrollment uses the STEP 3 atomic consent RPC.
+    // A retry by an existing reader is idempotent; never infer sharing.
+    // Legacy SUBSCRIBE-target BOOKs retain their existing pathway.
+    if(isNewsletterBook(book.content??"")){
+      if(await newsletterReaderAudience(book,user.id)!=="public")return json({ok:true,subscribed:true});
+      return json({ok:false,code:"consent_required"},409);
+    }
+    // The reader is the authenticated actor, never supplied by the caller.
     const {data,error}=await supabaseAdmin.rpc("parari_join_newsletter",{p_book_id:book.id,p_user_id:user.id});
     if(error)throw error;
     if(data===false)return json({ok:false,code:"limit"},409);
