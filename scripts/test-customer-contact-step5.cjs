@@ -87,6 +87,9 @@ const csvRequest=()=>route.GET(req(A,{},"format=csv"));
  const tx=(await list({filter:"purchase"})).rows.find(r=>!r.email);assert.ok(tx);assert.equal(tx.marketing,false);
  assert.equal((await list({filter:"guest"})).rows.length,2);assert.equal((await list({filter:"marketing"})).total,2);
  const other=await list({},B);assert.ok(!JSON.stringify(other).includes("QA ordinary"));assert.ok(!JSON.stringify(other).includes("contact@example.invalid"));
+ onIdentity=uid=>{if(uid===R){tables.applications.find(a=>a.id===APP).owner_user_id=B;tables.commerce_products.find(p=>p.id===PRODUCT).owner_user_id=B;}};
+ const transferred=await list({query:"=contact@example.invalid"});assert.equal(transferred.rows[0].relations.length,3);assert.equal(transferred.summary.guestRecords,0);
+ onIdentity=null;tables.applications.find(a=>a.id===APP).owner_user_id=A;tables.commerce_products.find(p=>p.id===PRODUCT).owner_user_id=A;
  queried=[];let exported=await csvRequest();assert.equal(exported.status,200);assert.match(exported.body,/"'=contact@example.invalid"/);assert.equal(exported.body.split("\r\n").length,4);assert.ok(!queried.includes("applications")&&!queried.includes("commerce_purchases"));
  assert.doesNotMatch(exported.body,/snapshot@|same@guest|changed@auth|provider-secret/);
  // Consent withdrawn during Auth reads must be removed from a fresh export.

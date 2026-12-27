@@ -107,7 +107,18 @@ async function sharingFacts(author:string,forExport:boolean):Promise<Fact[]>{
   if(!permit.share||forExport&&!permit.promote)continue;
   facts.push({readerId:user.id,fact:{kind:"newsletter",sourceId:source.id,title:cut(source.title),registeredAt:row.created_at,status:tier==="paid"?"paid":"free"},share:{email:user.email,marketingAt:permit.promote?grant?.changed_at??null:null}});
  }
- return facts;
+ return stillOwnedShares(author,facts);
+}
+
+// Final inexpensive owner fence, without exposing source SSOT to the client.
+async function stillOwnedShares(author:string,facts:Fact[]){
+ const ids=unique(facts.map(f=>f.fact.sourceId)),valid=new Set<string>();
+ for(const group of chunks(ids,100)){
+  const {data,error}=await db.from("parari_books").select("id,owner,is_deleted").eq("owner",author).in("id",group);
+  if(error)throw error;
+  for(const row of data??[])if(row.owner===author&&!row.is_deleted)valid.add(row.id);
+ }
+ return facts.filter(f=>valid.has(f.fact.sourceId));
 }
 
 async function transactionSources(author:string){
@@ -183,10 +194,12 @@ export async function authorContacts(token:string|null,options:{format:"list"|"c
    return {status:"ok",csv:"\uFEFF"+[["email","marketing_consented_at"],...[...seen.values()].sort((a,b)=>a.email.localeCompare(b.email)).map(x=>[x.email,x.date])].map(r=>r.map(safeCsvCell).join(",")).join("\r\n")+"\r\n"};
   }
   const tx=await transactionFacts(actor.id);
-  // Check transaction source ownership once more before disclosure.
-  const sources=new Set((await transactionSources(actor.id)).map(s=>s.kind+":"+s.id));
+  const initialShared=await sharingFacts(actor.id,false);
+  // Once all slower calls finish, fence BOTH kinds of source again. In
+  // particular a transaction source may be transferred during Auth lookups.
+  const [currentSources,shared]=await Promise.all([transactionSources(actor.id),stillOwnedShares(actor.id,initialShared)]);
+  const sources=new Set(currentSources.map(s=>s.kind+":"+s.id));
   const eligible=tx.filter(f=>sources.has(f.fact.kind+":"+f.fact.sourceId));
-  const shared=await sharingFacts(actor.id,false);
   if(eligible.length+shared.length>MAX)throw new ContactScanLimit();
   const rows=groupFacts(actor.id,[...eligible,...shared]);
   const filtered=rows.filter(r=>matches(r,options.filter,options.query));
