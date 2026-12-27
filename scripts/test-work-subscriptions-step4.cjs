@@ -63,7 +63,7 @@ tables.parari_work_free_subscriptions.push(receipt(R),receipt(N),receipt(C,A,W,"
 tables.parari_author_contact_permissions.push(marketing(R),marketing(C,A,"granted","old-email"),marketing(D,A,"revoked"),marketing(X),marketing(S,B),marketing(Y,B));
 class Res{constructor(text,init){this.text=text;Object.assign(this,init);}static json(body,init){return {body,...init};}}
 const route=load("src/app/api/works/subscribers/route.ts",{"next/server":{NextResponse:Res},"@/lib/parari/workSubscriptions/managementServer":management,"@/lib/parari/workSubscriptions/subscriberCsv":csv});
-const prefs=load("src/app/api/works/subscription-preferences/route.ts",{"next/server":{NextResponse:Res},"@/lib/parari/workSubscriptions/managementServer":management,"@/lib/parari/workSubscriptions/offerServer":actor,"@/lib/parari/workSubscriptions/server":server,"@/lib/parari/workSubscriptions/links":links});
+const prefs=load("src/app/api/works/subscription-preferences/route.ts",{"@/lib/parari/customerContacts/readerNewsletterPreferences":{readerNewsletterPreferences:async()=>{throw Error("unknown scope in legacy fixture")}},"next/server":{NextResponse:Res},"@/lib/parari/workSubscriptions/managementServer":management,"@/lib/parari/workSubscriptions/offerServer":actor,"@/lib/parari/workSubscriptions/server":server,"@/lib/parari/workSubscriptions/links":links});
 const request=(token,query="",body=null)=>({headers:new Headers(token?{authorization:"Bearer "+token}:{}),nextUrl:new URL("https://example.invalid/?"+query),json:async()=>body});
 (async()=>{
  let r=await route.GET(request(null,"workId="+W));assert.equal(r.status,401);

@@ -19,7 +19,8 @@ const batched=async<T,R>(items:T[],f:(item:T)=>Promise<R>)=>{
  for(let i=0;i<items.length;i+=5)result.push(...await Promise.all(items.slice(i,i+5).map(f)));
  return result;
 };
-async function ownedNewsletter(id:string,author:string){
+// Internal server adapters; caller must supply the authenticated author ID.
+export async function ownedNewsletter(id:string,author:string){
  // Author authorization precedes any subscriber query or Auth lookup.
  const {data,error}=await db.from("parari_books").select("id,owner").eq("id",id).eq("owner",author).maybeSingle();
  if(error)throw error;
@@ -27,14 +28,14 @@ async function ownedNewsletter(id:string,author:string){
  const book=await availableNewsletterBook(id);
  return book&&book.owner===author&&isNewsletterBook(book.content??"")?book:null;
 }
-async function ownedApplication(id:string,author:string){
+export async function ownedApplication(id:string,author:string){
  const {data,error}=await db.from("applications").select("id,owner_user_id,title,class_event_school_id")
    .eq("id",id).eq("owner_user_id",author).is("class_event_school_id",null).maybeSingle();
  if(error)throw error;
  // CLASS-specific attendance/admissions stay in their own authorized surface.
  return data&&data.owner_user_id===author&&data.class_event_school_id===null?{id:data.id,title:cut(data.title)}:null;
 }
-async function ownedProduct(id:string,author:string,kind:"purchase"|"contract"):Promise<Product|null>{
+export async function ownedProduct(id:string,author:string,kind:"purchase"|"contract"):Promise<Product|null>{
  const {data,error}=await db.from("commerce_products").select("id,owner_user_id,name,billing_interval")
   .eq("id",id).eq("owner_user_id",author).eq("billing_interval",kind==="purchase"?"one_time":"monthly").maybeSingle();
  if(error)throw error;
@@ -84,7 +85,7 @@ async function newsletterPage(id:string,author:string,offset:number):Promise<Rel
  if(!final||final.content!==currentBook.content)return null;
  return {kind:"newsletter",source:{id,title:cut(final.title)},offset,pageSize:PAGE,candidateTotal:total,rows};
 }
-async function applicationPage(id:string,author:string,offset:number):Promise<RelationshipPage|null>{
+export async function applicationPage(id:string,author:string,offset:number):Promise<RelationshipPage|null>{
  const source=await ownedApplication(id,author);if(!source)return null;
  const q=await db.from("application_entries").select("id,user_id,status,payment_status,created_at",{count:"exact"})
   .eq("application_id",id).order("created_at",{ascending:false}).order("id").range(offset,offset+PAGE-1);
@@ -103,7 +104,7 @@ export function entitlementIsCurrent(row:{status:string;starts_at:string;expires
 type PurchaseRow={id:string;buyer_user_id:string;status:string;created_at:string;completed_at:string|null};
 type ContractRow={id:string;buyer_user_id:string;status:string;created_at:string;last_payment_at:string;provider_subscription_id:string|null};
 type Entitlement={user_id:string;source_purchase_id:string|null;source_subscription_id:string|null;status:string;starts_at:string;expires_at:string|null};
-async function commercePage(id:string,author:string,kind:"purchase"|"contract",offset:number):Promise<RelationshipPage|null>{
+export async function commercePage(id:string,author:string,kind:"purchase"|"contract",offset:number):Promise<RelationshipPage|null>{
  const product=await ownedProduct(id,author,kind);if(!product)return null;
  // Incomplete/abandoned checkout attempts are not customers.
  const result=kind==="purchase"?await db.from("commerce_purchases").select("id,buyer_user_id,status,created_at,completed_at",{count:"exact"})

@@ -1,5 +1,6 @@
 import {NextRequest,NextResponse} from "next/server";
 import {readerPreferences,SUBSCRIBER_PAGE_SIZE} from "@/lib/parari/workSubscriptions/managementServer";
+import {readerNewsletterPreferences} from "@/lib/parari/customerContacts/readerNewsletterPreferences";
 import {subscriptionActor} from "@/lib/parari/workSubscriptions/offerServer";
 import {cancelWorkSubscription,revokeWorkMarketing} from "@/lib/parari/workSubscriptions/server";
 import {WORK_ID} from "@/lib/parari/workSubscriptions/links";
@@ -14,8 +15,8 @@ export async function GET(r:NextRequest){
  try{
   const scope=r.nextUrl.searchParams.get("scope")??"works";
   const offset=Number(r.nextUrl.searchParams.get("offset")??"0");
-  if((scope!=="works"&&scope!=="marketing")||!Number.isSafeInteger(offset)||offset<0||offset%SUBSCRIBER_PAGE_SIZE!==0||offset>1000000)return reply({ok:false,code:"invalid"},400);
-  const result=await readerPreferences(auth,scope,offset);
+  if((scope!=="works"&&scope!=="marketing"&&scope!=="newsletter")||!Number.isSafeInteger(offset)||offset<0||offset%SUBSCRIBER_PAGE_SIZE!==0||offset>1000000)return reply({ok:false,code:"invalid"},400);
+  const result=scope==="newsletter"?await readerNewsletterPreferences(auth,offset):await readerPreferences(auth,scope,offset);
   return result?reply({ok:true,...result}):reply({ok:false,code:"unauthenticated"},401);
  }catch{return reply({ok:false,code:"unavailable"},503);}
 }

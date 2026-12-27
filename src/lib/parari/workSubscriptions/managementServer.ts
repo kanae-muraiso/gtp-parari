@@ -16,7 +16,7 @@ export type SubscriberRow={registeredAt:string;email:string|null;marketing:"allo
 const receiptFields="work_id,reader_id,author_id,state,registered_at,share_notice_version,email_fingerprint";
 const marketingFields="reader_id,author_id,state,channel,purpose,notice_version,email_fingerprint,changed_at";
 const chunked=<T>(items:T[],size:number)=>Array.from({length:Math.ceil(items.length/size)},(_,i)=>items.slice(i*size,(i+1)*size));
-async function ownerWork(id:string,authorId:string){
+export async function ownerWork(id:string,authorId:string){
  if(!WORK_ID.test(id))return null;
  const {data,error}=await supabaseAdmin.from("parari_books").select("id,owner,title,is_deleted").eq("id",id).eq("owner",authorId).maybeSingle();
  if(error)throw error;
@@ -125,7 +125,7 @@ export async function readerPreferences(token:string|null,scope:"works"|"marketi
    const work=works?.find(w=>w.id===row.work_id&&w.owner===row.author_id&&!w.is_deleted);
    return {workId:row.work_id,authorId:row.author_id,title:work?String(work.title??"").slice(0,300):null,
     authorName:names.get(row.author_id)||null,registeredAt:row.registered_at,
-    shareValid:!!fingerprint&&row.email_fingerprint===fingerprint&&row.share_notice_version===WORK_SUBSCRIPTION_NOTICE_VERSION};
+    shareValid:!!work&&!!fingerprint&&row.email_fingerprint===fingerprint&&row.share_notice_version===WORK_SUBSCRIPTION_NOTICE_VERSION};
   });
   return {scope,rows,total:count,offset};
  }

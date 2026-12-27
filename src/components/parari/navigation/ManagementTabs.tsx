@@ -9,6 +9,7 @@
 import useParariExperience from "@/components/parari/hooks/useParariExperience";
 import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
 
+import {contactsCopy} from "@/lib/parari/customerContacts/contactsCopy";
 import ParariTabs from "@/components/parari/navigation/ParariTabs";
 
 export type ManagementTab =
@@ -16,6 +17,7 @@ export type ManagementTab =
   | "works"
   | "video"
   | "manage"
+  | "contacts"
   | "sales"
   | "settings";
 
@@ -56,7 +58,7 @@ const SALES_ITEM: Item = {
 
 export default function ManagementTabs({ active, embedded = false }: ManagementTabsProps) {
   const { studioEnabled } = useParariExperience();
-  const {t}=usePreferredUiLocale("ja");
+  const {t,locale}=usePreferredUiLocale("ja");
   const items: Item[] = [];
 
   if (studioEnabled || active === "home") {
@@ -73,6 +75,7 @@ export default function ManagementTabs({ active, embedded = false }: ManagementT
     items.push({...MANAGE_ITEM,label:t("studio.manage")});
   }
 
+  if (studioEnabled || active === "contacts") items.push({key:"contacts",label:contactsCopy(locale).title,href:"/my/contacts"});
   items.push({...SALES_ITEM,label:t("studio.sales")});
 
   return <ParariTabs items={items} active={active} embedded={embedded} color="studio" />;

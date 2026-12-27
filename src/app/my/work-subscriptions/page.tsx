@@ -6,17 +6,20 @@ import {workSubscriberCopy} from "@/lib/parari/workSubscriptions/managementCopy"
 import {registrationLoginHref} from "@/lib/parari/workSubscriptions/links";
 import {localizedHref} from "@/lib/parari/i18n/locale";
 import type {ReaderWorkPreference,ReaderMarketingPreference} from "@/lib/parari/workSubscriptions/managementServer";
-type Scope="works"|"marketing";
-type View=({scope:"works";rows:ReaderWorkPreference[]}|{scope:"marketing";rows:ReaderMarketingPreference[]})&{total:number;offset:number};
+import type {ReaderNewsletterPreference} from "@/lib/parari/customerContacts/contactsTypes";
+import {newsletterContactCopy} from "@/lib/parari/customerContacts/newsletterContactCopy";
+import {newsletterContactHref} from "@/lib/parari/customerContacts/newsletterContactLinks";
+type Scope="works"|"newsletter"|"marketing";
+type View=({scope:"works";rows:ReaderWorkPreference[]}|{scope:"marketing";rows:ReaderMarketingPreference[]}|{scope:"newsletter";rows:ReaderNewsletterPreference[]})&{total:number;offset:number};
 import {SUBSCRIBER_PAGE_SIZE as PAGE} from "@/lib/parari/workSubscriptions/managementConfig";
 export default function WorkSubscriptionPreferences(){
- const {locale}=usePreferredUiLocale("ja"),copy=workSubscriberCopy(locale);
+ const {locale}=usePreferredUiLocale("ja"),copy=workSubscriberCopy(locale),news=newsletterContactCopy(locale);
  const {token,isCurrent}=useSubscriptionSession();
  const [scope,setScope]=useState<Scope>("works"),[offset,setOffset]=useState(0),[refresh,setRefresh]=useState(0),[initialized,setInitialized]=useState(false);
  const [view,setView]=useState<{token:string;data:View}|null>(null),[loading,setLoading]=useState(true),[failure,setFailure]=useState(false),[busy,setBusy]=useState(false),[notice,setNotice]=useState("");
  const data=view&&view.token===token&&view.data.scope===scope?view.data:null;
  const login=()=>window.location.assign(registrationLoginHref(window.location.pathname+window.location.search,getPreferredUiLocale()));
- useEffect(()=>{setScope(new URLSearchParams(window.location.search).get("scope")==="marketing"?"marketing":"works");setInitialized(true);},[]);
+ useEffect(()=>{const scope=new URLSearchParams(window.location.search).get("scope");setScope(scope==="marketing"||scope==="newsletter"?scope:"works");setInitialized(true);},[]);
  useEffect(()=>{
   if(!initialized||token===undefined)return;
   if(!token){setView(null);login();return;}
@@ -51,17 +54,21 @@ export default function WorkSubscriptionPreferences(){
   <a href={localizedHref("/my/settings",locale)} className="text-sm underline">{copy.back}</a>
   <h1 className="text-xl font-semibold">{copy.preferences}</h1>
   <p className="text-sm text-neutral-600">{copy.preferencesHint}</p>
-  <div role="group" aria-label={copy.preferences} className="flex flex-wrap gap-2">{(["works","marketing"] as const).map(value=><button key={value} type="button" aria-pressed={scope===value} className={"rounded-lg border px-3 py-2 text-sm "+(scope===value?"bg-neutral-900 text-white":"bg-white")} onClick={()=>selectScope(value)}>{value==="works"?copy.works:copy.marketingPermissions}</button>)}</div>
+  <div role="group" aria-label={copy.preferences} className="flex flex-wrap gap-2">{(["works","newsletter","marketing"] as const).map(value=><button key={value} type="button" aria-pressed={scope===value} className={"rounded-lg border px-3 py-2 text-sm "+(scope===value?"bg-neutral-900 text-white":"bg-white")} onClick={()=>selectScope(value)}>{value==="works"?copy.works:value==="newsletter"?"NEWSLETTER":copy.marketingPermissions}</button>)}</div>
   {loading?<p role="status">{copy.loading}</p>:failure||!data?<p role="alert">{copy.unavailable}</p>:<>
    {data.rows.length===0?<p className="rounded-xl border p-4 text-sm text-neutral-500">{copy.empty}</p>:data.scope==="works"?<ul className="divide-y rounded-xl border">{data.rows.map(row=><li key={row.workId} className="space-y-2 p-4">
     <p className="break-words font-semibold">{row.title?<a className="underline" href={localizedHref("/p/"+row.workId,locale)}>{row.title}</a>:copy.unknownWork}</p><p className="text-sm text-neutral-600">{row.authorName||copy.unknownAuthor} · {date(row.registeredAt)}</p>
     {!row.shareValid&&<p className="text-xs text-amber-800">{copy.recheck}</p>}
     <button type="button" disabled={busy} className="rounded border px-3 py-2 text-sm disabled:opacity-40" onClick={()=>void change("cancel_work",row.workId)}>{copy.cancel}</button>
+   </li>)}</ul>:data.scope==="newsletter"?<ul className="divide-y rounded-xl border">{data.rows.map(row=><li key={row.bookId} className="space-y-2 p-4">
+    <p className="break-words font-semibold">{row.title||copy.unknownWork}</p><p className="text-sm text-neutral-600">{row.authorName||copy.unknownAuthor} · {date(row.registeredAt)}</p>
+    <p className="text-sm">{row.shareValid?news.shared:news.notShared}</p>
+    <a className="inline-block rounded border px-3 py-2 text-sm" href={newsletterContactHref(row.bookId,"manage","/my/work-subscriptions?scope=newsletter",locale)??undefined}>{news.settings}</a>
    </li>)}</ul>:<ul className="divide-y rounded-xl border">{data.rows.map(row=><li key={row.authorId} className="space-y-2 p-4">
     <p className="break-words font-semibold">{row.authorName||copy.unknownAuthor}</p><p className="text-sm text-neutral-600">{copy.changed} {date(row.changedAt)} · {row.valid?copy.allowed:copy.recheck}</p>
     <button type="button" disabled={busy} className="rounded border px-3 py-2 text-sm disabled:opacity-40" onClick={()=>void change("revoke_marketing",row.authorId)}>{copy.withdraw}</button>
    </li>)}</ul>}
-   <nav className="flex items-center justify-between text-sm"><button disabled={offset===0} className="rounded border px-3 py-2 disabled:opacity-40" onClick={()=>setOffset(Math.max(0,offset-PAGE))}>{copy.previous}</button><span className="text-neutral-500 tabular-nums">{data.total?data.offset+1:0}–{Math.min(data.offset+PAGE,data.total)} / {data.total}</span><button disabled={offset+PAGE>=data.total} className="rounded border px-3 py-2 disabled:opacity-40" onClick={()=>setOffset(offset+PAGE)}>{copy.next}</button></nav>
+   <nav className="flex items-center justify-between text-sm"><button disabled={offset===0} className="rounded border px-3 py-2 disabled:opacity-40" onClick={()=>setOffset(Math.max(0,offset-PAGE))}>{copy.previous}</button><span className="text-neutral-500 tabular-nums">{data.scope==="newsletter"?data.rows.length:(<>{data.total?data.offset+1:0}–{Math.min(data.offset+PAGE,data.total)} / {data.total}</>)}</span><button disabled={offset+PAGE>=data.total} className="rounded border px-3 py-2 disabled:opacity-40" onClick={()=>setOffset(offset+PAGE)}>{copy.next}</button></nav>
   </>}
   {notice&&<p role="status" className="text-sm">{notice}</p>}
  </main>;
