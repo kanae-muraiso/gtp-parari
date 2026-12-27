@@ -64,5 +64,32 @@ const fp="a".repeat(64),fp2="b".repeat(64),raw="newsletter",digest=crypto.create
  await sql("SET ROLE service_role");assert.equal(await call("grant",W,R,A),"unavailable");
  assert.equal(await call("grant",W,R,B,digest,fp2,false),"saved");assert.equal((await receipt()).share_author_id,B);
  assert.equal(await grants(),1,"new owner does not inherit marketing grant");
+ // Independent opt-in function uses existing rows only. Apply exact migration.
+ await sql("RESET ROLE");
+ const migration=fs.readdirSync("database-migrations/supabase/migrations").find(f=>f.endsWith("_parari_grant_subscription_marketing.sql"));
+ await sql(fs.readFileSync("database-migrations/supabase/migrations/"+migration,"utf8"));
+ await query("INSERT INTO parari_work_subscription_policies(work_id,author_id,mode,enabled) VALUES($1,$2,'public_opt_in',true)",[O,A]);
+ const ordinaryDigest=crypto.createHash("sha256").update("ordinary").digest("hex");
+ const allow=(kind,work,reader,author,dg,f=fp)=>one("SELECT public.parari_grant_subscription_marketing($1,$2,$3,$4,$5,$6,'work-subscription-v1')",[kind,work,reader,author,dg,f]);
+ for(const role of ["anon","authenticated"]){await sql("SET ROLE "+role);await assert.rejects(allow("work",O,R,A,ordinaryDigest),/permission denied/);await sql("RESET ROLE");}
+ await sql("SET ROLE service_role");
+ assert.equal(await allow("work",O,R,A,ordinaryDigest),false,"no subscription cannot grant or enroll");
+ assert.equal(await one("SELECT public.parari_register_work_subscription($1,$2,$3,$4,$5,$6,false)",[O,R,A,ordinaryDigest,fp,"work-subscription-v1"]),true);
+ const workReceipt=()=>query("SELECT * FROM parari_work_free_subscriptions WHERE work_id=$1 AND reader_id=$2",[O,R]).then(r=>r.rows[0]);
+ const originalWork=await workReceipt(),beforeEvents=await events();
+ assert.equal(await allow("work",O,R,B,ordinaryDigest),false);assert.equal(await allow("work",O,R,A,ordinaryDigest,fp2),false);assert.equal(await allow("work",O,R,A,"wrong"),false);
+ assert.equal(await allow("work",O,R,A,ordinaryDigest),true);assert.deepEqual(await workReceipt(),originalWork);assert.equal(await events(),beforeEvents+1);
+ assert.equal(await allow("work",O,R,A,ordinaryDigest),true);assert.equal(await events(),beforeEvents+1,"idempotent grant");
+ assert.equal(await one("SELECT public.parari_cancel_work_subscription($1,$2)",[O,R]),true);
+ const cancelled=await workReceipt();assert.equal(cancelled.state,"cancelled");
+ assert.equal(await one("SELECT public.parari_revoke_work_marketing($1,$2)",[A,R]),true);
+ assert.equal(await allow("work",O,R,A,ordinaryDigest),false,"cancelled subscription never reactivates");
+ assert.deepEqual(await workReceipt(),cancelled);
+ const originalNewsletter=await receipt();
+ assert.equal(await allow("newsletter",W,R,B,digest,fp2),true);assert.deepEqual(await receipt(),originalNewsletter);
+ assert.equal(await call("revoke",W,R,null,null,null),"revoked");
+ assert.equal(await one("SELECT public.parari_revoke_work_marketing($1,$2)",[B,R]),true);
+ assert.equal(await allow("newsletter",W,R,B,digest,fp2),false,"revoked email sharing never restored");
+ assert.ok((await receipt()).share_revoked_at);
  await db.close();console.log("PASS: additive newsletter receipt, legacy join/rejoin, scoped service-only RPC, separate withdrawal, changed fingerprint/owner, idempotent marketing, atomic opt-in join and audit events (isolated SQL).");
 })().catch(e=>{console.error(e);process.exitCode=1});

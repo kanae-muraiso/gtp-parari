@@ -20,7 +20,7 @@ export async function readerNewsletterPreferences(token:string,offset:number){
    if(result.status!=="ok")return null;
    const offer=result.offer;
    if(!offer.available&&!row.share_consented_at&&!offer.canRevoke)return null;
-   return {bookId:row.book_id,title:"title" in offer?offer.title??null:null,authorName:"authorName" in offer?offer.authorName??null:null,registeredAt:row.created_at,shareValid:offer.share,paid:offer.paid===true};
+   return {bookId:row.book_id,authorId:"authorId" in offer?offer.authorId??null:null,subscribed:offer.subscribed===true,title:"title" in offer?offer.title??null:null,authorName:"authorName" in offer?offer.authorName??null:null,registeredAt:row.created_at,shareValid:offer.share,paid:offer.paid===true};
   }));
   for(const row of group)if(row)rows.push(row);
  }

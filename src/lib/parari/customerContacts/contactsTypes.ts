@@ -12,4 +12,4 @@ export type ContactFact={kind:ContactKind;sourceId:string;title:string;registere
 export type ContactRow={key:string;guest:boolean;email:string|null;marketing:boolean;firstAt:string;latestAt:string;relations:ContactFact[]};
 export type ContactSummary={registeredCustomers:number;guestRecords:number;marketingCustomers:number;byKind:Record<ContactKind,number>};
 export type ContactList={summary:ContactSummary;rows:ContactRow[];total:number;offset:number;pageSize:number};
-export type ReaderNewsletterPreference={bookId:string;title:string|null;authorName:string|null;registeredAt:string;shareValid:boolean;paid:boolean};
+export type ReaderNewsletterPreference={bookId:string;authorId:string|null;subscribed:boolean;title:string|null;authorName:string|null;registeredAt:string;shareValid:boolean;paid:boolean};
