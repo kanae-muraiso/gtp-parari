@@ -5,6 +5,8 @@
 "use client";
 
 import { createTestPanel } from "@/lib/parari/test/ssot";
+import {serializeButtonPanel} from "@/components/parari/panels/button/serializeButtonPanel";
+import {accessButtonTarget} from "@/lib/parari/workAccess/buttonReadLink";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPageTocState } from "@/lib/parari/reader/readerToc";
 import { parseBlocks } from "@/lib/parari/ssot-v2/parseBlocks";
@@ -702,7 +704,10 @@ const waitForNextPaint = () =>
     const insertPanelAt = async (
       insertIndex: number,
       tag: PanelInsertItem["tag"],
+      accessButton?:{url:string;label:string},
     ) => {
+      // No placeholder or new tag is saved while the work is being selected.
+      if(accessButton&&(tag!=="BUTTON"||!accessButtonTarget(accessButton.url)||!visibleContentInsertItems.some(item=>item.tag==="BUTTON")))return;
       if (tag === "ETTEXT" && !englishExtensionEnabled) return;
       preserveWindowScrollForNextRender();
 
@@ -801,7 +806,9 @@ const waitForNextPaint = () =>
       }
       if(hasMixer)return;
       if((mode==="card"||tag==="ARTICLE"||tag==="SUBSCRIBE"||tag==="GAME"||tag==="FORTUNE"||tag==="LECTURE"||tag==="ETTEXT")&&!visibleContentInsertItems.some(item=>item.tag===tag))return;
-      const nextRaw = createInitialPanelSsot(tag);
+      const nextRaw = accessButton
+        ? serializeButtonPanel({raw:"",label:accessButton.label,url:accessButton.url,align:"left",target:"same"})
+        : createInitialPanelSsot(tag);
 
       if (!isMeaningfulRaw(nextRaw)) {
         return;
@@ -1127,6 +1134,7 @@ const waitForNextPaint = () =>
               quiet={focusWriting}
               boundary={focusWriting}
               items={visibleContentInsertItems}
+              onAccessButton={visibleContentInsertItems.some(item=>item.tag==="BUTTON")?(url,label)=>{void runLockedMutation(()=>insertPanelAt(0,"BUTTON",{url,label}));}:undefined}
               onSelect={(tag) => {
                 void runLockedMutation(() => insertPanelAt(0, tag));
               }}
@@ -1298,6 +1306,7 @@ const waitForNextPaint = () =>
                                  quiet={focusWriting}
                                  boundary={boundarySlot}
                                  items={visibleContentInsertItems}
+                                 onAccessButton={visibleContentInsertItems.some(item=>item.tag==="BUTTON")?(url,label)=>{void runLockedMutation(()=>insertPanelAt(index+1,"BUTTON",{url,label}));}:undefined}
                                  structureItems={
                                   mode === "card" || hasMixer
                                     ? []

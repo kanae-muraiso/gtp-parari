@@ -7,6 +7,17 @@ export type AccessButtonChoice=
  |{kind:"subscription";workId:string;title:string}
  |{kind:"purchase";workId:string;title:string;productId:string};
 
+// A private work can be discoverable before it has an offer. Setup is a
+// navigation action only: it never creates a BUTTON URL or changes access.
+export type AccessButtonSetup={workId:string;title:string;subscription:boolean;purchase:boolean};
+export function parseAccessButtonSetup(value:unknown):AccessButtonSetup|null{
+ if(!value||typeof value!=="object")return null;
+ const v=value as Record<string,unknown>;
+ if(typeof v.workId!=="string"||!WORK_ID.test(v.workId)||typeof v.title!=="string"||
+  typeof v.subscription!=="boolean"||typeof v.purchase!=="boolean"||(!v.subscription&&!v.purchase))return null;
+ return {workId:v.workId,title:v.title,subscription:v.subscription,purchase:v.purchase};
+}
+
 export function parseAccessButtonChoice(value:unknown):AccessButtonChoice|null{
  if(!value||typeof value!=="object")return null;
  const v=value as Record<string,unknown>;

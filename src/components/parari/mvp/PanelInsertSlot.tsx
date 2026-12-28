@@ -12,6 +12,8 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
 import {translatePanelLabel} from "@/lib/parari/i18n/panelLabels";
+import {AccessLinkControls} from "@/components/parari/workSubscriptions/RegistrationLinkControls";
+import {accessButtonCopy} from "@/lib/parari/workAccess/buttonCopy";
 
 
 export type PanelInsertTag =
@@ -60,6 +62,8 @@ type PanelInsertSlotProps = {
   items: PanelInsertItem[];
   structureItems?: PanelInsertItem[];
   onSelect: (tag: PanelInsertTag) => void;
+  // Editor-only insertion action. The chosen offer is serialized as BUTTON.
+  onAccessButton?: (url:string,label:string)=>void;
   placement?: "leading" | "between";
   quiet?: boolean;
   boundary?: boolean;
@@ -70,6 +74,7 @@ type InsertMenuName =
   | "panel"
   | "operation"
   | "structure"
+  | "access"
   | null;
 
 const DIRECT_TAGS: PanelInsertTag[] = ["TEXT", "IMAGE"];
@@ -116,6 +121,7 @@ export function PanelInsertSlot({
   items,
   structureItems = [],
   onSelect,
+  onAccessButton,
   placement = "between",
   quiet = false,
   boundary = false,
@@ -150,6 +156,8 @@ export function PanelInsertSlot({
     onSelect(tag);
   };
 
+  const selectAccess=onAccessButton?(url:string,label:string)=>{closeAll();onAccessButton(url,label);}:undefined;
+
   const toggleMenu = (menu: Exclude<InsertMenuName, null>) => {
     setOpenMenu((current) => (current === menu ? null : menu));
   };
@@ -159,14 +167,14 @@ export function PanelInsertSlot({
     <button type="button" onClick={()=>setOpen(v=>!v)} className={"group absolute inset-x-0 top-0 flex h-4 -translate-y-1/2 items-center justify-center text-neutral-600 focus-visible:outline-none "+(open?"z-40":"z-20")} aria-expanded={open} aria-label={t("editor.addPanel")} title={t("editor.insertHere")}>
       <span className={"grid h-6 w-7 place-items-center rounded border border-neutral-200 bg-white text-sm leading-none shadow-sm transition-opacity "+(open?"opacity-100":"opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 [@media(pointer:coarse)]:opacity-100")}>+</span>
     </button>
-    {open&&<QuietInsertMenu items={items} structureItems={structureItems} onSelect={selectItem} onClose={closeAll}/>}
+    {open&&<QuietInsertMenu items={items} structureItems={structureItems} onSelect={selectItem} onAccessButton={selectAccess} onClose={closeAll}/>}
   </div>;
 
   if(quiet)return <div className="relative inline-flex shrink-0 items-center" onKeyDown={event=>{if(event.key==="Escape")closeAll();}}>
     <button type="button" onClick={()=>setOpen(v=>!v)} className="group grid min-h-9 min-w-7 place-items-center rounded text-neutral-400 hover:text-neutral-700 focus-visible:outline focus-visible:outline-neutral-400" aria-expanded={open} aria-label={t("editor.addPanel")} title={t("editor.insertHere")}>
       <span className={open?"hidden":"group-hover:hidden group-focus-visible:hidden"}>·</span><span className={open?"":"hidden group-hover:inline group-focus-visible:inline"}>+</span>
     </button>
-    {open&&<QuietInsertMenu items={items} structureItems={structureItems} onSelect={selectItem} onClose={closeAll}/>}
+    {open&&<QuietInsertMenu items={items} structureItems={structureItems} onSelect={selectItem} onAccessButton={selectAccess} onClose={closeAll}/>}
   </div>;
 
   return (
@@ -255,6 +263,8 @@ export function PanelInsertSlot({
                />
              ) : null}
              
+            {selectAccess&&<button type="button" className="rounded-full border border-neutral-300 bg-white px-2 py-1 text-[10px] font-semibold text-neutral-600 hover:bg-neutral-100" aria-expanded={openMenu==="access"} onClick={()=>toggleMenu("access")}>{accessButtonCopy[locale].choose}</button>}
+            {openMenu==="access"&&selectAccess&&<div className="w-full max-w-sm rounded-lg border border-neutral-200 bg-white p-2" onKeyDown={event=>{if(event.key==="Escape")closeAll();}}><AccessLinkControls locale={locale} onChoose={selectAccess}/></div>}
             {structureItems.length > 0 ? (
               <InsertDropdown
                 label={t("editor.structure")}
@@ -367,7 +377,7 @@ function InsertDropdown({
   );
 }
 
-function QuietInsertMenu({items,structureItems,onSelect,onClose}:{items:PanelInsertItem[];structureItems:PanelInsertItem[];onSelect:(tag:PanelInsertTag)=>void;onClose:()=>void}){
+function QuietInsertMenu({items,structureItems,onSelect,onAccessButton,onClose}:{items:PanelInsertItem[];structureItems:PanelInsertItem[];onSelect:(tag:PanelInsertTag)=>void;onAccessButton?:(url:string,label:string)=>void;onClose:()=>void}){
  const {t,locale}=usePreferredUiLocale("ja");
  const ref=useRef<HTMLDivElement>(null);
  const [category,setCategory]=useState<string|null>(null);
@@ -390,5 +400,6 @@ function QuietInsertMenu({items,structureItems,onSelect,onClose}:{items:PanelIns
  return <div ref={ref} className="absolute h-0 w-0">{position.ready&&createPortal(<div id="quiet-insert-menu-active" role="group" aria-label={t("editor.addPanel")} style={{left:position.left,top:position.top,maxHeight:position.maxHeight}} className="fixed z-[100] w-56 max-w-[calc(100vw-16px)] overflow-y-auto border-y border-neutral-200 bg-white p-1 shadow-sm" onKeyDown={event=>{if(event.key==="Escape")onClose();}}>
  <button type="button" className="block w-full px-3 py-1 text-right text-xs text-neutral-400" onClick={onClose}>{t("common.close")} ×</button>
  {direct.map(item=><button key={item.tag} type="button" className="block w-full rounded px-3 py-2 text-left text-sm text-neutral-500 hover:bg-neutral-50 hover:text-neutral-800" onClick={()=>onSelect(item.tag)}>{translatePanelLabel(locale,item.label)}</button>)}
+ {onAccessButton&&<div className="border-t border-neutral-100"><button type="button" className="flex w-full items-center justify-between rounded px-3 py-2 text-left text-sm text-neutral-500 hover:bg-neutral-50 hover:text-neutral-800" aria-expanded={category==="access"} onClick={()=>setCategory(v=>v==="access"?null:"access")}>{accessButtonCopy[locale].choose}<span aria-hidden="true">{category==="access"?"▾":"▸"}</span></button>{category==="access"&&<div className="p-2"><AccessLinkControls locale={locale} onChoose={onAccessButton}/></div>}</div>}
  {groups.map(group=><div key={group.key} className="border-t border-neutral-100"><button type="button" aria-expanded={category===group.key} className="flex w-full items-center justify-between rounded px-3 py-2 text-left text-sm text-neutral-500 hover:bg-neutral-50 hover:text-neutral-800" onClick={()=>setCategory(v=>v===group.key?null:group.key)}>{group.label}<span aria-hidden="true">{category===group.key?"▾":"▸"}</span></button>{category===group.key&&<div className="ml-3 border-l border-neutral-200">{group.items.map(item=><button key={item.tag} type="button" className="block w-full rounded px-3 py-2 text-left text-sm text-neutral-500 hover:bg-neutral-50 hover:text-neutral-800" onClick={()=>onSelect(item.tag)}>{translatePanelLabel(locale,item.label)}</button>)}</div>}</div>)}</div>,ref.current?.closest("dialog") ?? document.body)}</div>;
 }

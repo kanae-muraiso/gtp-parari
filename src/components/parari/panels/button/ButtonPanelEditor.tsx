@@ -9,6 +9,8 @@ import { usePreferredUiLocale } from "@/components/parari/settings/PreferredUiLo
 import { BUTTON_COLORS, BUTTON_COLOR_HEX, BUTTON_SHAPES, BUTTON_SIZES, buttonDesignClasses, buttonDesignStyle, normalizeButtonDesign, type ButtonColor, type ButtonDesign, type ButtonShape, type ButtonSize } from "./buttonDesign";
 import { buttonColorLabel, buttonDesignCopy } from "./buttonDesignCopy";
 import { ButtonLinkControls } from "./ButtonLinkControls";
+import {AccessLinkControls} from "@/components/parari/workSubscriptions/RegistrationLinkControls";
+import {accessButtonCopy} from "@/lib/parari/workAccess/buttonCopy";
 import { BUTTON_ICONS,normalizeButtonIcon } from "./buttonIcon";
 import { ButtonIcon } from "./ButtonIcon";
 import { buttonIconCopy } from "./buttonIconCopy";
@@ -22,7 +24,7 @@ export function ButtonPanelEditor({ data, onChangeRaw }: PanelEditorProps<Button
   const copy = buttonDesignCopy[locale];
   const iconCopy = buttonIconCopy[locale];
   const id = useId();
-  const [menu, setMenu] = useState<"design"|"link"|null>(null);
+  const [menu, setMenu] = useState<"design"|"link"|"access"|null>(null);
   const [draftData, setDraftData] = useState<ButtonPanelData>({...data, align:data.align??"left"});
   useEffect(() => { setDraftData({...data, align:data.align??"left"}); }, [data.raw]);
   const commit = (next: ButtonPanelData = draftData) => {
@@ -74,9 +76,10 @@ export function ButtonPanelEditor({ data, onChangeRaw }: PanelEditorProps<Button
     <div className="mt-2 flex flex-wrap items-center gap-1.5" onKeyDown={e=>{if(e.key==="Escape"&&menu){e.stopPropagation();setMenu(null);}}}>
       <button type="button" className={menuButton} aria-expanded={menu==="design"} aria-controls={menu==="design"?id:undefined} onClick={()=>setMenu(menu==="design"?null:"design")}>{copy.design} <span aria-hidden="true">▾</span></button>
       <button type="button" className={menuButton} aria-expanded={menu==="link"} aria-controls={menu==="link"?id:undefined} onClick={()=>setMenu(menu==="link"?null:"link")}>{copy.link} <span aria-hidden="true">▾</span></button>
+      <button type="button" className={menuButton} aria-expanded={menu==="access"} aria-controls={menu==="access"?id:undefined} onClick={()=>setMenu(menu==="access"?null:"access")}>{accessButtonCopy[locale].choose} <span aria-hidden="true">▾</span></button>
     </div>
     {menu&&<div id={id} className="mt-2 space-y-3 rounded-md border border-neutral-200 bg-white p-2" onKeyDown={e=>{if(e.key==="Escape"){e.stopPropagation();setMenu(null);}}}>
-      {menu==="link"?<ButtonLinkControls locale={locale} url={draftData.url} target={draftData.target} onUrl={url=>update({url})} onTarget={target=>update({target})} onRegistration={(url,label)=>update({url,label,target:"same"})}/>:<>
+      {menu==="link"?<ButtonLinkControls locale={locale} url={draftData.url} target={draftData.target} onUrl={url=>update({url})} onTarget={target=>update({target})} onRegistration={(url,label)=>update({url,label,target:"same"})}/>:menu==="access"?<AccessLinkControls locale={locale} currentUrl={draftData.url} onChoose={(url,label)=>{update({url,label,target:"same"});setMenu(null);}}/>:<>
         <div role="group" aria-label={copy.preset}>
           <span className="mb-1 block text-xs text-neutral-600">{copy.preset}</span>
           <div className="flex flex-wrap gap-1.5">
