@@ -95,12 +95,17 @@ export async function updateAuthorSubscriptionSettings(id:string,token:string|nu
 export async function authorSubscriptionChoices(token:string|null,offset:number){
  const actor=await subscriptionActor(token);
  if(!actor)return null;
+ return authorSubscriptionChoicesForOwner(actor.id,offset);
+}
+
+// Server-only projection reused by the combined picker after authenticating the author.
+export async function authorSubscriptionChoicesForOwner(ownerId:string,offset:number){
  const {data:policies,error}=await supabaseAdmin.from("parari_work_subscription_policies").select("work_id,mode")
-  .eq("author_id",actor.id).eq("enabled",true).eq("mode","subscriber_only").order("work_id").range(offset,offset+24);
+  .eq("author_id",ownerId).eq("enabled",true).eq("mode","subscriber_only").order("work_id").range(offset,offset+24);
  if(error)throw error;
  if(!policies?.length)return {choices:[],more:false};
  const {data:works,error:workError}=await supabaseAdmin.from("parari_books").select("id,owner,title,content,visibility,is_public,is_deleted,expires_at,application_enabled")
-  .eq("owner",actor.id).in("id",policies.map(p=>p.work_id));
+  .eq("owner",ownerId).in("id",policies.map(p=>p.work_id));
  if(workError)throw workError;
  const sales=await protectedSaleWorkIds(policies.map(p=>p.work_id));
  const choices=policies.flatMap(p=>{

@@ -35,7 +35,7 @@
     "test:participation-navigation": "node scripts/test-participation-navigation.cjs",
     "test:legacy-page-routes": "node scripts/test-legacy-page-routes.cjs",
     "test:table-panel": "node scripts/test-table-panel.cjs",
-    "test:button-design": "node scripts/test-button-design.cjs",
+    "test:button-design": "node scripts/test-button-design.cjs && node scripts/test-work-access-button.cjs",
     "test:list-markers": "node scripts/test-list-markers.cjs",
     "test:notice-presets": "node scripts/test-notice-presets.cjs",
     "test:links-accordion": "node scripts/test-links-accordion.cjs",
