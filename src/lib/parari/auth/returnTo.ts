@@ -30,10 +30,18 @@ export function authRetryHref(returnTo: string, lang: string): string {
 
 // Supabase link errors can arrive in either the query or the fragment.
 // Expiration itself remains the Auth service's responsibility.
-export function authCallbackError(url: URL): "auth.noSession" | "auth.failed" | null {
+export type AuthCallbackErrorKey = "auth.linkInvalid" | "auth.noSession" | "auth.failed";
+
+// These are Auth service decisions, not locally timed link expiration.
+export function authLinkErrorKey(code: string | null | undefined): AuthCallbackErrorKey {
+  return code === "otp_expired" || code === "flow_state_expired" || code === "flow_state_not_found"
+    ? "auth.linkInvalid" : "auth.failed";
+}
+
+export function authCallbackError(url: URL): AuthCallbackErrorKey | null {
   for (const params of [url.searchParams, new URLSearchParams(url.hash.slice(1))]) {
     if (params.has("error") || params.has("error_code") || params.has("error_description")) {
-      return params.get("error_code") === "otp_expired" ? "auth.noSession" : "auth.failed";
+      return authLinkErrorKey(params.get("error_code"));
     }
   }
   return null;
