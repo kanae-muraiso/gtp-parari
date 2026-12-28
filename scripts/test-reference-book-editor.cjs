@@ -47,6 +47,7 @@ const newsletterSource=replaceBookOutline(makeNewsletterBookTemplate("ja").ssot,
 put("newsletter","Newsletter",newsletterSource);
 put("issue1","Issue one","[PAGE]\ntitle: Issue one\nvisibility: private\n\n[T]\nIssue text");
 global.fetch=async(url,init)=>{
+ if(url==="/api/newsletter/subscriptions?author=1")return Response.json({books:[]});
  if(url==="/api/works/update"){
   const data=JSON.parse(init.body),row=rows.get(data.workId);
   assert.ok(row);assert.equal(data.expectedRevision,row.revision);
@@ -75,7 +76,12 @@ async function insert(scope,tag,category="パネル"){
  const menu=()=>document.getElementById("quiet-insert-menu-active");
  await until(menu,"insert menu");
  await click([...menu().querySelectorAll("button")].find(b=>b.textContent.trim().startsWith(category)));
- await click(button(tag,menu()));
+ if(tag==="SUBSCRIBE"){
+  assert.equal(button(tag,menu()),undefined,"SUBSCRIBE is no longer an independent panel insertion");
+  await click([...menu().querySelectorAll("button")].find(b=>b.textContent.trim().startsWith("購読・購入ボタン")));
+  await click(button("NEWSLETTER・STEPBOOK・参照型BOOK",menu()));
+  await click(button("この作品",menu()));
+ }else await click(button(tag,menu()));
 }
 async function changeText(scope,value){const editor=scope.querySelector("[contenteditable=true]").__lexicalEditor;assert.ok(editor);await act(async()=>{editor.update(()=>{$getRoot().clear().append($createParagraphNode().append($createTextNode(value)));},{discrete:true});await wait(70);});}
 (async()=>{
