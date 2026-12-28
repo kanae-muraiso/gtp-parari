@@ -4,7 +4,8 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("n
 const dom=new JSDOM("<div id='root'></div>",{url:"https://preview.parari.app/p/other?contentLang=fr#chapter"});
 global.window=dom.window;global.document=dom.window.document;global.location=dom.window.location;global.IS_REACT_ACT_ENVIRONMENT=true;const act=React.act??require("react-dom/test-utils").act;
 const repo=path.resolve(__dirname,"..");
-function load(file,imports={}){const {outputText}=ts.transpileModule(fs.readFileSync(path.join(repo,file),"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}});const m={exports:{}};new Function("require","module","exports",outputText)(name=>Object.hasOwn(imports,name)?imports[name]:require(name),m,m.exports);return m.exports}
+const redirects=[];const navigationWindow={location:{get search(){return dom.window.location.search},get pathname(){return dom.window.location.pathname},replace:href=>redirects.push(href),assign:href=>redirects.push(href)},confirm:()=>true};
+function load(file,imports={}){const {outputText}=ts.transpileModule(fs.readFileSync(path.join(repo,file),"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}});const m={exports:{}};new Function("require","module","exports","window",outputText)(name=>Object.hasOwn(imports,name)?imports[name]:require(name),m,m.exports,file==="src/app/join/work/[id]/page.tsx"?navigationWindow:dom.window);return m.exports}
 const locale=load("src/lib/parari/i18n/locale.ts"),auth=load("src/lib/parari/auth/returnTo.ts"),links=load("src/lib/parari/workSubscriptions/links.ts",{"@/lib/parari/auth/returnTo":auth,"@/lib/parari/i18n/locale":locale}),copy=load("src/lib/parari/workSubscriptions/copy.ts");
 const id="00000000-0000-4000-8000-000000000024",author="00000000-0000-4000-8000-000000000021",paid="00000000-0000-4000-8000-000000000025",product="00000000-0000-4000-8000-000000000026";
 const session={access_token:"test",user:{id:"reader"}};
@@ -32,8 +33,8 @@ const click=async(x)=>{assert.ok(x);await act(async()=>x.click());};
  await click(button("購読・購入"));assert.equal(button("Legacy public target"),undefined);assert.equal(button("Invalid product"),undefined);
  assert.ok(button("Synthetic target"));assert.ok(button("Paid target"));
  await click(button("Synthetic target"));assert.deepEqual(choose[1],[links.registrationHref("subscribe",id),copy.workSubscriptionCopy("ja").subscribe]);
- await click(button("購読・購入"));await click(button("登録して続きを読む"));assert.deepEqual(choose[2],[links.registrationHref("continue",id),copy.workSubscriptionCopy("ja").continue]);
- await click(button("購読・購入"));await click(button("Paid target"));assert.deepEqual(choose[3],["/buy/"+product,"購入する"]);
+ await click(button("購読・購入"));assert.equal(button("登録して続きを読む"),undefined);
+ await click(button("Paid target"));assert.deepEqual(choose[2],["/buy/"+product,"購入する"]);
  await click(button("購読・購入"));await click(button("次へ"));assert.ok(button("Page two target"));assert.equal(button("Synthetic target"),undefined);
  await click(button("前へ"));assert.ok(button("Synthetic target"));assert.ok(button("Paid target"));
  // A session change immediately hides the previous owner's candidates.
@@ -50,7 +51,7 @@ const click=async(x)=>{assert.ok(x);await act(async()=>x.click());};
  await act(async()=>root.render(React.createElement(WorkJoinPage)));
  assert.equal(posts.length,0);const checkboxes=document.querySelectorAll("input[type=checkbox]");assert.equal(checkboxes.length,1);assert.equal(checkboxes[0].checked,false);assert.equal(button("購読登録").disabled,false);
  assert.ok(document.body.textContent.includes(n.newsletterContactCopy("ja").purpose));
- await click(button("購読登録"));assert.equal(posts.length,1);assert.equal(posts[0].shareEmail,true);assert.equal(posts[0].expectedEmail,"reader@example.invalid");assert.equal(posts[0].marketingOptIn,false);assert.ok(document.body.textContent.includes(copy.workSubscriptionCopy("ja").success));
+ await click(button("購読登録"));assert.equal(posts.length,1);assert.equal(posts[0].shareEmail,true);assert.equal(posts[0].expectedEmail,"reader@example.invalid");assert.equal(posts[0].marketingOptIn,false);assert.ok(document.body.textContent.includes(copy.workSubscriptionCopy("ja").success));assert.equal(redirects.at(-1),"/p/"+id+"?lang=ja");
  // Existing author permission is independent of this work's subscription.
  await act(async()=>root.render(null));marketingGranted=true;
  await act(async()=>root.render(React.createElement(WorkJoinPage)));
@@ -74,9 +75,9 @@ const click=async(x)=>{assert.ok(x);await act(async()=>x.click());};
  assert.equal(button("保存する").disabled,true);
  await click(radios[0]);await click(document.querySelector('input[type="checkbox"]'));
  assert.equal(button("保存する").disabled,false);
- // Existing private settings still generate original three links.
+ // Existing private settings still generate only account registration and unified subscription links.
  await act(async()=>root.render(null));settings={...settings,mode:"subscriber_only",visibility:"private",privateWork:true};
  await act(async()=>root.render(React.createElement(SubscriptionSettingsPage)));
- assert.equal(document.querySelectorAll('input[readonly]').length,3);
+ assert.equal(document.querySelectorAll('input[readonly]').length,2);
  await act(async()=>root.unmount());console.log("STEP 3 UI simulated session: unified subscription/purchase picker, existing registration/continue, pagination and account switch, signed-in registration hidden, preserved return path, one-click disclosed subscription, default-off marketing, verified independent withdrawal passed.");
 })().catch(e=>{console.error(e);process.exitCode=1});

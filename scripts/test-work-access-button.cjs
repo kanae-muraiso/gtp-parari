@@ -74,6 +74,6 @@ const request=(token,offset=0)=>({headers:new Headers(token?{Authorization:"Bear
  const all=[...page1.data.choices,...page2.data.choices,...page3.data.choices];assert.equal(all.length,54);
  assert.equal(new Set(all.map(c=>c.workId)).size,54);
  assert.ok(reads.some(r=>r.table==="commerce_products"&&r.from===25&&r.to===49));
- for(const {code} of locale.UI_LOCALES){assert.equal(Object.keys(copies[code]).length,5);assert.ok(Object.values(copies[code]).every(s=>s.trim()));}
+ for(const {code} of locale.UI_LOCALES){assert.equal(Object.keys(copies[code]).length,6);assert.ok(Object.values(copies[code]).every(s=>s.trim()));}
  console.log("Unified BUTTON candidate API: owner auth, 10 locales, current private-only subscriptions, active one-time PAGE/BOOK listings, reference BOOK, rejected legacy/private conflicts and wrong owners, bounded mixed pagination, safe URL derivation, no writes or SSOT projection passed.");
 })().catch(e=>{console.error(e);process.exitCode=1});

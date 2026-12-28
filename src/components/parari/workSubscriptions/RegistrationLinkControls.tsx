@@ -33,11 +33,11 @@ export function RegistrationLinkControls({locale,onChoose}:{locale:UiLocale;onCh
   return()=>{active=false;controller.abort();};
  },[open,token,offset]);
  const current=view&&view.token===token&&view.offset===offset?view:null;
- const select=(choice:AccessButtonChoice,continueReading=false)=>{
+ const select=(choice:AccessButtonChoice)=>{
   if(!current||!token||!isCurrent(token)||!current.rows.includes(choice))return;
-  const href=accessButtonHref(choice,continueReading);
+  const href=accessButtonHref(choice);
   if(!href)return;
-  onChoose(href,choice.kind==="purchase"?access.purchase:continueReading?copy.continue:copy.subscribe);
+  onChoose(href,choice.kind==="purchase"?access.purchase:copy.subscribe);
   setOpen(false);setView(null);
  };
  const style="rounded-md border border-neutral-300 px-2 py-1.5 text-xs font-medium hover:bg-neutral-50";
@@ -50,7 +50,6 @@ export function RegistrationLinkControls({locale,onChoose}:{locale:UiLocale;onCh
    <p>{copy.choose}</p>
    {token===undefined||status==="loading"||(!current&&status==="ready")?<p role="status">{copy.loading}</p>:status==="error"?<p role="alert">{copy.failed}</p>:!current?.rows.length?<p>{access.none}</p>:current.rows.map(row=><div key={row.workId} className="rounded border border-neutral-200 p-2">
     <button type="button" className="block w-full rounded p-1 text-left hover:bg-neutral-50" onClick={()=>select(row)}>{row.title||copy.work} · {row.kind==="purchase"?access.forSale:copy.privateMode}</button>
-    {row.kind==="subscription"&&<button type="button" className="ml-1 py-1 text-neutral-600 underline" onClick={()=>select(row,true)}>{copy.continue}</button>}
    </div>)}
    <div className="flex flex-wrap gap-2">
     {offset>0&&<button type="button" className={style} disabled={status==="loading"} onClick={()=>setOffset(Math.max(0,offset-ACCESS_BUTTON_PAGE_SIZE))}>{copy.previous}</button>}

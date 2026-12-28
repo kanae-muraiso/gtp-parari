@@ -281,7 +281,7 @@ async function main(){
  assert.equal(serializeButtonPanel(parse(paidSaved)),paidSaved);
  await click("購読・購入");await click("Free detail · 購読者限定（無料）");
  assert.equal(parse(saved).url,"/join/work/"+owned.id+"?action=subscribe");assert.equal(parse(saved).label,"購読登録");
- await click("購読・購入");await click("登録して続きを読む");assert.equal(parse(saved).url,"/join/work/"+owned.id+"?action=continue");
+ await click("購読・購入");assert.ok(![...document.querySelectorAll("button")].some(b=>b.textContent==="登録して続きを読む"));await click("Free detail · 購読者限定（無料）");assert.equal(parse(saved).url,"/join/work/"+owned.id+"?action=subscribe");
  assert.deepEqual(parse(saved).design,design);
  const freeSaved=saved;assert.equal(serializeButtonPanel(parse(freeSaved)),freeSaved);
  // Ordinary work selection still works on the same panel after either choice.

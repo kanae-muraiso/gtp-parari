@@ -68,7 +68,7 @@ function SettingsForm({id}:{id:string}){
     <button type="button" onClick={()=>void save()} disabled={disabled} className="rounded-lg bg-neutral-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">{busy?copy.loading:copy.save}</button>
    </fieldset>
    {settings.enabled&&settings.mode==="subscriber_only"&&settings.privateWork&&settings.eligible&&<section className="space-y-2 rounded-xl border p-4"><h2 className="text-sm font-semibold">{copy.link}</h2>
-    {(["register","subscribe","continue"] as const).map(action=><label key={action} className="block text-xs text-neutral-700">{copy[action]}<input readOnly value={typeof window==="undefined"?(registrationHref(action,id)??""):window.location.origin+(registrationHref(action,id)??"")} onFocus={e=>e.target.select()} className="mt-1 block w-full rounded border px-2 py-2 text-xs"/></label>)}
+    {(["register","subscribe"] as const).map(action=><label key={action} className="block text-xs text-neutral-700">{copy[action]}<input readOnly value={typeof window==="undefined"?(registrationHref(action,id)??""):window.location.origin+(registrationHref(action,id)??"")} onFocus={e=>e.target.select()} className="mt-1 block w-full rounded border px-2 py-2 text-xs"/></label>)}
    </section>}
   </>}
   {message&&<p role="status" className="text-sm">{message}</p>}
