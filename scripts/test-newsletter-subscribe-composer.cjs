@@ -23,7 +23,12 @@ const {parseBlocks}=req("./src/lib/parari/ssot-v2/parseBlocks.ts");
 const {parseSubscribePanel}=req("./src/lib/parari/newsletter/subscribeSsot.ts");
 const {compileReaderView}=req("./src/lib/parari/reader/compileReaderView.ts");
 const bookId="aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa";
-global.fetch=async url=>new Response(JSON.stringify({books:[{id:bookId,title:"Newsletter test",owner:"test"}]}),{headers:{"Content-Type":"application/json"}});
+const courseId="bbbbbbbb-bbbb-4bbb-abbb-bbbbbbbbbbbb",paidId="cccccccc-cccc-4ccc-accc-cccccccccccc",ordinaryId="dddddddd-dddd-4ddd-addd-dddddddddddd",productId="eeeeeeee-eeee-4eee-aeee-eeeeeeeeeeee";
+global.fetch=async url=>new Response(JSON.stringify(String(url).includes("access-link-choices")?{ok:true,choices:[{kind:"subscription",workId:ordinaryId,title:"Private work"},{kind:"purchase",workId:"ffffffff-ffff-4fff-afff-ffffffffffff",title:"For sale",productId}],setup:[],more:false}:{books:[
+ {id:bookId,title:"Newsletter test",owner:"test",kind:"newsletter",free:true,paid:false},
+ {id:courseId,title:"Course test",owner:"test",kind:"stepbook",free:false,paid:false},
+ {id:paidId,title:"Paid test",owner:"test",kind:"newsletter",free:false,paid:true}
+]}),{headers:{"Content-Type":"application/json"}});
 let persisted="[PAGE] Test\ntitle: Test\n\n[T]\nOutside text";
 function Page(){const [source,setSource]=React.useState(persisted);return React.createElement(PagePanelComposer,{value:source,focusWriting:true,onChange:raw=>{persisted=raw;setSource(raw);}})}
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
@@ -96,12 +101,53 @@ function button(text,scope=document){return [...scope.querySelectorAll("button")
  user.user_metadata.parari_extension_newsletter=false;await refresh();
  assert.equal(button("ARTICLE",palette()),undefined);assert.equal(button("SUBSCRIBE",palette()),undefined);
  user.user_metadata.parari_extension_stepbook=true;await refresh();
- assert.ok(button("SUBSCRIBE",palette()));assert.equal(button("ARTICLE",palette()),undefined);
+ assert.equal(button("SUBSCRIBE",palette()),undefined);assert.equal(button("ARTICLE",palette()),undefined);
+ const openAccess=async()=>click([...palette().querySelectorAll("button")].find(b=>b.textContent.trim().startsWith("購読・購入ボタン")));
+ const bookCategory="NEWSLETTER・STEPBOOK・参照型BOOK";
+ await openAccess();assert.ok(button(bookCategory,palette()));
+ await click(button(bookCategory,palette()));
+ assert.ok(button("Course test · STEPBOOK · 受講を開始する",palette()));
+ assert.ok(button("Paid test · NEWSLETTER · 月額購読する",palette()));
+ assert.equal(persisted,beforeEnglish,"Opening target selector never saves a placeholder");
+ await click([...palette().querySelectorAll("button")].find(b=>b.textContent.trim().startsWith("パネル")));
  user.user_metadata.parari_extension_stepbook=false;
  user.user_metadata.parari_extension_newsletter=true;await refresh();
- assert.ok(button("ARTICLE",palette()));assert.ok(button("SUBSCRIBE",palette()));
+ assert.ok(button("ARTICLE",palette()));assert.equal(button("SUBSCRIBE",palette()),undefined);
  assert.equal(persisted,beforeEnglish,"Changing extension visibility preserves SSOT");
- await click(button("SUBSCRIBE",palette()));
+ await openAccess();
+ await click(button("通常のPAGE・BOOK",palette()));
+ assert.ok([...palette().querySelectorAll("button")].some(b=>b.textContent.includes("Private work")));
+ await click(button(bookCategory,palette()));
+ assert.ok(button("Newsletter test · NEWSLETTER · 無料で購読する",palette()));
+ // Explicit target choice uses the existing SUBSCRIBE syntax for all BOOK types.
+ const resetMenu=async()=>{
+  await act(async()=>reactRoot.unmount());
+  persisted=beforeEnglish;reactRoot=createRoot(document.querySelector("#root"));
+  await act(async()=>{reactRoot.render(React.createElement(Page));await wait(100)});
+  await click([...document.querySelectorAll("[data-focus-insert-boundary] button")].at(-1));
+  await openAccess();
+ };
+ for(const [choice,id,label] of [
+  ["Newsletter test · NEWSLETTER · 無料で購読する",bookId,"無料で購読する"],
+  ["Paid test · NEWSLETTER · 月額購読する",paidId,"月額購読する"],
+  ["Course test · STEPBOOK · 受講を開始する",courseId,"受講を開始する"]
+ ]){
+  await click(button(choice,palette()));
+  const inserted=parseSubscribePanel(parseBlocks(persisted).find(b=>b.tag==="SUBSCRIBE").raw);
+  assert.equal(inserted.bookId,id);assert.equal(inserted.buttonLabel,label);
+  await resetMenu();await click(button(bookCategory,palette()));
+ }
+ // Both ordinary offers continue to use BUTTON, never the BOOK enrollment tag.
+ for(const [title,href] of [["Private work","/join/work/"+ordinaryId+"?action=subscribe"],["For sale","/buy/"+productId]]){
+  await click(button("通常のPAGE・BOOK",palette()));
+  await click([...palette().querySelectorAll("button")].find(b=>b.textContent.startsWith(title)));
+  assert.ok(parseBlocks(persisted).some(b=>b.tag==="BUTTON"&&b.raw.includes(href)));
+  assert.doesNotMatch(persisted,/\[SUBSCRIBE\]/);
+  await resetMenu();
+ }
+ // Exercise contextual form and existing nested authoring through the same entrance.
+ await click(button(bookCategory,palette()));
+ await click(button("この作品",palette()));
  await act(async()=>await wait(200));
  assert.match(persisted,/\[SUBSCRIBE\]/);
  assert.match(persisted,/\[\/SUBSCRIBE\]/);

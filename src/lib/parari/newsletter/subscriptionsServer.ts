@@ -112,11 +112,18 @@ export async function newsletterInvitationState(userId:string,bookId:string):Pro
   return "show";
 }
 export async function listAuthorNewsletterBooks(userId:string){
-  const result:{id:string;title:string;owner:string;cover_image:null}[]=[];
+  const result:{id:string;title:string;owner:string;cover_image:null;kind:"book"|"newsletter"|"stepbook";free:boolean;paid:boolean}[]=[];
   for(let offset=0;;offset+=200){
     const {data,error}=await supabaseAdmin.from("parari_books").select(workFields).eq("owner",userId).or("is_deleted.is.null,is_deleted.eq.false").order("id").range(offset,offset+199);
     if(error)throw error;
-    for(const row of data??[])if(active(row)&&isReferenceBookSsot(row.content??""))result.push({id:row.id,title:row.title||"BOOK",owner:row.owner,cover_image:null});
+    for(const row of data??[]){
+      const source=row.content??"";
+      if(!active(row)||!isReferenceBookSsot(source))continue;
+      // Authoring hints derived from the existing BOOK SSOT, not acceptance
+      // or payment grants. Private drafts must remain selectable.
+      const kind=isStepbookBook(source)?"stepbook":isNewsletterBook(source)?"newsletter":"book";
+      result.push({id:row.id,title:row.title||"BOOK",owner:row.owner,cover_image:null,kind,free:newsletterAllowsFreeSubscription(source),paid:newsletterAllowsPaidSubscription(source)});
+    }
     if((data??[]).length<200)break;
   }
   return result;

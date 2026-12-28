@@ -120,7 +120,7 @@ import { createGameConfig, serializeGamePanel } from "@/components/parari/panels
 import { createFortunePanel } from "@/components/parari/panels/fortune/fortuneSsot";
 import {createEmptyEtTextPanelData,serializeEtTextPanelData} from "@/components/parari/panels/ettext/etTextSsot";
 import { createCoverPanel } from "@/components/parari/panels/cover/coverSsot";
-import { createSubscribePanel } from "@/lib/parari/newsletter/subscribeSsot";
+import { createSubscribePanel, newsletterUuid } from "@/lib/parari/newsletter/subscribeSsot";
 import { subscribeCopy } from "@/lib/parari/newsletter/subscribeCopy";
 import { createArticlePanel, canNestNewsletterPanel } from "@/components/parari/panels/article/articleSsot";
 import { useEnglishExtension } from "@/components/parari/english/useEnglishExtension";
@@ -705,9 +705,11 @@ const waitForNextPaint = () =>
       insertIndex: number,
       tag: PanelInsertItem["tag"],
       accessButton?:{url:string;label:string},
+      bookInvitation?:{bookId:string|null;label:string},
     ) => {
       // No placeholder or new tag is saved while the work is being selected.
       if(accessButton&&(tag!=="BUTTON"||!accessButtonTarget(accessButton.url)||!visibleContentInsertItems.some(item=>item.tag==="BUTTON")))return;
+      if(bookInvitation&&(tag!=="SUBSCRIBE"||!visibleContentInsertItems.some(item=>item.tag==="SUBSCRIBE")||(bookInvitation.bookId!==null&&!newsletterUuid.test(bookInvitation.bookId))))return;
       if (tag === "ETTEXT" && !englishExtensionEnabled) return;
       preserveWindowScrollForNextRender();
 
@@ -808,7 +810,7 @@ const waitForNextPaint = () =>
       if((mode==="card"||tag==="ARTICLE"||tag==="SUBSCRIBE"||tag==="GAME"||tag==="FORTUNE"||tag==="LECTURE"||tag==="ETTEXT")&&!visibleContentInsertItems.some(item=>item.tag===tag))return;
       const nextRaw = accessButton
         ? serializeButtonPanel({raw:"",label:accessButton.label,url:accessButton.url,align:"left",target:"same"})
-        : createInitialPanelSsot(tag);
+        : bookInvitation ? createSubscribePanel(bookInvitation.label,bookInvitation.bookId) : createInitialPanelSsot(tag);
 
       if (!isMeaningfulRaw(nextRaw)) {
         return;
@@ -1135,6 +1137,7 @@ const waitForNextPaint = () =>
               boundary={focusWriting}
               items={visibleContentInsertItems}
               onAccessButton={visibleContentInsertItems.some(item=>item.tag==="BUTTON")?(url,label)=>{void runLockedMutation(()=>insertPanelAt(0,"BUTTON",{url,label}));}:undefined}
+              onBookSubscribe={visibleContentInsertItems.some(item=>item.tag==="SUBSCRIBE")?(bookId,label)=>{void runLockedMutation(()=>insertPanelAt(0,"SUBSCRIBE",undefined,{bookId,label}));}:undefined}
               onSelect={(tag) => {
                 void runLockedMutation(() => insertPanelAt(0, tag));
               }}
@@ -1307,6 +1310,7 @@ const waitForNextPaint = () =>
                                  boundary={boundarySlot}
                                  items={visibleContentInsertItems}
                                  onAccessButton={visibleContentInsertItems.some(item=>item.tag==="BUTTON")?(url,label)=>{void runLockedMutation(()=>insertPanelAt(index+1,"BUTTON",{url,label}));}:undefined}
+                                 onBookSubscribe={visibleContentInsertItems.some(item=>item.tag==="SUBSCRIBE")?(bookId,label)=>{void runLockedMutation(()=>insertPanelAt(index+1,"SUBSCRIBE",undefined,{bookId,label}));}:undefined}
                                  structureItems={
                                   mode === "card" || hasMixer
                                     ? []

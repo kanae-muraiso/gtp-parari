@@ -38,8 +38,8 @@ export function serializeSubscribePanel(data:SubscribePanelData):string {
   if(data.description)header.push("description: "+singleLine(data.description));
   return [header.join("\n"),data.bodySsot.trim(),"[/SUBSCRIBE]"].filter(Boolean).join("\n\n");
 }
-export function createSubscribePanel(buttonLabel:string):string {
-  return serializeSubscribePanel({bookId:null,description:"",buttonLabel,bodySsot:"[T]\n\u200B",valid:true,closed:true});
+export function createSubscribePanel(buttonLabel:string,bookId:string|null=null):string {
+  return serializeSubscribePanel({bookId,description:"",buttonLabel,bodySsot:"[T]\n\u200B",valid:true,closed:true});
 }
 export function resolveSubscribeBook(data:SubscribePanelData,currentBookId?:string|null):string|null {
   if(!data.valid)return null;

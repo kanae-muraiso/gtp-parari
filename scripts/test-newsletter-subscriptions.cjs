@@ -116,6 +116,19 @@ const read=async(work,user,options)=>JSON.stringify((await compileAuthorizedWork
  rows[0].content=policySource("subscription: paid");
  const product={id:"product-a",owner_user_id:owner,work_id:bookA,product_type:"recurring",billing_interval:"monthly",active:true,square_plan_variation_id:"plan-a",amount:500,currency:"JPY"};
  products=[product];
+ // Unified author chooser derives type/tier from BOOK SSOT and exposes no source.
+ assert.equal((await route.GET(req("","?author=1"))).status,401);
+ assert.deepEqual((await (await route.GET(req(other,"?author=1"))).json()).books,[]);
+ const authorChoices=async()=> (await (await route.GET(req(owner,"?author=1"))).json()).books;
+ let authorRows=await authorChoices();
+ assert.deepEqual(authorRows.find(b=>b.id===bookA),{id:bookA,title:"Newsletter A",owner,cover_image:null,kind:"newsletter",free:false,paid:true});
+ assert.ok(authorRows.some(b=>b.id===bookPrivate&&b.kind==="book"),"Draft/legacy reference BOOK remains author-selectable");
+ assert.ok(!authorRows.some(b=>b.id===issueA));
+ assert.doesNotMatch(JSON.stringify(authorRows),/PAGE_REF|\[BOOK\]|"content"/);
+ const beforeCourse=rows[1].content;
+ rows[1].content=beforeCourse.replace("title: Newsletter B","title: Newsletter B\nmode: stepbook");
+ assert.equal((await authorChoices()).find(b=>b.id===bookB).kind,"stepbook");
+ rows[1].content=beforeCourse;
  const offer=async()=>await (await route.GET(req("", "?bookId="+bookA))).json();
  assert.equal((await offer()).available,false); // operations gate off
  process.env.PARARI_NEWSLETTER_PAID_CHECKOUT_ENABLED="true";
