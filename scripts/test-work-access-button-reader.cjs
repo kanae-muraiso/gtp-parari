@@ -23,7 +23,7 @@ const policyStore={workSubscriptionPolicy:async id=>id===S?policy:null,protected
 const actor=token=>token==="reader"?{id:R}:token==="owner"?{id:A}:null;
 const server=load("src/lib/parari/workAccess/buttonReadServer.ts",{...base,
 "@/lib/billing/supabaseAdmin":{supabaseAdmin:admin},"@/lib/parari/workSubscriptions/offerServer":{subscriptionActor:async token=>actor(token)},
- "@/lib/parari/workSubscriptions/policyStore":policyStore,
+ "@/lib/parari/workSubscriptions/policyStore":policyStore,"@/lib/parari/workSubscriptions/enrollmentPolicy":load("src/lib/parari/workSubscriptions/enrollmentPolicy.ts"),
  "@/lib/parari/workSubscriptions/accessServer":{subscriptionReaderDecision:async(w,user)=>user===w.owner?"owner":active&&user===R?"subscriber":"locked"},
  "@/lib/parari/sales/server":{saleWorkIsAvailable:w=>!w.is_deleted&&(!w.expires_at||Date.parse(w.expires_at)>Date.now()),canReadPurchasedWork:async(w,token)=>actor(token)?.id===w.owner||paid&&token==="reader"}});
 const route=load("src/app/api/works/access-link-read/route.ts",{...base,"@/lib/parari/workAccess/buttonReadServer":server,"next/server":{NextResponse:{json:(data,options)=>({data,status:options.status??200,...options})}}});

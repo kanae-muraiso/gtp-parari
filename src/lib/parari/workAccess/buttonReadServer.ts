@@ -6,6 +6,7 @@ import {subscriptionActor} from "@/lib/parari/workSubscriptions/offerServer";
 import {subscriptionReaderDecision} from "@/lib/parari/workSubscriptions/accessServer";
 import {workSubscriptionPolicy,protectedSubscriptionWorkIds} from "@/lib/parari/workSubscriptions/policyStore";
 import {canReadPurchasedWork,saleWorkIsAvailable} from "@/lib/parari/sales/server";
+import {acceptsNewWorkSubscription} from "@/lib/parari/workSubscriptions/enrollmentPolicy";
 import {WORK_ID} from "@/lib/parari/workSubscriptions/links";
 import type {AccessButtonTarget} from "./buttonReadLink";
 
@@ -27,7 +28,7 @@ export async function accessButtonReadWork(target:AccessButtonTarget,token:strin
  if(target.kind==="subscription"){
   // Legacy public opt-ins retain their original join/manage behavior.
   const policy=await workSubscriptionPolicy(id);
-  if(policy?.mode==="subscriber_only"&&policy.enabled&&policy.author_id===work.owner&&work.visibility==="private"&&work.is_public===false){
+  if(policy&&policy.author_id===work.owner&&acceptsNewWorkSubscription(work,policy)){
    const decision=await subscriptionReaderDecision(work,actor.id);
    read=decision==="subscriber"||decision==="owner";
   }

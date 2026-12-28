@@ -51,6 +51,8 @@ export default function BuyProductPage() {
     React.useState<Product | null>(null);
   const [loading, setLoading] =
     React.useState(true);
+  const [viewKey,setViewKey]=React.useState<{token:string|null;productId:string;returned:boolean}|null>(null);
+  const currentView=!!viewKey&&viewKey.token===token&&viewKey.productId===productId&&viewKey.returned===returnedFromPayment;
   const [checkingOut, setCheckingOut] =
     React.useState(false);
   const [message, setMessage] =
@@ -62,6 +64,7 @@ export default function BuyProductPage() {
     let timer: ReturnType<typeof setTimeout>;
     const controller = new AbortController();
     setLoading(true);
+    setViewKey(null);
     setProduct(null);
     setPreview(null);
     setCanRead(false);
@@ -93,11 +96,11 @@ export default function BuyProductPage() {
       } catch (error) {
         if (!cancelled&&(!token||isCurrent(token))) setMessage(error instanceof Error ? error.message : "商品を取得できませんでした。");
       } finally {
-        if (!cancelled&&(!token||isCurrent(token))) setLoading(false);
+        if (!cancelled&&(!token||isCurrent(token))) {setViewKey({token,productId,returned:returnedFromPayment});setLoading(false);}
       }
     }
     if (productId) void load();
-    else setLoading(false);
+    else {setViewKey({token,productId,returned:returnedFromPayment});setLoading(false);}
     return () => {
       cancelled = true;
       controller.abort();
@@ -170,7 +173,7 @@ export default function BuyProductPage() {
             PARARI
           </div>
 
-          {loading ? (
+          {loading || !currentView ? (
             <p className="mt-8 text-sm text-slate-500">
               読み込んでいます…
             </p>
