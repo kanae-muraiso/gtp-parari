@@ -21,7 +21,7 @@ async function loadWork(id:string){
  if(error)throw error;
  return data;
 }
-function eligible(work:NonNullable<Awaited<ReturnType<typeof loadWork>>>){
+export function isSubscriptionWorkEligible(work:Pick<NonNullable<Awaited<ReturnType<typeof loadWork>>>,"is_deleted"|"application_enabled"|"expires_at"|"content">){
  return !work.is_deleted&&!work.application_enabled&&(!work.expires_at||Date.parse(work.expires_at)>Date.now())&&isOrdinarySubscriptionSource(work.content??"");
 }
 async function displayName(authorId:string){
@@ -31,7 +31,7 @@ async function displayName(authorId:string){
 }
 export async function subscriptionOffer(id:string,token:string|null){
  const work=await loadWork(id);
- if(!work||!eligible(work))return null;
+ if(!work||!isSubscriptionWorkEligible(work))return null;
  const policy=await workSubscriptionPolicy(id);
  if(!policy?.enabled||policy.author_id!==work.owner)return null;
  const acceptsNew=acceptsNewWorkSubscription(work,policy),legacy=isLegacyPublicSubscription(work,policy);
@@ -66,7 +66,7 @@ export async function authorSubscriptionSettings(id:string,token:string|null){
  const work=await loadWork(id);
  if(!work||work.owner!==actor.id)return {status:"not_found"} as const;
  const policy=await workSubscriptionPolicy(id);
- const usable=eligible(work)&&!(await protectedSaleWorkIds([id])).has(id)&&!!(await displayName(actor.id));
+ const usable=isSubscriptionWorkEligible(work)&&!(await protectedSaleWorkIds([id])).has(id)&&!!(await displayName(actor.id));
  return {status:"ok",settings:{id,title:String(work.title??"").slice(0,300),visibility:work.visibility,
    mode:policy?.mode??null,enabled:policy?.enabled===true,eligible:usable,privateWork:isPrivateSubscriptionWork(work),
    // Server only; not returned in HTTP response.
@@ -110,7 +110,7 @@ export async function authorSubscriptionChoicesForOwner(ownerId:string,offset:nu
  const sales=await protectedSaleWorkIds(policies.map(p=>p.work_id));
  const choices=policies.flatMap(p=>{
   const work=works?.find(w=>w.id===p.work_id);
-  return work&&eligible(work)&&acceptsNewWorkSubscription(work,{mode:p.mode,enabled:true})&&!sales.has(work.id)?[{id:work.id,title:String(work.title??"").slice(0,300),mode:p.mode}]:[];
+  return work&&isSubscriptionWorkEligible(work)&&acceptsNewWorkSubscription(work,{mode:p.mode,enabled:true})&&!sales.has(work.id)?[{id:work.id,title:String(work.title??"").slice(0,300),mode:p.mode}]:[];
  });
  return {choices,more:policies.length===25};
 }

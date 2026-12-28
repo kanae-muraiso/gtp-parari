@@ -1,15 +1,15 @@
 // 2026-12-29 JST — PART: combined BUTTON authoring labels (10 UI languages).
 import type {UiLocale} from "@/lib/parari/i18n/locale";
-type Copy={choose:string;purchase:string;forSale:string;none:string;salesSettings:string;read:string};
+type Copy={choose:string;purchase:string;forSale:string;none:string;salesSettings:string;read:string;privateOnly:string;setupNeeded:string;refresh:string};
 export const accessButtonCopy:Record<UiLocale,Copy>={
- ja:{choose:"購読・購入",purchase:"購入する",forSale:"販売中",none:"購読・販売設定済みの対象作品がありません。",salesSettings:"販売設定",read:"作品を読む"},
- en:{choose:"Subscribe / purchase",purchase:"Buy",forSale:"For sale",none:"No subscription-enabled or on-sale works.",salesSettings:"Sales settings",read:"Read work"},
- ko:{choose:"구독 / 구매",purchase:"구매하기",forSale:"판매 중",none:"구독 또는 판매가 설정된 작품이 없습니다.",salesSettings:"판매 설정",read:"작품 읽기"},
- "zh-CN":{choose:"订阅／购买",purchase:"购买",forSale:"销售中",none:"没有已开启订阅或销售的作品。",salesSettings:"销售设置",read:"阅读作品"},
- "zh-TW":{choose:"訂閱／購買",purchase:"購買",forSale:"銷售中",none:"沒有已開啟訂閱或銷售的作品。",salesSettings:"銷售設定",read:"閱讀作品"},
- es:{choose:"Suscripción / compra",purchase:"Comprar",forSale:"En venta",none:"No hay obras con suscripción activa o en venta.",salesSettings:"Configuración de venta",read:"Leer obra"},
- "pt-BR":{choose:"Inscrição / compra",purchase:"Comprar",forSale:"À venda",none:"Não há obras com inscrição ativa ou à venda.",salesSettings:"Configuração de vendas",read:"Ler obra"},
- de:{choose:"Abonnieren / kaufen",purchase:"Kaufen",forSale:"Zum Verkauf",none:"Keine Werke mit aktivem Abo oder Verkaufsangebot.",salesSettings:"Verkaufseinstellungen",read:"Werk lesen"},
- fr:{choose:"Abonnement / achat",purchase:"Acheter",forSale:"En vente",none:"Aucune œuvre avec abonnement actif ou en vente.",salesSettings:"Paramètres de vente",read:"Lire l’œuvre"},
- it:{choose:"Iscrizione / acquisto",purchase:"Acquista",forSale:"In vendita",none:"Nessuna opera con iscrizione attiva o in vendita.",salesSettings:"Impostazioni di vendita",read:"Leggi opera"},
+ ja:{choose:"購読・購入ボタン",purchase:"購入する",forSale:"販売中",none:"対象の非公開作品がありません。",salesSettings:"販売設定",read:"作品を読む",privateOnly:"自分の非公開作品から選びます。",setupNeeded:"設定が必要です。設定後に一覧を更新してください。",refresh:"一覧を更新"},
+ en:{choose:"Subscribe / purchase button",purchase:"Buy",forSale:"For sale",none:"No eligible private works.",salesSettings:"Sales settings",read:"Read work",privateOnly:"Choose from your own private works.",setupNeeded:"Setup required. Refresh the list after saving the settings.",refresh:"Refresh list"},
+ ko:{choose:"구독 / 구매 버튼",purchase:"구매하기",forSale:"판매 중",none:"대상 비공개 작품이 없습니다.",salesSettings:"판매 설정",read:"작품 읽기",privateOnly:"내 비공개 작품에서 선택합니다.",setupNeeded:"설정이 필요합니다. 저장 후 목록을 새로고침하세요.",refresh:"목록 새로고침"},
+ "zh-CN":{choose:"订阅／购买按钮",purchase:"购买",forSale:"销售中",none:"没有符合条件的私密作品。",salesSettings:"销售设置",read:"阅读作品",privateOnly:"从自己的私密作品中选择。",setupNeeded:"需要设置。保存后刷新列表。",refresh:"刷新列表"},
+ "zh-TW":{choose:"訂閱／購買按鈕",purchase:"購買",forSale:"銷售中",none:"沒有符合條件的私人作品。",salesSettings:"銷售設定",read:"閱讀作品",privateOnly:"從自己的私人作品中選擇。",setupNeeded:"需要設定。儲存後重新整理清單。",refresh:"重新整理清單"},
+ es:{choose:"Botón de suscripción / compra",purchase:"Comprar",forSale:"En venta",none:"No hay obras privadas aptas.",salesSettings:"Configuración de venta",read:"Leer obra",privateOnly:"Elige entre tus propias obras privadas.",setupNeeded:"Completa la configuración y actualiza la lista.",refresh:"Actualizar lista"},
+ "pt-BR":{choose:"Botão de inscrição / compra",purchase:"Comprar",forSale:"À venda",none:"Não há obras privadas elegíveis.",salesSettings:"Configuração de vendas",read:"Ler obra",privateOnly:"Escolha entre suas próprias obras privadas.",setupNeeded:"Conclua a configuração e atualize a lista.",refresh:"Atualizar lista"},
+ de:{choose:"Abo- / Kaufbutton",purchase:"Kaufen",forSale:"Zum Verkauf",none:"Keine geeigneten privaten Werke.",salesSettings:"Verkaufseinstellungen",read:"Werk lesen",privateOnly:"Wählen Sie aus Ihren privaten Werken.",setupNeeded:"Einrichtung erforderlich. Aktualisieren Sie danach die Liste.",refresh:"Liste aktualisieren"},
+ fr:{choose:"Bouton d’abonnement / achat",purchase:"Acheter",forSale:"En vente",none:"Aucune œuvre privée admissible.",salesSettings:"Paramètres de vente",read:"Lire l’œuvre",privateOnly:"Choisissez parmi vos œuvres privées.",setupNeeded:"Configuration requise. Actualisez ensuite la liste.",refresh:"Actualiser la liste"},
+ it:{choose:"Pulsante di iscrizione / acquisto",purchase:"Acquista",forSale:"In vendita",none:"Nessuna opera privata idonea.",salesSettings:"Impostazioni di vendita",read:"Leggi opera",privateOnly:"Scegli tra le tue opere private.",setupNeeded:"Completa la configurazione e aggiorna l’elenco.",refresh:"Aggiorna elenco"},
 };

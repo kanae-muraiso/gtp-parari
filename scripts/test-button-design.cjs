@@ -200,8 +200,9 @@ function mockPicker(rows=[owned,ownedBook,...denied],session={access_token:"auth
 }
 pickerClient=mockPicker();
 async function main(){
- const dom=new JSDOM('<div id="root"></div>',{url:"https://button.test/?lang=ja"});
- for(const key of ["window","document","HTMLElement","Event","KeyboardEvent","MouseEvent","HTMLInputElement","HTMLSelectElement"])global[key]=dom.window[key];
+ const dom=new JSDOM('<div id="root"></div>',{url:"https://button.test/?lang=ja",pretendToBeVisual:true});
+ for(const key of ["window","document","HTMLElement","Event","KeyboardEvent","MouseEvent","HTMLInputElement","HTMLSelectElement","Node","Text","Element","MutationObserver","NodeFilter","DOMParser","Range","InputEvent"])global[key]=dom.window[key];
+ global.getComputedStyle=dom.window.getComputedStyle.bind(dom.window);global.requestAnimationFrame=dom.window.requestAnimationFrame.bind(dom.window);global.cancelAnimationFrame=dom.window.cancelAnimationFrame.bind(dom.window);global.ResizeObserver=class{observe(){}disconnect(){}};dom.window.ResizeObserver=global.ResizeObserver;dom.window.scrollTo=()=>{};
  global.IS_REACT_ACT_ENVIRONMENT=true;
  const {createRoot}=require("react-dom/client");
  let saved=normal;
@@ -268,24 +269,31 @@ async function main(){
  await change("開き方","new");
  assert.equal(parse(saved).target,undefined);
  // Actual BUTTON editor commits regular URL/label fields with the same design.
+ assert.ok(!document.querySelector('section[aria-label="購読・購入ボタン"]'));
+ assert.ok([...document.querySelectorAll("button")].some(b=>b.textContent==="PARARI登録"));
  const originalFetch=global.fetch,accessId="00000000-0000-4000-8000-000000000088";
  global.fetch=async(url,options)=>{
   assert.equal(url,"/api/works/access-link-choices?offset=0");assert.equal(options.headers.Authorization,"Bearer author-fixture");
   return {ok:true,json:async()=>({ok:true,choices:[{kind:"subscription",workId:owned.id,title:"Free detail"},{kind:"purchase",workId:ownedBook.id,title:"Paid detail",productId:accessId}],more:false})};
  };
- await click("購読・購入");await click("Paid detail · 販売中");
+ const beforeAccess=saved;
+ await click("購読・購入ボタン ▾");
+ assert.equal(document.querySelector('input[placeholder="https://..."]'),null);
+ assert.ok(![...document.querySelectorAll("button")].some(b=>b.textContent.includes("自分の作品から選ぶ")));
+ assert.equal(saved,beforeAccess);
+ await click("Paid detail · 販売中");
  assert.equal(parse(saved).url,"/buy/"+accessId);assert.equal(parse(saved).label,"購入する");assert.equal(parse(saved).target,"same");
  assert.deepEqual(parse(saved).design,design);
  const paidSaved=saved,paidMarkup=renderToStaticMarkup(React.createElement(ButtonPanelRenderer,{data:parse(paidSaved),block:getBlock(paidSaved)}));
  assert.equal(new JSDOM(paidMarkup).window.document.querySelector("a").getAttribute("href"),"/buy/"+accessId);
  assert.equal(serializeButtonPanel(parse(paidSaved)),paidSaved);
- await click("購読・購入");await click("Free detail · 購読者限定（無料）");
+ await click("購読・購入ボタン ▾");await click("Free detail · 購読者限定（無料）");
  assert.equal(parse(saved).url,"/join/work/"+owned.id+"?action=subscribe");assert.equal(parse(saved).label,"購読登録");
- await click("購読・購入");assert.ok(![...document.querySelectorAll("button")].some(b=>b.textContent==="登録して続きを読む"));await click("Free detail · 購読者限定（無料）");assert.equal(parse(saved).url,"/join/work/"+owned.id+"?action=subscribe");
+ await click("購読・購入ボタン ▾");assert.ok(![...document.querySelectorAll("button")].some(b=>b.textContent==="登録して続きを読む"));await click("Free detail · 購読者限定（無料）");assert.equal(parse(saved).url,"/join/work/"+owned.id+"?action=subscribe");
  assert.deepEqual(parse(saved).design,design);
  const freeSaved=saved;assert.equal(serializeButtonPanel(parse(freeSaved)),freeSaved);
  // Ordinary work selection still works on the same panel after either choice.
- await click("自分の作品から選ぶ ▾");const restoredOption=[...document.querySelectorAll("button")].find(b=>b.textContent.includes("Owned BOOK"));await React.act(async()=>restoredOption.click());
+ await click("リンク ▾");await click("自分の作品から選ぶ ▾");const restoredOption=[...document.querySelectorAll("button")].find(b=>b.textContent.includes("Owned BOOK"));await React.act(async()=>restoredOption.click());
  assert.equal(parse(saved).url,"/p/"+ownedBook.id);
  global.fetch=originalFetch;
  await click("デザイン ▾");
@@ -354,6 +362,39 @@ async function main(){
  assert.match(saved,/Before/);assert.match(saved,/After/);
  assert.equal(parse(saved).url,"https://example.com/go");
  await React.act(async()=>composer.unmount());
+ // Direct insertion is separate from the ordinary panel menu in both
+ // the classic and quiet Writing surfaces. Cancel/setup does not save a stub.
+ const {accessButtonCopy}=require("../src/lib/parari/workAccess/buttonCopy.ts");
+ const setupId="00000000-0000-4000-8000-000000000089";
+ global.fetch=async(url,options)=>{
+  if(!url.includes("access-link-choices"))return originalFetch(url,options);
+  assert.equal(options.headers.Authorization,"Bearer author-fixture");
+  return {ok:true,json:async()=>({ok:true,choices:[{kind:"purchase",workId:ownedBook.id,title:"Paid detail",productId:accessId},{kind:"subscription",workId:owned.id,title:"Free detail"}],setup:[{workId:setupId,title:"Private draft",subscription:true,purchase:true}],more:false})};
+ };
+ for(const focusWriting of [false,true]){
+  saved=source;
+  const root=createRoot(document.getElementById("root"));
+  function InsertionHarness(){const [value,setValue]=React.useState(saved);return React.createElement(PagePanelComposer,{value,focusWriting,onChange:next=>{saved=next;setValue(next);}});}
+  await React.act(async()=>root.render(React.createElement(InsertionHarness)));
+  await click("パネルを追加");
+  const choose=[...document.querySelectorAll("button")].find(b=>b.textContent.includes(accessButtonCopy.ja.choose)&&b.getAttribute("aria-expanded")!==null);
+  assert.ok(choose,"dedicated access button insertion");
+  await React.act(async()=>choose.click());
+  assert.equal(saved,source,"opening picker must not change SSOT");
+  assert.ok(document.querySelector('a[href="/my/works/'+setupId+'/subscription"]'));
+  const option=[...document.querySelectorAll("button")].find(b=>b.textContent.includes(focusWriting?"Free detail":"Paid detail"));
+  assert.ok(option);
+  await React.act(async()=>{option.click();await new Promise(resolve=>setTimeout(resolve,60));});
+  const buttons=parseBlocks(saved).filter(b=>b.kind==="panel"&&b.tag==="BUTTON");
+  assert.equal(buttons.length,2);
+  const added=buttons.map(b=>parseButtonPanel(b.raw,b)).find(b=>b.url===(focusWriting?"/join/work/"+owned.id+"?action=subscribe":"/buy/"+accessId));
+  assert.ok(added,"selected access button is saved");
+  assert.equal(added.target,"same");
+  assert.match(saved,/Before/);assert.match(saved,/After/);
+  assert.ok(saved.includes(withAttrs));assert.doesNotMatch(saved,/ACCESS_BUTTON/);
+  await React.act(async()=>root.unmount());
+ }
+ global.fetch=originalFetch;
  const result=await loadButtonWorkChoices(mockPicker(),"a_b%",25);
  assert.equal(result.status,"ready");assert.equal(result.choices.length,2);
  assert.ok(calls.some(c=>c[0]==="ilike"&&c[1]==="title"));
