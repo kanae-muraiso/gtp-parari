@@ -105,7 +105,7 @@ const sha=x=>createHash("sha256").update(x).digest("hex"),fp=sha("synthetic emai
  await role("authenticated",R);assert.equal(await visible(W),0);assert.equal(await visible(P),1);
  // Apply only after constructing pre-migration legacy policy/receipt fixtures.
  await root();
- await exec(read("database-migrations/supabase/migrations/20261228120000_parari_private_only_work_enrollment.sql"));
+ await exec(read("database-migrations/supabase/migrations/20261228131703_parari_private_only_work_enrollment.sql"));
  const reconfirm=(work,reader,fingerprint=fp)=>one("SELECT public.parari_reconfirm_legacy_work_subscription($1,$2,$3,$4,$5,'work-subscription-v1',false)",[work,reader,A,dg,fingerprint]);
  const oldDate=await one("SELECT registered_at FROM public.parari_work_free_subscriptions WHERE work_id=$1 AND reader_id=$2",[P,R]);
  await role("service_role");
