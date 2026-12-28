@@ -20,7 +20,7 @@ export function RegistrationLinkControls({locale,onChoose}:{locale:UiLocale;onCh
    const data=await response?.json().catch(()=>null);
    if(!active)return;
    if(!response?.ok||!data?.ok){setStatus("error");setRows([]);setMore(false);return;}
-   setRows(Array.isArray(data.choices)?data.choices:[]);setMore(data.more===true);setStatus("ready");
+   setRows(Array.isArray(data.choices)?data.choices.filter((row:{mode?:string})=>row?.mode==="subscriber_only"):[]);setMore(data.more===true);setStatus("ready");
   })();
   return()=>{active=false;};
  },[action,offset]);
@@ -32,7 +32,7 @@ export function RegistrationLinkControls({locale,onChoose}:{locale:UiLocale;onCh
   </div>
   {action&&<div className="space-y-2 rounded border p-2 text-xs">
    <p>{copy.choose}</p>
-   {status==="loading"?<p role="status">{copy.loading}</p>:status==="error"?<p role="alert">{copy.failed}</p>:rows.length===0?<p>{copy.none}</p>:rows.map(row=><button type="button" key={row.id} className="block w-full rounded p-2 text-left hover:bg-neutral-50" onClick={()=>{const url=registrationHref(action,row.id);if(url){onChoose(url,copy[action]);setAction(null);}}}>{row.title||copy.work} · {row.mode==="subscriber_only"?copy.privateMode:copy.publicMode}</button>)}
+   {status==="loading"?<p role="status">{copy.loading}</p>:status==="error"?<p role="alert">{copy.failed}</p>:rows.length===0?<p>{copy.none}</p>:rows.map(row=><button type="button" key={row.id} className="block w-full rounded p-2 text-left hover:bg-neutral-50" onClick={()=>{const url=registrationHref(action,row.id);if(url){onChoose(url,copy[action]);setAction(null);}}}>{row.title||copy.work} · {copy.privateMode}</button>)}
    <div className="flex flex-wrap gap-2">
     {offset>0&&<button type="button" className={style} onClick={()=>setOffset(Math.max(0,offset-25))}>{copy.previous}</button>}
     {more&&<button type="button" className={style} onClick={()=>setOffset(offset+25)}>{copy.next}</button>}

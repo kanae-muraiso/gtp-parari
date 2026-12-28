@@ -9,7 +9,7 @@ import {registrationLoginHref,registrationResultHref,safeRegistrationOrigin,WORK
 import {workSubscriptionCopy} from "@/lib/parari/workSubscriptions/copy";
 import {workSubscriberCopy} from "@/lib/parari/workSubscriptions/managementCopy";
 import {newsletterContactCopy} from "@/lib/parari/customerContacts/newsletterContactCopy";
-type Offer={workId:string;title:string;authorId:string;authorName:string;mode:string;noticeVersion:string;authenticated:boolean;own:boolean;active:boolean;alreadySubscribed:boolean;marketingGranted:boolean;email:string|null};
+type Offer={workId:string;title:string;authorId:string;authorName:string;mode:string;acceptsNew:boolean;noticeVersion:string;authenticated:boolean;own:boolean;active:boolean;alreadySubscribed:boolean;marketingGranted:boolean;email:string|null};
 export default function WorkJoinPage(){
  const {id}=useParams<{id:string}>();
  return <WorkJoin key={id} id={id}/>;
@@ -47,7 +47,7 @@ function WorkJoin({id}:{id:string}){
  const back=safeRegistrationOrigin(origin,WORK_ID.test(id)?"/p/"+id:"/mypage");
  const destination=WORK_ID.test(id)?registrationResultHref(action,id,origin,locale):"/mypage";
  const login=()=>window.location.assign(registrationLoginHref(window.location.pathname+window.location.search,getPreferredUiLocale()));
- const mayConfirm=!!offer?.authenticated&&!offer.own&&!offer.alreadySubscribed&&!!offer.email;
+ const mayConfirm=!!offer?.authenticated&&!offer.own&&!offer.alreadySubscribed&&!!offer.email&&(offer.active||offer.acceptsNew);
  async function submit(cancel=false,enableMarketing=false){
   if(!token||!isCurrent(token)||!offer||busy||confirmMarketing||(!cancel&&!(enableMarketing?offer.alreadySubscribed&&!!offer.email&&!offer.marketingGranted:mayConfirm)))return;
   if(cancel&&!window.confirm(m.cancelConfirm))return;

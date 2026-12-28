@@ -16,15 +16,16 @@ Object.assign(base,{"@/lib/parari/workSubscriptions/managementCopy":m,"@/lib/par
 base["@/components/parari/workSubscriptions/useSubscriptionSession"]=load("src/components/parari/workSubscriptions/useSubscriptionSession.ts",base);
 base["@/components/parari/workSubscriptions/SubscriptionContactControls"]=load("src/components/parari/workSubscriptions/SubscriptionContactControls.tsx",base);
 const {RegistrationLinkControls}=load("src/components/parari/workSubscriptions/RegistrationLinkControls.tsx",base),{JoinButtonLink}=load("src/components/parari/workSubscriptions/JoinButtonLink.tsx",base),{default:WorkJoinPage}=load("src/app/join/work/[id]/page.tsx",base);
+const {default:SubscriptionSettingsPage}=load("src/app/my/works/[id]/subscription/page.tsx",base);
 const root=createRoot(document.getElementById("root"));
-const choose=[],posts=[];let active=false,marketingGranted=false,ignoreStop=false;
-global.fetch=async(url,opts)=>{if(opts.method==="POST"){const body=JSON.parse(opts.body);posts.push(body);if(body.action==="revoke_marketing"){assert.equal(url,"/api/works/subscription-preferences");if(!ignoreStop)marketingGranted=false;}else if(body.action==="register"){active=true;marketingGranted=body.marketingOptIn;}return {ok:true,status:200,json:async()=>({ok:true})}}if(url.includes("subscription-policy"))return {ok:true,json:async()=>({ok:true,choices:[{id,title:"Synthetic target",mode:"subscriber_only"}],more:false})};return {ok:true,json:async()=>({offer:{workId:id,title:"Synthetic target",authorId:author,authorName:"Synthetic author",mode:"subscriber_only",noticeVersion:"work-subscription-v1",authenticated:true,own:false,active,alreadySubscribed:active,marketingGranted,email:"reader@example.invalid"}})}};
+const choose=[],posts=[];let active=false,marketingGranted=false,ignoreStop=false,settings={id,title:"Legacy settings",visibility:"public",mode:"public_opt_in",enabled:true,eligible:true,privateWork:false};
+global.fetch=async(url,opts)=>{if(opts.method==="POST"){const body=JSON.parse(opts.body);posts.push(body);if(body.action==="revoke_marketing"){assert.equal(url,"/api/works/subscription-preferences");if(!ignoreStop)marketingGranted=false;}else if(body.action==="register"){active=true;marketingGranted=body.marketingOptIn;}return {ok:true,status:200,json:async()=>({ok:true})}}if(url.includes("subscription-policy")&&!url.includes("choices=1"))return {ok:true,json:async()=>({ok:true,settings})};if(url.includes("subscription-policy"))return {ok:true,json:async()=>({ok:true,choices:[{id,title:"Synthetic target",mode:"subscriber_only"},{id:author,title:"Legacy public target",mode:"public_opt_in"}],more:false})};return {ok:true,json:async()=>({offer:{workId:id,title:"Synthetic target",authorId:author,authorName:"Synthetic author",mode:"subscriber_only",acceptsNew:true,noticeVersion:"work-subscription-v1",authenticated:true,own:false,active,alreadySubscribed:active,marketingGranted,email:"reader@example.invalid"}})}};
 const button=s=>[...document.querySelectorAll("button")].find(x=>x.textContent.includes(s));
 const click=async(x)=>{assert.ok(x);await act(async()=>x.click());};
 (async()=>{
  await act(async()=>root.render(React.createElement(RegistrationLinkControls,{locale:"ja",onChoose:(...a)=>choose.push(a)})));
  await click(button("PARARI登録"));assert.deepEqual(choose[0],[links.registrationHref("register"),copy.workSubscriptionCopy("ja").register]);
- await click(button("購読登録"));await click(button("Synthetic target"));assert.equal(choose[1][0],links.registrationHref("subscribe",id));
+ await click(button("購読登録"));assert.equal(button("Legacy public target"),undefined);await click(button("Synthetic target"));assert.equal(choose[1][0],links.registrationHref("subscribe",id));
  await click(button("登録して続きを読む"));await click(button("Synthetic target"));assert.equal(choose[2][0],links.registrationHref("continue",id));
  await act(async()=>root.render(React.createElement(JoinButtonLink,{href:links.registrationHref("register"),className:"test"},"Account")));assert.equal(document.querySelector("a"),null);
  current=null;await act(async()=>root.render(React.createElement(JoinButtonLink,{key:"guest",href:links.registrationHref("register"),className:"test"},"Account")));
@@ -44,5 +45,22 @@ const click=async(x)=>{assert.ok(x);await act(async()=>x.click());};
  ignoreStop=false;await click(button("停止する"));assert.deepEqual(posts.at(-1),{action:"revoke_marketing",authorId:author,confirmed:true});assert.ok(active);
  assert.ok(document.body.textContent.includes("販促メールを停止しました"));assert.ok(document.body.textContent.includes("購読登録済み"));assert.ok(button("購読取消"));
  await click(button("作者からのお知らせ・プロモーションメールも受け取る"));assert.equal(posts.at(-1).action,"register");assert.equal(posts.at(-1).marketingOptIn,true);assert.ok(active&&marketingGranted);assert.ok(button("販促メールを停止"));
+ // Author UI no longer offers the legacy mode or generates links for it.
+ await act(async()=>root.render(null));
+ await act(async()=>root.render(React.createElement(SubscriptionSettingsPage)));
+ assert.equal(document.querySelectorAll('input[type="radio"]').length,2);
+ assert.ok(document.body.textContent.includes(copy.workSubscriptionCopy("ja").legacyMode));
+ assert.equal(document.querySelectorAll('input[readonly]').length,0);
+ assert.equal(button("保存する").disabled,true);
+ const radios=document.querySelectorAll('input[type="radio"]');
+ await click(radios[1]);await click(document.querySelector('input[type="checkbox"]'));
+ assert.ok(document.body.textContent.includes(copy.workSubscriptionCopy("ja").privateFirst));
+ assert.equal(button("保存する").disabled,true);
+ await click(radios[0]);await click(document.querySelector('input[type="checkbox"]'));
+ assert.equal(button("保存する").disabled,false);
+ // Existing private settings still generate original three links.
+ await act(async()=>root.render(null));settings={...settings,mode:"subscriber_only",visibility:"private",privateWork:true};
+ await act(async()=>root.render(React.createElement(SubscriptionSettingsPage)));
+ assert.equal(document.querySelectorAll('input[readonly]').length,3);
  await act(async()=>root.unmount());console.log("STEP 3 UI simulated session: all three buttons, signed-in registration hidden, preserved return path, one-click disclosed subscription, default-off marketing, verified independent withdrawal passed.");
 })().catch(e=>{console.error(e);process.exitCode=1});

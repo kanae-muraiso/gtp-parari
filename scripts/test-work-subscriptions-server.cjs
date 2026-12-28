@@ -8,15 +8,18 @@ const ts=require("typescript");
 const root=path.join(__dirname,"..");
 const A="00000000-0000-4000-8000-000000000001", R="00000000-0000-4000-8000-000000000003",
  W="00000000-0000-4000-8000-000000000004";
-const work={id:W,owner:A,content:"[PAGE]\ntitle: Example\n\n[TEXT]\nHello",visibility:"public",is_deleted:false,application_enabled:false,expires_at:null};
+const work={id:W,owner:A,content:"[PAGE]\ntitle: Example\n\n[TEXT]\nHello",visibility:"private",is_public:false,is_deleted:false,application_enabled:false,expires_at:null};
 const user={id:R,email:"test@example.invalid",email_confirmed_at:"2026-12-01T00:00:00Z",is_anonymous:false};
-let actor=user, row=work, policy={author_id:A,mode:"public_opt_in",enabled:true}, sale=false, calls=[];
+let actor=user, row=work, policy={author_id:A,mode:"subscriber_only",enabled:true}, prior=null, sale=false, calls=[];
 const admin={
  auth:{getUser:async token=>({data:{user:token==="test-token"?actor:null},error:null})},
  from(table){
+   const tableData=()=>table==="parari_books"?row:table==="parari_work_subscription_policies"?policy:table==="parari_work_free_subscriptions"?prior:table==="profiles"?{display_name:"Author"}:null;
    const query={
-     select(){return query;},eq(){return query;},
-     async maybeSingle(){return {data:table==="parari_books"?row:policy,error:null};}
+     select(){return query;},eq(){return query;},order(){return query;},in(){return query;},
+     async maybeSingle(){return {data:tableData(),error:null};},
+     async range(){return {data:policy?[{...policy,work_id:W}]:[],error:null};},
+     then(resolve){return Promise.resolve({data:row?[row]:[],error:null}).then(resolve);}
    };return query;
  },
  async rpc(name,args){calls.push({name,args});return {data:true,error:null};}
@@ -73,11 +76,16 @@ require.extensions[".ts"]=(module,filename)=>{
  assert.equal(await register(),"unverified_email");
  actor=user;
  policy={...policy,enabled:false};assert.equal(await register(),"unavailable");
- policy={...policy,enabled:true,mode:"subscriber_only"};assert.equal(await register(),"unavailable");
+ policy={...policy,enabled:true,mode:"subscriber_only"};
+ for(const visibility of ["public","unlisted",null]){row={...work,visibility};assert.equal(await register(),"unavailable");}
+ row={...work,is_public:true};assert.equal(await register(),"unavailable");
  policy={...policy,mode:"public_opt_in"};
+ for(const visibility of ["public","unlisted","private"]){row={...work,visibility};assert.equal(await register(),"unavailable");}
+ row={...work,visibility:"public"};prior={...receipt,state:"cancelled"};assert.equal(await register(),"unavailable");
+ prior=null;row=work;policy={...policy,mode:"subscriber_only"};
  sale=true;assert.equal(await register(),"unavailable");sale=false;
  row={...work,application_enabled:true};assert.equal(await register(),"unavailable");
- row={...work,visibility:"private"};assert.equal(await register(),"unavailable");
+ row={...work,visibility:"public"};assert.equal(await register(),"unavailable");
  row={...work,content:"[PAGE]\nauthoringSet: newsletter\n\n[TEXT]\nHi"};assert.equal(await register(),"unavailable");
  row=work;
  assert.equal(calls.length,0);
@@ -85,12 +93,37 @@ require.extensions[".ts"]=(module,filename)=>{
  assert.equal(calls[0].name,"parari_register_work_subscription");
  assert.equal(calls[0].args.p_reader_id,R);
  assert.equal(calls[0].args.p_marketing_opt_in,false);
+ row={...work,content:"[BOOK]\ntitle: Example\n\n[PAGE] One\nHello\n[PAGE] Two\nWorld"};
+ assert.equal(await register(),"registered","ordinary private BOOK");
+ row=work;
  assert.ok(!JSON.stringify(calls).includes(user.email));
+ // Legacy active receipt can be refreshed only via the atomic legacy-only RPC.
+ row={...work,visibility:"public",is_public:true};policy={...policy,mode:"public_opt_in"};prior=receipt;
+ assert.equal(await register(),"registered");assert.equal(calls.at(-1).name,"parari_reconfirm_legacy_work_subscription");
+ const o=require("../src/lib/parari/workSubscriptions/offerServer.ts");
+ const offer=await o.subscriptionOffer(W,"test-token");assert.equal(offer.acceptsNew,false);assert.equal(offer.active,true);
+ prior={...receipt,state:"cancelled"};assert.equal(await o.subscriptionOffer(W,"test-token"),null);
+ prior=null;assert.equal(await o.subscriptionOffer(W,"test-token"),null);assert.equal(await o.subscriptionOffer(W,null),null);
+ actor={...user,id:A};
+ const change=(mode,enabled,expectedMode="public_opt_in",expectedEnabled=true)=>o.updateAuthorSubscriptionSettings(W,"test-token",{mode,enabled,expectedMode,expectedEnabled,confirmed:true});
+ const before=calls.length;
+ assert.equal(await change("public_opt_in",true),"conflict");
+ assert.equal(await change("subscriber_only",true),"conflict");
+ assert.equal((await o.authorSubscriptionChoices("test-token",0)).choices.length,0);
+ assert.equal(calls.length,before);
+ assert.equal(await change("public_opt_in",false),"saved");
+ row={...work,visibility:"unlisted"};assert.equal(await change("subscriber_only",true),"conflict");
+ row={...work,is_public:true};assert.equal(await change("subscriber_only",true),"conflict");
+ row=work;assert.equal(await change("subscriber_only",true),"saved");
+ policy={...policy,mode:"subscriber_only"};
+ assert.equal((await o.authorSubscriptionChoices("test-token",0)).choices.length,1);
+ assert.equal((await o.subscriptionOffer(W,null)).acceptsNew,true);
+ actor=user;prior=null;
  assert.equal(await s.cancelWorkSubscription("test-token",W),true);
  assert.equal(calls.at(-1).args.p_reader_id,R);
  assert.equal(await s.revokeWorkMarketing("test-token",A),true);
  assert.equal(calls.at(-1).args.p_reader_id,R);
- console.log("STEP 1 server tests passed: current SSOT classifiers, verified actor, consent validation, special modes, paid sale, no client-supplied reader ID or copied email.");
+ console.log("Server tests passed: private PAGE/BOOK only, no legacy enrollment, existing active legacy confirmation, filtered choices and author policy, verified actor, consent validation, special modes, paid sale, no client-supplied reader ID or copied email.");
 })().catch(error=>{console.error(error);process.exitCode=1;}).finally(()=>{
  Module._load=originalLoad;
  if(originalTs)require.extensions[".ts"]=originalTs;else delete require.extensions[".ts"];

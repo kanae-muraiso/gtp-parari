@@ -103,6 +103,32 @@ const sha=x=>createHash("sha256").update(x).digest("hex"),fp=sha("synthetic emai
  await query("UPDATE public.parari_work_subscription_policies SET enabled=false WHERE work_id=$1",[W]);
  await role("service_role");assert.equal(await grant(),false);assert.equal(await reg(W,R),false);
  await role("authenticated",R);assert.equal(await visible(W),0);assert.equal(await visible(P),1);
+ // Apply only after constructing pre-migration legacy policy/receipt fixtures.
+ await root();
+ await exec(read("database-migrations/supabase/migrations/20261228120000_parari_private_only_work_enrollment.sql"));
+ const reconfirm=(work,reader,fingerprint=fp)=>one("SELECT public.parari_reconfirm_legacy_work_subscription($1,$2,$3,$4,$5,'work-subscription-v1',false)",[work,reader,A,dg,fingerprint]);
+ const oldDate=await one("SELECT registered_at FROM public.parari_work_free_subscriptions WHERE work_id=$1 AND reader_id=$2",[P,R]);
+ await role("service_role");
+ assert.equal(await setting(B,A,dg,"public_opt_in",true),false,"new public policy");
+ assert.equal(await setting(P,A,dg,"public_opt_in",true,"public_opt_in",true),false,"legacy enable");
+ assert.equal(await reg(P,X),false,"new legacy registration");
+ assert.equal(await reconfirm(P,X),false,"new legacy confirmation");
+ assert.equal(await reconfirm(P,R,sha("updated email")),true,"legacy active reconfirmation");
+ assert.deepEqual(await one("SELECT registered_at FROM public.parari_work_free_subscriptions WHERE work_id=$1 AND reader_id=$2",[P,R]),oldDate,"original registration time");
+ assert.equal(await one("SELECT count(*)::int FROM public.parari_work_subscription_events WHERE work_id=$1 AND reader_id=$2 AND event='share_reconfirmed'",[P,R]),1);
+ await query("SELECT public.parari_cancel_work_subscription($1,$2)",[P,R]);
+ assert.equal(await reg(P,R),false,"cancelled legacy may not rejoin");
+ assert.equal(await reconfirm(P,R),false,"cancelled legacy may not reconfirm");
+ await root();await query("UPDATE public.parari_books SET visibility='unlisted',is_public=false WHERE id=$1",[P]);
+ await role("service_role");assert.equal(await reg(P,X),false,"unlisted legacy new registration");
+ assert.equal(await setting(P,A,dg,"public_opt_in",false,"public_opt_in",true),true);
+ assert.equal(await setting(P,A,dg,"public_opt_in",true,"public_opt_in",false),false);
+ assert.equal(await setting(W,A,dg,"subscriber_only",true,"subscriber_only",false),true);
+ assert.equal(await reg(W,R),true);assert.equal(await grant(),true);
+ await role("anon");assert.equal(await visible(P),1);assert.equal(await visible(W),0);
+ await assert.rejects(reconfirm(P,R),/permission denied/);
+ await role("authenticated",R);await assert.rejects(reconfirm(P,R),/permission denied/);assert.equal(await visible(W),0);
+ console.log("Private-only enrollment migration passed: public/unlisted creation and reactivation denied, existing active consent refresh retains history, legacy cancel cannot rejoin, private registration and reader grant retained.");
  console.log("STEP 3 SQL passed: policy owner and expected-state RPC; APPLICATION existing delivery and future delivery conflict guards; restrictive source RLS, private-only enrollment/grant, cancellation, default public compatibility, policy disabled protection, reference/sale/publication guard.");
  }finally{await db.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});
