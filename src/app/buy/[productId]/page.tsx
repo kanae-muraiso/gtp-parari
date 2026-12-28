@@ -17,6 +17,10 @@ import type { WorkPreview } from "@/lib/parari/sales/workPreview";
 import { supabase } from "@/lib/supabaseClient";
 import { newsletterContactHref } from "@/lib/parari/customerContacts/newsletterContactLinks";
 import { newsletterContactCopy } from "@/lib/parari/customerContacts/newsletterContactCopy";
+import {fetchAccessButtonReadHref} from "@/lib/parari/workAccess/buttonReadLink";
+import {useSubscriptionSession} from "@/components/parari/workSubscriptions/useSubscriptionSession";
+import {accessButtonCopy} from "@/lib/parari/workAccess/buttonCopy";
+import {localizedHref} from "@/lib/parari/i18n/locale";
 import { usePreferredUiLocale } from "@/components/parari/settings/PreferredUiLocale";
 
 type Product = {
@@ -38,6 +42,7 @@ export default function BuyProductPage() {
 
   const {locale}=usePreferredUiLocale("ja");
   const contact=newsletterContactCopy(locale);
+  const {token,isCurrent}=useSubscriptionSession(true);
   const returnedFromPayment = searchParams.get("purchase") === "return";
   const [preview, setPreview] = React.useState<WorkPreview | null>(null);
   const [canRead, setCanRead] = React.useState(false);
@@ -46,16 +51,20 @@ export default function BuyProductPage() {
     React.useState<Product | null>(null);
   const [loading, setLoading] =
     React.useState(true);
+  const [viewKey,setViewKey]=React.useState<{token:string|null;productId:string;returned:boolean}|null>(null);
+  const currentView=!!viewKey&&viewKey.token===token&&viewKey.productId===productId&&viewKey.returned===returnedFromPayment;
   const [checkingOut, setCheckingOut] =
     React.useState(false);
   const [message, setMessage] =
     React.useState("");
 
   React.useEffect(() => {
+    if(token===undefined)return;
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout>;
     const controller = new AbortController();
     setLoading(true);
+    setViewKey(null);
     setProduct(null);
     setPreview(null);
     setCanRead(false);
@@ -64,36 +73,40 @@ export default function BuyProductPage() {
 
     async function load(attempt = 0) {
       try {
-        const session = (await supabase?.auth.getSession())?.data.session;
-        if (cancelled) return;
+        if (cancelled||(token&&!isCurrent(token))) return;
         const response = await fetch(`/api/commerce/listing/${encodeURIComponent(productId)}`, {
-          headers:session ? {Authorization:`Bearer ${session.access_token}`} : undefined,
+          headers:token ? {Authorization:`Bearer ${token}`} : undefined,
           signal:controller.signal,
         });
         if (!response.ok) throw new Error("この販売ページは現在利用できません。");
         const result = await response.json();
-        if (cancelled) return;
+        if (cancelled||(token&&!isCurrent(token))) return;
         setProduct(result.product);
         setPreview(result.preview);
         setCanRead(result.canRead);
         setNewsletterSubscriber(result.newsletterSubscriber===true);
-        if (returnedFromPayment && session && result.product.work_id && !result.canRead && attempt < 15) {
+        if (returnedFromPayment && token && result.product.work_id && !result.canRead && attempt < 15) {
           timer = setTimeout(()=>void load(attempt+1),2000);
+        }else if(returnedFromPayment&&token&&result.canRead&&result.product.billing_interval==="one_time"&&result.product.work_id){
+          // A Square return is not evidence of a purchase. Only a current
+          // authorized ordinary-work grant can trigger automatic forwarding.
+          const read=await fetchAccessButtonReadHref("/buy/"+productId,token,controller.signal).catch(()=>null);
+          if(!cancelled&&isCurrent(token)&&read==="/p/"+result.product.work_id)window.location.replace(localizedHref(read,locale));
         }
       } catch (error) {
-        if (!cancelled) setMessage(error instanceof Error ? error.message : "商品を取得できませんでした。");
+        if (!cancelled&&(!token||isCurrent(token))) setMessage(error instanceof Error ? error.message : "商品を取得できませんでした。");
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled&&(!token||isCurrent(token))) {setViewKey({token,productId,returned:returnedFromPayment});setLoading(false);}
       }
     }
     if (productId) void load();
-    else setLoading(false);
+    else {setViewKey({token,productId,returned:returnedFromPayment});setLoading(false);}
     return () => {
       cancelled = true;
       controller.abort();
       clearTimeout(timer);
     };
-  }, [productId,returnedFromPayment]);
+  }, [productId,returnedFromPayment,token,locale]);
 
   async function checkout() {
     setCheckingOut(true);
@@ -160,7 +173,7 @@ export default function BuyProductPage() {
             PARARI
           </div>
 
-          {loading ? (
+          {loading || !currentView ? (
             <p className="mt-8 text-sm text-slate-500">
               読み込んでいます…
             </p>
@@ -210,7 +223,7 @@ export default function BuyProductPage() {
               {canRead && product.work_id ? (
                 <div className="mt-7 space-y-3">
                   {newsletterManageHref&&<><p className="text-sm leading-6 text-slate-600">{contact.purpose}</p><Link href={newsletterManageHref} className="inline-block rounded-xl bg-slate-950 px-5 py-3.5 text-sm font-bold text-white">{contact.settings}</Link></>}
-                  <Link href={`/p/${product.work_id}`} className={newsletterManageHref?"block text-sm underline":"inline-block rounded-xl bg-slate-950 px-5 py-3.5 text-sm font-bold text-white"}>続きを読む</Link>
+                  <Link href={`/p/${product.work_id}`} className={newsletterManageHref?"block text-sm underline":"inline-block rounded-xl bg-slate-950 px-5 py-3.5 text-sm font-bold text-white"}>{product.billing_interval==="one_time"?accessButtonCopy[locale].read:"続きを読む"}</Link>
                 </div>
               ) : <button
                 type="button"

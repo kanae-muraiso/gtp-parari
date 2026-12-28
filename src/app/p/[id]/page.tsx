@@ -127,11 +127,11 @@ function PublicPageReader({id}:{id:string}) {
   }
 
   if(subscriptionRequired) {
-    const copy=workSubscriptionCopy(uiLocale),href=registrationHref("continue",lockedWorkId??id);
+    const copy=workSubscriptionCopy(uiLocale),href=registrationHref("subscribe",lockedWorkId??id);
     return <main lang={uiLocale} className="mx-auto max-w-md space-y-4 px-5 py-12 text-sm text-neutral-600">
       <ParariBrandTopBar href="/mypage" />
       <p>{copy.locked}</p>
-      {href&&<JoinButtonLink href={href} className="block rounded-lg bg-neutral-900 px-4 py-3 text-center font-semibold text-white">{copy.continue}</JoinButtonLink>}
+      {href&&<JoinButtonLink href={href} className="block rounded-lg bg-neutral-900 px-4 py-3 text-center font-semibold text-white">{copy.subscribe}</JoinButtonLink>}
     </main>;
   }
 

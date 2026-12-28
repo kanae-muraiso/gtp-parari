@@ -15,7 +15,7 @@ const resolve = Module._resolveFilename;
 Module._resolveFilename = function(name,...args){return resolve.call(this,name.startsWith("@/")?path.join(root,"src",name.slice(2)):name,...args);};
 let pickerClient;
 const load = Module._load;
-Module._load = function(name,...args){if(name==="server-only")return {};if(name==="@/lib/supabaseClient"&&args[0]?.filename?.endsWith("ButtonWorkPicker.tsx"))return {get supabase(){return pickerClient;}};return load.call(this,name,...args);};
+Module._load = function(name,...args){if(name==="server-only")return {};if(name==="@/lib/supabaseClient"&&(args[0]?.filename?.endsWith("ButtonWorkPicker.tsx")||args[0]?.filename?.endsWith("useSubscriptionSession.ts")))return {get supabase(){return pickerClient;}};return load.call(this,name,...args);};
 for (const extension of [".ts",".tsx"]) require.extensions[extension]=(mod,filename)=>mod._compile(ts.transpileModule(fs.readFileSync(filename,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText,filename);
 const {parseBlocks}=require("../src/lib/parari/ssot-v2/parseBlocks.ts");
 const {serializeBlocks}=require("../src/lib/parari/ssot-v2/serializeBlocks.ts");
@@ -190,8 +190,8 @@ assert.equal(buttonWorkHref(ownedBook.id),"/p/"+ownedBook.id);
 assert.equal(safeEpubLink(buttonWorkHref(ownedBook.id)),"https://www.parari.app/p/"+ownedBook.id);
 assert.equal(buttonWorkHref("//example.com"),null);
 const calls=[];
-function mockPicker(rows=[owned,ownedBook,...denied],session={user:{id:uid}}){
- return {auth:{getSession:async()=>({data:{session},error:null})},from(table){
+function mockPicker(rows=[owned,ownedBook,...denied],session={access_token:"author-fixture",user:{id:uid}}){
+ return {auth:{getSession:async()=>({data:{session},error:null}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})},from(table){
   calls.push(["from",table]);const q={};
   for(const method of ["select","eq","in","or","ilike","order"])q[method]=(...args)=>{calls.push([method,...args]);return q;};
   q.range=async(...args)=>{calls.push(["range",...args]);return {data:rows,error:null};};
@@ -267,6 +267,27 @@ async function main(){
  assert.ok(document.querySelector('a[href="/p/'+ownedBook.id+'"]'));
  await change("開き方","new");
  assert.equal(parse(saved).target,undefined);
+ // Actual BUTTON editor commits regular URL/label fields with the same design.
+ const originalFetch=global.fetch,accessId="00000000-0000-4000-8000-000000000088";
+ global.fetch=async(url,options)=>{
+  assert.equal(url,"/api/works/access-link-choices?offset=0");assert.equal(options.headers.Authorization,"Bearer author-fixture");
+  return {ok:true,json:async()=>({ok:true,choices:[{kind:"subscription",workId:owned.id,title:"Free detail"},{kind:"purchase",workId:ownedBook.id,title:"Paid detail",productId:accessId}],more:false})};
+ };
+ await click("購読・購入");await click("Paid detail · 販売中");
+ assert.equal(parse(saved).url,"/buy/"+accessId);assert.equal(parse(saved).label,"購入する");assert.equal(parse(saved).target,"same");
+ assert.deepEqual(parse(saved).design,design);
+ const paidSaved=saved,paidMarkup=renderToStaticMarkup(React.createElement(ButtonPanelRenderer,{data:parse(paidSaved),block:getBlock(paidSaved)}));
+ assert.equal(new JSDOM(paidMarkup).window.document.querySelector("a").getAttribute("href"),"/buy/"+accessId);
+ assert.equal(serializeButtonPanel(parse(paidSaved)),paidSaved);
+ await click("購読・購入");await click("Free detail · 購読者限定（無料）");
+ assert.equal(parse(saved).url,"/join/work/"+owned.id+"?action=subscribe");assert.equal(parse(saved).label,"購読登録");
+ await click("購読・購入");assert.ok(![...document.querySelectorAll("button")].some(b=>b.textContent==="登録して続きを読む"));await click("Free detail · 購読者限定（無料）");assert.equal(parse(saved).url,"/join/work/"+owned.id+"?action=subscribe");
+ assert.deepEqual(parse(saved).design,design);
+ const freeSaved=saved;assert.equal(serializeButtonPanel(parse(freeSaved)),freeSaved);
+ // Ordinary work selection still works on the same panel after either choice.
+ await click("自分の作品から選ぶ ▾");const restoredOption=[...document.querySelectorAll("button")].find(b=>b.textContent.includes("Owned BOOK"));await React.act(async()=>restoredOption.click());
+ assert.equal(parse(saved).url,"/p/"+ownedBook.id);
+ global.fetch=originalFetch;
  await click("デザイン ▾");
  await change("アイコン","download");
  assert.equal(parse(saved).icon,"download");

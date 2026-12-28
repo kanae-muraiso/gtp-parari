@@ -14,6 +14,7 @@ import { protectedSaleWorkIds } from "@/lib/parari/sales/server";
 import { parseBlocks } from "@/lib/parari/ssot-v2/parseBlocks";
 import { isStepbookBook, isStepbookPage } from "@/lib/parari/stepbook/policy";
 import { readDiaryMode } from "@/lib/parari/templates/diaryTemplates";
+import { acceptsNewWorkSubscription,isLegacyPublicSubscription } from "./enrollmentPolicy";
 
 import {
   WORK_EMAIL_SHARE_NOTICE_VERSION, verifiedEmailFingerprint, relationshipEmailPermissions,
@@ -85,10 +86,17 @@ export async function registerWorkSubscription(token:string,input:RegisterInput)
     .select("author_id,mode,enabled").eq("work_id",work.id).maybeSingle();
   if (policyError) throw policyError;
   if (!policy?.enabled || policy.author_id!==work.owner) return "unavailable";
-  if (policy.mode==="public_opt_in" ? !["public","unlisted"].includes(work.visibility??"")
-    : policy.mode==="subscriber_only" ? work.visibility!=="private" || work.is_public!==false : true) return "unavailable";
+  const acceptsNew=acceptsNewWorkSubscription(work,policy);
+  const legacy=isLegacyPublicSubscription(work,policy);
+  if(!acceptsNew&&!legacy)return "unavailable";
+  if(legacy){
+    const {data:prior,error}=await supabaseAdmin.from("parari_work_free_subscriptions")
+      .select("author_id,state").eq("work_id",work.id).eq("reader_id",user.id).maybeSingle();
+    if(error)throw error;
+    if(prior?.state!=="active"||prior.author_id!==work.owner)return "unavailable";
+  }
   if ((await protectedSaleWorkIds([work.id])).has(work.id)) return "unavailable";
-  const {data,error:registerError}=await supabaseAdmin.rpc("parari_register_work_subscription",{
+  const {data,error:registerError}=await supabaseAdmin.rpc(legacy?"parari_reconfirm_legacy_work_subscription":"parari_register_work_subscription",{
     p_work_id:work.id,p_reader_id:user.id,p_expected_author_id:work.owner,
     p_source_digest:digest(work.content??""),p_email_fingerprint:fingerprint,
     p_notice_version:input.noticeVersion,p_marketing_opt_in:input.marketingOptIn,

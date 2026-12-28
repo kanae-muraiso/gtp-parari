@@ -6,10 +6,11 @@ import {usePreferredUiLocale,getPreferredUiLocale} from "@/components/parari/set
 import {useSubscriptionSession} from "@/components/parari/workSubscriptions/useSubscriptionSession";
 import {SubscriptionContactControls,requestAuthorMarketingStop} from "@/components/parari/workSubscriptions/SubscriptionContactControls";
 import {registrationLoginHref,registrationResultHref,safeRegistrationOrigin,WORK_ID,type WorkRegistrationAction} from "@/lib/parari/workSubscriptions/links";
+import {accessButtonCopy} from "@/lib/parari/workAccess/buttonCopy";
 import {workSubscriptionCopy} from "@/lib/parari/workSubscriptions/copy";
 import {workSubscriberCopy} from "@/lib/parari/workSubscriptions/managementCopy";
 import {newsletterContactCopy} from "@/lib/parari/customerContacts/newsletterContactCopy";
-type Offer={workId:string;title:string;authorId:string;authorName:string;mode:string;noticeVersion:string;authenticated:boolean;own:boolean;active:boolean;alreadySubscribed:boolean;marketingGranted:boolean;email:string|null};
+type Offer={workId:string;title:string;authorId:string;authorName:string;mode:string;acceptsNew:boolean;noticeVersion:string;authenticated:boolean;own:boolean;active:boolean;alreadySubscribed:boolean;marketingGranted:boolean;email:string|null};
 export default function WorkJoinPage(){
  const {id}=useParams<{id:string}>();
  return <WorkJoin key={id} id={id}/>;
@@ -45,9 +46,12 @@ function WorkJoin({id}:{id:string}){
  },[token,context,id]);
  const action=context?.action??"continue",origin=context?.origin??null;
  const back=safeRegistrationOrigin(origin,WORK_ID.test(id)?"/p/"+id:"/mypage");
- const destination=WORK_ID.test(id)?registrationResultHref(action,id,origin,locale):"/mypage";
+ const readsAfter=action==="continue"||offer?.mode==="subscriber_only";
+ const destination=WORK_ID.test(id)?registrationResultHref(readsAfter?"continue":action,id,origin,locale):"/mypage";
+ const joinLabel=offer?.mode==="subscriber_only"?copy.subscribe:copy[action];
+ const resultLabel=readsAfter?accessButtonCopy[locale].read:copy.back;
  const login=()=>window.location.assign(registrationLoginHref(window.location.pathname+window.location.search,getPreferredUiLocale()));
- const mayConfirm=!!offer?.authenticated&&!offer.own&&!offer.alreadySubscribed&&!!offer.email;
+ const mayConfirm=!!offer?.authenticated&&!offer.own&&!offer.alreadySubscribed&&!!offer.email&&(offer.active||offer.acceptsNew);
  async function submit(cancel=false,enableMarketing=false){
   if(!token||!isCurrent(token)||!offer||busy||confirmMarketing||(!cancel&&!(enableMarketing?offer.alreadySubscribed&&!!offer.email&&!offer.marketingGranted:mayConfirm)))return;
   if(cancel&&!window.confirm(m.cancelConfirm))return;
@@ -67,7 +71,7 @@ function WorkJoin({id}:{id:string}){
     setView({token,offer:updated.offer});setMarketingStopped(false);return;
    }
    setStatus("success");
-   if(action==="continue")window.location.replace(destination);
+   if(readsAfter)window.location.replace(destination);
   }catch{if(isCurrent(token))setError(copy.failed);}finally{if(isCurrent(token))setBusy(false);}
  }
  async function stopMarketing(){
@@ -89,8 +93,8 @@ function WorkJoin({id}:{id:string}){
  const primary="block w-full rounded-lg bg-neutral-900 px-4 py-3 text-center text-sm font-semibold text-white disabled:opacity-40";
  return <main lang={locale} className="min-h-screen bg-neutral-50 px-4 py-12">
   <section className="mx-auto max-w-md space-y-5 rounded-2xl border bg-white p-6 shadow-sm">
-   <h1 className="text-lg font-semibold">{offer?.active?n.settings:copy[action]}</h1>
-   {status==="loading"?<p role="status">{copy.loading}</p>:status==="unavailable"?<p role="alert">{copy.unavailable}</p>:status==="success"?<><p role="status">{copy.success}</p><a href={destination} className={primary}>{action==="continue"?copy.continue:copy.back}</a></>:status==="cancelled"?<p role="status">{copy.cancelled}</p>:offer&&<>
+   <h1 className="text-lg font-semibold">{offer?.active?n.settings:joinLabel}</h1>
+   {status==="loading"?<p role="status">{copy.loading}</p>:status==="unavailable"?<p role="alert">{copy.unavailable}</p>:status==="success"?<><p role="status">{copy.success}</p><a href={destination} className={primary}>{resultLabel}</a></>:status==="cancelled"?<p role="status">{copy.cancelled}</p>:offer&&<>
     <dl className="space-y-2 text-sm">
      <div><dt className="text-neutral-500">{copy.work}</dt><dd className="font-semibold break-words">{offer.title||copy.work}</dd></div>
      <div><dt className="text-neutral-500">{copy.author}</dt><dd className="font-semibold break-words">{offer.authorName}</dd></div>
@@ -98,7 +102,7 @@ function WorkJoin({id}:{id:string}){
     {offer.own?<a href={"/p/"+id} className={primary}>{copy.back}</a>:!offer.authenticated?<button type="button" className={primary} onClick={login}>{copy.signIn}</button>:<>
      {offer.alreadySubscribed?<p role="status">{copy.already}</p>:!offer.email?<p role="alert">{copy.verify}</p>:offer.active?<p className="text-sm text-amber-800">{m.recheck}</p>:null}
      <SubscriptionContactControls locale={locale} email={offer.email} showConsent={mayConfirm} subscribed={offer.active} marketingGranted={offer.marketingGranted===true} marketing={marketing} onMarketing={setMarketing} busy={busy} confirmStop={confirmMarketing} stopped={marketingStopped} canEnableMarketing={offer.alreadySubscribed&&!!offer.email} onEnableMarketing={()=>void submit(false,true)} onRequestStop={()=>{setConfirmMarketing(true);setError("");}} onCancelStop={()=>{setConfirmMarketing(false);setError("");}} onStop={()=>void stopMarketing()}/>
-     {offer.alreadySubscribed?<a href={destination} className={primary}>{action==="continue"?copy.continue:copy.back}</a>:mayConfirm?<button type="button" className={primary} disabled={busy||confirmMarketing} onClick={()=>void submit()}>{busy?copy.loading:offer.active?copy.save:copy[action]}</button>:null}
+     {offer.alreadySubscribed?<a href={destination} className={primary}>{resultLabel}</a>:mayConfirm?<button type="button" className={primary} disabled={busy||confirmMarketing} onClick={()=>void submit()}>{busy?copy.loading:offer.active?copy.save:joinLabel}</button>:null}
      {offer.active&&<button type="button" className="text-sm text-neutral-600 underline" disabled={busy||confirmMarketing} onClick={()=>void submit(true)}>{m.cancel}</button>}
     </>}
    </>}

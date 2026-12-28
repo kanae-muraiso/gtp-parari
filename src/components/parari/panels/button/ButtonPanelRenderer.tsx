@@ -8,6 +8,8 @@ import {safeButtonUrl} from "./buttonLink";
 import {normalizeButtonIcon} from "./buttonIcon";
 import {ButtonIcon} from "./ButtonIcon";
 import {registrationLink} from "@/lib/parari/workSubscriptions/links";
+import {accessButtonTarget} from "@/lib/parari/workAccess/buttonReadLink";
+import {AccessButtonLink} from "@/components/parari/workSubscriptions/AccessButtonLink";
 import {JoinButtonLink} from "@/components/parari/workSubscriptions/JoinButtonLink";
 
 export const BUTTON_VARIANT_CLASSES: Record<string, string> = {
@@ -30,7 +32,7 @@ export function buttonWidthClass(width:unknown):string {
   switch(normalizeButtonWidth(width)) {case "25":return "w-1/4";case "50":return "w-1/2";case "75":return "w-3/4";case "100":return "w-full";default:return "w-fit";}
 }
 export function ButtonPanelRenderer({
-  data,
+  data,interactiveReader,
 }: PanelRendererProps<ButtonPanelData>) {
   const label = data.label.trim();
   const url = safeButtonUrl(data.url);
@@ -47,7 +49,7 @@ export function ButtonPanelRenderer({
 
   const widthClass=buttonWidthClass(data.width);
   const icon=normalizeButtonIcon(data.icon);
-  const body = (
+  const renderBody = (text:string) => (
     <span
       className={[
         "inline-flex w-full max-w-full items-center justify-center break-words text-center",
@@ -58,13 +60,14 @@ export function ButtonPanelRenderer({
       ].join(" ")}
       style={buttonDesignStyle(data.design)}
     >
-      {icon?<>{data.iconPosition!=="right"&&<ButtonIcon name={icon}/>}<span className="min-w-0 break-words [overflow-wrap:anywhere]">{label||url}</span>{data.iconPosition==="right"&&<ButtonIcon name={icon}/>}</>:label||url}
+      {icon?<>{data.iconPosition!=="right"&&<ButtonIcon name={icon}/>}<span className="min-w-0 break-words [overflow-wrap:anywhere]">{text}</span>{data.iconPosition==="right"&&<ButtonIcon name={icon}/>}</>:text}
     </span>
   );
 
+  const body=renderBody(label||url||"");
   return (
     <div className={["my-4 flex w-full", justifyClass].join(" ")}>
-      {url&&registrationLink(url)?<JoinButtonLink href={url} className={"block max-w-full "+widthClass}>{body}</JoinButtonLink>:url ? (
+      {url&&interactiveReader&&accessButtonTarget(url)?<AccessButtonLink href={url} label={label} target={data.target==="same"?"_self":"_blank"} className={"block max-w-full "+widthClass}>{renderBody}</AccessButtonLink>:url&&registrationLink(url)?<JoinButtonLink href={url} className={"block max-w-full "+widthClass}>{body}</JoinButtonLink>:url ? (
         <a href={url} target={data.target==="same"?"_self":"_blank"} rel="noreferrer" className={"block max-w-full "+widthClass}>
           {body}
         </a>

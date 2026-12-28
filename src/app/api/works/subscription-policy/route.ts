@@ -14,8 +14,8 @@ export async function GET(r:NextRequest){
   }
   const result=await authorSubscriptionSettings(r.nextUrl.searchParams.get("workId")??"",token(r));
   if(result.status!=="ok")return reply({ok:false},result.status==="unauthenticated"?401:404);
-  const {id,title,visibility,mode,enabled,eligible}=result.settings;
-  return reply({ok:true,settings:{id,title,visibility,mode,enabled,eligible}});
+  const {id,title,visibility,mode,enabled,eligible,privateWork}=result.settings;
+  return reply({ok:true,settings:{id,title,visibility,mode,enabled,eligible,privateWork}});
  }catch{return reply({ok:false},503);}
 }
 export async function POST(r:NextRequest){
