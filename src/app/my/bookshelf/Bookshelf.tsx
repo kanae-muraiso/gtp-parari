@@ -16,6 +16,10 @@ import {newsletterRequest,type NewsletterCard} from "@/lib/parari/newsletter/sub
 import {newsletterContactHref} from "@/lib/parari/customerContacts/newsletterContactLinks";
 import {newsletterContactCopy} from "@/lib/parari/customerContacts/newsletterContactCopy";
 import {subscribeCopy} from "@/lib/parari/newsletter/subscribeCopy";
+import {useSubscribedWorks} from "@/components/parari/workSubscriptions/useSubscribedWorks";
+import {workSubscriberCopy} from "@/lib/parari/workSubscriptions/managementCopy";
+import {readerListCopy} from "@/lib/parari/workSubscriptions/readerListCopy";
+import {localizedHref} from "@/lib/parari/i18n/locale";
 import BookshelfAnnouncements from "@/components/parari/announcements/BookshelfAnnouncements";
 
 type Shelf = {
@@ -152,6 +156,13 @@ export default function LibraryV2Page() {
   const [subscriptionMessage,setSubscriptionMessage]=useState("");
   const { studioEnabled, loading: experienceLoading } = useParariExperience();
   const [tab,setTab] = useState<Tab>("authors");
+  // The ordinary-work cards are a temporary, session-scoped projection of
+  // the existing subscription management API, independent of newsletter status.
+  const subscribedWorks=useSubscribedWorks(tab==="subscriptions");
+  const subscriptionCopy=workSubscriberCopy(locale),subscriptionLabels=readerListCopy(locale);
+  const ordinaryItems:ReadingWork[]=subscribedWorks.rows.flatMap(row=>row.title===null?[]:[{
+    work:{id:row.workId,title:row.title,owner:row.authorId,content:null},date:row.registeredAt,author:row.authorName??"",
+  }]);
   useEffect(()=>{if(new URLSearchParams(window.location.search).get("tab")==="subscriptions")setTab("subscriptions");},[]);
   const visibleTabs = tabs.filter(item=>item.id!=="mine" || (!experienceLoading && studioEnabled));
   useEffect(()=>{
@@ -459,8 +470,14 @@ export default function LibraryV2Page() {
               <h2 className="mb-2 text-sm font-semibold">テスト発行（未発行）</h2>
               {testIssues.map(issue=><a key={issue.id} href={`/p/${issue.id}?newsletterTest=1`} className="flex items-center gap-3 border-t border-neutral-100 py-3 text-sm"><span className="font-bold text-amber-800">TEST</span><span>{issue.title}　{issue.issueTitle}</span></a>)}
             </section>}
-            <ReadingShelfRow title={newsletter.shelf} items={subscriptions.filter(book=>book.available!==false).map(book=>({work:{id:book.id,owner:book.owner,title:book.title,content:null,cover_image:book.cover_image},date:book.created_at??null,author:""}))} emptyMessage={newsletter.empty} renderActions={work=>subscriptionActions(work.id)} renderBadge={work=><NewsletterReadingDot status={subscriptions.find(book=>book.id===work.id)?.readingStatus}/>}/>
+            <div className="flex justify-end"><Link href={localizedHref("/my/work-subscriptions",locale)} className="text-sm underline">{subscriptionLabels.title}</Link></div>
+            <ReadingShelfRow title="NEWSLETTER" items={subscriptions.filter(book=>book.available!==false).map(book=>({work:{id:book.id,owner:book.owner,title:book.title,content:null,cover_image:book.cover_image},date:book.created_at??null,author:""}))} emptyMessage={newsletter.empty} renderActions={work=>subscriptionActions(work.id)} renderBadge={work=><NewsletterReadingDot status={subscriptions.find(book=>book.id===work.id)?.readingStatus}/>}/>
             {subscriptions.filter(book=>book.available===false).map(book=><div key={book.id} className="rounded-lg border p-3 text-sm text-neutral-600">{newsletter.unavailable} {subscriptionSettings(book.id)} {subscriptionCancel(book.id)}</div>)}
+            {/* 2026-12-28 JST — ordinary PAGE/BOOK; same subscribed tab, no raw work content. */}
+            {subscribedWorks.status==="ready"?<>
+              <ReadingShelfRow title="PAGE / BOOK" items={ordinaryItems} emptyMessage={subscriptionCopy.empty}/>
+              {subscribedWorks.rows.some(row=>row.title===null)&&<p role="status" className="text-sm text-neutral-600">{subscriptionCopy.unknownWork} · <Link className="underline" href={localizedHref("/my/work-subscriptions",locale)}>{subscriptionLabels.title}</Link></p>}
+            </>:<section className="min-w-0 rounded-2xl border border-neutral-200 p-4 sm:p-5"><h2 className="text-lg font-semibold">PAGE / BOOK</h2><p role="status" className="mt-3 text-sm text-neutral-500">{subscribedWorks.status==="loading"?subscriptionCopy.loading:subscribedWorks.status==="signed_out"?t("library.loginNeeded"):subscriptionCopy.unavailable}</p></section>}
           </div>
           : tab==="stepbook" ? <StepbookShelf/>
           : tab==="history" ? <div className="space-y-4">
