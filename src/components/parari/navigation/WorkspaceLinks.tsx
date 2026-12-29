@@ -1,3 +1,5 @@
+// 2026-12-30 JST — PART: Workspace HOME and explicit workspace switching.
+// Keep workspace logos as HOME links; switching uses a separate destination link.
 "use client";
 
 import Link from "next/link";
@@ -31,6 +33,14 @@ export default function WorkspaceLinks({ area }: WorkspaceLinksProps) {
   const { isStaff } = useParariStaff();
   const accountMenu = useRef<HTMLDetailsElement>(null);
 
+  const isLibrary = area === "library";
+  const isStudio = area === "studio";
+  const logoHref = isLibrary ? "/mypage" : isStudio ? "/my/studio" : studioEnabled ? "/my/works" : "/mypage";
+  const logoLabel = isLibrary ? "LIBRARY HOME" : isStudio ? "STUDIO HOME" : studioEnabled ? t("studio.toStudio") : t("studio.toLibrary");
+  // Use the existing activation flag. Readers who have not activated STUDIO
+  // keep the existing start-STUDIO flow; they do not see a switch to STUDIO.
+  const switchTo = isStudio ? "library" : isLibrary && studioEnabled ? "studio" : null;
+
   const closeAccountMenu = () => {
     if (accountMenu.current) accountMenu.current.open = false;
   };
@@ -39,24 +49,9 @@ export default function WorkspaceLinks({ area }: WorkspaceLinksProps) {
     <div className="flex w-full flex-wrap items-center justify-between gap-3">
       <div className="flex shrink-0 items-center gap-2">
         <Link
-          href={
-            area === "library" && studioEnabled
-              ? "/my/works"
-              : area === "studio"
-                ? "/mypage"
-                : studioEnabled
-                  ? "/my/works"
-                  : "/mypage"
-          }
-          title={
-            area === "library" && studioEnabled
-              ? t("studio.toStudio")
-              : area === "studio"
-                ? t("studio.toLibrary")
-                : studioEnabled
-                  ? t("studio.toStudio")
-                  : t("studio.toLibrary")
-          }
+          href={logoHref}
+          title={logoLabel}
+          aria-label={`PARARI ${logoLabel}`}
           className={[
             "inline-flex items-center rounded-lg px-2 py-1.5 text-sm font-black tracking-[0.18em] transition",
             area === "library"
@@ -76,6 +71,18 @@ export default function WorkspaceLinks({ area }: WorkspaceLinksProps) {
       </div>
 
       <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
+        {switchTo ? (
+          <Link
+            href={switchTo === "studio" ? "/my/studio" : "/mypage"}
+            title={switchTo === "studio" ? "STUDIO HOME" : "LIBRARY HOME"}
+            className={[
+              "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-2 text-xs font-bold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2",
+              WORKSPACE_PALETTE[switchTo].quietButton,
+            ].join(" ")}
+          >
+            {switchTo === "studio" ? "STUDIO" : "LIBRARY"} <span aria-hidden="true">→</span>
+          </Link>
+        ) : null}
         <PublicLocaleSelect locale={locale} inPlace/>
         <NotificationBell/>
         <div className="relative shrink-0">
