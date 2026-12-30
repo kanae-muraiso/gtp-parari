@@ -61,6 +61,7 @@ export const DEFAULT_IMPLEMENTED_PANEL_TAGS = [
   "TOC",
   "FORTUNE",
   "GAME",
+  "SIMULATOR",
   "MARKDOWN",
   "IMAGE",
   "VIDEO",

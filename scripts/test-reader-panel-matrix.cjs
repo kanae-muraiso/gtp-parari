@@ -19,6 +19,7 @@ const fixtures={
  BUTTON:["[BUTTON:red:right] Button | https://example.com/button"],
  LINKS:["[LINKS:danger] Link | https://example.com/link"],
  MENU:["[MENU:white:full] Menu | /home"],
+ SIMULATOR:require("../src/lib/parari/simulator/ssot.ts").serializeSimulatorPanel(require("../src/lib/parari/simulator/templates.ts").simulatorTemplate("blank")).split("\n"),
  GAME:["[GAME]",'config: {"version":1,"id":"fixture-game","game":"tic-tac-toe","title":"Game fixture","mode":"local","difficulty":"hard"}',"[/GAME]"],
  FORTUNE:["[FORTUNE]",'config: {"id":"fixture-fortune","method":"astrology","title":"Test fortune","style":"gentle","periods":["day","week","month"]}',"[/FORTUNE]"],
  TABLE:["[TABLE]","caption: Table","header: true","|H|","|Cell|","[/TABLE]"],

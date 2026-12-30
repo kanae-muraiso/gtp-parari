@@ -216,6 +216,7 @@ export function WebPageComposer({
 
           <div className="bg-white p-4">
             <PagePanelComposer
+              allowSimulator={false}
               value={page.raw}
               onChange={(nextBodyRaw) => {
                 onChange(

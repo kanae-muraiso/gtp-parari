@@ -31,6 +31,7 @@ import { webInfoDefinition } from "./webinfo/webInfoDefinition";
 import { formDefinition } from "./form/formDefinition";
 import { carouselDefinition } from "./carousel/carouselDefinition";
 
+import { simulatorDefinition } from "./simulator/simulatorDefinition";
 import { gameDefinition } from "./game/gameDefinition";
 import { fortuneDefinition } from "./fortune/fortuneDefinition";
 import { tocDefinition } from "./toc/tocDefinition";
@@ -57,6 +58,7 @@ const panelDefinitions: Record<string, PanelDefinition<any>> = {
   TOC: tocDefinition,
   FORTUNE: fortuneDefinition,
   GAME: gameDefinition,
+  SIMULATOR: simulatorDefinition,
   MARKDOWN: markdownDefinition,
   QA: qaDefinition,
   TEST: testDefinition,

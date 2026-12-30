@@ -1,6 +1,8 @@
 // src/lib/parari/epub/convertEpubPanel.ts
 // 2026-10-30 JST
 // PART: Explicit static alternatives for web panels; unknown content blocks export.
+import {parseSimulatorPanel} from "@/lib/parari/simulator/ssot";
+import {calculateSimulator,formatSimNumber} from "@/lib/parari/simulator/model";
 import type { PanelBlock } from "@/lib/parari/ssot-v2/panelTypes";
 import type { EpubContentBlock } from "./buildEpubModel";
 import { describePanelIssue, type EpubPanelIssue } from "@/lib/parari/authoring/panelSets";
@@ -30,6 +32,13 @@ export function convertEpubPanel(block: PanelBlock, location: string, issues: Ep
     return { type: "link", label: label || url || block.tag, url: safe ?? "" };
   };
   switch (block.tag) {
+    case "SIMULATOR": {
+      const config=parseSimulatorPanel(raw).config;
+      if(!config){issues.push({tag:block.tag,location,blocking:true,message:"SIMULATORの設定が無効です。編集画面で確認してください。"});return [];}
+      const computed=calculateSimulator(config);
+      const rows=[["項目","初期値・計算結果"],...config.inputs.map(i=>[i.label,formatSimNumber(i.default,6,"ja-JP")+(i.unit?" "+i.unit:"")]),...config.calculations.filter(c=>c.display).map(c=>{const value=computed.get(c.id);return [c.label,value&&"value" in value?formatSimNumber(value.value,c.decimals,"ja-JP")+(c.unit?" "+c.unit:""):"算出不可"];})];
+      return [{type:"table",caption:config.title+" — 初期値による静的試算（操作不可）",header:true,rows},...([config.description,config.note].filter(Boolean).map(text=>({type:"text" as const,text})))];
+    }
     case "NOTICE": {
       const data = parseNoticePanel(raw, block);
       return [{ type: "aside", title: data.title, text: data.body,

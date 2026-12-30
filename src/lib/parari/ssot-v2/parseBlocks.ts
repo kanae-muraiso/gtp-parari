@@ -507,6 +507,15 @@ function findProtectedContainerRanges(
 
     if (!open) {
       const tagInfo = parseAnyTagLine(line.text);
+      // SIMULATOR has a single escaped config line. Never scan beyond its
+      // next two lines, even for malformed input.
+      if (tagInfo?.bracket === "square" && tagInfo.tag === "SIMULATOR") {
+        if(lines[index+2] && parseClosingTagLine(lines[index+2].text)==="SIMULATOR"){
+          ranges.set(index,{startIndex:index,endIndex:index+2,tagInfo});
+          index+=2;
+        }
+        continue;
+      }
       if (tagInfo?.bracket === "square" && tagInfo.tag === "SUBSCRIBE") {
         // Legacy SUBSCRIBE is a normal metadata panel. Recognize a new
         // closed range only before the next SUBSCRIBE or structural header.

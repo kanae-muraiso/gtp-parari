@@ -1,3 +1,4 @@
+import {hasNewInvalidSimulators} from "@/lib/parari/simulator/workValidation";
 import { isNewsletterBook, isNewsletterDraft, publishedNewsletterBook } from "@/lib/parari/newsletter/issues";
 import { parseBookPageRefs, readBookWorkTitle } from "@/lib/parari/book/pageRefs";
 import { protectedSaleWorkIds } from "@/lib/parari/sales/server";
@@ -333,6 +334,7 @@ export async function POST(request: NextRequest) {
       } catch(error) {return NextResponse.json({ok:false,message:error instanceof Error?error.message:"発行できませんでした。"},{status:400});}
     }
 
+    if(hasNewInvalidSimulators(content,currentWork.content??""))return NextResponse.json({ok:false,code:"INVALID_SIMULATOR",message:"SIMULATORの設定と初期計算結果を確認してください。"},{status:400});
     const nextBlocks = parseBlocks(content).filter(block => block.kind !== "text" || block.raw.trim());
     const mixers = nextBlocks.filter(block => block.kind === "panel" && block.tag === "VIDEO_MIXER");
     const alreadyMixer=parseBlocks(currentWork.content??"").some(b=>b.kind==="panel"&&b.tag==="VIDEO_MIXER");

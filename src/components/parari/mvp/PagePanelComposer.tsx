@@ -63,6 +63,7 @@ import { PanelSetControls } from "@/components/parari/editor-v2/PanelSetControls
 
 type PagePanelComposerProps = {
   bookPage?: boolean;
+  allowSimulator?: boolean;
   /** The legacy inline BOOK retains its single manuscript and save path. */
   inlineBookToolbar?: boolean;
   focusWriting?: boolean;
@@ -116,6 +117,9 @@ type PagePanelComposerProps = {
 
 import { initialLectureSettings,serializeLecture } from "@/lib/parari/lecture/lectureSsot";
 import { initialVideoMixerSettings,serializeVideoMixer } from "@/lib/parari/video-mixer/videoMixerSsot";
+import { SimulatorCreateDialog } from "@/components/parari/panels/simulator/SimulatorPanelEditor";
+import { serializeSimulatorPanel } from "@/lib/parari/simulator/ssot";
+import type { SimulatorConfig } from "@/lib/parari/simulator/model";
 import { createGameConfig, serializeGamePanel } from "@/components/parari/panels/game/gameConfig";
 import { createFortunePanel } from "@/components/parari/panels/fortune/fortuneSsot";
 import {createEmptyEtTextPanelData,serializeEtTextPanelData} from "@/components/parari/panels/ettext/etTextSsot";
@@ -165,6 +169,7 @@ const CONTENT_INSERT_ITEMS: PanelInsertItem[] = [
   { tag: "TOC", label: "TOC" },
   { tag: "FORTUNE", label: "FORTUNE" },
   { tag: "GAME", label: "GAME" },
+  { tag: "SIMULATOR", label: "SIMULATOR" },
   { tag: "MARKDOWN", label: "コード挿入" },
   { tag: "BUTTON", label: "ボタン" },
   { tag: "ACCORDION", label: "開閉" },
@@ -260,6 +265,7 @@ function normalizePageHeadersFromTitle(ssot: string): string {
 
 export function PagePanelComposer({
   bookPage = false,
+  allowSimulator = true,
   inlineBookToolbar = false,
   focusWriting = false,
   fixedNonSubscriberAudience = false,
@@ -291,6 +297,7 @@ export function PagePanelComposer({
   onSplitPageToBook,
 }: PagePanelComposerProps) {
   const {t,locale}=usePreferredUiLocale("ja");
+  const [simulatorInsert,setSimulatorInsert]=useState<{index:number;source:string}|null>(null);
   const { enabled: englishExtensionEnabled } = useEnglishExtension();
   const textPlaceholder=suppliedPlaceholder??t("editor.bodyPlaceholder");
   const {enabled:lectureEnabled}=useLectureExtension();
@@ -357,6 +364,7 @@ export function PagePanelComposer({
         if(item.tag==="VIDEO_MIXER")return canSelectMixer&&panelInSet(item.tag,panelSet);
         if(item.tag==="ARTICLE"||item.tag==="SUBSCRIBE")return ((!newsletterLoading&&newsletterEnabled)||(item.tag==="SUBSCRIBE"&&!stepbookLoading&&stepbookEnabled))&&focusWriting&&mode==="page"&&panelInSet(item.tag,panelSet);
         if(item.tag==="TOC"||item.tag==="COVER")return focusWriting&&(mode==="page"||newsletterBody)&&panelInSet(item.tag,bodyPanelSet);
+        if(item.tag==="SIMULATOR")return allowSimulator&&mode==="page"&&!newsletterBody&&panelSet==="standard";
         if(item.tag==="GAME")return gameAvailable&&(newsletterBody||(!bookPage&&mode==="page"))&&panelInSet(item.tag,bodyPanelSet);
         if(item.tag==="FORTUNE")return !fortuneLoading&&fortuneEnabled&&panelInSet(item.tag,bodyPanelSet);
         if(item.tag==="LECTURE")return lectureEnabled&&!bookPage&&mode==="page"&&panelInSet(item.tag,panelSet);
@@ -373,7 +381,7 @@ export function PagePanelComposer({
             return true;
         }
       }),
-    [entitlements, panelSet, bodyPanelSet, codeInsertEnabled,hasMixer,canSelectMixer,bookPage,mode,focusWriting,newsletterBody,newsletterEnabled,newsletterLoading,stepbookEnabled,stepbookLoading,lectureEnabled,fortuneEnabled,fortuneLoading,gameAvailable,englishExtensionEnabled],
+    [entitlements, allowSimulator, panelSet, bodyPanelSet, codeInsertEnabled,hasMixer,canSelectMixer,bookPage,mode,focusWriting,newsletterBody,newsletterEnabled,newsletterLoading,stepbookEnabled,stepbookLoading,lectureEnabled,fortuneEnabled,fortuneLoading,gameAvailable,englishExtensionEnabled],
   );
 const waitForNextPaint = () =>
     new Promise<void>((resolve) => {
@@ -706,6 +714,7 @@ const waitForNextPaint = () =>
       tag: PanelInsertItem["tag"],
       accessButton?:{url:string;label:string},
       bookInvitation?:{bookId:string|null;label:string},
+      simulator?:SimulatorConfig,
     ) => {
       // No placeholder or new tag is saved while the work is being selected.
       if(accessButton&&(tag!=="BUTTON"||!accessButtonTarget(accessButton.url)||!visibleContentInsertItems.some(item=>item.tag==="BUTTON")))return;
@@ -807,8 +816,12 @@ const waitForNextPaint = () =>
         return;
       }
       if(hasMixer)return;
+      if(tag==="SIMULATOR"){
+        if(!visibleContentInsertItems.some(item=>item.tag==="SIMULATOR"))return;
+        if(!simulator){setSimulatorInsert({index:insertIndex,source:value});return;}
+      }
       if((mode==="card"||tag==="ARTICLE"||tag==="SUBSCRIBE"||tag==="GAME"||tag==="FORTUNE"||tag==="LECTURE"||tag==="ETTEXT")&&!visibleContentInsertItems.some(item=>item.tag===tag))return;
-      const nextRaw = accessButton
+      const nextRaw = tag==="SIMULATOR"&&simulator ? serializeSimulatorPanel(simulator) : accessButton
         ? serializeButtonPanel({raw:"",label:accessButton.label,url:accessButton.url,align:"left",target:"same"})
         : bookInvitation ? createSubscribePanel(bookInvitation.label,bookInvitation.bookId) : createInitialPanelSsot(tag);
 
@@ -1094,6 +1107,7 @@ const waitForNextPaint = () =>
   }
   return (
     <div data-embedded-focus={embeddedFocus?true:undefined} className={`relative space-y-0 ${bookPage && !focusWriting ? "[&_[data-page-info-title]]:text-lg" : ""}`}>
+      {simulatorInsert&&<SimulatorCreateDialog stale={simulatorInsert.source!==value} onCancel={()=>setSimulatorInsert(null)} onApply={config=>{if(simulatorInsert.source!==value)return;const index=simulatorInsert.index;setSimulatorInsert(null);void runLockedMutation(()=>insertPanelAt(index,"SIMULATOR",undefined,undefined,config));}}/>}
       {focusWriting&&!inheritedFocus&&<FocusEditorToolbar><FocusPanelControls locale={locale} modesInUse={[...focusModesInUse,...nestedModesInUse]} defaultMode={focusStates.defaultMode} showBoundaries={focusStates.showBoundaries} onChange={setAllFocusStates} settings={<><label className="flex items-center gap-2 px-1 py-1"><input type="checkbox" checked={codeInsertEnabled} onChange={e=>toggleCodeInsertion(e.target.checked)}/> {t("editor.codeInsert")}</label>{showPanelSetControls&&<PanelSetControls value={panelSet} source={value} onChange={authoringSet?undefined:next=>onChange(writePanelSet(value,next))}/>}</>}/>{focusToolbar}{focusWriting&&focusPrefix}</FocusEditorToolbar>}
       {toolbarBook&&toolbarBookData&&<div data-book-outline-toolbar className="flex min-h-7 items-center"><BookEditorSettings><BookInfoPanelEditor settingsOnly block={toolbarBook} data={toolbarBookData} onChangeRaw={raw=>replaceBlockRaw(toolbarBook.id,raw)}/></BookEditorSettings></div>}
       {toolbarBookData&&<BookEditorTitle title={getMetaValue(parseMetaFields(toolbarBookData.raw),["title"],t("create.newBook"))}/>}
@@ -1290,7 +1304,7 @@ const waitForNextPaint = () =>
                                       }
                                       onReplaceWithSsot={(nextSsot)=>replaceBlockWithSsot(block.id,nextSsot)}
                                       onChangeRaw={(nextRaw) => {
-                                        if (block.tag === "TABLE" || block.tag === "BUTTON" || block.tag === "LIST" || block.tag === "NOTICE" || block.tag === "LINKS" || block.tag === "ACCORDION" || block.tag === "GAME" || block.tag === "FORTUNE" || block.tag === "VIDEO_MIXER" || block.tag === "LECTURE" || block.tag === "ARTICLE" || block.tag === "COVER" || block.tag === "SUBSCRIBE" || block.tag === "TEST" || block.tag === "INSTAGRAM" || block.tag === "YOUTUBE") replaceBlockRaw(block.id, nextRaw);
+                                        if (block.tag === "TABLE" || block.tag === "BUTTON" || block.tag === "LIST" || block.tag === "NOTICE" || block.tag === "LINKS" || block.tag === "ACCORDION" || block.tag === "SIMULATOR" || block.tag === "GAME" || block.tag === "FORTUNE" || block.tag === "VIDEO_MIXER" || block.tag === "LECTURE" || block.tag === "ARTICLE" || block.tag === "COVER" || block.tag === "SUBSCRIBE" || block.tag === "TEST" || block.tag === "INSTAGRAM" || block.tag === "YOUTUBE") replaceBlockRaw(block.id, nextRaw);
                                         else void runLockedMutation(() => replaceBlockRaw(block.id, nextRaw));
                                       }}
                                       onDelete={

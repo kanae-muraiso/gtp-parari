@@ -12,7 +12,7 @@ export const PANEL_SETS: Record<PanelSet, { label: string; tags: readonly string
 };
 const POLICIES: Record<string, EpubPanelPolicy> = {
   TEXT: "native", T: "native", BOOK: "native", CHAPTER: "native", PAGE: "native", IMAGE: "native", TABLE: "native",
-  NOTICE: "simplify", LIST: "simplify", ACCORDION: "simplify", BUTTON: "simplify", LINKS: "simplify",
+  SIMULATOR: "simplify", NOTICE: "simplify", LIST: "simplify", ACCORDION: "simplify", BUTTON: "simplify", LINKS: "simplify",
   VIDEO: "link", AUDIO: "link", YOUTUBE: "link", INSTAGRAM: "link",
 };
 export function epubPanelPolicy(tag: string): EpubPanelPolicy { return POLICIES[tag.toUpperCase()] ?? "unsupported"; }
@@ -43,6 +43,7 @@ export function describePanelIssue(tag: string, location: string): EpubPanelIssu
   return { tag, location, blocking: policy === "unsupported", message: policy === "unsupported"
     ? tag === "TOC" ? "この目次パネルはEPUBに対応していません。BOOK設定の目次を使用してください。" : "EPUBへ変換できません。本文・画像・表などへ置き換えてください。"
     : policy === "link" ? "再生・埋め込み表示の代わりに外部リンクとして出力します。"
+    : tag === "SIMULATOR" ? "初期値による静的試算を出力します。"
     : tag === "ACCORDION" ? "開閉せず、内容をすべて展開して出力します。"
     : "紙面向けの簡素な表現で出力します。" };
 }
