@@ -1,6 +1,7 @@
 // Extract author-facing language from already parsed, authorized PAGE data.
 // Never export SSOT, arbitrary metadata, media URLs or panel configuration.
 // Snapshot-local IDs must only be used with the matching source revision.
+import {validSimulator} from "@/lib/parari/simulator/model";
 import { COVER_KEYS } from "@/components/parari/panels/cover/coverSsot";
 import type { CompiledReaderView, SafeReaderBlock } from "../reader/compileReaderView";
 import type { RichDocument } from "../richText/types";
@@ -14,7 +15,7 @@ export const PAGE_TRANSLATION_PANEL_POLICY = {
   NOTICE:"fields", LIST:"fields", ACCORDION:"fields", LINKS:"fields",
   BUTTON:"fields", MENU:"fields", TABLE:"fields", IMAGE:"fields",
   VIDEO:"fields", AUDIO:"fields", YOUTUBE:"fields", INSTAGRAM:"fields",
-  FORTUNE:"fields", GAME:"fields", CAROUSEL:"nested",
+  FORTUNE:"fields", GAME:"fields", SIMULATOR:"fields", CAROUSEL:"nested",
   TEST:"special", QA:"special", ARTICLE:"special", MARKDOWN:"special", ETTEXT:"special",
   FORM:"reference", APPLICATION:"reference", CALENDAR:"reference", MEMBERSHIP:"reference", SUBSCRIBE:"reference",
   VIDEO_MIXER:"local", LECTURE:"local",
@@ -154,6 +155,18 @@ function traversePageFields(reader: CompiledReaderView, replacements?: Readonly<
             case "COVER":
               for (const key of COVER_KEYS) { const next=add(id+"."+key,block.data[key]); if(replacements) block.data[key]=next; }
               break;
+            case "SIMULATOR": {
+              const config=block.data.config;
+              if(!validSimulator(config)){hold(id,"special-panel");break;}
+              const top=(["title","description","note"] as const);
+              for(const key of top){const next=add(id+"."+key,config[key]);if(replacements)config[key]=next;}
+              for(const item of [...config.inputs,...config.calculations]){
+                for(const key of ["label","description"] as const){const next=add(id+"."+item.id+"."+key,item[key]);if(replacements&&next!==undefined)item[key]=next;}
+                // Unit symbols (%, yen, currency, time units) are semantic, not language.
+              }
+              if(!validSimulator(config))hold(id,"special-panel");
+              break;
+            }
             case "GAME": case "FORTUNE": {const next=add(id+".title",block.data.title); if(replacements) block.data.title=next; break;}
             case "MENU":
               if(Array.isArray(block.data.items)) block.data.items.forEach((item,j)=>{
@@ -213,7 +226,7 @@ export function applyPageTranslation(reader:CompiledReaderView,manifest:PageTran
     replacements[field.id]=/[\r\n]/.test(field.text)?value:before+value.trim()+after;
   }
   const translated=structuredClone(reader);
-  traversePageFields(translated,replacements);
+  if(traversePageFields(translated,replacements)?.deferred.length)return null;
   const book=translated.document.book;
   const sheet=book.sheets[0];
   const header=translated.blocksBySheetId[sheet.id].find(block=>block.kind==="pageInfo");

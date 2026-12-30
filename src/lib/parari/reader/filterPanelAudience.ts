@@ -3,6 +3,7 @@
 import { textPanelHeaderStart } from "../ssot-v2/editorTextPanels";
 import { parseBlocks } from "../ssot-v2/parseBlocks";
 import { applyPanelAudienceToRaw, canReadPanel, hasPanelAudience, readPanelAudience, type ReaderAudience } from "../ssot-v2/panelAudience";
+import { parseSimulatorPanel } from "@/lib/parari/simulator/ssot";
 import { parseSubscribePanel, serializeSubscribePanel } from "@/lib/parari/newsletter/subscribeSsot";
 import { parseArticlePanel } from "@/components/parari/panels/article/articleSsot";
 import { parseCarouselPanel } from "@/components/parari/panels/carousel/parseCarouselPanel";
@@ -18,6 +19,7 @@ export function filterPanelAudience(source: string, reader: ReaderAudience = "pu
   const edits: {start:number;end:number;raw:string}[] = [];
   for (const block of parseBlocks(source)) {
     const audience = readPanelAudience(block.attrs);
+    if (block.kind==="panel" && block.tag==="SIMULATOR" && audience!=="public" && !parseSimulatorPanel(block.raw).config)return "";
     if (block.kind==="panel" && ["ARTICLE","CAROUSEL","COVER","TABLE","FORTUNE","GAME","MARKDOWN"].includes(block.tag) && audience!=="public") {
       // A missing explicit closing marker may leave children parsed as
       // siblings. Do not accidentally expose those children.

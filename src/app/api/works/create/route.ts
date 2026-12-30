@@ -1,3 +1,4 @@
+import {hasNewInvalidSimulators} from "@/lib/parari/simulator/workValidation";
 import { readBookWorkTitle } from "@/lib/parari/book/pageRefs";
 import { workKind, workUsage, contentIssues } from "@/lib/parari/limits/workLimits";
 import {exceedsGameQuota,mayAffectGameQuota,GAME_LIMIT_MESSAGE} from "@/lib/parari/limits/gameQuota";
@@ -305,6 +306,7 @@ export async function POST(request: NextRequest) {
     const videoMonitor=isVideoMixerMonitor(user.app_metadata);
     // The first VIDEO COMPOSITION release is owner-private and exactly PAGE + one mixer.
     // Do not expose a public/general-purpose media editor through generic creation.
+    if(hasNewInvalidSimulators(ssot))return NextResponse.json({ok:false,code:"INVALID_SIMULATOR",message:"SIMULATORの設定と初期計算結果を確認してください。"},{status:400});
     const blocks = parseBlocks(ssot).filter(block => block.kind !== "text" || block.raw.trim());
     if (lectureComposition) {
       if (composition || kind !== "page" || blocks.length !== 2 || blocks[0].kind !== "panel" || blocks[0].tag !== "PAGE" || blocks[1].kind !== "panel" || blocks[1].tag !== "LECTURE" || !/^visibility:\s*private\s*$/im.test(blocks[0].raw)) return NextResponse.json({ok:false,message:"LECTURE requires one private PAGE and one LECTURE panel."},{status:400});

@@ -1,3 +1,4 @@
+import {hasNewInvalidSimulators} from "@/lib/parari/simulator/workValidation";
 import { workUsage } from "@/lib/parari/limits/workLimits";
 import { parseBlocks } from "@/lib/parari/ssot-v2/parseBlocks";
 import {exceedsGameQuota,mayAffectGameQuota,GAME_LIMIT_MESSAGE} from "@/lib/parari/limits/gameQuota";
@@ -193,6 +194,7 @@ export async function POST(request: NextRequest) {
     if(visibility!=="private"&&(await protectedSubscriptionWorkIds([workId])).has(workId))
       return NextResponse.json({ok:false,code:"SUBSCRIPTION_WORK_PROTECTED",message:"購読限定の解除を先に行ってください。"},{status:409});
 
+    if(visibility!=="private"&&hasNewInvalidSimulators(currentWork.content??""))return NextResponse.json({ok:false,code:"INVALID_SIMULATOR",message:"SIMULATORの設定と初期計算結果を確認してください。"},{status:400});
     if(visibility!=="private"&&parseBlocks(currentWork.content??"").some(b=>b.kind==="panel"&&b.tag==="VIDEO_MIXER"))return NextResponse.json({ok:false,message:"VIDEO MIXER作品は現在、非公開でのみ利用できます。MP4を出力して共有してください。"},{status:400});
     const wasPublic = isPublicWork(currentWork);
     const willBePublic = visibility === "public";
