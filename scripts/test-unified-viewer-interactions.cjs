@@ -57,7 +57,7 @@ sources.interactive=[
 ].join("\n");
 let root;
 async function settle(ms=40){await React.act(async()=>{await new Promise(resolve=>setTimeout(resolve,ms));});}
-async function mount(format,pageSlug=null){
+async function mount(format,pageSlug=null,withEndActions=false){
   if(root)await React.act(async()=>root.unmount());
   root=createRoot(document.getElementById('root'));
   const options={workId:`test-${format}`,pageSlug,publicBasePath:'/author/site'};
@@ -73,7 +73,7 @@ async function mount(format,pageSlug=null){
       compiledReader.newsletterReading=Object.fromEntries(book.pageSheets.map((sheet,index)=>[sheet.id,{issueId:`test-issue-${index}`,status:"confirmed"}]));
     }
   }
-  await React.act(async()=>root.render(React.createElement(ParariViewer,{...options,content:compiledMode?"":sources[format],compiledReader,...(format==="newsletter"?{endActions:React.createElement("button",null,"Library actions")}: {})})));
+  await React.act(async()=>root.render(React.createElement(ParariViewer,{...options,content:compiledMode?"":sources[format],compiledReader,...(format==="newsletter"||withEndActions?{endActions:React.createElement("button",null,"Library actions")}: {})})));
   await settle();
 }
 function findButton(label,scope=document){const b=[...scope.querySelectorAll('button')].find(x=>x.getAttribute('aria-label')===label || x.textContent.trim()===label);assert.ok(b,`Missing ${label}`);return b;}
@@ -142,6 +142,54 @@ async function keyEscape(){await React.act(async()=>document.dispatchEvent(new K
   assert.equal(document.querySelectorAll('[data-parari-text-block]').length>0,true);
   console.log(`PASS interaction: ${format} settings, ruby, dictionary, menu dismissal, modes, complete pagination, restore and reset`);
  }
+
+ // Full-scroll footer spacing must not stack the last sheet, main and
+ // library actions padding. JSDOM checks the real renderer's class contract,
+ // not computed browser pixel geometry; both widths keep the same gap.
+ for(const readerWidth of [318,624]){
+  window.localStorage.clear();window.localStorage.setItem("parari:ui-language","ja");width=readerWidth;
+  await mount("book",null,true);
+  const main=document.querySelector("main");
+  const sheets=[...main.querySelectorAll("[data-parari-sheet-id]")];
+  assert.equal(sheets.length,2);
+  assert.match(sheets[1].textContent,/Last original body\./);
+  assert.ok(sheets[0].classList.contains("py-6"),"Between-sheet spacing must remain unchanged");
+  for(const node of [main,sheets[1]]){
+   assert.ok(node.classList.contains("pt-6"));
+   assert.ok(node.classList.contains("pb-0"));
+   assert.ok(!node.classList.contains("py-6"));
+  }
+  const actionContainer=findButton("Library actions").parentElement;
+  assert.equal(actionContainer.previousElementSibling,main);
+  assert.ok(actionContainer.classList.contains("pt-8"),"Only the 32px action gap remains");
+  assert.ok(!actionContainer.classList.contains("py-12"));
+  assert.equal(document.querySelector("[data-parari-sheet-pager]"),null);
+  // Paged readers retain their original sheet sizing and dedicated end screen.
+  for(const mode of ["PAGEスクロール","ページめくり"]){
+   await option("表示方法",mode);
+   const pager=document.querySelector("[data-parari-sheet-pager]");
+   assert.ok(pager?.classList.contains("fixed"));
+   assert.ok(document.querySelector("[data-parari-paged-sheet]")?.classList.contains("min-h-[72vh]"));
+   assert.ok(!document.body.textContent.includes("Library actions"));
+  }
+  // The existing final actions screen still works, then returns to the final body.
+  for(let i=0;i<30&&!document.body.textContent.includes("Library actions");i++){
+   const pager=document.querySelector("[data-parari-sheet-pager]");
+   const next=pager.querySelector("button:last-child");
+   assert.ok(next&&!next.disabled);
+   await React.act(async()=>next.click());await settle();
+  }
+  assert.ok(document.querySelector("main").textContent.includes("Library actions"));
+  await click("前へ",document.querySelector("[data-parari-sheet-pager]"));
+  assert.match(document.querySelector("main").textContent,/Last original body\./);
+  await option("表示方法","全文スクロール");
+  assert.ok(findButton("Library actions").parentElement.classList.contains("pt-8"));
+  await mount("book");
+  assert.ok(document.querySelector("main").classList.contains("py-6"));
+  assert.ok([...document.querySelectorAll("[data-parari-sheet-id]")].every(sheet=>sheet.classList.contains("py-6")));
+  assert.ok(!document.body.textContent.includes("Library actions"));
+ }
+ console.log("PASS: compact full-scroll end actions, unchanged sheet spacing and paged reader at narrow/wide synthetic widths.");
  await mount('web','about');assert.ok(document.body.textContent.includes('About original body.'));assert.ok(document.querySelector('a[href="/author/site"]'));
  assert.equal(document.body.textContent.includes('Paragraph 1.'),false);
  console.log('PASS interaction: WEB page navigation selects the requested body and preserves home links.');

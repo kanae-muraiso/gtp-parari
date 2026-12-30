@@ -757,6 +757,7 @@ export function ParariViewer(props: ViewerDocumentInput & { endActions?: React.R
 
         {readingMode === "scroll" ? (
           <><ScrollReaderView
+            hasEndActions={Boolean(endActions)}
             renderIssueEnd={renderIssueEnd}
             book={book}
             currentSheetId={anchorSheetId}
@@ -765,7 +766,7 @@ export function ParariViewer(props: ViewerDocumentInput & { endActions?: React.R
             textClassName={textClassName}
             dictionaryMode={dictionaryMode}
             rubyMode={rubyMode}
-          />{endActions && <div className="mx-auto max-w-[720px] px-4 py-12 text-center">{endActions}</div>}</>
+          />{endActions && <div className="mx-auto max-w-[720px] px-4 pt-8 text-center">{endActions}</div>}</>
         ) : showEndActions && endActions ? (
           <main className="mx-auto w-full max-w-[720px] px-4 py-10 pb-28 text-center"><h2 className="mb-5 text-lg font-semibold">{t("reader.finished")}</h2>{endActions}</main>
         ) : (
@@ -896,6 +897,7 @@ function useImageAspectRatios(urls: string[]): Record<string, number> {
 
 function ScrollReaderView({
   book,
+  hasEndActions,
   renderIssueEnd,
   currentSheetId,
   onSelectSheet,
@@ -905,6 +907,7 @@ function ScrollReaderView({
   rubyMode,
 }: {
   book: ViewerBook;
+  hasEndActions: boolean;
   renderIssueEnd?: (sheetId:string)=>React.ReactNode;
   currentSheetId: string;
   onSelectSheet: (sheetId: string) => void;
@@ -914,12 +917,15 @@ function ScrollReaderView({
   rubyMode: ReaderRubyMode;
 }) {
   return (
-    <main className="mx-auto w-full max-w-[720px] px-4 py-6">
-      {book.sheets.map((sheet) => (
+    // When library actions follow the manuscript, their 32px top padding
+    // supplies the entire layout gap. Keep the existing spacing between
+    // sheets and retain the normal bottom padding when no actions follow.
+    <main className={`mx-auto w-full max-w-[720px] px-4 ${hasEndActions ? "pt-6 pb-0" : "py-6"}`}>
+      {book.sheets.map((sheet, index) => (
         <section
           key={sheet.id}
           data-parari-sheet-id={sheet.id}
-          className="scroll-mt-28 px-5 py-6 sm:px-8"
+          className={`scroll-mt-28 px-5 sm:px-8 ${hasEndActions && index === book.sheets.length - 1 ? "pt-6 pb-0" : "py-6"}`}
         >
           <ReaderSheetContent
             book={book}
