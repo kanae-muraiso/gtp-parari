@@ -33,6 +33,7 @@ const RESERVED_USERNAMES = new Set([
   "new",
   "p",
   "signup",
+  "travel",
   "works",
 ]);
 
