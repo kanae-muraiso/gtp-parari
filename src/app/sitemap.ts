@@ -4,11 +4,12 @@
 // コメント:
 // - visibility=public を唯一の作品検索公開条件とする。
 // - 限定公開/非公開・期限切れ・削除済・販売中の作品は掲載しない。
-// - SSOT・本文は取得しない。DBエラー時は固定4ページだけを返す。
+// - SSOT・本文は取得しない。DBエラー時は公開固定ページだけを返す。
 // - URLはwww正規表記とする。読者Viewer/保存/RLSは変更しない。
 
 import type { MetadataRoute } from "next";
 import { supabaseAdmin } from "@/lib/billing/supabaseAdmin";
+import { photoDiaryEnabled } from "@/lib/parari/photoDiary/assets";
 
 export const revalidate = 3600;
 
@@ -28,7 +29,8 @@ type Profile = { user_id: string; username: string | null };
 type Sale = { work_id: string | null };
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const fixed = ["/", "/packages", "/privacy", "/tokusho"].map(path => ({
+  const travelPublic = process.env.VERCEL_ENV === "production" && photoDiaryEnabled();
+  const fixed = ["/", "/packages", "/privacy", "/tokusho", ...(travelPublic ? ["/travel", "/travel/guide"] : [])].map(path => ({
     url: new URL(path, SITE_ORIGIN).toString(),
   }));
   try {
