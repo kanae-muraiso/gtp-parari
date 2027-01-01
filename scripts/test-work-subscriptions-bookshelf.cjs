@@ -36,7 +36,7 @@ const id=n=>"00000000-0000-4000-8000-"+String(n).padStart(12,"0"),date="2026-12-
 const ordinary=(n,title)=>({workId:id(n),authorId:id(991),title,authorName:"QA author",registeredAt:date,shareValid:false});
 let rows=[ordinary(1,"Ordinary PAGE"),ordinary(2,"Ordinary BOOK"),ordinary(3,null),...Array.from({length:48},(_,i)=>ordinary(i+4,"Additional "+i))];
 let newsletterRows=[{id:id(100),title:"Free newsletter",owner:id(991),cover_image:"https://fixture.invalid/free.jpg",subscriptionTier:"free",readingStatus:"unopened"},{id:id(101),title:"Paid newsletter",owner:id(991),cover_image:null,subscriptionTier:"paid",monthlyBilling:{amount:100,currency:"JPY"},readingStatus:"opened"},{id:id(102),title:"Unavailable newsletter",owner:id(991),available:false}];
-let failWorks=false,failNewsletter=false,requests=[],hold=null;
+let failWorks=false,failNewsletter=false,failCovers=false,requests=[],hold=null;
 const response=(body,status=200)=>({ok:status>=200&&status<300,status,json:async()=>structuredClone(body)});
 global.fetch=async(url,opts={})=>{
  requests.push({url,method:opts.method??"GET",auth:opts.headers?.Authorization});
@@ -56,7 +56,17 @@ global.fetch=async(url,opts={})=>{
  if(url==="/api/newsletter/issues")return response({tests:[{id:id(200),title:"Test issue",issueTitle:"Test",sentAt:date}]});
  if(url==="/api/library-v2")return response({follows:[],stars:fixtureActive?[{work_id:id(303),created_at:date}]:[],reading:[],categories:[],categoryItems:[]});
  if(url==="/api/library-v2/cards"){
-  assert.equal(opts.method,"POST");assert.equal(opts.cache,"no-store");assert.equal(opts.headers.Authorization,"Bearer reader");
+  assert.equal(opts.method,"POST");assert.equal(opts.cache,"no-store");
+  const body=JSON.parse(opts.body);
+  if(body.scope==="subscriptions"){
+   assert.ok(body.workIds.length<=config.SUBSCRIBER_PAGE_SIZE);
+   const selected=opts.headers.Authorization==="Bearer reader"?rows:opts.headers.Authorization==="Bearer other"?[ordinary(98,"Other account BOOK")]:[];
+   assert.ok(body.workIds.every(id=>selected.some(row=>row.workId===id&&row.title!==null)));
+   if(failCovers)return response({ok:false},503);
+   const cards=selected.filter(row=>body.workIds.includes(row.workId)).map(row=>({id:row.workId,owner:row.authorId,title:row.title,cover_image:row.workId===id(4)?null:"https://fixture.invalid/"+row.workId+".jpg"}));
+   return response({ok:true,cards});
+  }
+  assert.equal(opts.headers.Authorization,"Bearer reader");
   const cards=[["Unlisted brief",300],["Subscriber full",301],["Later only",302],["Favorite only",303],["Personal only",304]].map(([title,n])=>({id:id(n),title,owner:id(991),cover_image:"https://example.com/"+n+".jpg"}));
   const requested=JSON.parse(opts.body).workIds;assert.equal(new Set(requested).size,5);
   return response({ok:true,cards:cards.filter(card=>requested.includes(card.id))});
@@ -71,12 +81,19 @@ const refresh=()=>act(async()=>window.dispatchEvent(new window.Event("focus")));
  await act(async()=>root.render(React.createElement(Shelf)));
  let ordinarySection=section("PAGE / BOOK"),newsletterSection=section("NEWSLETTER");assert.ok(ordinarySection&&newsletterSection);
  assert.equal(link(ordinarySection,"Ordinary PAGE").getAttribute("href"),"/p/"+id(1));assert.equal(link(ordinarySection,"Ordinary BOOK").getAttribute("href"),"/p/"+id(2));
+ assert.equal(link(ordinarySection,"Ordinary PAGE").querySelector("img")?.getAttribute("src"),"https://fixture.invalid/"+id(1)+".jpg");
+ assert.equal(link(ordinarySection,"Ordinary BOOK").querySelector("img")?.getAttribute("src"),"https://fixture.invalid/"+id(2)+".jpg");
+ assert.ok(!link(ordinarySection,"Additional 0").querySelector("img"));
+ assert.equal(link(newsletterSection,"Free newsletter").querySelector("img")?.getAttribute("src"),"https://fixture.invalid/free.jpg");
  assert.ok(screen().includes("QA author"));assert.ok(!document.querySelector(`a[href='/p/${id(3)}']`));assert.ok(screen().includes(mgmt.workSubscriberCopy("ja").unknownWork));
  assert.ok([...document.querySelectorAll("a")].some(a=>a.getAttribute("href").startsWith("/my/work-subscriptions")));
  assert.deepEqual(requests.filter(r=>r.url.startsWith("/api/works/subscription-preferences")).map(r=>new URL(r.url,"https://fixture.invalid").searchParams.get("offset")),["0","50"]);
  await click(ordinarySection.querySelector("button"));assert.ok(link(section("PAGE / BOOK"),"Additional 47"));
  assert.ok(section("NEWSLETTER").querySelector('.bg-red-500'));assert.ok(section("NEWSLETTER").querySelector('.bg-yellow-400'));assert.ok(screen().includes("有料購読中"));assert.ok(screen().includes("無料購読中"));assert.ok(screen().includes("100"));assert.ok(screen().includes("Test issue"));
  assert.ok(link(newsletterSection,"購読管理").getAttribute("href").includes("/join/newsletter/"));
+ // Cards are optional, lists remain available, and a later refresh recovers them.
+ failCovers=true;await refresh();assert.ok(link(section("PAGE / BOOK"),"Ordinary BOOK"));assert.ok(!link(section("PAGE / BOOK"),"Ordinary BOOK").querySelector("img"));assert.ok(link(section("NEWSLETTER"),"Free newsletter").querySelector("img"));
+ failCovers=false;await refresh();assert.equal(link(section("PAGE / BOOK"),"Ordinary BOOK").querySelector("img")?.getAttribute("src"),"https://fixture.invalid/"+id(2)+".jpg");
  // A management-side cancellation changes the canonical read result on focus.
  rows=rows.filter(r=>r.workId!==id(1));await refresh();assert.ok(!link(section("PAGE / BOOK"),"Ordinary PAGE"));assert.ok(link(section("PAGE / BOOK"),"Ordinary BOOK"));
  // Failure is independent: no fake empty state or loss of the newsletter UI.
@@ -96,8 +113,8 @@ const refresh=()=>act(async()=>window.dispatchEvent(new window.Event("focus")));
  // Race: an old in-flight request must not repopulate the new account's shelf.
  let release;hold=new Promise(resolve=>{release=resolve;});await refresh();
  session={access_token:"other",user:{id:"other"}};await act(async()=>[...callbacks].forEach(cb=>cb("SIGNED_IN",session)));
- assert.ok(link(section("PAGE / BOOK"),"Other account BOOK"));assert.ok(!screen().includes("Ordinary BOOK"));await act(async()=>release());assert.ok(!screen().includes("Ordinary BOOK"));
+ assert.equal(link(section("PAGE / BOOK"),"Other account BOOK").querySelector("img")?.getAttribute("src"),"https://fixture.invalid/"+id(98)+".jpg");assert.ok(!screen().includes("Ordinary BOOK"));assert.ok(!document.querySelector("img[src='https://fixture.invalid/"+id(2)+".jpg']"));await act(async()=>release());assert.ok(!screen().includes("Ordinary BOOK"));
  session=null;await act(async()=>[...callbacks].forEach(cb=>cb("SIGNED_OUT",null)));assert.ok(!screen().includes("Other account BOOK"));
  assert.ok(requests.filter(r=>r.url.startsWith("/api/works/subscription-preferences")).every(r=>r.method==="GET"));
- await act(async()=>root.unmount());console.log("PASS: ordinary PAGE/BOOK and existing NEWSLETTER shelf, pagination, safe links, null title, 10 locales, cancellation refresh, independent failure and account-switch race (real React DOM, simulated API/Auth).");
+ await act(async()=>root.unmount());console.log("PASS: ordinary PAGE/BOOK covers and fallback, existing NEWSLETTER shelf, pagination, safe links, null title, 10 locales, cancellation refresh, independent failure and account-switch race (real React DOM, simulated API/Auth).");
 })().catch(e=>{console.error(e);process.exitCode=1});
