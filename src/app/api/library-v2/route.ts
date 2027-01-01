@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { supabaseAdmin } from "@/lib/billing/supabaseAdmin";
+import { authorizedLibraryWorks } from "@/lib/parari/library/authorizedCards";
 
 export const runtime = "nodejs";
 const headers = { "Cache-Control": "private, no-store", Vary: "Authorization" };
@@ -21,7 +23,8 @@ async function session(request: NextRequest) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !key) throw new Error("Supabase public configuration is missing");
-  // Every DB operation runs as the caller under RLS; no service-role bypass.
+  // Default to caller RLS; only the explicitly authorized work actions below
+  // use the server to write the caller's own relationship rows.
   const authClient = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
   const { data: { user }, error } = await authClient.auth.getUser(token);
   const db = createClient(url, key, {
@@ -57,10 +60,13 @@ async function apply(request: NextRequest, method: "POST" | "DELETE") {
       if (method === "DELETE") result = await db.from(table).delete().eq("user_id", user.id).eq("work_id", input.workId);
       else {
         if (action === "reading" && !["to_read", "reading", "read"].includes(String(input.state))) return fail("読書状態が不正です。");
+        // The raw-source RLS must stay closed, including for subscribers.
+        // Authorize the work first, then write only the authenticated user's relationship.
+        if (!(await authorizedLibraryWorks(db,user.id,[input.workId])).length) return fail("対象または権限を確認してください。",403);
         if (action === "star") {
-          result = await db.from(tables.star).upsert({ user_id: user.id, work_id: input.workId }, { onConflict: "user_id,work_id" });
+          result = await supabaseAdmin.from(tables.star).upsert({ user_id: user.id, work_id: input.workId }, { onConflict: "user_id,work_id" });
         } else {
-          result = await db.from(tables.reading).upsert({ user_id: user.id, work_id: input.workId, state: input.state as "to_read" | "reading" | "read", updated_at: new Date().toISOString() }, { onConflict: "user_id,work_id" });
+          result = await supabaseAdmin.from(tables.reading).upsert({ user_id: user.id, work_id: input.workId, state: input.state as "to_read" | "reading" | "read", updated_at: new Date().toISOString() }, { onConflict: "user_id,work_id" });
         }
       }
     } else if (action === "category") {
@@ -73,7 +79,14 @@ async function apply(request: NextRequest, method: "POST" | "DELETE") {
       }
     } else if (action === "category_item") {
       if (typeof input.categoryId !== "string" || !uuid.test(input.categoryId) || typeof input.targetId !== "string" || !uuid.test(input.targetId) || !["author","work"].includes(String(input.targetKind))) return fail("分類対象が不正です。");
-      if (method === "POST") result = await db.from(tables.category_item).insert({ category_id: input.categoryId, user_id: user.id, target_kind: input.targetKind, target_id: input.targetId });
+      if (method === "POST") {
+        const item={category_id:input.categoryId,user_id:user.id,target_kind:input.targetKind,target_id:input.targetId};
+        if(input.targetKind==="work"){
+          const category=await db.from(tables.category).select("id").eq("id",input.categoryId).eq("user_id",user.id).maybeSingle();
+          if(category.error||!category.data||!(await authorizedLibraryWorks(db,user.id,[input.targetId])).length)return fail("対象または権限を確認してください。",403);
+          result=await supabaseAdmin.from(tables.category_item).insert(item);
+        }else result=await db.from(tables.category_item).insert(item);
+      }
       else result = await db.from(tables.category_item).delete().eq("category_id", input.categoryId).eq("user_id", user.id).eq("target_kind", input.targetKind).eq("target_id", input.targetId);
     } else if (action === "directory") {
       if (method !== "POST" || typeof input.enabled !== "boolean") return fail("掲載設定が不正です。");
