@@ -161,7 +161,7 @@ export default function LibraryV2Page() {
   const subscribedWorks=useSubscribedWorks(tab==="subscriptions");
   const subscriptionCopy=workSubscriberCopy(locale),subscriptionLabels=readerListCopy(locale);
   const ordinaryItems:ReadingWork[]=subscribedWorks.rows.flatMap(row=>row.title===null?[]:[{
-    work:{id:row.workId,title:row.title,owner:row.authorId,content:null},date:row.registeredAt,author:row.authorName??"",
+    work:{id:row.workId,title:row.title,owner:row.authorId,content:null,cover_image:row.cover_image},date:row.registeredAt,author:row.authorName??"",
   }]);
   useEffect(()=>{if(new URLSearchParams(window.location.search).get("tab")==="subscriptions")setTab("subscriptions");},[]);
   const visibleTabs = tabs.filter(item=>item.id!=="mine" || (!experienceLoading && studioEnabled));

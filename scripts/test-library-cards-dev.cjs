@@ -4,7 +4,7 @@ const {randomUUID,randomBytes}=require("node:crypto");
 const {spawn}=require("node:child_process");
 const net=require("node:net");
 const {setTimeout:delay}=require("node:timers/promises");
-const branch="fix/library-authorized-cards-20270101";
+const branch="fix/library-subscription-covers-20270101";
 if(process.env.VERCEL_GIT_COMMIT_REF!==branch){console.log("LIBRARY dev integration skipped (not isolated test branch)");return;}
 const url=process.env.NEXT_PUBLIC_SUPABASE_URL;
 if(process.env.VERCEL_ENV!=="preview"||!/^https:\/\/nthvimbghnxiqrilwgkp\.supabase\.co\/?$/.test(url||"")||!process.env.SUPABASE_SERVICE_ROLE_KEY||!process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY){
@@ -13,7 +13,7 @@ if(process.env.VERCEL_ENV!=="preview"||!/^https:\/\/nthvimbghnxiqrilwgkp\.supaba
 const {createClient}=require("@supabase/supabase-js");
 const options={auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}};
 const admin=createClient(url,process.env.SUPABASE_SERVICE_ROLE_KEY,options);
-const run=randomUUID(),prefix="library-qa-"+run,ids=Object.fromEntries(["brief","full","public","private","other","deleted","expired"].map(k=>[k,randomUUID()]));
+const run=randomUUID(),prefix="library-qa-"+run,ids=Object.fromEntries(["brief","full","subpage","public","private","other","deleted","expired"].map(k=>[k,randomUUID()]));
 let server,base,author,stage="initialization",failed=false;
 const users=[];
 const assert=(x,label)=>{if(!x)throw Error(label)};
@@ -36,7 +36,7 @@ async function request(path,actor,body,method=body===undefined?"GET":"POST"){
  return {status:r.status,json,raw,headers:r.headers};
 }
 function expect(r,status,label){assert(r.status===status,label+" expected "+status+" got "+r.status);return r.json}
-const cards=(actor,workIds)=>request("/api/library-v2/cards",actor,{workIds});
+const cards=(actor,workIds,scope)=>request("/api/library-v2/cards",actor,{workIds,...(scope?{scope}:{})});
 const mutate=(actor,action,workId,extra={},method="POST")=>request("/api/library-v2",actor,{action,workId,...extra},method);
 const read=(id,actor)=>request("/api/works/share-read?id="+id,actor);
 function checkCards(r,wanted,label){
@@ -70,6 +70,18 @@ async function start(){
   expect(await request("/api/works/subscription",reader,{action:"register",workId:ids.full,expectedAuthorId:author.id,noticeVersion:"work-subscription-v1",shareEmail:true,marketingOptIn:false}),200,"register");
   expect(await read(ids.brief,reader),200,"brief readable");expect(await read(ids.full,reader),200,"full readable");expect(await read(ids.full,outsider),403,"outsider locked");
   expect(await cards(null,[ids.brief]),401,"signed out denied");checkCards(await cards(reader,[ids.brief,ids.full]),[],"no activity no cards");
+  stage="subscription-only cover before history";
+  expect(await request("/api/works/subscription-policy",author,{workId:ids.subpage,mode:"subscriber_only",enabled:true,expectedMode:null,expectedEnabled:false,confirmed:true}),200,"enable PAGE subscription");
+  expect(await request("/api/works/subscription",reader,{action:"register",workId:ids.subpage,expectedAuthorId:author.id,noticeVersion:"work-subscription-v1",shareEmail:true,marketingOptIn:false}),200,"register PAGE subscription");
+  const sub=checkCards(await cards(reader,Object.values(ids),"subscriptions"),["full","subpage"],"active subscriptions before reading");
+  assert(sub.find(x=>x.id===ids.full)?.cover_image==="https://example.com/full.jpg","subscribed BOOK cover");
+  assert(sub.find(x=>x.id===ids.subpage)?.cover_image==="https://example.com/subpage.jpg","subscribed PAGE cover");
+  checkCards(await cards(outsider,Object.values(ids),"subscriptions"),[],"no other account subscription cards");
+  expect(await cards(null,[ids.full],"subscriptions"),401,"unauthenticated subscription cards denied");
+  expect(await cards(reader,[ids.full],"invalid"),400,"invalid scope rejected");
+  expect(await request("/api/works/subscription-preferences",reader,{action:"cancel_work",workId:ids.subpage,confirmed:true}),200,"cancel PAGE subscription");
+  checkCards(await cards(reader,Object.values(ids),"subscriptions"),["full"],"cancelled PAGE cover hidden");
+  console.log("LIBRARY PASS: subscriber PAGE and BOOK covers without history; unauthenticated/other account/cancelled denied");
   stage="history and read-later";
   const insert=async(actor,recs)=>db(await actor.client.from("user_bookshelf").upsert(recs.map(([k,type])=>({user_id:actor.id,book_id:ids[k],type})),{onConflict:"user_id,book_id,type"}),"shelf record");
   await insert(reader,[["brief","viewed"],["full","viewed"],["public","read_later"],["private","viewed"],["deleted","viewed"],["expired","viewed"]]);
@@ -98,6 +110,7 @@ async function start(){
   stage="cancellation";
   expect(await request("/api/works/subscription-preferences",reader,{action:"cancel_work",workId:ids.full,confirmed:true}),200,"cancel");
   checkCards(await cards(reader,Object.values(ids)),["other"],"cancelled grant hides metadata");
+  checkCards(await cards(reader,Object.values(ids),"subscriptions"),[],"cancelled subscription cover hidden");
   expect(await read(ids.full,reader),403,"cancelled reader locked");
   expect(await mutate(reader,"star",ids.full),403,"cancelled star denied");
   const raw=db(await reader.client.from("parari_books").select("id").eq("id",ids.full),"raw source RLS");assert(raw.length===0,"raw source unavailable");

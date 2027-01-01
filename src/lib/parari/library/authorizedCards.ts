@@ -40,6 +40,18 @@ export async function recordedLibraryWorkIds(db:SupabaseClient,userId:string,ids
   return ids.filter(id=>recorded.has(id));
 }
 
+// Subscription-only cards must also be available before the first reading.
+// Receipts are private service-side records: bind to the authenticated reader
+// and exact requested IDs, then enforce current whole-work access below.
+export async function authorizedSubscribedLibraryWorks(db:SupabaseClient,userId:string,ids:string[]):Promise<Work[]> {
+  if(!ids.length)return [];
+  const result=await supabaseAdmin.from("parari_work_free_subscriptions")
+    .select("work_id,author_id").eq("reader_id",userId).eq("state","active").in("work_id",ids);
+  const recorded=new Map(rows(result).map(r=>[r.work_id,r.author_id]));
+  const authorized=await authorizedLibraryWorks(db,userId,ids.filter(id=>recorded.has(id)));
+  return authorized.filter(work=>recorded.get(work.id)===work.owner);
+}
+
 // Same whole-work boundaries as the reader: owners, exact public/unlisted IDs
 // unless actively for sale, subscriber-only through the canonical digest/RPC
 // grant, editors and live entitlements. Existing RLS-only membership access
