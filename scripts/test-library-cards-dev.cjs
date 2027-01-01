@@ -58,7 +58,11 @@ async function start(){
   stage="start";await start();
   stage="fixture";author=await account("author");const reader=await account("reader"),outsider=await account("outsider");
   db(await admin.from("profiles").upsert({user_id:author.id,display_name:"LIBRARY synthetic author"},{onConflict:"user_id"}),"author profile");
-  const source=k=>"[BOOK]\ntitle: "+prefix+" "+k+"\ncover: true\ncoverImage: https://example.com/"+k+".jpg\n\n[PAGE]\ntitle: "+k+"\n\n[T]\nSECRET_BODY_"+run;
+  // Respect the existing free-plan BOOK quota: only the two whitepaper-like
+  // fixtures are BOOKs. The rest are standalone PAGEs, as in normal use.
+  const source=k=>k==="brief"||k==="full"?
+    "[BOOK]\ntitle: "+prefix+" "+k+"\ncover: true\ncoverImage: https://example.com/"+k+".jpg\n\n[PAGE]\ntitle: "+k+"\n\n[T]\nSECRET_BODY_"+run:
+    "[PAGE]\ntitle: "+prefix+" "+k+"\nmainImage: https://example.com/"+k+".jpg\n\n[T]\nSECRET_BODY_"+run;
   const fixture=Object.entries(ids).map(([k,id])=>({id,owner:author.id,title:prefix+" "+k,content:source(k),visibility:k==="brief"||k==="other"?"unlisted":k==="public"||k==="deleted"||k==="expired"?"public":"private",is_public:k==="public"||k==="deleted"||k==="expired",is_deleted:k==="deleted",expires_at:k==="expired"?"2020-01-01T00:00:00Z":null,stable_slug:prefix+"-"+k,show_in_profile_works:false}));
   db(await admin.from("parari_books").insert(fixture),"insert test works");
   stage="public and subscriber access";
