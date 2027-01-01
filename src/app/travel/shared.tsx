@@ -19,7 +19,10 @@ export function travelMetadata(guide = false): Metadata {
   const description = guide ? "写真の選択から日付別の整理、文章の追加、保存・共有まで。PARARIで旅行記を作るための操作ガイド。" : "写真だけでは残せない、旅の記憶がある。PARARIで旅の写真を日付ごとに整理し、あなたの言葉を添えて旅行記に。";
   const url = "https://www.parari.app" + (guide ? travelGuidePath : travelPath);
   const index = process.env.VERCEL_ENV === "production" && photoDiaryEnabled();
-  const images = [{ url: "/travel/waikiki-campaign.webp", width: 864, height: 1080, alt: "旅を記録しよう。ワイキキの夕暮れ。" }];
+  // 2027-01-01 JST — Dedicated landscape share image for /travel only.
+  const images = guide
+    ? [{ url: "/travel/waikiki-campaign.webp", width: 864, height: 1080, alt: "旅を記録しよう。ワイキキの夕暮れ。" }]
+    : [{ url: "https://www.parari.app/travel/travel-ogp-2027.jpg", width: 1200, height: 630, alt: "今年は旅を記録に！ 写真だけでは残せない、旅の記憶がある。 PARARI" }];
   return { title, description, alternates: {canonical: url}, robots: { index, follow: index },
     openGraph: {title, description, url, siteName: "PARARI", type: "website", locale: "ja_JP", images},
     twitter: {card: "summary_large_image", title, description, images: [images[0].url]} };
