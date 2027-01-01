@@ -20,10 +20,13 @@ const assert=(x,label)=>{if(!x)throw Error(label)};
 const db=(r,label)=>{if(r.error)throw Error(label+" ("+(r.error.code||r.error.status||"error")+")");return r.data};
 async function account(role){
  const email=prefix+"-"+role+"@example.com",password=randomBytes(32).toString("hex")+"Aa1!";
- const created=db(await admin.auth.admin.createUser({email,password,email_confirm:true}),"create synthetic user");
+ // Match the existing isolated STEP5 test: an administrator-generated
+ // one-time signup token verifies the synthetic user without sending mail.
+ const created=db(await admin.auth.admin.generateLink({type:"signup",email,password}),"generate synthetic signup link");
+ assert(created?.user?.id&&created?.properties?.hashed_token,"signup link missing");
  users.push(created.user.id);
  const client=createClient(url,process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,options);
- const signed=db(await client.auth.signInWithPassword({email,password}),"sign in synthetic user");
+ const signed=db(await client.auth.verifyOtp({token_hash:created.properties.hashed_token,type:"email"}),"verify synthetic signup link");
  assert(signed.session?.access_token&&signed.user.id===created.user.id,"session");
  return {id:signed.user.id,token:signed.session.access_token,client};
 }
