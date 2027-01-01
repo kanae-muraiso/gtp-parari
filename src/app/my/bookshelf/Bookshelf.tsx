@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import {usePreferredUiLocale} from "@/components/parari/settings/PreferredUiLocale";
 import PublicLocaleSelect from "@/components/parari/settings/PublicLocaleSelect";
@@ -185,16 +185,28 @@ export default function LibraryV2Page() {
   const [message,setMessage] = useState(t("common.loading"));
   const [busy,setBusy] = useState(false);
   const [categoryFilter,setCategoryFilter] = useState("");
+  const requestVersion=useRef(0);
+  const loadedUser=useRef<string|null|undefined>(undefined);
+  function clearAccount(){
+    setMe(null);setData(null);setWorks([]);setActivity([]);setAuthors([]);setWorkAuthors([]);
+    setPersonalShelves(null);setPersonalShelfItems([]);setSubscriptions([]);setTestIssues([]);setCategoryFilter("");
+  }
   async function load() {
+    const version=++requestVersion.current;
+    const current=()=>version===requestVersion.current;
+    try{
     if (!supabase) {setMessage(t("shelf.missingConnection"));return;}
     const {data:{session}} = await supabase.auth.getSession();
-    if (!session) {setMessage(t("library.loginNeeded"));return;}
+    if(!current())return;
+    if (!session) {loadedUser.current=null;clearAccount();setMessage(t("library.loginNeeded"));return;}
+    if(loadedUser.current!==session.user.id){clearAccount();loadedUser.current=session.user.id;}
     setMe(session.user.id);
-    void newsletterRequest().then(({response,data})=>{if(response.ok){setSubscriptions(data.books);setSubscriptionMessage("");}else setSubscriptionMessage(newsletter.failure);}).catch(()=>setSubscriptionMessage(newsletter.failure));
-    void fetch("/api/newsletter/issues",{headers:{Authorization:"Bearer "+session.access_token},cache:"no-store"}).then(async res=>{if(res.ok){const data=await res.json();setTestIssues(data.tests??[]);}}).catch(()=>{setTestIssues([]);});
+    void newsletterRequest().then(({response,data})=>{if(!current())return;if(response.ok){setSubscriptions(data.books);setSubscriptionMessage("");}else setSubscriptionMessage(newsletter.failure);}).catch(()=>{if(current())setSubscriptionMessage(newsletter.failure);});
+    void fetch("/api/newsletter/issues",{headers:{Authorization:"Bearer "+session.access_token},cache:"no-store"}).then(async res=>{if(res.ok){const data=await res.json();if(current())setTestIssues(data.tests??[]);}}).catch(()=>{if(current())setTestIssues([]);});
     const res = await fetch("/api/library-v2",{headers:{Authorization:"Bearer "+session.access_token}});
-    if (!res.ok) {setMessage(t("shelf.loadFailed"));return;}
+    if (!res.ok) {if(current()){setWorks([]);setMessage(t("shelf.loadFailed"));}return;}
     const shelf = await res.json() as Shelf;
+    if(!current())return;
     setData(shelf);
     const authorIds = [...new Set(shelf.follows.map(x=>x.author_user_id))];
     const [own, people, {rows,failed}, personal] = await Promise.all([
@@ -203,23 +215,29 @@ export default function LibraryV2Page() {
       loadShelfActivity(session.user.id),
       loadPersonalShelves(session.user.id).catch(()=>null),
     ]);
+    if(!current())return;
     setActivityError(failed);
     const ids = [...new Set([...shelf.stars.map(x=>x.work_id),...shelf.reading.map(x=>x.work_id),...rows.map(x=>x.book_id),...(personal?.items ?? []).map(x=>x.book_id)])];
-    const [saved, publicSaved] = await Promise.all([
-      Promise.all(batches(ids).map(batch=>
-        supabase!.from("parari_books").select("id,title,owner,content").in("id",batch).or("is_deleted.is.null,is_deleted.eq.false"),
-      )),
-      Promise.all(batches(ids).map(batch=>
-        supabase!.from("parari_public_work_cards").select("id,title,owner,cover_image").in("id",batch),
-      )),
-    ]);
-    if (own.error || saved.some(result=>result.error) || publicSaved.some(result=>result.error) || people.error) {setMessage(t("shelf.partialFailed"));return;}
-    const publicCards = publicSaved.flatMap(result=>result.data??[]).map(card=>({...card,content:null}));
-    const loadedWorks = [...new Map([...publicCards,...saved.flatMap(result=>result.data??[]),...(own.data??[])].map(x=>[x.id,x as Work])).values()];
+    // Only the author's own works use the existing editor-side source path.
+    // All saved/read/favorite/personal-shelf cards are a private metadata DTO.
+    const saved = await Promise.all(batches(ids).map(async batch=>{
+      try{
+        const response=await fetch("/api/library-v2/cards",{method:"POST",cache:"no-store",
+          headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token},
+          body:JSON.stringify({workIds:batch})});
+        const result=await response.json();
+        if(!response.ok||!result.ok||!Array.isArray(result.cards))return null;
+        return (result.cards as Omit<Work,"content">[]).map(card=>({...card,content:null}));
+      }catch{return null;}
+    }));
+    if(!current())return;
+    if (own.error || people.error) {setWorks([]);setMessage(t("shelf.partialFailed"));return;}
+    const loadedWorks = [...new Map([...saved.flatMap(result=>result??[]),...(own.data??[])].map(x=>[x.id,x as Work])).values()];
     const workOwnerIds = [...new Set(loadedWorks.map(work=>work.owner))];
     const workPeople = await Promise.all(batches(workOwnerIds).map(batch=>
       supabase!.from("profiles").select("user_id,username,display_name").in("user_id",batch),
     ));
+    if(!current())return;
     setWorks(loadedWorks);
     if (personal) {
       setPersonalShelves(personal.shelves);
@@ -233,9 +251,34 @@ export default function LibraryV2Page() {
     setWorkAuthors(workPeople.flatMap(result=>result.data??[]) as Author[]);
     setActivity(rows);
     setAuthors((people.data??[]) as Author[]);
-    setMessage("");
+    setMessage(saved.some(result=>result===null)?t("shelf.partialFailed"):"");
+    }catch{if(current()){setWorks([]);setMessage(t("shelf.loadFailed"));}}
   }
-  useEffect(()=>{void load();},[]);
+  useEffect(()=>{
+    void load();
+    const client=supabase;
+    if(!client)return;
+    let timer:ReturnType<typeof setTimeout>|undefined;
+    const {data:{subscription}}=client.auth.onAuthStateChange((_event,session)=>{
+      const next=session?.user.id??null;
+      if(loadedUser.current===next)return;
+      ++requestVersion.current;loadedUser.current=next;clearAccount();
+      if(timer)clearTimeout(timer);
+      if(next)timer=setTimeout(()=>void load(),0);
+      else setMessage(t("library.loginNeeded"));
+    });
+    return()=>{++requestVersion.current;if(timer)clearTimeout(timer);subscription.unsubscribe();};
+  },[]);
+  useEffect(()=>{
+    if(tab!=="history"&&tab!=="shelves")return;
+    // Re-check current rights when returning to saved works or after another
+    // tab changes a subscription/visibility. Do not retain a stale grant.
+    void load();
+    const refresh=()=>{if(document.visibilityState==="visible")void load();};
+    window.addEventListener("focus",refresh);
+    window.addEventListener("parari-library-updated",refresh);
+    return()=>{window.removeEventListener("focus",refresh);window.removeEventListener("parari-library-updated",refresh);};
+  },[tab]);
   useEffect(()=>{
     if(tab!=="subscriptions")return;
     const refresh=()=>{if(document.visibilityState==="visible")void newsletterRequest().then(({response,data})=>{if(response.ok)setSubscriptions(data.books);}).catch(()=>{});};

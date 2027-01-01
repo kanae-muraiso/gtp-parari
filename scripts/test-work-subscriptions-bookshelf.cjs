@@ -8,9 +8,15 @@ function load(file,imports={}){const {outputText,diagnostics}=ts.transpileModule
 const locale=load("src/lib/parari/i18n/locale.ts"),config=load("src/lib/parari/workSubscriptions/managementConfig.ts"),mgmt=load("src/lib/parari/workSubscriptions/managementCopy.ts",{"./managementConfig":config}),copy=load("src/lib/parari/workSubscriptions/readerListCopy.ts"),news=load("src/lib/parari/newsletter/subscribeCopy.ts"),contact=load("src/lib/parari/customerContacts/newsletterContactCopy.ts"),reading=load("src/lib/parari/newsletter/readingStatus.ts");
 const links=load("src/lib/parari/workSubscriptions/links.ts",{"@/lib/parari/auth/returnTo":load("src/lib/parari/auth/returnTo.ts"),"@/lib/parari/i18n/locale":locale});
 const newsletterLinks=load("src/lib/parari/customerContacts/newsletterContactLinks.ts",{"@/lib/parari/workSubscriptions/links":links,"@/lib/parari/i18n/locale":locale});
-let session={access_token:"reader",user:{id:"reader"}},callback=null;
-const emptyQuery=()=>{const q={then(resolve){return Promise.resolve({data:[],error:null}).then(resolve)}};for(const method of ["select","eq","in","order","range","limit","or"])q[method]=()=>q;return q;};
-const supabase={from:emptyQuery,auth:{getSession:async()=>({data:{session}}),onAuthStateChange:cb=>{callback=cb;return {data:{subscription:{unsubscribe(){if(callback===cb)callback=null;}}}};}}};
+let session={access_token:"reader",user:{id:"reader"}},callbacks=new Set();
+let fixtureActive=false;
+const emptyQuery=(table)=>{const q={then(resolve){
+ const data=fixtureActive&&session?.user.id==="reader"?(
+  table==="user_bookshelf"?[{book_id:id(300),type:"viewed",created_at:date},{book_id:id(301),type:"viewed",created_at:date},{book_id:id(302),type:"read_later",created_at:date}]:
+  table==="user_shelves"?[{id:id(350),name:"Personal QA Shelf",sort_order:0}]:
+  table==="user_shelf_items"?[{shelf_id:id(350),book_id:id(304),sort_order:0}]:[]):[];
+ return Promise.resolve({data,error:null}).then(resolve)}};for(const method of ["select","eq","in","order","range","limit","or"])q[method]=()=>q;return q;};
+const supabase={from:emptyQuery,auth:{getSession:async()=>({data:{session}}),onAuthStateChange:cb=>{callbacks.add(cb);return {data:{subscription:{unsubscribe(){callbacks.delete(cb);}}}};}}};
 const auth=load("src/components/parari/workSubscriptions/useSubscriptionSession.ts",{"@/lib/supabaseClient":{supabase}});
 const hook=load("src/components/parari/workSubscriptions/useSubscribedWorks.ts",{"./useSubscriptionSession":auth,"@/lib/parari/workSubscriptions/managementConfig":config});
 const common={"@/lib/supabaseClient":{supabase},"@/components/parari/settings/PreferredUiLocale":{usePreferredUiLocale:()=>({locale:"ja",t:key=>key})}};
@@ -48,7 +54,13 @@ global.fetch=async(url,opts={})=>{
   return failNewsletter?response({ok:false},503):response({books:newsletterRows});
  }
  if(url==="/api/newsletter/issues")return response({tests:[{id:id(200),title:"Test issue",issueTitle:"Test",sentAt:date}]});
- if(url==="/api/library-v2")return response({follows:[],stars:[],reading:[],categories:[],categoryItems:[]});
+ if(url==="/api/library-v2")return response({follows:[],stars:fixtureActive?[{work_id:id(303),created_at:date}]:[],reading:[],categories:[],categoryItems:[]});
+ if(url==="/api/library-v2/cards"){
+  assert.equal(opts.method,"POST");assert.equal(opts.cache,"no-store");assert.equal(opts.headers.Authorization,"Bearer reader");
+  const cards=[["Unlisted brief",300],["Subscriber full",301],["Later only",302],["Favorite only",303],["Personal only",304]].map(([title,n])=>({id:id(n),title,owner:id(991),cover_image:"https://example.com/"+n+".jpg"}));
+  const requested=JSON.parse(opts.body).workIds;assert.equal(new Set(requested).size,5);
+  return response({ok:true,cards:cards.filter(card=>requested.includes(card.id))});
+ }
  throw Error("unexpected fetch: "+url);
 };
 const screen=()=>document.getElementById("root").textContent,section=title=>[...document.querySelectorAll("section")].find(s=>s.querySelector(":scope > div > h2, :scope > h2")?.textContent===title),link=(el,title)=>[...el.querySelectorAll("a")].find(a=>a.textContent.includes(title));
@@ -70,11 +82,22 @@ const refresh=()=>act(async()=>window.dispatchEvent(new window.Event("focus")));
  // Failure is independent: no fake empty state or loss of the newsletter UI.
  failWorks=true;await refresh();assert.ok(section("PAGE / BOOK").textContent.includes(mgmt.workSubscriberCopy("ja").unavailable));assert.ok(link(section("NEWSLETTER"),"Paid newsletter"));
  failWorks=false;failNewsletter=true;await refresh();assert.ok(link(section("PAGE / BOOK"),"Ordinary BOOK"));failNewsletter=false;
+ // Both whitepaper-like works appear in history, without raw SSOT. Each
+ // other saved-record source resolves through the same card projection.
+ fixtureActive=true;
+ const tab=name=>[...document.querySelectorAll('[role="tab"]')].find(b=>b.textContent===name);
+ await click(tab("shelf.history"));
+ assert.ok(link(section("shelf.recent"),"Unlisted brief"));assert.ok(link(section("shelf.recent"),"Subscriber full"));
+ assert.ok(link(section("library.later"),"Later only"));assert.ok(link(section("library.favorite"),"Favorite only"));
+ assert.ok(section("shelf.recent").querySelector("img[src='https://example.com/300.jpg']"));
+ await click(tab("shelf.shelves"));assert.ok(link(section("Personal QA Shelf"),"Personal only"));
+ fixtureActive=false;
+ await click([...document.querySelectorAll('[role="tab"]')].find(b=>b.textContent===news.subscribeCopy("ja").shelf));
  // Race: an old in-flight request must not repopulate the new account's shelf.
  let release;hold=new Promise(resolve=>{release=resolve;});await refresh();
- session={access_token:"other",user:{id:"other"}};await act(async()=>callback("SIGNED_IN",session));
+ session={access_token:"other",user:{id:"other"}};await act(async()=>[...callbacks].forEach(cb=>cb("SIGNED_IN",session)));
  assert.ok(link(section("PAGE / BOOK"),"Other account BOOK"));assert.ok(!screen().includes("Ordinary BOOK"));await act(async()=>release());assert.ok(!screen().includes("Ordinary BOOK"));
- session=null;await act(async()=>callback("SIGNED_OUT",null));assert.ok(!screen().includes("Other account BOOK"));
+ session=null;await act(async()=>[...callbacks].forEach(cb=>cb("SIGNED_OUT",null)));assert.ok(!screen().includes("Other account BOOK"));
  assert.ok(requests.filter(r=>r.url.startsWith("/api/works/subscription-preferences")).every(r=>r.method==="GET"));
  await act(async()=>root.unmount());console.log("PASS: ordinary PAGE/BOOK and existing NEWSLETTER shelf, pagination, safe links, null title, 10 locales, cancellation refresh, independent failure and account-switch race (real React DOM, simulated API/Auth).");
 })().catch(e=>{console.error(e);process.exitCode=1});
